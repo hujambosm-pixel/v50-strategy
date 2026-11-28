@@ -44,6 +44,8 @@ paso borrar node "$DIR/borrar.js" < /dev/null
 tail -1 "$SAL/borrar.txt"
 paso catalogo node "$DIR/catalogo.js" < /dev/null
 tail -1 "$SAL/catalogo.txt"
+paso tarjetas-v50 node "$DIR/tarjetas-v50.js" < /dev/null
+tail -1 "$SAL/tarjetas-v50.txt"
 paso condiciones-nuevas node "$DIR/condiciones-nuevas.js" < /dev/null
 tail -1 "$SAL/condiciones-nuevas.txt"
 paso tesis-enlaces node "$DIR/tesis-enlaces.js" < /dev/null

@@ -248,7 +248,7 @@ const EMA = { tipo: 'editor', motor: 1, formato: 1, nombre: 'EMA2', stops: [{ id
   vent = m.raiz.busca(n => n.getAttribute('data-pregunta') === 'borrar-estrategia')
   ok(!!vent && vent.busca(n => n.getAttribute('data-aviso-pregunta') != null)?.textContent.includes('HTTP 403') && nFilas() === 5, 'si la base no deja borrar: lo dice y la fila sigue')
   borraBien = true; escrituras.length = 0; pulsaAtr('data-boton', 'si-borrar-estrategia'); await D.espera(20)
-  ok(escrituras.join() === 'DELETE strategies?id=eq.e9,DELETE pruebas_azar?estrategia_id=eq.e9' && !filaDe(m, 'e9') && nFilas() === 4, `borra solo esa, y sus pruebas: ${escrituras.join()}`); escrituras.length = 0
+  ok(escrituras.join() === 'DELETE ranking_results?strategy_id=eq.e9,DELETE strategies?id=eq.e9,DELETE pruebas_azar?estrategia_id=eq.e9' && !filaDe(m, 'e9') && nFilas() === 4, `borra solo esa, y sus pruebas: ${escrituras.join()}`); escrituras.length = 0
   // Abrir un plan
   D.pulsa(filaDe(m, 'e4').busca(n => n.getAttribute('data-abrir-plan-fila') === '4')); await D.espera(LARGO)
   ok(vista(m).activa === 'g4' && hayQ(m, 'data-pantalla', 'plan'), 'con un plan: «Abrir» lleva al paso 3 con ese plan activo'); m.quita(); await D.espera(5)

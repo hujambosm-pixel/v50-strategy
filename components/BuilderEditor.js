@@ -25,7 +25,7 @@ import { jsonCanonico } from '../lib/lotesLab'
 import { GRUPOS, buscaCatalogo, nombreCond, explicacionCond, filaNueva, soloDelValor, leeCompra, escribeCompra, leeFiltro, escribeFiltro, cambiaIndice, INDICES, nombreQuien,
   leeVenta, escribeVenta, leeProteccion, leeOrden, ponModoOrden, ponAjuste, ponVelasOrden, CANCELAR_DEFECTO, ponCancelar, vigilaDesdeLaCompra, ponVigilancia, AJUSTES, fraseCompra, TIPOS_STOP, CAMPOS_STOP_TARJETA, numeroStop, anadeStopDef, cambiaTipoStopDef, quitaStopDef, ponNumeroStop, ponSalida, DEFECTO_PROTECCION,
   opcionesClasico, frasesClasico, fraseStopTarjeta, erroresFila, erroresProteccion, cuentaErroresProteccion, fraseRegla,
-  datosSuficientes, aTexto, mueve, ORDEN_IGUAL, ORDEN_VENTA, ORDEN_STOPS, ORDEN_STOPS_MAS_ALTO, AYUDA_MODO_STOPS, leeModoStops, ponModoStops, PIEZAS, TIPOS_ORDEN, ponNivelOrden, avisoIndices, COMO_FILTRAR_INDICE, combinacionesImposibles } from '../lib/builder/tarjetas'
+  datosSuficientes, aTexto, mueve, ORDEN_IGUAL, ORDEN_VENTA, ORDEN_STOPS, ORDEN_STOPS_MAS_ALTO, AYUDA_MODO_STOPS, leeModoStops, ponModoStops, PIEZAS, TIPOS_ORDEN, ponNivelOrden, avisoIndices, COMO_FILTRAR_INDICE, combinacionesImposibles, emaDelNivel, ponEmaNivel, trailingDe, ponRetira, ponSinPerdidas, limpiaRetira, camposStop, AYUDA_EMA_NIVEL, AYUDA_RETIRA, AYUDA_SIN_PERDIDAS } from '../lib/builder/tarjetas'
 import { partesNombre, planGuardado, avisoVersion, pruebasDeLaRegla } from '../lib/builder/versiones'
 import { listarPruebas } from '../lib/pruebaAzar'
 import { ctxConSesion, hayConfigSupabase } from '../lib/supabase'
@@ -325,7 +325,7 @@ export default function BuilderEditor({ fila, estrategias = [], apiFetch, enlace
       {error && <div data-error-proteccion style={{ color: ROJO, fontSize: 13, marginTop: 6 }}>{error}</div>}
     </div>
   )
-  const numStop = (k, s, ruta) => { const [, que, , ] = (CAMPOS_STOP_TARJETA[s.tipo] || []).find(([r]) => r.join('.') === ruta.join('.')) || []; return <Numero valor={numeroStop(s, ruta, valoresEf)} error={errProt.stops[k]?.[ruta.join('.')]} etiqueta={que} onCambia={v => numeroEn(ruta.reduce((x, c) => x?.[c], s), v, d => ponNumeroStop(d, k, ruta, v))}/> }
+  const numStop = (k, s, ruta) => { const [, que, , ] = camposStop(s).find(([r]) => r.join('.') === ruta.join('.')) || []; return <Numero valor={numeroStop(s, ruta, valoresEf)} error={errProt.stops[k]?.[ruta.join('.')]} etiqueta={que} onCambia={v => numeroEn(ruta.reduce((x, c) => x?.[c], s), v, d => ponNumeroStop(d, k, ruta, v))}/> }
   const cuerpoStop = (s, k) => {
     if (s.tipo === 'porcentaje') return <>Vender si baja un {numStop(k, s, ['pct'])} % bajo la compra</>
     if (s.tipo === 'minimoVelas') return <>En el mínimo de las últimas {numStop(k, s, ['n'])} velas</>
@@ -335,7 +335,21 @@ export default function BuilderEditor({ fila, estrategias = [], apiFetch, enlace
     if (s.tipo === 'swingMinimo') return <>Stop bajo el último mínimo de swing confirmado ({numStop(k, s, ['izquierda'])} velas a la izquierda, {numStop(k, s, ['derecha'])} a la derecha); se recalcula en cada vela y solo sube<Ayuda texto={PIEZAS.find(p => p.id === 'swingMinimo').explicacion} etiqueta="Stop bajo el último mínimo de swing confirmado"/></>
     if (s.tipo === 'supertrend') return <>Stop en la línea del SuperTrend ({numStop(k, s, ['periodo'])} velas del ATR, multiplicador {numStop(k, s, ['k'])}); se recalcula en cada vela y solo sube<Ayuda texto={PIEZAS.find(p => p.id === 'supertrend').explicacion} etiqueta="Stop en la línea del SuperTrend"/></>   // V9.1064
     if (s.tipo === 'emaMinimo') return <>En el mínimo de cada vela que cierra bajo su EMA ({numStop(k, s, ['periodo'])}); se mira desde la vela siguiente y solo sube<Ayuda texto={PIEZAS.find(p => p.id === 'emaMinimo').explicacion} etiqueta="Stop en el mínimo de la vela que cierra bajo la EMA"/></>   // V9.1076
-    if (s.tipo === 'nivel') return <>En el mínimo de la vela de la señal</>
+    // §291: las casillas de la 1 V50 (el más bajo entre el mínimo y su EMA; se quita cuando el stop que sube lo supera).
+    if (s.tipo === 'nivel') {
+      const ema = emaDelNivel(s), hayTrailing = trailingDe(def) != null && leeModoStops(def) !== 'masAlto'
+      return <span style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <span>En el mínimo de la vela de la señal</span>
+        <label data-ema-nivel style={{ ...etiquetaCampo, fontWeight: 400, gap: 6 }}><input type="checkbox" style={{ width: 'auto' }} checked={ema != null} onChange={e => setDef(d => ponEmaNivel(d, k, e.target.checked ? 10 : null))}/>o en su EMA{ema != null && <> ({numStop(k, s, ['de', 0, 'media', 'periodo'])})</>}, si está más abajo<Ayuda texto={AYUDA_EMA_NIVEL} etiqueta="o en su EMA"/></label>
+        {(hayTrailing || s.retiraSiSupera) && <label data-retira style={{ ...etiquetaCampo, fontWeight: 400, gap: 6 }}><input type="checkbox" style={{ width: 'auto' }} checked={!!s.retiraSiSupera} onChange={e => setDef(d => ponRetira(d, k, e.target.checked))}/>se quita cuando el stop que sube lo supera<Ayuda texto={AYUDA_RETIRA} etiqueta="Se quita cuando el stop que sube lo supera"/></label>}
+      </span>
+    }
+    if (s.tipo === 'trailing') return <span style={{ display: 'flex', flexDirection: 'column', gap: 4 }}><span>{cuerpoTrailing(s, k)}</span>
+      <label data-sin-perdidas style={{ ...etiquetaCampo, fontWeight: 400, gap: 6 }}><input type="checkbox" style={{ width: 'auto' }} checked={!!s.soloSobreEntrada} onChange={e => setDef(d => ponSinPerdidas(d, k, e.target.checked))}/>solo si queda por encima del precio de compra<Ayuda texto={AYUDA_SIN_PERDIDAS} etiqueta="Solo por encima del precio de compra"/></label>
+    </span>
+    return cuerpoTrailing(s, k)
+  }
+  const cuerpoTrailing = (s, k) => {
     return <>Cuando una vela cierra bajo su <select style={mini} aria-label="Tipo de la media del stop" value={s.si.p.tipo} onChange={e => setDef(d => ponNumeroStop(d, k, ['si', 'p', 'tipo'], e.target.value))}><option value="SMA">SMA</option><option value="EMA">EMA</option></select> ({numStop(k, s, ['si', 'p', 'periodo'])}), sube al mínimo de las últimas {numStop(k, s, ['nivel', 'velas'])} velas</>
   }
   const primerStop = prot.stops[0]?.s, objetivoValor = val(prot.objetivo.valor, valoresEf)
@@ -561,8 +575,8 @@ export default function BuilderEditor({ fila, estrategias = [], apiFetch, enlace
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                         {prot.stops.length > 1 && <span data-asa draggable {...asaDe('proteccion', k)} title="Arrastra para cambiar el orden de los stops" aria-label="Mover el stop" style={{ cursor: 'grab', color: B.apagado, fontSize: 16, userSelect: 'none' }}>{ASA}</span>}
                         {prot.stops.length > 1 && <span style={S.apagado}>{k + 1}.</span>}
-                        <select style={mini} aria-label="Tipo de stop" value={s.tipo} onChange={e => setDef(d => cambiaTipoStopDef(d, k, e.target.value))}>{TIPOS_STOP.map(t => <option key={t.tipo} value={t.tipo}>{t.nombre}</option>)}</select>
-                        <button style={{ ...S.enlace, color: B.apagado, marginLeft: 'auto' }} aria-label="Quitar este stop" onClick={() => setDef(d => quitaStopDef(d, k))}>×</button>
+                        <select style={mini} aria-label="Tipo de stop" value={s.tipo} onChange={e => setDef(d => limpiaRetira(cambiaTipoStopDef(d, k, e.target.value)))}>{TIPOS_STOP.map(t => <option key={t.tipo} value={t.tipo}>{t.nombre}</option>)}</select>
+                        <button style={{ ...S.enlace, color: B.apagado, marginLeft: 'auto' }} aria-label="Quitar este stop" onClick={() => setDef(d => limpiaRetira(quitaStopDef(d, k)))}>×</button>
                       </div>
                       <div style={linea}>{cuerpoStop(s, k)}{boton(`stop|${s.id || k}`)}</div>
                       <div style={{ ...S.apagado, marginTop: 4 }}>{TIPOS_STOP.find(t => t.tipo === s.tipo)?.ejemplo}</div>
@@ -572,7 +586,7 @@ export default function BuilderEditor({ fila, estrategias = [], apiFetch, enlace
                 ))}
                 {marca('proteccion', prot.stops.length, VERDE_AZULADO)}
                 {prot.stops.length > 1 && <div data-modo-stops style={{ ...linea, marginTop: 8 }}>Con varios stops:
-                  <select style={mini} aria-label="Con varios stops" value={leeModoStops(def)} onChange={e => setDef(d => ponModoStops(d, e.target.value))}>
+                  <select style={mini} aria-label="Con varios stops" value={leeModoStops(def)} onChange={e => setDef(d => limpiaRetira(ponModoStops(d, e.target.value)))}>
                     <option value="enOrden">en su orden (el primero que se toca)</option><option value="masAlto">manda el más alto</option>
                   </select>
                   <Ayuda texto={AYUDA_MODO_STOPS} etiqueta="Con varios stops"/>

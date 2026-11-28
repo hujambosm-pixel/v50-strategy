@@ -1,0 +1,382 @@
+{
+ "nota": "Copia congelada (28/11/2026) de las 4 estrategias de tarjetas que Sergi borró: las comprobaciones las siguen usando (entorno.js las añade si la copia de backups/ ya no las tiene). docs/builder.md §291.",
+ "filas": [
+  {
+   "id": "5c17ad7f-b7f3-43ef-8704-3e77d7f1ac43",
+   "name": "Retroceso líderes RSI2",
+   "years": 5,
+   "capital_ini": 10000,
+   "color": "#a78bfa",
+   "active": true,
+   "observations": "",
+   "created_at": "2026-10-21T20:48:32.622751+00:00",
+   "description": null,
+   "definition": {
+    "tipo": "editor",
+    "motor": 1,
+    "stops": [],
+    "nombre": "Retroceso líderes RSI2",
+    "entrada": {
+     "orden": {
+      "tipo": "apertura"
+     },
+     "senal": {
+      "c": "Y",
+      "de": [
+       {
+        "c": "precioVsMedia",
+        "p": {
+         "lado": "encima",
+         "tipo": "SMA",
+         "periodo": 200
+        }
+       },
+       {
+        "c": "rsiNivel",
+        "p": {
+         "lado": "debajo",
+         "umbral": "$nivelRSI",
+         "periodo": 2
+        }
+       }
+      ]
+     }
+    },
+    "formato": 1,
+    "salidas": [
+     {
+      "si": {
+       "c": "precioVsMedia",
+       "p": {
+        "lado": "encima",
+        "tipo": "SMA",
+        "periodo": 5
+       }
+      },
+      "tipo": "condicion",
+      "motivo": "rebote",
+      "precio": "apertura"
+     }
+    ],
+    "parametros": {
+     "lista": [
+      {
+       "max": 50,
+       "min": 1,
+       "paso": 1,
+       "tipo": "entero",
+       "nombre": "nivelRSI",
+       "defecto": 10,
+       "descripcion": "Nivel del RSI de 2 días para entrar"
+      }
+     ],
+     "version": 1,
+     "restricciones": []
+    }
+   },
+   "updated_at": "2026-10-21T20:48:32.622751+00:00",
+   "allocation_pct": 100,
+   "condition_filter_id": null,
+   "condition_setup_id": null,
+   "condition_trigger_id": null,
+   "condition_abort_id": null,
+   "condition_stop_loss_id": null,
+   "condition_exit_id": null,
+   "condition_management_id": null,
+   "code_js": null,
+   "code_pine": null,
+   "params": "{\"nivelRSI\":10,\"intervalo\":\"diario\"}",
+   "summary": null,
+   "visuals": null,
+   "enabled": true
+  },
+  {
+   "id": "6250d726-aa9a-4275-8c6d-b92d4ee89f03",
+   "name": "PRUEBA_BUILDER_1",
+   "years": 5,
+   "capital_ini": 10000,
+   "color": "#a78bfa",
+   "active": true,
+   "observations": "",
+   "created_at": "2026-10-22T16:27:11.551342+00:00",
+   "description": null,
+   "definition": {
+    "tipo": "editor",
+    "motor": 1,
+    "stops": [],
+    "nombre": "PRUEBA_BUILDER_1",
+    "entrada": {
+     "orden": {
+      "tipo": "apertura"
+     },
+     "senal": {
+      "c": "Y",
+      "de": [
+       {
+        "c": "precioVsMedia",
+        "p": {
+         "lado": "encima",
+         "tipo": "SMA",
+         "periodo": 200
+        }
+       },
+       {
+        "c": "rsiNivel",
+        "p": {
+         "lado": "debajo",
+         "umbral": "$nivelRSI",
+         "periodo": 2
+        }
+       }
+      ]
+     }
+    },
+    "formato": 1,
+    "salidas": [
+     {
+      "si": {
+       "c": "precioVsMedia",
+       "p": {
+        "lado": "encima",
+        "tipo": "SMA",
+        "periodo": 5
+       }
+      },
+      "tipo": "condicion",
+      "motivo": "rebote",
+      "precio": "apertura"
+     }
+    ],
+    "parametros": {
+     "lista": [
+      {
+       "max": 50,
+       "min": 1,
+       "paso": 1,
+       "tipo": "entero",
+       "nombre": "nivelRSI",
+       "defecto": 10,
+       "descripcion": "Nivel del RSI de 2 días para entrar"
+      }
+     ],
+     "version": 1,
+     "restricciones": []
+    }
+   },
+   "updated_at": "2026-10-22T17:44:04.832247+00:00",
+   "allocation_pct": 100,
+   "condition_filter_id": null,
+   "condition_setup_id": null,
+   "condition_trigger_id": null,
+   "condition_abort_id": null,
+   "condition_stop_loss_id": null,
+   "condition_exit_id": null,
+   "condition_management_id": null,
+   "code_js": null,
+   "code_pine": null,
+   "params": "{\"nivelRSI\":15,\"intervalo\":\"diario\"}",
+   "summary": null,
+   "visuals": null,
+   "enabled": true
+  },
+  {
+   "id": "94a3a969-8a2d-4428-b6fa-84446963d616",
+   "name": "Copia editor 23",
+   "years": 5,
+   "capital_ini": 10000,
+   "color": "#a78bfa",
+   "active": true,
+   "observations": "",
+   "created_at": "2026-10-20T21:08:10.475994+00:00",
+   "description": null,
+   "definition": {
+    "tipo": "editor",
+    "motor": 1,
+    "stops": [
+     {
+      "id": "trailing",
+      "si": {
+       "c": "precioVsMedia",
+       "p": {
+        "lado": "debajo",
+        "tipo": "EMA",
+        "periodo": "$ema"
+       }
+      },
+      "tipo": "trailing",
+      "nivel": {
+       "campo": "low",
+       "velas": 1
+      },
+      "motivo": "stop",
+      "historial": "siSube",
+      "fechaHistorial": "anterior"
+     }
+    ],
+    "nombre": "Copia editor 23",
+    "entrada": {
+     "orden": {
+      "tipo": "stop",
+      "nivel": {
+       "campo": "high",
+       "velas": 1
+      },
+      "ajuste": "soloBaja"
+     },
+     "senal": {
+      "c": "NO",
+      "de": {
+       "c": "precioVsMedia",
+       "p": {
+        "lado": "debajo",
+        "tipo": "EMA",
+        "periodo": "$ema"
+       }
+      }
+     },
+     "cancelar": {
+      "c": "precioVsMedia",
+      "p": {
+       "lado": "debajo",
+       "tipo": "EMA",
+       "periodo": "$ema"
+      }
+     },
+     "revisaSalidasEnLaVelaDeEntrada": false
+    },
+    "formato": 1,
+    "salidas": [],
+    "parametros": {
+     "alias": {
+      "ema": [
+       "emaPeriod"
+      ]
+     },
+     "lista": [
+      {
+       "max": 200,
+       "min": 2,
+       "paso": 1,
+       "tipo": "entero",
+       "nombre": "ema",
+       "defecto": 20,
+       "ventana": true,
+       "sugerido": {
+        "max": 50,
+        "min": 5,
+        "paso": 1
+       },
+       "descripcion": "Periodo de la EMA de la ruptura"
+      }
+     ],
+     "version": 1
+    }
+   },
+   "updated_at": "2026-10-20T21:08:28.360775+00:00",
+   "allocation_pct": 100,
+   "condition_filter_id": null,
+   "condition_setup_id": null,
+   "condition_trigger_id": null,
+   "condition_abort_id": null,
+   "condition_stop_loss_id": null,
+   "condition_exit_id": null,
+   "condition_management_id": null,
+   "code_js": null,
+   "code_pine": null,
+   "params": "{\"ema\":20,\"intervalo\":\"diario\"}",
+   "summary": null,
+   "visuals": null,
+   "enabled": true
+  },
+  {
+   "id": "c4b2949f-b84b-4656-b489-f7602c1839a1",
+   "name": "Prueba editor EMA20",
+   "years": 5,
+   "capital_ini": 10000,
+   "color": "#a78bfa",
+   "active": true,
+   "observations": "",
+   "created_at": "2026-10-20T19:59:54.31448+00:00",
+   "description": null,
+   "definition": {
+    "tipo": "editor",
+    "motor": 1,
+    "stops": [
+     {
+      "id": "inicial",
+      "pct": 8,
+      "tipo": "porcentaje",
+      "motivo": "stop"
+     }
+    ],
+    "nombre": "Prueba editor EMA20",
+    "entrada": {
+     "orden": {
+      "tipo": "apertura"
+     },
+     "senal": {
+      "c": "cruza",
+      "de": {
+       "c": "precioVsMedia",
+       "p": {
+        "lado": "encima",
+        "tipo": "EMA",
+        "periodo": "$ema"
+       }
+      }
+     }
+    },
+    "formato": 1,
+    "salidas": [
+     {
+      "si": {
+       "c": "cruza",
+       "de": {
+        "c": "precioVsMedia",
+        "p": {
+         "lado": "debajo",
+         "tipo": "EMA",
+         "periodo": "$ema"
+        }
+       }
+      },
+      "tipo": "condicion",
+      "motivo": "cruce_bajista",
+      "precio": "apertura"
+     }
+    ],
+    "parametros": {
+     "lista": [
+      {
+       "max": 400,
+       "min": 2,
+       "paso": 1,
+       "tipo": "entero",
+       "nombre": "ema",
+       "defecto": 20,
+       "ventana": true,
+       "descripcion": "Periodo de la EMA"
+      }
+     ],
+     "version": 1,
+     "restricciones": []
+    }
+   },
+   "updated_at": "2026-11-04T22:28:35.834249+00:00",
+   "allocation_pct": 100,
+   "condition_filter_id": null,
+   "condition_setup_id": null,
+   "condition_trigger_id": null,
+   "condition_abort_id": null,
+   "condition_stop_loss_id": null,
+   "condition_exit_id": null,
+   "condition_management_id": null,
+   "code_js": null,
+   "code_pine": null,
+   "params": "{\"ema\":20,\"intervalo\":\"diario\"}",
+   "summary": null,
+   "visuals": null,
+   "enabled": true
+  }
+ ]
+}

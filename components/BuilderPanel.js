@@ -350,6 +350,9 @@ function PanelDelBuilder({ estrategias = [], salida = null, onAbrirEstrategia, o
     const id = borrando.estrategia.id
     setBorrandoYa(true); setFalloBorrar(null)
     try {
+      // §291: antes, sus filas del ranking de la Watchlist (si no, la base las deja «sin estrategia» y la segunda que se borra choca: HTTP 409).
+      const rk = await fetch(`${getSupaUrl()}/rest/v1/ranking_results?strategy_id=eq.${encodeURIComponent(id)}`, { method: 'DELETE', headers: getSupaH() })
+      if (!rk.ok) throw new Error(`No se pudo borrar su ranking de la Watchlist (HTTP ${rk.status}).`)
       const r = await fetch(`${getSupaUrl()}/rest/v1/strategies?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE', headers: { ...getSupaH(), Prefer: 'return=representation' } })
       const j = r.ok ? await r.json() : null
       if (!r.ok || !j?.length) throw new Error(r.ok ? 'No se pudo borrar: ya no existe.' : `No se pudo borrar (HTTP ${r.status}).`)

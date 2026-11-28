@@ -16,6 +16,8 @@ const B = path.join(RAIZ, 'backups')
 const ultimaCopia = fs.readdirSync(B).filter(d => d.startsWith('datos_completos_')).sort().pop()
 if (!ultimaCopia) throw new Error('No hay ninguna copia en backups/: ejecuta «npm run backup» primero.')
 const FILAS = JSON.parse(fs.readFileSync(path.join(B, ultimaCopia, 'strategies.json'), 'utf8')).filas
+// §291: las 4 estrategias de tarjetas que Sergi borró el 28/11 (EMA20, Copia editor 23…) siguen aquí desde su copia congelada.
+for (const s of JSON.parse(fs.readFileSync(path.join(__dirname, 'estrategias-congeladas.json'), 'utf8')).filas) if (!FILAS.some(x => x.id === s.id)) FILAS.push(s)
 const ESTRATEGIAS = new Map(FILAS.map(s => [s.id, s]))
 const FOTO = require(path.join(DATOS, 'yahoo_foto.json'))
 const HOY = new Date().toISOString().slice(0, 10)

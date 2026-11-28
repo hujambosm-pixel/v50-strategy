@@ -30,6 +30,7 @@ const AVISO = 'puedes estar quedándote con una que pasó por suerte'
         if (s.includes('pruebas_azar?id=eq.')) { const id = Number(s.split('eq.')[1]); const x = b.pruebas.filter(p => p.id === id); b.pruebas = b.pruebas.filter(p => p.id !== id); return J(x) }
         if (s.includes('pruebas_azar?estrategia_id=eq.')) { const e = s.split('eq.')[1]; const x = b.pruebas.filter(p => p.estrategia_id === e); b.pruebas = b.pruebas.filter(p => p.estrategia_id !== e); return J(x) }
         if (s.includes('strategies?id=eq.')) return J([{ id: s.split('eq.')[1] }])
+        if (s.includes('ranking_results?strategy_id=eq.')) return J([], 204)   // §291: antes, su ranking de la Watchlist
       }
       if (m !== 'GET' && !s.includes('builder_pestanas')) b.escritos.push(s)
       if (s.includes('builder_pestanas')) return m === 'POST' ? J(null, 201) : J([{ planes: b.planes.map(p => p.id) }])
@@ -82,7 +83,7 @@ const AVISO = 'puedes estar quedándote con una que pasó por suerte'
   ok(!b.borrados.length && m.raiz.busca(n => n.getAttribute('aria-selected') === 'true')?.getAttribute('data-pestana') === 'g5', '«Abrir el plan»: lo abre y no borra nada'); m.quita(); await D.espera(5)
   b = base({ pruebas: [prueba(1), prueba(2)] }); m = D.monta(h(BP, props()), RDC); await D.espera(LARGO)
   D.pulsa(q(m, 'data-borrar-estrategia', 'e1')); await D.espera(5); D.pulsa(q(m, 'data-boton', 'si-borrar-estrategia')); await D.espera(LARGO)
-  ok(b.borrados.join(' ') === 'strategies?id=eq.e1 pruebas_azar?estrategia_id=eq.e1' && !b.pruebas.length, 'primero la estrategia, luego sus pruebas')
+  ok(b.borrados.join(' ') === 'ranking_results?strategy_id=eq.e1 strategies?id=eq.e1 pruebas_azar?estrategia_id=eq.e1' && !b.pruebas.length, '§291: primero su ranking de la Watchlist, luego la estrategia y luego sus pruebas')
   ok(b.planes.length === 1 && !b.escritos.length, 'el plan no se toca')
   ok(!m.raiz.busca(n => n.getAttribute('data-fila-estrategia') === 'e1'), 'y la fila desaparece'); m.quita(); await D.espera(5)
   // Sin pruebas ni planes: sin aviso.
