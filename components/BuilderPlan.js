@@ -73,7 +73,7 @@ import { numeroEs } from '../lib/utils'
 import { AJUSTES_PLAN, AVISO_NO_EXISTE, avisoPrueba as textoAvisoPrueba, AYUDA_COMISION, AYUDA_PLAN, ETIQUETA_PRUEBA, OCIOSOS_FIJOS, PERIODOS_PLAN, SIN_OCIOSO, SUBIDA_DEFECTO, TIPOS_COMISION, ajustesDe,
   ayudaCaida, avisoListaSimple, reglaDe, baseNueva, cifrasPlan, conCambios, conComa, nombreNueva, creaCalculador, estadoPrueba, estadosPrueba, esSemanal, velasDeEstrategia, velasDelPlan, euros, fechaCorta, fechasDe, finalesDe, fraseCaidas, pct, planDe, puntos, textoCampo, textoEuros, CLAVE_LINEAS, LINEAS_DEFECTO,
   textoCodigo, textoParaClaudePlan, TITULO_ALTERNATIVAS, resumenDinero, bloquesDe, estrategiaBloque, anadeBloque, quitaBloque, repartirResto, sumaPesos, AYUDA_BLOQUES,
-  esBloquePesos, sumaPesosBloque, resumenPesos, AYUDA_PESOS, VOLVER_OPCIONES, LLEGA_OPCIONES, PUNTOS_BANDA_DEFECTO, filaDeMedidas, sinBloque1, cuantosBloques, quitaBloque1, partesDe, cambiaTipoParte, AYUDA_PARTE, lineasPlan, hayParteEstrategia, AYUDA_ASI_SE_LEE, anadeParteEstrategia, AYUDA_VOLVER_CONDICION, AYUDA_BANDA } from '../lib/builder/planPantalla'
+  esBloquePesos, sumaPesosBloque, resumenPesos, AYUDA_PESOS, VOLVER_OPCIONES, LLEGA_OPCIONES, PUNTOS_BANDA_DEFECTO, filaDeMedidas, sinBloque1, cuantosBloques, quitaBloque1, partesDe, cambiaTipoParte, AYUDA_PARTE, lineasPlan, hayParteEstrategia, AYUDA_ASI_SE_LEE, anadeParteEstrategia, AYUDA_VOLVER_CONDICION, AYUDA_BANDA, TIPOS_EVENTO } from '../lib/builder/planPantalla'
 import { MAX_SIMBOLOS_PESOS } from '../lib/planes/pesos'
 import ReglasPesos from './ReglasPesos'
 import OciosoRegla from './OciosoRegla'
@@ -194,6 +194,8 @@ function GraficoPlan({ curva, activo, finales = {}, visibles = LINEAS_DEFECTO, p
         {marcasLog(lo, hi).map((t, k) => <g key={k}><line x1={IZQ} x2={W - DER} y1={y(t)} y2={y(t)} stroke={C.rejilla}/><text x={IZQ - 6} y={y(t) + 4} textAnchor="end" fontSize={12} fill={B.apagado}>{euros(t, 0)}</text></g>)}
         {anios.filter((_, k) => k % paso === 0).map(([i, a]) => <text key={a} x={x(i)} y={H1 - 6} fontSize={12} fill={B.apagado}>{a}</text>)}
         {[...lineas].reverse().map(l => <polyline key={l.k} data-linea={l.k} points={ruta(l.v, l.escalon)} fill="none" stroke={l.color} strokeWidth={l.ancho} strokeLinejoin="round"/>)}
+        {/* §288: los eventos sobre la curva de «Tu plan» (los tipos con su casilla encendida en la leyenda); al pasar el ratón, qué pasó. */}
+        {(curva.eventos || []).filter(e => visibles[`ev_${e.tipo}`] && Number.isFinite(curva.plan?.[e.i])).map((e, k) => <MarcaEvento key={k} e={e} cx={x(e.i)} cy={y(curva.plan[e.i])} fecha={curva.fechas[e.i]}/>)}
         {etq.map(e => <text key={e.t} data-etiqueta={e.t} x={W - DER + 8} y={e.y + 4} fontSize={12} fill={e.color} fontWeight={e.color === AZUL ? 700 : 400}>{e.t}</text>)}
         {proporcion ? <g data-franja-proporcion={n}>
           <rect x={IZQ} y={yF} width={Math.max(0, W - IZQ - DER)} height={FR} fill={GRIS_FRANJA}/>
@@ -209,6 +211,16 @@ function GraficoPlan({ curva, activo, finales = {}, visibles = LINEAS_DEFECTO, p
     </div>
   )
 }
+// §288: una marca de evento: rombo (vuelve a los pesos), triángulo (regla, compra ▲, venta ▼) o círculo (impuestos), con su tooltip.
+const COLOR_EVENTO = { volver: C.cian, regla: C.naranja, impuesto: C.amarillo, compra: C.verde, venta: C.rojo }
+const SIMBOLO_EVENTO = { volver: '◆', regla: '▲', impuesto: '●', compra: '▲', venta: '▼' }
+function MarcaEvento({ e, cx, cy, fecha }) {
+  const c = COLOR_EVENTO[e.tipo], tip = `${fechaCorta(fecha)} · ${e.titulo}\n${e.texto}`
+  const forma = e.tipo === 'impuesto' ? <circle cx={cx} cy={cy} r={4.5} fill={c}/>
+    : e.tipo === 'volver' ? <rect x={cx - 4.5} y={cy - 4.5} width={9} height={9} transform={`rotate(45 ${cx} ${cy})`} fill={c}/>
+    : e.tipo === 'venta' ? <path d={`M${cx},${cy + 6} L${cx - 5},${cy - 3} L${cx + 5},${cy - 3}Z`} fill={c}/> : <path d={`M${cx},${cy - 6} L${cx - 5},${cy + 3} L${cx + 5},${cy + 3}Z`} fill={c}/>
+  return <g data-evento={e.tipo} style={{ cursor: 'help' }}><title>{tip}</title><circle cx={cx} cy={cy} r={9} fill="transparent"/>{forma}</g>
+}
 // §57: cada línea que se puede ocultar lleva su casilla; Tu plan, no.
 function Leyenda({ curva, activo = null, visibles = LINEAS_DEFECTO, onMarca = null, proporcion = false }) {
   const muestra = (l) => <svg width="30" height="10" aria-hidden="true"><line x1="1" x2="29" y1="5" y2="5" stroke={l.color} strokeWidth={l.ancho}/></svg>
@@ -218,6 +230,9 @@ function Leyenda({ curva, activo = null, visibles = LINEAS_DEFECTO, onMarca = nu
         : <label key={l.k} data-muestra={l.k} style={{ display: 'inline-flex', flexDirection: 'row', gap: 6, alignItems: 'center', cursor: 'pointer', margin: 0, padding: 0, fontFamily: B.letra, fontSize: 12, fontWeight: 400, color: B.secundario, letterSpacing: 'normal', textTransform: 'none' }}><input type="checkbox" data-casilla={l.k} checked={!!visibles[l.k]} onChange={e => onMarca?.(l.k, e.target.checked)} style={{ margin: 0, width: 'auto', padding: 0 }}/>{muestra(l)}{nombreLinea(l, activo)}</label>)}
       {curva.dentro?.length > 0 && <><span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}><span style={{ width: 14, height: 10, background: AZUL, display: 'inline-block' }}/>{proporcion ? 'parte en valores' : 'dentro de la acción'}</span>
       <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}><span style={{ width: 14, height: 10, background: GRIS_FRANJA, display: 'inline-block' }}/>{proporcion ? 'parte en el ocioso' : 'en el ocioso'}</span></>}
+      {(curva.eventos || []).length > 0 && <span data-leyenda-eventos style={{ display: 'inline-flex', flexWrap: 'wrap', gap: '6px 14px', alignItems: 'center' }}><span style={{ color: B.apagado }}>Ver en el gráfico:</span>
+        {TIPOS_EVENTO.filter(([k]) => curva.eventos.some(e => e.tipo === k)).map(([k, n]) => <label key={k} data-muestra-evento={k} title={`Marca en la curva cada «${n.toLowerCase()}»; al pasar el ratón por una marca, qué pasó ese día`} style={{ display: 'inline-flex', flexDirection: 'row', gap: 5, alignItems: 'center', cursor: 'pointer', margin: 0, padding: 0, fontFamily: B.letra, fontSize: 12, fontWeight: 400, color: B.secundario }}>
+          <input type="checkbox" checked={!!visibles[`ev_${k}`]} disabled={!onMarca} onChange={e => onMarca?.(`ev_${k}`, e.target.checked)} style={{ margin: 0 }}/><span style={{ color: COLOR_EVENTO[k] }}>{SIMBOLO_EVENTO[k]}</span>{n} <span style={{ color: B.apagado }}>({curva.eventos.filter(e => e.tipo === k).length})</span></label>)}</span>}
     </div>
   )
 }

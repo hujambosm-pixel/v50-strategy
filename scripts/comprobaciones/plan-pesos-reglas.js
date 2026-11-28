@@ -138,6 +138,16 @@ const txt = (x) => JSON.stringify(x)
     ok(txt(W.pasaACumplirse([true, true])) === txt([false, false]), 'el primer día no cuenta (no hay día anterior)')
     const r = corre(bloque([['S', 0.8], ['T', 0.2]], [], { cada: 'condicion', filas: [sma3] }))
     ok(cerca(r.valorNeto, 9608.322112211, 1e-8), `vuelve el 10/03 y el 16/04: final 9.608,32 € (${r.valorNeto.toFixed(4)})`)
+    // §288: cada vuelta queda apuntada (para las marcas del gráfico): 10/03 vende 640 € de S y compra 640 € de T; 16/04 vende 1.005,87 € de T
+    const vv = r.volveres?.p || []
+    ok(vv.length === 2 && vv[0].fecha === '2021-03-10' && vv[0].motivo === 'condicion' && cerca(vv[0].vende.S, 640) && cerca(vv[0].compra.T, 640) && vv[1].fecha === '2021-04-16' && cerca(vv[1].vende.T, 1005.866666667, 1e-8) && cerca(vv[1].compra.S, 1005.866666667, 1e-8),
+      `§288: apunta las dos vueltas con su motivo y lo que vende y compra (${txt(vv.map(x => [x.fecha, x.motivo, Math.round(x.movido * 100) / 100]))})`)
+    const Pa = require(R + '/lib/builder/planPantalla.js'), evs = Pa.eventosPlan(r, plan(bloque([['S', 0.8], ['T', 0.2]], [], { cada: 'condicion', filas: [sma3] })), F)
+    ok(evs.length === 2 && evs[0].i === F.indexOf('2021-03-10') && evs[0].tipo === 'volver' && evs[0].texto === 'Su condición pasó a cumplirse: vende 640 € de S y compra 640 € de T.', `§288: el evento del gráfico, en palabras («${evs[0]?.texto}»)`)
+    const mes = corre(bloque([['S', 0.8], ['T', 0.2]], [], { cada: 'mes' }))
+    ok(txt((mes.volveres?.p || []).map(x => [x.fecha, x.motivo])) === txt([['2021-04-01', 'mes']]) && Pa.eventosPlan(mes, plan(bloque([['S', 0.8], ['T', 0.2]], [], { cada: 'mes' })), F)[0].texto.startsWith('Primer día del mes: vende'), `§288: «cada mes» apunta el 01/04 (el 03/05 T vale 60 como el 01/04: ya está en 80/20, no mueve nada y no se apunta) (${txt((mes.volveres?.p || []).map(x => x.fecha))})`)
+    const rg = corre(bloque([['S', 0.8], ['T', 0.2]], [regla({})]))
+    ok(Pa.eventosPlan(rg, plan(bloque([['S', 0.8], ['T', 0.2]], [regla({})])), F).map(e => e.titulo).join('|') === 'Regla 1 · actúa|Regla 1 · acaba|Regla 1 · actúa', '§288: las reglas que actúan y acaban, como eventos')
     const nunca = corre(bloque([['S', 0.8], ['T', 0.2]], [], { cada: 'nunca' }))
     ok(cerca(nunca.valorNeto, 9200), `con «nunca», 9.200 € (${nunca.valorNeto.toFixed(2)})`)
     // V no se mueve: nunca cierra por encima de su SMA (3), así que su condición nunca «pasa a cumplirse» → como «nunca»
