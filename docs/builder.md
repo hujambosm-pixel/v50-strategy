@@ -4072,3 +4072,7 @@ Boceto bocetos/condiciones-con-pasos.html aceptado por Sergi el 24/11 («sí, a 
 
 ## §289 · El impuesto del cierre final, también en el gráfico
 - Pedido por Sergi: entre las marcas «Impuestos» faltaba el del último día (se vende todo para medir el plan y se pagan los pendientes y las ganancias sin vender; en su plan 78/22 con «Cada año», 9.836 € de 13.661 €). Ahora es una marca más, «Impuestos del cierre final», en el último punto de la curva (movimiento impuestoFinal del libro). Ninguna cifra cambia.
+
+## §290 · «No se han podido guardar tus pestañas»: reintento y motivo
+- Sergi lo veía de vez en cuando. Probado en la app con su sesión: el guardado de las pestañas (builder_pestanas, upsert) funciona siempre, también tres a la vez, y la base no registra ningún error: el fallo era pasajero (red o una petición que llega tarde).
+- Ahora: guardarPestanasConReintento (lib/builder/planesGuardados.js) lo intenta hasta 3 veces, 1,5 s entre una y otra; deja de insistir si mientras tanto hay otras pestañas que guardar. BuilderPlan solo avisa si fallan los 3 intentos de las pestañas de AHORA (una respuesta tardía de otras anteriores ya no cuenta) y el aviso dice el motivo entre paréntesis. Prueba en planes-pantalla.js. Ninguna cifra cambia.

@@ -39,7 +39,7 @@ import { marcasLog, separaEtiquetas } from '../lib/builder/escalaGrafico'
 import { esDeTarjetas, leerResultado } from '../lib/pruebaAzar'
 import { validaPlan, paraHuellaPlan, motivoListaNoCalculable, planListaCalculable } from '../lib/planes/plan'
 import { jsonCanonico } from '../lib/lotesLab'
-import { AVISO_BORRADA, ETIQUETA_BORRADA, AVISO_CAMBIADA, AYUDA_CAMBIADA, borrarPlan, cambiarPlan, comparaEstrategia, crearPlan, fotoDelPlan, guardarPestanas, leerPestanas, listarPlanes, listarPruebasUsuario, nombreLimpio } from '../lib/builder/planesGuardados'
+import { AVISO_BORRADA, ETIQUETA_BORRADA, AVISO_CAMBIADA, AYUDA_CAMBIADA, borrarPlan, cambiarPlan, comparaEstrategia, crearPlan, fotoDelPlan, guardarPestanasConReintento, leerPestanas, listarPlanes, listarPruebasUsuario, nombreLimpio } from '../lib/builder/planesGuardados'
 import { cambiaClave, claveDe, conPestana, eligeEntrada, idDe, idsDe, ordenInicial, sinPestana, trasDe, vecina } from '../lib/builder/pestanasPlan'
 import { respondeSalida } from '../lib/tesis'
 import { esDeCodigo } from '../lib/builder/codigo'
@@ -601,7 +601,9 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
   useEffect(() => {
     if (idsAbiertos == null || !ctx || idsAbiertos === ultimasIds.current) return
     ultimasIds.current = idsAbiertos
-    guardarPestanas(ctx, JSON.parse(idsAbiertos)).then(() => { if (vivo.current) setFalloPestanas(false) }).catch(() => { if (vivo.current) setFalloPestanas(true) })
+    // §290: reintenta sola; el aviso solo si fallan los 3 intentos de las pestañas de AHORA (una respuesta tardía de otras anteriores no cuenta), y dice el motivo.
+    const ids = idsAbiertos, deAhora = () => vivo.current && ultimasIds.current === ids
+    guardarPestanasConReintento(ctx, JSON.parse(ids), { seguir: deAhora }).then(() => { if (deAhora()) setFalloPestanas(false) }).catch((e) => { if (deAhora()) setFalloPestanas(e?.message || 'sin respuesta') })
   }, [idsAbiertos])
   // ¿Ha cambiado la estrategia del plan guardado abierto desde que se guardó?
   useEffect(() => {
@@ -899,7 +901,7 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
       </div>
       {orden == null && <div style={{ ...S.apagado, marginTop: 6 }}>Leyendo tus planes…</div>}
       {avisoPlan && <div data-aviso="plan-no-existe" style={{ color: AMARILLO, marginTop: 6 }}>⚠ {avisoPlan}</div>}
-      {falloPestanas && <div data-fallo-pestanas style={{ color: AMARILLO, marginTop: 6 }}>⚠ No se han podido guardar tus pestañas: al recargar puede salir otro orden.</div>}
+      {falloPestanas && <div data-fallo-pestanas style={{ color: AMARILLO, marginTop: 6 }}>⚠ No se han podido guardar tus pestañas: al recargar puede salir otro orden. <span style={{ opacity: 0.75 }}>({String(falloPestanas)})</span></div>}
       {falloPlanes && <div data-fallo-planes style={{ color: ROJO, marginTop: 6 }}>✕ {falloPlanes}</div>}
       {falloGuardar && !pregunta && !ventana && !borrando && <div data-fallo-guardar style={{ color: ROJO, marginTop: 6 }}>✕ {falloGuardar}</div>}
       {fila && cambio?.cambiada && fotoG && String(fotoG.id) === estId && (

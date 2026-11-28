@@ -162,6 +162,16 @@ const planMano = (fs, extra = {}) => ({ tipo: 'plan', formato: 1, calculo: 1, di
   ok(ll.o.method === 'POST' && ll.u === 'https://x/rest/v1/builder_pestanas?on_conflict=user_id' && ll.o.body === '{"planes":[7,4]}' && ll.o.headers.Prefer === 'resolution=merge-duplicates,return=minimal', 'guardar: upsert solo con planes (el dueño lo pone la base)')
   let fallo = null; try { await G.guardarPestanas(ctxF({ ok: false, status: 403, json: async () => ({ message: 'no' }) }), []) } catch (e) { fallo = e.message }
   ok(/No se pudo guardar tus pestañas \(HTTP 403/.test(fallo || ''), 'si la base dice que no, da el error')
+  // §290: reintento. Falla 2 veces y a la 3.ª va bien → sin error; falla 3 → el error de la última; si ya hay otras pestañas que guardar, deja de insistir sin error.
+  const falsoN = (malas) => { let n = 0; return { url: 'https://x', headers: {}, fetch: async () => (++n <= malas ? { ok: false, status: 503, json: async () => ({ message: 'ocupada' }) } : { ok: true, status: 201, json: async () => null }), veces: () => n } }
+  const esperasR = [], dormir = async (ms) => { esperasR.push(ms) }
+  let q2 = falsoN(2)
+  ok(await G.guardarPestanasConReintento(q2, [7], { dormir }) === true && q2.veces() === 3 && esperasR.join() === '1500,1500', '§290: falla 2 veces y a la 3.ª se guarda, sin aviso (espera 1,5 s entre intentos)')
+  let q3 = falsoN(3), e3 = null; try { await G.guardarPestanasConReintento(q3, [7], { dormir }) } catch (e) { e3 = e.message }
+  ok(q3.veces() === 3 && /HTTP 503: ocupada/.test(e3 || ''), '§290: si fallan los 3 intentos, da el error con su motivo')
+  let q4 = falsoN(5), sigue = true, e4 = 'nada'
+  try { e4 = await G.guardarPestanasConReintento(q4, [7], { dormir: async () => { sigue = false } , seguir: () => sigue }) } catch (e) { e4 = 'error' }
+  ok(e4 === false && q4.veces() === 1, '§290: si mientras tanto hay otras pestañas que guardar, deja de insistir y no da error')
 
   // ── 4 · La cabecera B y las pestañas, montadas ──
   const PanelB = require(R + '/components/BuilderPanel.js'), Pest = require(R + '/components/BuilderPestanas.js')
