@@ -115,9 +115,10 @@ const FOTO = { id: 'x', name: 'Cruce de medias 50/200', definition: EMA, params:
       D.pulsa(seg('2', 'Si alguno se separa')); await hasta(() => bq().conAtributo('data-banda').length === 1)
       await hasta(() => pieza()?.volver?.cada === 'banda')
       ok(bq().conAtributo('data-banda').length === 1 && pieza()?.volver?.puntos === 10, '«Si alguno se separa»: sale «más de 10 puntos» y se calcula con ellos')
-      // §286: «Según una condición»: el editor con una condición por defecto (SPY, el primer activo: cierre sobre su EMA 200) y se calcula con ella
-      D.pulsa(seg('2', 'Según una condición')); await hasta(() => bq().conAtributo('data-volver-condicion').length === 1)
-      await hasta(() => pieza()?.volver?.cada === 'condicion')
+      // §286/§287: «Según una condición»: SIN condición por defecto; se abre el catálogo, se elige una (de SPY, el primer activo) y se calcula
+      D.pulsa(seg('2', 'Según una condición')); await hasta(() => bq().conAtributo('data-volver-condicion').length === 1 && m.raiz.conAtributo('data-catalogo-ocioso').length === 1)
+      ok(m.raiz.conAtributo('data-catalogo-ocioso').length === 1 && !bq().conAtributo('data-fila-ocioso').length && /Pon al menos una condición/.test(bq().conAtributo('data-volver-condicion')[0].textContent), '§287: sin condición por defecto: se abre el catálogo y dice «Pon al menos una condición»')
+      D.pulsa(m.raiz.conAtributo('data-cond-ocioso', 'precioVsMedia')[0].conAtributo('type', 'button')[0]); await hasta(() => pieza()?.volver?.cada === 'condicion')
       const fv = pieza()?.volver?.filas || []
       ok(bq().conAtributo('data-volver-condicion').length === 1 && !bq().conAtributo('data-banda').length && fv.length === 1 && fv[0].quien === 'SPY' && fv[0].velas === 'diarias' && /Vuelve a los pesos el día en que pase a cumplirse/.test(bq().textContent) && !/Si no se cumple/.test(bq().conAtributo('data-volver-condicion')[0].textContent),
         `«Según una condición»: el editor (sin «Si no se cumple») y se calcula con SPY (${JSON.stringify(fv.map(f => f.quien))})`)

@@ -143,7 +143,7 @@ const txt = (x) => JSON.stringify(x)
     // V no se mueve: nunca cierra por encima de su SMA (3), así que su condición nunca «pasa a cumplirse» → como «nunca»
     const siempre = corre(bloque([['S', 0.8], ['T', 0.2]], [], { cada: 'condicion', filas: [{ quien: 'V', si: { c: 'precioVsMedia', p: { tipo: 'SMA', periodo: 3, lado: 'encima' } }, velas: 'diarias' }] }))
     ok(cerca(siempre.valorNeto, 9200), `una condición que nunca pasa de no a sí no hace nada (${siempre.valorNeto.toFixed(2)})`)
-    ok(P.validaPlan(plan(bloque([['S', 1]], [], { cada: 'condicion', filas: [] }))).some(x => /Volver a los pesos» \(según una condición\)/.test(x)), 'sin condiciones, lo dice')
+    ok(P.validaPlan(plan(bloque([['S', 1]], [], { cada: 'condicion', filas: [] }))).some(x => /Falta elegir la condición de «Volver a los pesos: Según una condición»/.test(x)), 'sin condiciones, lo dice')
     ok(txt(W.simbolosFilas(bloque([['S', 1]], [], { cada: 'condicion', filas: [sma3, { ...sma3, quien: 'U' }] }))) === txt(['T', 'U']), 'carga las velas de los símbolos de su condición')
   }
 
