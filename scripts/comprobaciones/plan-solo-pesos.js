@@ -172,6 +172,13 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
     ok(b2.volver.cada === 'condicion' && JSON.stringify(b2.volver.filas) === JSON.stringify(v.filas) && JSON.stringify(Pa.planDe(Pa.ajustesDe(p), est)) === JSON.stringify(p), 'y de vuelta, idéntico')
     ok(/vuelve a los pesos cada vez que su condición pasa a cumplirse/.test(Pa.lineasPlan(a).partes[0].texto), `«Así se lee tu plan» lo dice («${Pa.lineasPlan(a).partes[0].texto}»)`)
   }
+  // ── §289 · el impuesto del cierre final también es un evento del gráfico ──
+  {
+    const F3 = ['2025-07-01', '2025-12-30', '2025-12-31']
+    const ej = { libro: { movimientos: [{ fecha: '2025-07-01', tipo: 'impuesto', importe: 1259 }, { fecha: '2025-12-31', tipo: 'impuestoFinal', importe: 9836 }], operaciones: [] } }
+    const ev = Pa.eventosPlan(ej, { piezas: [] }, F3)
+    ok(ev.length === 2 && ev[1].i === 2 && ev[1].tipo === 'impuesto' && ev[1].titulo === 'Impuestos del cierre final' && /paga 9\.836 € a Hacienda/.test(ev[1].texto), `el impuesto final, en el último día («${ev[1]?.titulo}: ${ev[1]?.texto}»)`)
+  }
   // ── §285 · «Usar en un plan ▾» → «Añadir como parte a «X»» (anadeParteEstrategia) y el menú del botón ──
   {
     const e1 = { a: { ...Pa.AJUSTES_PLAN, activo: 'AAPL' }, estId: '7', version: 'guardada' }
