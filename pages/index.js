@@ -51,7 +51,7 @@ import { nDeUniverso, reglaDeUniverso, nombreUniverso, FRASE_REGLA, cargaUnivers
 import AvisoUniverso from '../components/AvisoUniverso'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1358'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1359'.replace('Trading Simulator ','')
 // memo: una vez montada, la pantalla 🎯 se queda montada (oculta) al cambiar de sección; así no se vuelve a pintar
 // con cada render de la página mientras sus props no cambien (todas son estables: estado, apiFetch y onProbarOptimiza).
 const OptimizacionPanelMemo = memo(OptimizacionPanel)
@@ -1989,7 +1989,7 @@ export default function Home() {
       if(senalConDefReplay.tipo==='condicion'){ const velasDe=q=>(q===sym||q==='valor')?velas:(velasExtraReplay[q]||[]); return {[sym]:{entradas:senalesCondicion(senalConDefReplay.filas,velasDe,fechas)}} }
       if(senalConDefReplay.tipo==='pasos'){ const velasDe=q=>(q===sym||q==='valor')?cerradas:(velasExtraReplay[q]||[]); return {[sym]:{entradas:senalesConPasos(senalConDefReplay.def,velasDe,fechas,{simbolo:sym,compras:[]}).senales}} }
       const refs=Object.fromEntries(tickersDeReplay(senalConDefReplay.def).map(q=>[q,velasExtraReplay[q]||[]]))
-      const r=entradasYSalidasEstrategia({def:senalConDefReplay.def,params:senalConDefReplay.params||{},velas,referencias:refs}); return {[sym]:{entradas:r.entradas||[],salidas:r.salidas||[]}}
+      const r=entradasYSalidasEstrategia({def:senalConDefReplay.def,params:senalConDefReplay.params||{},velas,referencias:refs}); return {[sym]:{entradas:r.entradas||[],salidas:r.salidas||[],operaciones:r.operaciones||[]}}
     }catch(_){ return null } },[!!(replay?.auto||[]).length,senalConDefReplay,faltanVelasSenal.length,velasExtraReplay,baseReplay,replay?.valores?.[0]])   // eslint-disable-line
   const calcReplay=useMemo(()=>replay&&velasMotorReplay?replayCalcula(replay,velasMotorReplay,senalesAutoReplay?{senales:senalesAutoReplay}:{}):null,[replay,velasMotorReplay,senalesAutoReplay])
   // §244: «tu última compra» de la «Condición con pasos»: las compras del Replay (misma lista mientras no cambien).
@@ -2184,7 +2184,7 @@ export default function Home() {
   // §252: «Ejecutar solo»: un tramo { desde, hasta, sale, orden } por cada vez que se enciende (con los valores de ese momento).
   const autoActivoReplay=!!(replay?.auto||[]).some(x=>x.hasta==null)
   const esEstrategiaReplay=senalReplay?.tipo==='estrategia'
-  const tramoAutoNuevo=(r,f)=>({desde:r.hoy,hasta:null,sale:esEstrategiaReplay&&f.sale==='estrategia'?'estrategia':'panel',orden:configAutoReplay(f)})
+  const tramoAutoNuevo=(r,f)=>({desde:r.hoy,hasta:null,sale:esEstrategiaReplay&&f.sale!=='panel'?'estrategia':'panel',orden:configAutoReplay(f)})
   const cierraTramos=(r)=>(r.auto||[]).filter(x=>!(x.hasta==null&&x.desde===r.hoy)).map(x=>x.hasta==null?{...x,hasta:r.hoy}:x)
   const ponAutoReplay=(on)=>setReplay(r=>{ if(!r) return r; const resto=cierraTramos(r); return {...r,auto:on?[...resto,tramoAutoNuevo(r,formReplay)]:resto} })
   const firmaCfgAutoReplay=JSON.stringify([configAutoReplay(formReplay),formReplay.sale,esEstrategiaReplay])
@@ -5969,7 +5969,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1358</title>
+        <title>Trading Simulator V9.1359</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -6058,7 +6058,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1358
+            <span className="dot"/>Trading Simulator V9.1359
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}
@@ -7969,7 +7969,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                         background:'rgba(242,204,96,0.08)',borderBottom:'1px solid rgba(242,204,96,0.35)',color:'#f2cc60',fontFamily:MONO,fontSize:12}}>
                         {_a.texto}<Ayuda texto={_a.ayuda} etiqueta={_a.tipo==='fechas'?'Fecha final elegida':'Faltan velas'}/></div>:null
                     })()}
-                    <div style={{position:'relative',flex:1,minHeight:0,height:'100%',display:'flex',flexDirection:'column'}}>
+                    <div onMouseDownCapture={e=>{ if(replay&&cfgReplay&&!e.target.closest?.('[data-panel-grafico]')) setCfgReplay(false) }} style={{position:'relative',flex:1,minHeight:0,height:'100%',display:'flex',flexDirection:'column'}}>
                       {/* §250: el panel de operar del Replay, arriba a la derecha del gráfico */}
                       {replay&&calcReplay&&!chartFullscreen&&<PanelGrafico estado={replay} simbolo={replay.valores[0]} r={calcReplay} ahora={ahoraReplay} total={cifReplay?.final} form={formReplay} captura={capturaReplay==='listo'?null:capturaReplay} capturaLinea={capturaLineaReplay} onMarcar={marcaReplay} onMarcarLinea={marcaLineaReplay} onCancelaMarca={limpiaMarcaReplay} onAccion={accionReplay} formMercado={formMercadoReplay} onMover={moverReplay} arrastre={arrastreReplay} onCfg={v=>setCfgReplay(v)} cfgAbierta={cfgReplay} autoActivo={autoActivoReplay} aviso={avisoLineaReplay} style={{position:'absolute',top:36,right:72,zIndex:12}}/>}
                       {/* ── Barra de info integrada — una sola fila sobre el gráfico ── */}

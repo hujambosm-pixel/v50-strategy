@@ -225,6 +225,25 @@ const d = (i) => D[i - 1]
   const ra = M.irA(sim([], { hoy: d(6), auto: [{ desde: d(1), hasta: d(5) }, { desde: d(5), hasta: null }] }), d(3))
   ok(ra.auto.length === 1 && ra.auto[0].hasta === null, 'volver al d3: el tramo del d5 desaparece y el del d1 vuelve a estar encendido')
 
+  // ── 18 · §292: «Ejecutar solo» con una estrategia COPIA sus operaciones (día y precio) ──
+  // La estrategia compra el d2 a 102 (su orden en el máximo del d1) y vende el d3 a 100 (su stop); vuelve a comprar el d5 a 99 y sigue dentro.
+  // Con 10.000 € y «invertir 50 %», comisión 1 €: el d2, floor(5.000 / 102) = 49 acciones (4.998 €; caja 5.001 €); el d3 vende a 100: caja
+  // 5.001 + 4.900 − 1 = 9.900 €, resultado (100 − 102) × 49 − 2 = −100 €; el d5, floor(4.950 / 99) = 50 acciones a 99.
+  const OPS = { A: { entradas: [d(1), d(4)], salidas: [d(3)], operaciones: [{ entrada: d(2), pEntrada: 102, salida: d(3), pSalida: 100 }, { entrada: d(5), pEntrada: 99, salida: null, pSalida: null }] } }
+  const sinStop = { tam: { modo: 'invertir', pct: 50 }, stop: { modo: 'no' }, rr: null, sigue: null }
+  r = M.calcula(sim([], { auto: auto({ sale: 'estrategia', orden: sinStop }) }), VELAS, { senales: OPS })
+  ok(r.operaciones.length === 1 && op1(r).fechaEntrada === d(2) && op1(r).precioEntrada === 102 && op1(r).acciones === 49 && op1(r).fechaSalida === d(3) && op1(r).precioSalida === 100 && cerca(op1(r).resultado, -100) && op1(r).motivo === 'salida de la estrategia',
+    `§292: copia la operación de la estrategia: compra el d2 a 102 (49) y vende el d3 a 100 (−100 €): ${JSON.stringify(op1(r))}`)
+  ok(r.posiciones.A && r.posiciones.A.acciones === 50 && r.posiciones.A.precioMedio === 99 && r.posiciones.A.fecha === d(5), '§292: la segunda: el d5 a 99, 50 acciones, abierta')
+  r = M.calcula(sim([], { auto: auto({ sale: 'panel', orden: sinStop }) }), VELAS, { senales: OPS })
+  ok(r.operaciones.length === 0 && r.posiciones.A && r.posiciones.A.precioMedio === 102 && r.posiciones.A.fecha === d(2), '§292: con «el stop y el objetivo de aquí» y sin stop: compra como la estrategia y no vende sola')
+  r = M.calcula(sim([], { auto: auto({ sale: 'estrategia', hasta: d(3), orden: sinStop }) }), VELAS, { senales: OPS })
+  ok(r.operaciones.length === 1 && op1(r).fechaSalida === d(3) && op1(r).precioSalida === 100 && !r.posiciones.A, '§292: apagado el d3, lo abierto sigue vendiendo con la estrategia y ya no compra el d5')
+  r = M.calcula(sim([], { auto: auto({ sale: 'estrategia', orden: sinStop }) }), VELAS, { senales: { A: { operaciones: [{ entrada: d(4), pEntrada: 98, salida: d(4), pSalida: 96 }] } } })
+  ok(r.operaciones.length === 1 && op1(r).fechaEntrada === d(4) && op1(r).fechaSalida === d(4) && op1(r).precioEntrada === 98 && op1(r).precioSalida === 96, '§292: compra y venta el mismo día, como la estrategia')
+  r = M.calcula(sim([], { auto: auto({ sale: 'estrategia', orden: sinStop }) }), VELAS, { senales: { A: { entradas: [d(1)], salidas: [d(3)] } } })
+  ok(r.operaciones.length === 1 && op1(r).fechaEntrada === d(2) && op1(r).precioEntrada === 101 && op1(r).fechaSalida === d(4), '§292: sin operaciones (condición), como antes: a mercado la vela siguiente')
+
   console.log(fallos ? `replay: ${fallos} fallos` : 'replay: todas bien')
   process.exit(fallos ? 1 : 0)
 })().catch(e => { console.error('ERROR', e); process.exit(2) })

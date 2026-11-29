@@ -8,7 +8,7 @@
 import { useState } from 'react'
 import Ayuda from './BuilderAyuda'
 import { compruebaOrden, nuevaAccion, textoOrden } from '../lib/replay/orden'
-import { TIPOS_SIGUE } from '../lib/replay/motor'
+import { TIPOS_SIGUE, tramoAuto } from '../lib/replay/motor'
 import { porValor } from '../lib/replay/varios'
 import { estima, pctFrente, redondea, deMercado, modoStop, modoObjetivo } from '../lib/replay/borrador'
 import { Papelera } from './VentanaPregunta'
@@ -150,7 +150,7 @@ export function TarjetaDefecto({ form, onForm, estado, onCerrar, auto = null, on
         {auto && <label data-auto-replay="" title={auto.puede ? '' : 'Elige antes una señal en la barra del Replay (una condición o una estrategia)'} style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 6, opacity: auto.puede ? 1 : 0.5, cursor: auto.puede ? 'pointer' : 'default' }}>
           <input type="checkbox" data-def="solo" checked={!!auto.activo} disabled={!auto.puede} onChange={e => auto.onCambia(e.target.checked)} />
           <span>Compra solo al salir la señal{auto.senal ? <>: <b>{auto.senal}</b></> : ' (elige una en la barra)'}</span></label>}
-        {auto && auto.esEstrategia && fila('Sale con', sel('sale', f.sale || 'panel', [['panel', 'El stop y el objetivo de aquí'], ['estrategia', 'Las salidas de la estrategia']]))}
+        {auto && auto.esEstrategia && fila('Sale con', sel('sale', f.sale || 'estrategia', [['panel', 'El stop y el objetivo de aquí'], ['estrategia', 'Las salidas de la estrategia']]))}
         {onAjustes ? <>
           {grupo(<span title="Cambiarlos recalcula este Replay desde el principio, con tus mismas órdenes">De este Replay · recalcula desde el principio</span>)}
           {fila('Comisión', <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}><CasillaAjuste dato="comision" valor={estado.comision || 0} ancho={62} onFija={v => onAjustes({ comision: v })} />€ por orden</span>)}
@@ -219,6 +219,13 @@ export function PanelOperar({ estado, simbolo, r, cif, onTerminar, aviso = '', n
 // §254: compacto (gráficos pequeños de la rejilla con varios valores): solo los botones y una línea con lo que hay; las casillas, al ampliar.
 // §258 (forma B, elegida por Sergi el 25/11): cabecera = lo mismo, en línea, sin caja, para la cabecera de cada minigráfico, con ✎
 // (onEditar / editando) que despliega debajo el panel entero sin su fila de botones (sinBotones).
+// §292: lo abierto por «Ejecutar solo»: una línea con cómo saldrá (sin casillas: lo decide ⚙).
+export function lineaAuto(pos, tramo) {
+  const conStop = pos.stop != null || pos.objetivo != null, est = tramo ? tramo.sale === 'estrategia' : pos.saleEst
+  const sp = conStop ? `stop ${pos.stop != null ? pr(pos.stop) : '—'} · objetivo ${pos.objetivo != null ? pr(pos.objetivo) : '—'}` : ''
+  if (est) return `🤖 Sale con las salidas de la estrategia${sp ? ` (y con ${sp})` : ''}`
+  return sp ? `🤖 Sale con el ${sp}` : '🤖 Sin stop ni objetivo: no venderá sola (ponlos en ⚙ o elige «Las salidas de la estrategia»)'
+}
 export function PanelGrafico({ estado, simbolo, r, ahora, total, form, captura = null, capturaLinea = null, onMarcar, onMarcarLinea, onCancelaMarca, onAccion, formMercado, onMover, arrastre = null, onCfg, cfgAbierta = false, aviso = '', style = null, autoActivo = false, compacto = false, cabecera = false, onEditar = null, editando = false, sinBotones = false }) {
   const [error, setError] = useState('')
   const f = form
@@ -280,7 +287,7 @@ export function PanelGrafico({ estado, simbolo, r, ahora, total, form, captura =
       </div>)
   }
   return (
-    <div data-panel-grafico="" style={{ background: 'rgba(44,48,59,0.95)', border: `1px solid ${BZ.borde}`, borderRadius: 7, padding: '5px 6px', font: `12px/1.4 ${LETRA}`, color: BZ.texto, maxWidth: 300, boxShadow: '0 4px 14px rgba(0,0,0,0.45)', ...(style || {}) }}
+    <div data-panel-grafico="" style={{ background: 'rgba(44,48,59,0.92)', border: `1px solid ${BZ.borde}`, borderRadius: 7, padding: '3px 5px', font: `11px/1.35 ${LETRA}`, color: BZ.texto, maxWidth: 250, boxShadow: '0 4px 14px rgba(0,0,0,0.45)', ...(style || {}) }}
       onMouseDown={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()} onWheel={e => e.stopPropagation()}>
       {!sinBotones && <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
         {!terminada && !captura && (mercado
@@ -309,7 +316,9 @@ export function PanelGrafico({ estado, simbolo, r, ahora, total, form, captura =
       {pos && <div data-posicion-replay="" style={{ marginTop: 5, borderTop: `1px solid ${BZ.borde}`, paddingTop: 4 }}>
         <div><b>Abierta #{pos.num}</b> · {pos.lado > 0 ? 'Largo' : 'Corto'} {pos.acciones} a {pr(pos.precioMedio)} · <b style={{ color: color(pos.ganancia) }}>{signo(pos.ganancia)}{eur(Math.abs(pos.ganancia))}</b>{pos.auto ? <span style={{ color: '#bc8cff' }}> · 🤖</span> : null}</div>
         {pos.sigue && <div data-sigue-pos="" style={{ color: BZ.gris, fontSize: 11 }}>El stop sigue al precio: {(TIPOS_SIGUE.find(x => x.tipo === pos.sigue.tipo) || {}).nombre}</div>}
-        {onMover && !terminada
+        {pos.auto
+          ? <div data-sale-auto="" style={{ color: BZ.gris, fontSize: 11 }}>{lineaAuto(pos, tramoAuto(estado, estado.hoy))}</div>
+          : onMover && !terminada
           ? <div data-precios-posicion="">{filaPrecio('Stop', `pos:${simbolo}:stop`, pos.stop, pos.precioMedio, BZ.rojo, 'Quitar el stop')}{filaPrecio('Objetivo', `pos:${simbolo}:objetivo`, pos.objetivo, pos.precioMedio, BZ.verde, 'Quitar el objetivo')}</div>
           : <div style={{ color: BZ.gris }}>Stop {pr(pos.stop)} · objetivo {pr(pos.objetivo)}</div>}
       </div>}

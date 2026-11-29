@@ -35,7 +35,9 @@ const F = (k) => VELAS[PRE + k].date
   ok(igual(S.senalesEstrategia({ def, velas: [...VELAS.slice(0, PRE + 31), { ...VELAS[PRE + 31], enCurso: true }] }), [F(10), F(30)]), 'la vela en curso no se usa')
   // §248: las SALIDAS: compra a la apertura de la 11 y vende por tiempo (3 velas) a la de la 14; compra en la 31 y vende en la 34.
   const es = S.entradasYSalidasEstrategia({ def, velas: VELAS })
-  ok(igual(es, { entradas: [F(10), F(30)], salidas: [F(14), F(34)] }), `estrategia: entradas 10 y 30, salidas 14 y 34 (${JSON.stringify(es)})`)
+  ok(igual({ entradas: es.entradas, salidas: es.salidas }, { entradas: [F(10), F(30)], salidas: [F(14), F(34)] }), `estrategia: entradas 10 y 30, salidas 14 y 34 (${JSON.stringify(es)})`)
+  // §292: y sus operaciones tal cual (día y precio de compra y de venta), para «Ejecutar solo».
+  ok(es.operaciones.length === 2 && es.operaciones[0].entrada === F(11) && es.operaciones[0].salida === F(14) && es.operaciones[1].entrada === F(31) && es.operaciones[1].salida === F(34) && es.operaciones.every(o => o.pEntrada > 0 && o.pSalida > 0), `§292: sus 2 operaciones: 11→14 y 31→34 (${JSON.stringify(es.operaciones)})`)
   ok(igual(S.fechasDeSalto(es, 'ambas'), [F(10), F(14), F(30), F(34)]) && igual(S.fechasDeSalto(es, 'entradas'), [F(10), F(30)]) && igual(S.fechasDeSalto(es, 'salidas'), [F(14), F(34)]),
     'a qué salta: las dos (10, 14, 30, 34), solo entradas o solo salidas')
   ok(igual(S.marcasSalida(es.salidas, F(20)).map(m => [m.date, m.position, m.shape]), [[F(14), 'aboveBar', 'arrowDown']]), '▼ encima de la vela, solo en las salidas que ya se ven (hasta hoy)')

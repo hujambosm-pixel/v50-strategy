@@ -176,7 +176,7 @@ export default function ReplayVarios({ inicial, cargaVelas, estrategias = [], ti
 
   // «Ejecutar solo»: tramos { desde, hasta, sale, orden } (como en el de un valor).
   const autoActivo = !!(estado?.auto || []).some(x => x.hasta == null)
-  const tramo = (e, f) => ({ desde: e.hoy, hasta: null, sale: f.sale === 'estrategia' ? 'estrategia' : 'panel', orden: configAuto(f) })
+  const tramo = (e, f) => ({ desde: e.hoy, hasta: null, sale: f.sale !== 'panel' ? 'estrategia' : 'panel', orden: configAuto(f) })
   const cierraTramos = (e) => (e.auto || []).filter(x => !(x.hasta == null && x.desde === e.hoy)).map(x => (x.hasta == null ? { ...x, hasta: e.hoy } : x))
   const ponAuto = (on) => setEstado(e => ({ ...e, auto: on ? [...cierraTramos(e), tramo(e, form)] : cierraTramos(e) }))
   const firmaCfg = JSON.stringify([configAuto(form), form.sale])
