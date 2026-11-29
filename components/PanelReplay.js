@@ -7,7 +7,7 @@
 // arrastrando las líneas); sin ellos, el panel guarda el suyo. §233: sin «Enviar orden» para las de un precio: lo marcado en el gráfico ES la orden.
 import { useState } from 'react'
 import Ayuda from './BuilderAyuda'
-import { compruebaOrden, nuevaAccion, textoOrden } from '../lib/replay/orden'
+import { compruebaOrden, nuevaAccion, textoOrden, MODOS_REPARTO } from '../lib/replay/orden'
 import { TIPOS_SIGUE, tramoAuto } from '../lib/replay/motor'
 import { porValor } from '../lib/replay/varios'
 import { estima, pctFrente, redondea, deMercado, modoStop, modoObjetivo } from '../lib/replay/borrador'
@@ -103,6 +103,13 @@ export const AYUDA_SIGUE = 'STOP QUE SIGUE AL PRECIO: son los mismos stops que s
   '· Mínimo de las N últimas velas: con 3, si los mínimos de las 3 últimas son 98, 101 y 99, el stop pasa a 98 (si estaba más abajo).\n' +
   '· Mínimo de la vela que cierra bajo la EMA: cada vela que cierra por debajo de su EMA propone su mínimo (solo en compras).\n' +
   '· Línea del SuperTrend y último mínimo de swing: como en las tarjetas (si el SuperTrend se da la vuelta, su línea queda al otro lado y sales a la apertura siguiente).'
+export const AYUDA_REPARTO = 'MODO DE ASIGNACIÓN (con varios valores): las mismas cuentas que el Backtesting.\n\n' +
+  '· Invertir un %: cada compra, ese % de lo que vale tu cuenta.\n' +
+  '· Capital compartido: cada compra, tu dinero ÷ número de valores (o la liquidez que quede, si es menos). Ejemplo: 12.000 € y 12 valores → 1.000 € por compra.\n' +
+  '· Capital concentrado: como mucho N valores a la vez; cada compra, tu dinero ÷ N. Ejemplo: 12.000 € y máximo 4 → 3.000 € por compra; con 4 dentro, la señal se salta.\n' +
+  '· Slots iguales: cada valor tiene su hucha (capital inicial ÷ valores) y compra con toda ella; la hucha crece o mengua con sus operaciones. Ejemplo: 12.000 € y 12 valores → 1.000 € cada hucha; si AAPL gana un 10 %, su hucha pasa a 1.100 €.\n' +
+  '· Position Sizing: cada compra arriesga un % fijo hasta el stop inicial de la estrategia. Ejemplo: 10.000 €, riesgo 1 %, compra a 100 con stop a 95 (5 %) → 100 € ÷ 5 % = 2.000 € (con el máximo por operación del 25 %, hasta 2.500 €). Si el riesgo de todo lo abierto pasara del máximo acumulado, la señal se salta. Sin stop, se usa la distancia asumida.\n\n' +
+  '«Capital de las abiertas» = lo que costaron. Las acciones, enteras.'
 export const AYUDA_SOLO = 'EJECUTAR SOLO: cada vela, al cierre, mira la señal elegida en la barra del Replay (una condición o una estrategia). Si sale y no tienes nada en ese valor, compra a mercado (a la apertura de la vela siguiente, o al cierre si lo elegiste al empezar) con el tamaño, el stop, el objetivo y el stop que sigue de aquí. Puedes seguir operando a mano a la vez.\n\n' +
   'Sale con el stop y el objetivo de aquí o, si la señal es una estrategia y lo eliges, con las salidas de la estrategia (además del stop de aquí, si pusiste uno).\n\n' +
   'Si no llega el dinero, la señal se salta y se cuenta en «Señales sin dinero». Ejemplo: 10.000 € e invertir 50 % → caben dos compras; con el dinero ya invertido, la siguiente señal se salta.\n\n' +
@@ -120,6 +127,8 @@ export function TarjetaDefecto({ form, onForm, estado, onCerrar, auto = null, on
   const fila = (titulo, cosa) => <><span style={{ color: BZ.gris }}>{titulo}</span><span>{cosa}</span></>
   const grupo = (t) => <div style={{ gridColumn: '1 / -1', borderTop: `1px solid ${BZ.borde}`, marginTop: 6, paddingTop: 4, color: BZ.azul, fontSize: 12 }}>{t}</div>
   const ms = modoStop(f), mo = modoObjetivo(f)
+  // §295: el «Modo de asignación» del Backtesting.
+  const nV = estado?.valores?.length || 1, varios = true, reparto = MODOS_REPARTO.includes(f.modo)   // con un solo valor también (como el Backtesting con uno)
   const tsig = TIPOS_SIGUE.find(x => x.tipo === (f.sigueTipo || 'no')) || TIPOS_SIGUE[0]
   const ponSigue = (tipo) => { const ts = TIPOS_SIGUE.find(x => x.tipo === tipo) || TIPOS_SIGUE[0]; onForm(x => ({ ...x, sigueTipo: tipo, sigueN: String(ts.campos[0]?.[2] ?? ''), sigueK: String(ts.campos[1]?.[2] ?? '') })) }
   return (
@@ -143,8 +152,18 @@ export function TarjetaDefecto({ form, onForm, estado, onCerrar, auto = null, on
         {fila('Objetivo', sel('tpModo', mo, [['rr', 'Por R:R'], ['marco', 'Lo marco yo'], ['no', 'Sin objetivo']]))}
         {mo === 'rr' && fila('R:R 1 :', numero('rr', 'rr', ms === 'no' ? <span style={{ color: BZ.ambar }}>sin stop no hay R:R</span> : ''))}
         {grupo('Tamaño')}
-        {fila('Tamaño', sel('modo', f.modo, [['invertir', 'Invertir un %'], ['arriesgar', 'Arriesgar un %']]))}
-        {fila(f.modo === 'arriesgar' ? 'arriesgar' : 'invertir', numero('pct', 'pct', '% de tu dinero'))}
+        {fila(<span>Tamaño{varios && <> <Ayuda texto={AYUDA_REPARTO} etiqueta="Modo de asignación" /></>}</span>, sel('modo', reparto && !varios ? 'invertir' : f.modo, [['invertir', 'Invertir un %'], ['arriesgar', 'Arriesgar un %'],
+          ...(varios ? [['compartido', 'Capital compartido'], ['concentrado', 'Capital concentrado'], ['slots', 'Slots iguales'], ['sizing', 'Position Sizing']] : [])]))}
+        {(!reparto || !varios) && fila(f.modo === 'arriesgar' ? 'arriesgar' : 'invertir', numero('pct', 'pct', '% de tu dinero'))}
+        {varios && f.modo === 'compartido' && <div data-reparto="compartido" style={{ gridColumn: '1 / -1', color: BZ.gris, fontSize: 11 }}>Cada compra: tu dinero ÷ {nV} valores (o la liquidez, si queda menos).</div>}
+        {varios && f.modo === 'slots' && <div data-reparto="slots" style={{ gridColumn: '1 / -1', color: BZ.gris, fontSize: 11 }}>Cada valor, su hucha: {nV} huchas de capital inicial ÷ {nV}; cada una crece o mengua con sus operaciones.</div>}
+        {varios && f.modo === 'concentrado' && fila('máximo', numero('maxPos', 'maxPos', 'valores a la vez'))}
+        {varios && f.modo === 'sizing' && <>
+          {fila('riesgo', numero('riesgo', 'riesgo', '% por operación'))}
+          {fila('máx.', numero('maxCartera', 'maxCartera', '% de la cartera por operación'))}
+          {fila('máx. riesgo', numero('maxRiesgo', 'maxRiesgo', '% acumulado'))}
+          {fila('sin stop', numero('stopAsumido', 'stopAsumido', '% de distancia asumida'))}
+        </>}
         {f.modo === 'arriesgar' && ms === 'no' && <div style={{ gridColumn: '1 / -1', color: BZ.ambar }}>Para arriesgar un % hace falta un stop.</div>}
         {auto && grupo(<span>Ejecutar solo <Ayuda texto={AYUDA_SOLO} etiqueta="Ejecutar solo" /></span>)}
         {auto && <label data-auto-replay="" title={auto.puede ? '' : 'Elige antes una señal en la barra del Replay (una condición o una estrategia)'} style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 6, opacity: auto.puede ? 1 : 0.5, cursor: auto.puede ? 'pointer' : 'default' }}>

@@ -244,6 +244,31 @@ const d = (i) => D[i - 1]
   r = M.calcula(sim([], { auto: auto({ sale: 'estrategia', orden: sinStop }) }), VELAS, { senales: { A: { entradas: [d(1)], salidas: [d(3)] } } })
   ok(r.operaciones.length === 1 && op1(r).fechaEntrada === d(2) && op1(r).precioEntrada === 101 && op1(r).fechaSalida === d(4), '§292: sin operaciones (condición), como antes: a mercado la vela siguiente')
 
+  // ── 19 · §295: el «Modo de asignación» del Backtesting (dos valores, A y B; 10.000 €, comisión 1 €) ──
+  // La estrategia compra A el d2 a 102 (stop inicial 97) y vende el d3 a 100; compra B el d2 a 51 (sin stop) y sigue dentro; vuelve a comprar
+  // A el d5 a 99. Se procesan por orden alfabético (A antes que B).
+  const OPS2 = { A: { operaciones: [{ entrada: d(2), pEntrada: 102, salida: d(3), pSalida: 100, stop: 97 }, { entrada: d(5), pEntrada: 99, salida: null, pSalida: null, stop: null }] },
+    B: { operaciones: [{ entrada: d(2), pEntrada: 51, salida: null, pSalida: null, stop: null }] } }
+  const conTam = (tam) => sim([], { valores: ['A', 'B'], auto: auto({ sale: 'estrategia', orden: { ...sinStop, tam } }) })
+  const comprado = (r, s, k = 0) => (r.marcas.filter(m => m.simbolo === s && m.tipo === 'compra')[k] || {})
+  const accDe = (r, s, k = 0) => { const m = comprado(r, s, k); const op = r.operaciones.find(o => o.simbolo === s && o.fechaEntrada === m.fecha); return op ? op.acciones : r.posiciones[s] && r.posiciones[s].fecha === m.fecha ? r.posiciones[s].acciones : null }
+  // Compartido: A = mín(10.000 ÷ 2, 10.000) = 5.000 € → 49 acciones (4.998 €; liquidez 5.001 €). B = mín((5.001 + 4.998) ÷ 2, 5.001) = 4.999,5 € → 98.
+  r = M.calcula(conTam({ modo: 'compartido' }), VELAS, { senales: OPS2 })
+  ok(accDe(r, 'A') === 49 && accDe(r, 'B') === 98, `§295 compartido: A 49 acciones y B 98 (${accDe(r, 'A')} y ${accDe(r, 'B')})`)
+  // Concentrado, máximo 1: A = mín(10.000 ÷ 1, 10.000) → 98 acciones (9.996 €); B no cabe (ya hay 1 dentro): se salta y se cuenta.
+  r = M.calcula(conTam({ modo: 'concentrado', max: 1 }), VELAS, { senales: OPS2 })
+  ok(accDe(r, 'A') === 98 && !comprado(r, 'B').fecha && r.sinDinero >= 1, `§295 concentrado máx. 1: A 98 acciones y B se salta (${accDe(r, 'A')}, señales saltadas ${r.sinDinero})`)
+  // Slots: cada hucha 5.000 €. A 49 (4.998 €), B 98. A vende el d3 a 100: −100 € → su hucha, 4.900 €; el d5 compra con ella: 4.900 ÷ 99 → 49.
+  r = M.calcula(conTam({ modo: 'slots' }), VELAS, { senales: OPS2 })
+  ok(accDe(r, 'A') === 49 && accDe(r, 'B') === 98 && accDe(r, 'A', 1) === 49 && r.posiciones.A && r.posiciones.A.precioMedio === 99, `§295 slots: A 49, B 98 y A otra vez 49 con su hucha de 4.900 € (${accDe(r, 'A')}, ${accDe(r, 'B')}, ${accDe(r, 'A', 1)})`)
+  // Position Sizing (riesgo 1 %, máx. 25 %, máx. acumulado 6 %, sin stop 8 %): A con stop a 97: distancia 5 ÷ 102 = 4,90 % → mín(100 € ÷ 4,90 %
+  // = 2.040 €, 2.500 €) → 20 acciones. B sin stop: distancia 8 % → mín(100 ÷ 8 % = 1.250 €, 2.500 €) → 24 acciones (1.224 €).
+  r = M.calcula(conTam({ modo: 'sizing', riesgo: 1, maxCartera: 25, maxRiesgo: 6, stopAsumido: 8 }), VELAS, { senales: OPS2 })
+  ok(accDe(r, 'A') === 20 && accDe(r, 'B') === 24, `§295 Position Sizing: A 20 acciones (stop a 97) y B 24 (distancia asumida) (${accDe(r, 'A')} y ${accDe(r, 'B')})`)
+  // Con un máximo acumulado del 1,5 %: A arriesga 100 €, B otros 100 → 200 € > 150 €: B se salta.
+  r = M.calcula(conTam({ modo: 'sizing', riesgo: 1, maxCartera: 25, maxRiesgo: 1.5, stopAsumido: 8 }), VELAS, { senales: OPS2 })
+  ok(accDe(r, 'A') === 20 && !comprado(r, 'B').fecha, '§295 Position Sizing: si el riesgo acumulado pasaría del máximo, la señal se salta')
+
   console.log(fallos ? `replay: ${fallos} fallos` : 'replay: todas bien')
   process.exit(fallos ? 1 : 0)
 })().catch(e => { console.error('ERROR', e); process.exit(2) })
