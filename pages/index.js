@@ -51,7 +51,7 @@ import { nDeUniverso, reglaDeUniverso, nombreUniverso, FRASE_REGLA, cargaUnivers
 import AvisoUniverso from '../components/AvisoUniverso'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1361'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1362'.replace('Trading Simulator ','')
 // memo: una vez montada, la pantalla 🎯 se queda montada (oculta) al cambiar de sección; así no se vuelve a pintar
 // con cada render de la página mientras sus props no cambien (todas son estables: estado, apiFetch y onProbarOptimiza).
 const OptimizacionPanelMemo = memo(OptimizacionPanel)
@@ -67,7 +67,8 @@ import CarteraPorDentro from '../components/backtesting/CarteraPorDentro'
 import useCarteraPorDentro from '../components/backtesting/useCarteraPorDentro'
 import { cfgBaseMc, cuerpoMc, pesosNormalizadosMc } from '../lib/peticionMc'
 import { MC_COLOR_TOTAL, MC_COLOR_CAJA, COLORES_ACTIVO, asignaColoresActivos, MC_ID_CAJA, MC_ID_TOTAL, MC_TODAS, nombreIndicador, mcVisibleActivo, saneaCurva, capitalDeRespuesta, apiFetch, ALTO_FRANJA_RENDIMIENTO, SUELO_EQUITY, desplazamientoSobre, scrollerDe } from '../components/backtesting/comun'
-import { MultiCartChart, OccupancyBarChart, McOccupancyChart, StratCompareChart, AssetSignalChart } from '../components/BacktestCharts'
+import { MultiCartChart, OccupancyBarChart, McOccupancyChart, StratCompareChart, AssetSignalChart, EstrategiaGraficoCtx } from '../components/BacktestCharts'
+import { valoresDe as valoresDeDef } from '../lib/editor/definicion'   // §294
 import dynamic from 'next/dynamic'
 const McMonthlyGainsChart = dynamic(() => import('../components/McMonthlyGainsChart'), { ssr: false })
 import { TlEquityChart, TlInvestChart } from '../components/TlCharts'
@@ -1435,6 +1436,8 @@ export default function Home() {
   // Viven en components/backtesting/useCarteraPorDentro.js (fase 4 de «el plan con lista», docs/builder.md §82), copiados TAL CUAL y
   // en el mismo orden, para que el plan los use con su propio resultado. Aquí llegan con el mismo nombre que tenían.
   const {mcTradeFilter,setMcTradeFilter,mcEquityH,setMcEquityH,mcEquityContainerRef,mcHeaderRef,mcArribaRef,mcEquityPrevRef,mcPanelVelasRef,mcPanelCurvaRef,mcPanelSyncRef,mcHistStratId,setMcHistStratId,mcShowSimple,setMcShowSimple,mcShowCompound,setMcShowCompound,mcShowBH,setMcShowBH,mcShowSP500,setMcShowSP500,showMultiFloat,setShowMultiFloat,mcShowAfterTax,setMcShowAfterTax,mcChartsStratVisible,setMcChartsStratVisible,mcShowQQQ,setMcShowQQQ,mcShowBHUniv,setMcShowBHUniv,mcChartApiRef,mcAxisW,setMcAxisW,mcDisplayResults,avisoHistoricoMc,mcCurvasUniverso,mcResumenUniverso,mcSingleStratName,mcStratVisible,setMcStratVisible,mcPorActivo,setMcPorActivo,mcActivoVisible,setMcActivoVisible,mcAssetOpen,setMcAssetOpen,mcActivoSel,setMcActivoSel,mcDetalleActivo,setMcDetalleActivo,mcVerIndicadores,setMcVerIndicadores,mcVerFranjas,setMcVerFranjas,mcVerEtiquetas,setMcVerEtiquetas,mcResOpTodas,setMcResOpTodas,mcPantallaCompleta,setMcPantallaCompleta,mcDetallePedidoRef,mcShowBHCompare,setMcShowBHCompare,mcHistSel,mcHistIdPorDefecto,mcHistIdVigente,mcTodasStrats,mcPrimeraStrat,mcPonerEstrategia,mcHistUnoId,mcHistUno,mcSeriesActivos,mcCurvasActivos,mcCurvaActivoSel,mcPanelActivo,mcNombreStratSel,mcRangoBacktest,mcTradesActivoSel,mcSoloActivoSel,mcEsStratActiva,mcCapitalDeOperacion,mcSignalsActivoSel,mcIdStratDetalle,mcIndicadoresActivo,mcZonasActivo,mcAjustaRangoPanel,mcProveedores,mcRefEquity,mcAfterTax,fmtDDPct,mcAniosVelas,mcAniosDeCurva,mcInicioReal,mcTaxSummaryFor,renderTaxBlock,fmtTaxLine,mcShowMaxDD,setMcShowMaxDD,mcChartsOpen,setMcChartsOpen,mcExporting,setMcExporting,mcShowGantt,setMcShowGantt,ganttDiscarded,setGanttDiscarded,ganttLoadingDisc,setGanttLoadingDisc,mcChartsSyncRef,mcChartRefsMap}=useCarteraPorDentro({capitalIni,currentStratId,filtrosBackend,mcCapitalIni,mcComisiones,mcFromDate,mcIntervalo,mcIsModoCompare,mcMultiResults,mcPeriodMode,mcResult,mcStratSelected,mcToDate,mcYears,strategies})
+  // §294: la estrategia del valor elegido de «La cartera por dentro» (sus indicadores en su gráfico), solo con «Indicadores» encendido y si es de tarjetas.
+  const estrategiaGraficoMc=useMemo(()=>{ if(!mcVerIndicadores) return null; const st=(strategies||[]).find(x=>x.id===mcIdStratDetalle); const def=st?.definition; if(!def||def.tipo!=='editor') return null; let p={}; try{ p=st.params?(typeof st.params==='string'?JSON.parse(st.params):st.params):{} }catch(_){}; try{ return {def,valores:valoresDeDef(def,p)} }catch(_){ return null } },[mcVerIndicadores,mcIdStratDetalle,strategies])
   // ── Analizar candidatos state ──────────────────────────────────
   const [candidatesText,setCandidatesText]=useState('')
   const [candidatesLoading,setCandidatesLoading]=useState(false)
@@ -5969,7 +5972,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1361</title>
+        <title>Trading Simulator V9.1362</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -6058,7 +6061,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1361
+            <span className="dot"/>Trading Simulator V9.1362
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}
@@ -8690,7 +8693,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
               </div>)}
             {/* ══ MULTICARTERA RESULTS ══ */}
             {mcResult&&sidePanel==='multi'&&(
-              <CarteraPorDentro {...{ALTO_FRANJA_RENDIMIENTO,MC_TODAS,McMonthlyGainsChart,VERSION_APP,apiFetch,atrM,atrP,avisoHistoricoMc,capitalDeRespuesta,capitalIni,chartSyncRef,currentStratId,emaL,emaR,filtrosBackend,fmtDDPct,fmtTaxLine,ganttDiscarded,ganttLoadingDisc,mcActivoSel,mcActivoVisible,mcAfterTax,mcAjustaRangoPanel,mcAniosDeCurva,mcAniosVelas,mcArribaRef,mcAssetOpen,mcAssumedStopPct,mcAxisW,mcCapital,mcCapitalDeOperacion,mcCapitalIni,mcChartApiRef,mcChartRefsMap,mcChartsOpen,mcChartsStratVisible,mcChartsSyncRef,mcComisiones,mcCurvaActivoSel,mcCurvasActivos,mcCurvasUniverso,mcDetalleActivo,mcDisplayResults,mcEquityContainerRef,mcEquityH,mcEsStratActiva,mcExporting,mcFromDate,mcHeaderRef,mcHistIdPorDefecto,mcHistIdVigente,mcHistSel,mcHistUno,mcHistUnoId,mcIndicadoresActivo,mcInicioReal,mcIntervalo,mcIsModoCompare,mcListFilter,mcMaxAccumRisk,mcMaxPortfolioPct,mcMaxPosiciones,mcMode,mcMultiResults,mcNombreStratSel,mcPanelActivo,mcPanelCurvaRef,mcPanelSyncRef,mcPanelVelasRef,mcPantallaCompleta,mcPeriodMode,mcPonerEstrategia,mcPorActivo,mcPrimeraStrat,mcPrioridad,mcProveedores,mcRangoBacktest,mcRefEquity,mcResOpTodas,mcResult,mcResumenUniverso,mcRiskPerTrade,mcSelected,mcSeriesActivos,mcShowAfterTax,mcShowBH,mcShowBHCompare,mcShowBHUniv,mcShowCompound,mcShowGantt,mcShowMaxDD,mcShowQQQ,mcShowSP500,mcShowSimple,mcSignalsActivoSel,mcSingleStratName,mcSoloActivoSel,mcStratSelected,mcStratVisible,mcTaxSummaryFor,mcToDate,mcTodasStrats,mcTradeFilter,mcTradesActivoSel,mcVerEtiquetas,mcVerFranjas,mcVerIndicadores,mcVisibleActivo,mcWeights,mcYears,mcZonasActivo,reentry,renderTaxBlock,setGanttDiscarded,setGanttLoadingDisc,setMcActivoSel,setMcActivoVisible,setMcAssetOpen,setMcAxisW,setMcChartsOpen,setMcChartsStratVisible,setMcExporting,setMcHistStratId,setMcPantallaCompleta,setMcPorActivo,setMcResOpTodas,setMcShowAfterTax,setMcShowBH,setMcShowBHCompare,setMcShowBHUniv,setMcShowCompound,setMcShowGantt,setMcShowMaxDD,setMcShowQQQ,setMcShowSP500,setMcStratVisible,setMcTradeFilter,setMcVerEtiquetas,setMcVerFranjas,setMcVerIndicadores,setShowMultiFloat,setSidePanel,setSimbolo,showMultiFloat,sinPerdidas,sp500EmaL,sp500EmaR,strategies,tipoFiltro,tipoStop}}/>
+              <EstrategiaGraficoCtx.Provider value={estrategiaGraficoMc}><CarteraPorDentro {...{ALTO_FRANJA_RENDIMIENTO,MC_TODAS,McMonthlyGainsChart,VERSION_APP,apiFetch,atrM,atrP,avisoHistoricoMc,capitalDeRespuesta,capitalIni,chartSyncRef,currentStratId,emaL,emaR,filtrosBackend,fmtDDPct,fmtTaxLine,ganttDiscarded,ganttLoadingDisc,mcActivoSel,mcActivoVisible,mcAfterTax,mcAjustaRangoPanel,mcAniosDeCurva,mcAniosVelas,mcArribaRef,mcAssetOpen,mcAssumedStopPct,mcAxisW,mcCapital,mcCapitalDeOperacion,mcCapitalIni,mcChartApiRef,mcChartRefsMap,mcChartsOpen,mcChartsStratVisible,mcChartsSyncRef,mcComisiones,mcCurvaActivoSel,mcCurvasActivos,mcCurvasUniverso,mcDetalleActivo,mcDisplayResults,mcEquityContainerRef,mcEquityH,mcEsStratActiva,mcExporting,mcFromDate,mcHeaderRef,mcHistIdPorDefecto,mcHistIdVigente,mcHistSel,mcHistUno,mcHistUnoId,mcIndicadoresActivo,mcInicioReal,mcIntervalo,mcIsModoCompare,mcListFilter,mcMaxAccumRisk,mcMaxPortfolioPct,mcMaxPosiciones,mcMode,mcMultiResults,mcNombreStratSel,mcPanelActivo,mcPanelCurvaRef,mcPanelSyncRef,mcPanelVelasRef,mcPantallaCompleta,mcPeriodMode,mcPonerEstrategia,mcPorActivo,mcPrimeraStrat,mcPrioridad,mcProveedores,mcRangoBacktest,mcRefEquity,mcResOpTodas,mcResult,mcResumenUniverso,mcRiskPerTrade,mcSelected,mcSeriesActivos,mcShowAfterTax,mcShowBH,mcShowBHCompare,mcShowBHUniv,mcShowCompound,mcShowGantt,mcShowMaxDD,mcShowQQQ,mcShowSP500,mcShowSimple,mcSignalsActivoSel,mcSingleStratName,mcSoloActivoSel,mcStratSelected,mcStratVisible,mcTaxSummaryFor,mcToDate,mcTodasStrats,mcTradeFilter,mcTradesActivoSel,mcVerEtiquetas,mcVerFranjas,mcVerIndicadores,mcVisibleActivo,mcWeights,mcYears,mcZonasActivo,reentry,renderTaxBlock,setGanttDiscarded,setGanttLoadingDisc,setMcActivoSel,setMcActivoVisible,setMcAssetOpen,setMcAxisW,setMcChartsOpen,setMcChartsStratVisible,setMcExporting,setMcHistStratId,setMcPantallaCompleta,setMcPorActivo,setMcResOpTodas,setMcShowAfterTax,setMcShowBH,setMcShowBHCompare,setMcShowBHUniv,setMcShowCompound,setMcShowGantt,setMcShowMaxDD,setMcShowQQQ,setMcShowSP500,setMcStratVisible,setMcTradeFilter,setMcVerEtiquetas,setMcVerFranjas,setMcVerIndicadores,setShowMultiFloat,setSidePanel,setSimbolo,showMultiFloat,sinPerdidas,sp500EmaL,sp500EmaR,strategies,tipoFiltro,tipoStop}}/></EstrategiaGraficoCtx.Provider>
             )}
 
             {/* ══ TRADELOG MAIN PANEL ══ */}

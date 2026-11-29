@@ -39,6 +39,7 @@ import { marcasLog, separaEtiquetas } from '../lib/builder/escalaGrafico'
 import { esDeTarjetas, leerResultado } from '../lib/pruebaAzar'
 import { validaPlan, paraHuellaPlan, motivoListaNoCalculable, planListaCalculable } from '../lib/planes/plan'
 import { jsonCanonico } from '../lib/lotesLab'
+import { valoresDe as valoresDeDef } from '../lib/editor/definicion'   // §294
 import { AVISO_BORRADA, ETIQUETA_BORRADA, AVISO_CAMBIADA, AYUDA_CAMBIADA, borrarPlan, cambiarPlan, comparaEstrategia, crearPlan, fotoDelPlan, guardarPestanasConReintento, leerPestanas, listarPlanes, listarPruebasUsuario, nombreLimpio } from '../lib/builder/planesGuardados'
 import { cambiaClave, claveDe, conPestana, eligeEntrada, idDe, idsDe, ordenInicial, sinPestana, trasDe, vecina } from '../lib/builder/pestanasPlan'
 import { respondeSalida } from '../lib/tesis'
@@ -404,6 +405,15 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
   const sin1 = sinBloque1(a), nBloques = cuantosBloques(a), primerN = sin1 ? 1 : 2
   const estrategiaDe = useCallback((id) => diarias.find(s => String(s.id) === String(id)) || null, [diarias])
   const plan = useMemo(() => estrategia || sin1 ? planDe(a, estrategia, null, estrategiaDe) : null, [a, estrategia, estrategiaDe, sin1])
+  // §294: los indicadores de la estrategia en las velas de «Detalle»: con UNA sola parte de estrategia y velas diarias (con varias, no se sabe
+  // de cuál es cada valor; con semanales, las velas del gráfico son diarias).
+  const soloUnaEst = extra.every(esBloquePesos), velasPlanD = velasDelPlan(a, estrategia)
+  const estrategiaVelas = useMemo(() => {
+    const def = estrategia?.definition
+    if (sin1 || !def || def.tipo !== 'editor' || !soloUnaEst || velasPlanD === 'semanales') return null
+    let p = {}; try { p = estrategia.params ? (typeof estrategia.params === 'string' ? JSON.parse(estrategia.params) : estrategia.params) : {} } catch (_) {}
+    try { return { def, valores: valoresDeDef(def, p) } } catch (_) { return null }
+  }, [estrategia, sin1, soloUnaEst, velasPlanD])
   const errores = useMemo(() => plan ? validaPlan(plan) : [], [plan])
   const enLista = !sin1 && a.donde === 'lista'
   // §84: el motor del Backtesting calcula con la estrategia de AHORA (por su id). Con la versión guardada de un plan, solo si su regla
@@ -1311,7 +1321,7 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
       : !cifrasLista ? <div data-sin-resultado style={{ ...S.tarjeta, ...S.cuerpo, ...S.secundario }}>{errores.length ? ESPERA_ERRORES : calc.error ? '' : 'Calculando tu plan…'}</div>
       : <>
         {!!calcLista?.ignorado.length && <div data-aviso-lista-simple style={{ color: AMARILLO, display: 'flex', alignItems: 'center', gap: 2 }}>{avisoListaSimple(calcLista.ignorado, a.ocioso)}<Ayuda texto={AYUDA_PLAN.listaSimple} etiqueta="Lo que todavía no cuenta con una lista"/></div>}
-        {vistaDer === 'detalle' ? <PlanDetalle detalle={detalle} cifras={cifrasLista} viejas={cifrasViejas} onIrAValor={onIrAValor} inicial={inicial?.detalle || null} nombre={nombreDe(actual) || null} version={version}
+        {vistaDer === 'detalle' ? <PlanDetalle estrategiaVelas={estrategiaVelas} detalle={detalle} cifras={cifrasLista} viejas={cifrasViejas} onIrAValor={onIrAValor} inicial={inicial?.detalle || null} nombre={nombreDe(actual) || null} version={version}
           graficoPlan={<><GraficoPlan curva={sinOcioso ? { ...cifrasLista.curva, ociosoLiquidez: null } : cifrasLista.curva} activo={cifrasLista.vista ? "de la vista" : "de la lista"} finales={finalesDe(cifrasLista)} visibles={lineasVisibles} proporcion/>
             <Leyenda curva={sinOcioso ? { ...cifrasLista.curva, ociosoLiquidez: null } : cifrasLista.curva} activo={cifrasLista.vista ? "de la vista" : "de la lista"} visibles={lineasVisibles} onMarca={marcaLinea} proporcion/></>}/>
           : vistaDinero(cifrasLista, true)}
@@ -1320,7 +1330,7 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
     <div data-sin-resultado style={{ ...S.tarjeta, ...S.cuerpo, ...S.secundario }}>{!estrategia ? 'Elige una estrategia de tarjetas.' : errores.length ? ESPERA_ERRORES : calc.calculando || clave ? 'Calculando tu plan…' : 'Sin resultado todavía.'}</div>
   ) : (<>   {/* §161: con un solo valor, «Tu dinero» y «Detalle» (sin «La cartera por dentro», que es del Backtesting con lista) */}
     <div data-pestanas-der className="bp-fijo" role="group" aria-label="Qué ver del plan" style={{ display: 'flex', alignItems: 'flex-end', height: ALTO_BARRA_COL, boxSizing: 'border-box', borderBottom: `1px solid ${B.borde}`, background: B.fondo }}>{pestanaDer('dinero', 'Tu dinero')}{pestanaDer('detalle', 'Detalle', AYUDA_DETALLE.pestana)}</div>
-    {vistaDer === 'detalle' ? <PlanDetalle detalle={detalle} cifras={cifras} viejas={cifrasViejas} onIrAValor={onIrAValor} inicial={inicial?.detalle || null} nombre={nombreDe(actual) || null} version={version}
+    {vistaDer === 'detalle' ? <PlanDetalle estrategiaVelas={estrategiaVelas} detalle={detalle} cifras={cifras} viejas={cifrasViejas} onIrAValor={onIrAValor} inicial={inicial?.detalle || null} nombre={nombreDe(actual) || null} version={version}
         graficoPlan={<><GraficoPlan curva={sinOcioso ? { ...cifras.curva, ociosoLiquidez: null } : cifras.curva} activo={activoRes} finales={finalesDe(cifras)} visibles={lineasVisibles}/>
           <Leyenda curva={sinOcioso ? { ...cifras.curva, ociosoLiquidez: null } : cifras.curva} activo={activoRes} visibles={lineasVisibles} onMarca={marcaLinea}/></>}/>
       : vistaDinero(cifras, false)}

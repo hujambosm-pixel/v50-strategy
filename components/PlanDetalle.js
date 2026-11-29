@@ -15,7 +15,7 @@ import { AYUDA_DETALLE, textoSenales, filtraMovimientos, historial, nombreOcioso
 import ConLimpiar from './LimpiarBusqueda'
 import BotonCopiar from './BotonCopiar'
 import GanttChart from './GanttChart'
-import { AssetSignalChart } from './BacktestCharts'
+import { AssetSignalChart, EstrategiaGraficoCtx } from './BacktestCharts'
 import { euros, fechaCorta, numero, pct } from '../lib/builder/planPantalla'
 
 // §178: como variables (cambian con el tono ☀/☾).
@@ -296,12 +296,13 @@ export function Historial({ ops, movs = [], desde, hasta, nombre = 'plan', inici
 const aniosHasta = (desde) => Math.max(1, Math.ceil((Date.now() - Date.parse(desde + 'T00:00:00Z')) / (365.25 * 864e5)) + 1)
 export function VelasValor({ sim, ops, desde, hasta, alto: altoNormal = 400, foco = null, etiquetas = true }) {
   const alto = altoAmpliado(useContext(AmpliadoCtx), altoNormal)
+  const estrategia = useContext(EstrategiaGraficoCtx)   // §294: los indicadores de la estrategia del plan (los pone PlanDetalle)
   const senales = useMemo(() => senalesGrafico(ops, sim, nombreSenales), [ops, sim])
   const rango = useMemo(() => foco ? { from: foco.from, to: foco.to } : { from: desde, to: hasta }, [foco?.from, foco?.to, desde, hasta])
   const n = senales[0]?.trades.length || 0
   return (
     <div data-velas-valor={sim} data-operaciones={n} data-foco={foco ? foco.n : undefined}>
-      <AssetSignalChart key={`${sim}|${foco?.n ?? ''}`} symbol={sim} stratSignals={senales} years={aniosHasta(desde)} height={alto} rangoVisible={rango} verEtiquetas={etiquetas} ruedaTrasClic
+      <AssetSignalChart key={`${sim}|${foco?.n ?? ''}`} symbol={sim} stratSignals={senales} years={aniosHasta(desde)} height={alto} rangoVisible={rango} verEtiquetas={etiquetas} ruedaTrasClic estrategia={estrategia}
         onReady={({ highlightTrade }) => { if (foco?.n) setTimeout(() => highlightTrade?.(foco.n), 150) }}/>
     </div>
   )
@@ -448,7 +449,11 @@ function TablaBloques({ bloques, total, ocioso, s, cifras, senales, abiertos, ab
   )
 }
 
-export default function PlanDetalle({ detalle, cifras, graficoPlan = null, onIrAValor = null, viejas = false, inicial = null, nombre = null, version = null }) {
+export default function PlanDetalle(props) {
+  // §294: estrategiaVelas = { def, valores } de la estrategia del plan (o null): sus indicadores en las velas de cada valor.
+  return <EstrategiaGraficoCtx.Provider value={props.estrategiaVelas || null}><PlanDetalleDentro {...props}/></EstrategiaGraficoCtx.Provider>
+}
+function PlanDetalleDentro({ detalle, cifras, graficoPlan = null, onIrAValor = null, viejas = false, inicial = null, nombre = null, version = null }) {
   const [modo, setModo] = useState(inicial?.modo || 'plan')
   const [elegido, setElegido] = useState(inicial?.elegido || null)
   const [abierta, setAbierta] = useState(inicial?.abierta ?? false)   // §167: los valores, plegados al entrar (pedido por Sergi)

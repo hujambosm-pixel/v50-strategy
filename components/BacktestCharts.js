@@ -1,4 +1,5 @@
-import { useRef, useEffect, useState } from 'react'
+import { useRef, useEffect, useState, useMemo, createContext, useContext } from 'react'
+import { graficoIndicadores } from '../lib/indicadoresGrafico'   // §294: los indicadores de la estrategia (pieza común)
 
 // Normaliza param.time de lightweight-charts a 'YYYY-MM-DD' (puede venir como string
 // o como {year,month,day} según versión). Devuelve '' si no se reconoce.
@@ -399,8 +400,18 @@ const _MONO='"Roboto Mono",monospace'
 // `verEtiquetas` enciende las etiquetas fijas sobre las operaciones. Se lee por REF dentro del dibujo
 // para que alternarlo no toque la descarga de velas: esa petición depende de symbol, years e intervalo, y
 // de nada más.
+// §294: la estrategia del gráfico del valor elegido del Backtesting ({ def, valores }), sin tocar la pieza de sus resultados: la pone
+// pages/index.js alrededor de «La cartera por dentro» (solo con «Indicadores» encendido) y la lee el gráfico de ese valor ('__sel__').
+export const EstrategiaGraficoCtx = createContext(null)
 export function AssetSignalChart({symbol,stratSignals,years=5,height=400,syncRef,onReady,rangoVisible=null,
-  indicadores=null,zonasFiltro=null,intervalo='diario',verEtiquetas=true,ruedaTrasClic=false}) {
+  indicadores=null,zonasFiltro=null,intervalo='diario',verEtiquetas=true,ruedaTrasClic=false,estrategia=null}) {
+  // §294 (docs/builder.md): estrategia = { def, valores } (opcional; el que llama la memoriza). Con ella, los indicadores que usa su regla con la
+  // pieza común (lib/indicadoresGrafico.js): sobre las velas (si no llegan ya en `indicadores`) y los osciladores en paneles debajo, alineados
+  // vela a vela con el gráfico. Sin ella, como siempre.
+  const ctxEst=useContext(EstrategiaGraficoCtx)
+  const est=estrategia||(stratSignals?.length===1&&stratSignals[0]?.id==='__sel__'?ctxEst:null)
+  const panelDivsRef=useRef({})
+  const panelChartsRef=useRef([])
   // §167 (docs/builder.md): con ruedaTrasClic, la rueda del ratón NO mueve ni acerca el gráfico hasta hacer clic en él (así se puede bajar por
   // la página sin acercarlo sin querer); al salir del gráfico, se vuelve a apagar. Sin la prop, como siempre.
   const [ruedaActiva,setRuedaActiva]=useState(false)
@@ -424,6 +435,8 @@ export function AssetSignalChart({symbol,stratSignals,years=5,height=400,syncRef
   const [ohlcv,setOhlcv]=useState(null)
   const [loading,setLoading]=useState(false)
   const [err,setErr]=useState(null)
+  const grafEst=useMemo(()=>{ if(!est?.def||!ohlcv?.length) return null; try{ return graficoIndicadores(est.def,ohlcv,est.valores||{}) }catch(_){ return null } },[est,ohlcv])
+  const panelesEst=useMemo(()=>{ const m=new Map(); for(const s of grafEst?.series||[]){ if((s.panel||'precio')==='precio') continue; if(!m.has(s.panel)) m.set(s.panel,{id:s.panel,nombre:s.nombre.split(' · ')[0],niveles:[],series:[]}); const p=m.get(s.panel); p.series.push(s); for(const n of s.niveles||[]) p.niveles.push(n) } return [...m.values()] },[grafEst])
 
   // Lazy: IntersectionObserver — trigger when container scrolls near viewport
   useEffect(()=>{
@@ -677,6 +690,33 @@ export function AssetSignalChart({symbol,stratSignals,years=5,height=400,syncRef
         }catch(_){}
       })
 
+      // §294: lo de la estrategia sobre las velas (si no llegó ya en `indicadores`) y sus osciladores en paneles, con la misma vela en cada
+      // posición: los paneles siguen el desplazamiento y el zoom del gráfico (rango lógico).
+      const aDatos=(vs)=>ohlcv.map((d,i)=>vs[i]!=null&&Number.isFinite(vs[i])?{time:d.date,value:vs[i]}:{time:d.date})
+      if(!indicadores?.length) for(const s of (grafEst?.series||[]).filter(x=>(x.panel||'precio')==='precio')){
+        try{ const ls=chart.addLineSeries({color:s.color||'#ffd166',lineWidth:1,lineType:s.escalera?1:0,lineStyle:s.punteada?2:0,lastValueVisible:false,priceLineVisible:false}); ls.setData(aDatos(s.valores||[])); indSeriesRef.current.push(ls) }catch(_){}
+      }
+      panelChartsRef.current.forEach(c=>{try{c.remove()}catch(_){}}); panelChartsRef.current=[]
+      for(const p of panelesEst){
+        try{   // §294: un panel que falle no rompe el gráfico
+        const div=panelDivsRef.current[p.id]; if(!div||div.clientWidth<=0) continue
+        const pc=createChart(div,{width:div.clientWidth,height:div.clientHeight||90,layout:{background:{color:'#080c14'},textColor:'#7a9bc0'},
+          grid:{vertLines:{color:'#0d1520'},horzLines:{color:'#0d1520'}},rightPriceScale:{borderColor:'#1a2d45',minimumWidth:chart.priceScale('right').width()||60},
+          timeScale:{visible:false},handleScroll:false,handleScale:false,crosshair:{mode:CrosshairMode.Normal}})
+        for(const s of p.series){ try{
+          const se=s.tipo==='histograma'?pc.addHistogramSeries({color:s.color,priceLineVisible:false,lastValueVisible:false}):pc.addLineSeries({color:s.color,lineWidth:1,priceLineVisible:false,lastValueVisible:false})
+          se.setData(s.tipo==='histograma'?ohlcv.map((d,i)=>{const v=(s.valores||[])[i];return v!=null&&Number.isFinite(v)?{time:d.date,value:v,color:v>=0?'rgba(0,229,160,0.55)':'rgba(255,77,109,0.55)'}:{time:d.date}}):aDatos(s.valores||[]))
+          if(s===p.series[0]) for(const n of p.niveles) se.createPriceLine({price:n.valor,color:'#7a9bc0',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:n.texto||''})
+        }catch(_){} }
+        panelChartsRef.current.push(pc)
+        }catch(_){}
+      }
+      if(panelChartsRef.current.length){
+        const sigue=(r)=>{ if(r) panelChartsRef.current.forEach(c=>{try{c.timeScale().setVisibleLogicalRange(r)}catch(_){}}) }
+        chart.timeScale().subscribeVisibleLogicalRangeChange(sigue)
+        setTimeout(()=>sigue(chart.timeScale().getVisibleLogicalRange()),0)
+      }
+
       // ── Franjas donde el filtro impedía entrar ────────────────────────────────────────────
       // Rectángulos en la capa SVG, no series: ocupan todo el alto y no deben participar en la escala de
       // precios. Mismo patrón que drawFilterZones de CandleChart, incluido el insertBefore para que
@@ -759,9 +799,10 @@ export function AssetSignalChart({symbol,stratSignals,years=5,height=400,syncRef
       candlesRef.current=null
       tradeSeriesMapRef.current=new Map()
       indSeriesRef.current=[]
+      panelChartsRef.current.forEach(c=>{try{c.remove()}catch(_){}}); panelChartsRef.current=[]
       if(chartRef.current){chartRef.current.__syncCleanup?.();try{chartRef.current.remove()}catch(_){};chartRef.current=null}
     }
-  },[ohlcv,stratSignals,height,rangoVisible,indicadores,zonasFiltro])
+  },[ohlcv,stratSignals,height,rangoVisible,indicadores,zonasFiltro,grafEst,panelesEst])
 
   return(
     <div ref={containerRef} data-mcsym={symbol} style={{borderBottom:'1px solid var(--border)',position:ruedaTrasClic?'relative':undefined}}
@@ -793,6 +834,8 @@ export function AssetSignalChart({symbol,stratSignals,years=5,height=400,syncRef
           ))}
         </div>
       </div>
+      {/* §294: los indicadores de la estrategia que se dibujan (sobre las velas y en paneles) */}
+      {grafEst&&grafEst.series.length>0&&<div data-indicadores-estrategia='' style={{padding:'2px 12px',fontFamily:_MONO,fontSize:10,color:'#7a9bc0',background:'#050c18',borderBottom:'1px solid var(--border)'}}>Indicadores: {[...new Set(grafEst.series.map(x=>x.nombre.split(' · ')[0]))].join(' · ')}</div>}
       {/* Chart area */}
       {!inView?(
         <div style={{height,display:'flex',alignItems:'center',justifyContent:'center',color:'#1a2d45',fontFamily:_MONO,fontSize:10}}>···</div>
@@ -806,6 +849,10 @@ export function AssetSignalChart({symbol,stratSignals,years=5,height=400,syncRef
           <svg ref={svgRef} style={{position:'absolute',top:0,left:0,width:'100%',height:'100%',pointerEvents:'none',zIndex:5}}/>
         </div>
       )}
+      {inView&&!loading&&!err&&panelesEst.map(p=><div key={p.id} data-panel-indicador={p.id} style={{position:'relative',height:90,borderTop:'1px solid #1a2d45'}}>
+        <div ref={el=>{ if(el) panelDivsRef.current[p.id]=el; else delete panelDivsRef.current[p.id] }} style={{height:'100%'}}/>
+        <span style={{position:'absolute',left:8,top:3,zIndex:3,pointerEvents:'none',fontFamily:_MONO,fontSize:10,color:'#7a9bc0'}}>{p.nombre}</span>
+      </div>)}
     </div>
   )
 }

@@ -4095,3 +4095,9 @@ Boceto bocetos/condiciones-con-pasos.html aceptado por Sergi el 24/11 («sí, a 
 - El Replay (graficoSenal de lib/replay/senales.js, uno y varios valores) la usa con una estrategia, con una condición y con una condición con pasos (solo las filas de este valor en diarias). Los nombres de las medias pasan a «EMA20» (como en el resto del gráfico).
 - Comprobado en la app (^GSPC, condición «RSI frente a un nivel»): el panel RSI (14) con la raya del 50, alineado con las velas. Pruebas en replay-senales.js y con-pasos-pantalla.js. Fuera de los gráficos ninguna cifra cambia.
 - Siguiente: lo mismo en el gráfico de un valor del Backtesting y del «Detalle» del plan (AssetSignalChart).
+
+## §294 · Los indicadores de la estrategia en el gráfico de un valor (Backtesting y «Detalle» del plan)
+- AssetSignalChart (components/BacktestCharts.js) acepta estrategia = { def, valores } (o la toma del contexto EstrategiaGraficoCtx): con la pieza común (lib/indicadoresGrafico.js, §293) dibuja sobre las velas lo que usa la regla (si no llega ya en indicadores) y sus osciladores en paneles de 90 px debajo, que siguen el desplazamiento y el zoom del gráfico; una línea «Indicadores: …» dice cuáles. Un panel que falle no rompe el gráfico.
+- Backtesting: el gráfico del valor elegido de «La cartera por dentro», con «Indicadores» encendido y una estrategia de tarjetas (pages/index.js pone el contexto; CarteraPorDentro.js no cambia).
+- «Detalle» del plan: las velas de cada valor, con una sola parte de estrategia y velas diarias (BuilderPlan estrategiaVelas → PlanDetalle).
+- Comprobado en la app (plan nuevo sin guardar con «1 V50 EMA10/11», AAPL): «Indicadores: EMA10 · EMA11» y sus líneas. Los paneles de osciladores, sin estrategia tuya que los use todavía: se verán al llegar P2/P3. Ninguna cifra cambia.
