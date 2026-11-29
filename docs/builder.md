@@ -4089,3 +4089,9 @@ Boceto bocetos/condiciones-con-pasos.html aceptado por Sergi el 24/11 («sí, a 
 - Panel del gráfico: más pequeño (250 px, letra 11 px) y, en lo abierto por «Ejecutar solo», sin casillas de stop y objetivo: una línea dice cómo saldrá (lineaAuto en components/PanelReplay.js).
 - Un clic en el gráfico cierra «Valores por defecto» y vuelve a las cifras.
 - Pruebas en replay.js (§18, a mano) y replay-senales.js. Fuera del Replay ninguna cifra cambia.
+
+## §293 · Una sola pieza «qué indicadores usa», y el Replay los dibuja todos
+- lib/indicadoresGrafico.js graficoIndicadores(def, velas, valores, { referencias }): en el formato  de CandleChart (lib/graficoPaneles.js), junta las series del precio que declara el intérprete (medias, ruptura, mínimo de N velas, swings, SuperTrend) y lo que solo dibujaba el paso 1 (lib/builder/senales.js indicadoresDe): bandas de Bollinger, máximo/mínimo de N velas de las condiciones y los OSCILADORES en un panel propio cada uno (ind:rsiN, ind:macd…, ind:rocN, ind:atrN) con su nivel (la raya del umbral; el 0 del MACD) y el MACD con línea, señal e histograma. defDeFilas(filas) hace una definición mínima con unas filas del catálogo.
+- El Replay (graficoSenal de lib/replay/senales.js, uno y varios valores) la usa con una estrategia, con una condición y con una condición con pasos (solo las filas de este valor en diarias). Los nombres de las medias pasan a «EMA20» (como en el resto del gráfico).
+- Comprobado en la app (^GSPC, condición «RSI frente a un nivel»): el panel RSI (14) con la raya del 50, alineado con las velas. Pruebas en replay-senales.js y con-pasos-pantalla.js. Fuera de los gráficos ninguna cifra cambia.
+- Siguiente: lo mismo en el gráfico de un valor del Backtesting y del «Detalle» del plan (AssetSignalChart).

@@ -69,7 +69,7 @@ const fecha = (i) => new Date(Date.UTC(2020, 0, 1) + i * 864e5).toISOString().sl
   ok(igual(S.simbolosSenal(sQ, 'AAPL', () => []), ['QQQ']), 'con pasos: hay que pedir las velas de QQQ (el «Mientras…»), no las de AAPL')
   const V3 = Array.from({ length: 30 }, (_, i) => ({ date: fecha(i), open: 100 + i, high: 100 + i, low: 100 + i, close: 100 + i, volume: 1 }))
   const g = S.graficoSenal({ tipo: 'pasos', def: P.EJEMPLOS_CON_PASOS[2].def('AAPL') }, V3, 'AAPL')
-  ok(g && igual(g.series.map(x => x.nombre), ['EMA 10', 'EMA 20']), `con pasos: se dibujan las medias de todas sus filas (EMA 10 y 20 del cruce y del retroceso) (${g && g.series.map(x => x.nombre)})`)
+  ok(g && igual(g.series.map(x => x.nombre), ['EMA10', 'EMA20']), `con pasos: se dibujan las medias de todas sus filas (EMA 10 y 20 del cruce y del retroceso) (${g && g.series.map(x => x.nombre)})`)
 
   // ── La ventana montada ──
   D.pon()

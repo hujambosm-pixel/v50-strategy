@@ -92,13 +92,26 @@ const F = (k) => VELAS[PRE + k].date
   // ── §234: los indicadores de la señal, para el gráfico ──
   // Condición «cierre sobre la SMA 3» de A: una serie SMA 3 con un valor por vela. Vela 10: (100 + 100 + 105) / 3 = 101,67.
   const g1 = S.graficoSenal({ tipo: 'condicion', filas: fila({ c: 'precioVsMedia', p: { lado: 'encima', tipo: 'SMA', periodo: 3 } }) }, VELAS, 'A')
-  ok(g1 && g1.series.length === 1 && g1.series[0].nombre === 'SMA 3' && g1.series[0].valores.length === VELAS.length && Math.abs(g1.series[0].valores[PRE + 10] - 305 / 3) < 1e-9 && igual(g1.eventos, []) && igual(g1.ordenes, []),
+  ok(g1 && g1.series.length === 1 && g1.series[0].nombre === 'SMA3' && g1.series[0].panel === 'precio' && g1.series[0].valores.length === VELAS.length && Math.abs(g1.series[0].valores[PRE + 10] - 305 / 3) < 1e-9 && igual(g1.eventos, []) && igual(g1.ordenes, []),
     `condición: la SMA 3 de A, una por vela (vela 10 = 101,67), sin eventos ni órdenes (${g1 && g1.series.map(s => s.nombre)})`)
   const g2 = S.graficoSenal({ tipo: 'condicion', filas: [{ quien: 'A', velas: 'diarias', si: { c: 'mediaVsMedia', p: { tipoRapida: 'EMA', periodoRapida: 10, tipoLenta: 'EMA', periodoLenta: 20, relacion: 'cruzaArriba' } } }, { quien: 'QQQ', velas: 'diarias', si: { c: 'precioVsMedia', p: { lado: 'encima', tipo: 'SMA', periodo: 200 } } }] }, VELAS, 'A')
-  ok(g2 && igual(g2.series.map(s => s.nombre), ['EMA 10', 'EMA 20']), `cruce de medias: las dos EMA (10 y 20); la fila de QQQ no se dibuja en A (${g2 && g2.series.map(s => s.nombre)})`)
+  ok(g2 && igual(g2.series.map(s => s.nombre), ['EMA10', 'EMA20']), `cruce de medias: las dos EMA (10 y 20); la fila de QQQ no se dibuja en A (${g2 && g2.series.map(s => s.nombre)})`)
   const g3 = S.graficoSenal({ tipo: 'estrategia', def: { ...def, entrada: { ...def.entrada, senal: { c: 'precioVsMedia', p: { lado: 'encima', tipo: 'EMA', periodo: 5 } } } } }, VELAS.slice(0, PRE + 21), 'A')
   ok(g3 && g3.series.some(s => s.nombre === 'EMA5' && s.valores.length === PRE + 21), `estrategia: sus series sobre el precio (la EMA 5), solo con las velas que se ven (${g3 && g3.series.map(s => s.nombre)})`)
-  ok(S.graficoSenal({ tipo: 'condicion', filas: fila({ c: 'nuevoMaximo', p: { n: 2 } }) }, VELAS, 'A') === null && S.graficoSenal(null, VELAS, 'A') === null, 'sin medias que dibujar (o sin señal): nada')
+  ok(S.graficoSenal(null, VELAS, 'A') === null && S.graficoSenal({ tipo: 'condicion', filas: [] }, VELAS, 'A') === null, 'sin señal (o sin filas): nada')
+  // §293: todo lo que usa la señal, con la pieza común (lib/indicadoresGrafico.js).
+  const g4 = S.graficoSenal({ tipo: 'condicion', filas: fila({ c: 'nuevoMaximo', p: { n: 2 } }) }, VELAS, 'A')
+  ok(g4 && g4.series.length === 1 && g4.series[0].nombre === 'máximo de 2 velas' && g4.series[0].escalera && g4.series[0].valores[PRE + 10] === Math.max(VELAS[PRE + 8].high, VELAS[PRE + 9].high),
+    `§293: «nuevo máximo de 2 velas»: su nivel, en escalera (el máximo de las 2 velas anteriores) (${g4 && g4.series.map(s => s.nombre)})`)
+  const g5 = S.graficoSenal({ tipo: 'condicion', filas: fila({ c: 'rsiNivel', p: { periodo: 2, umbral: 30, lado: 'debajo' } }) }, VELAS, 'A')
+  ok(g5 && g5.series.length === 1 && g5.series[0].panel === 'ind:rsi2' && g5.series[0].nombre === 'RSI (2)' && g5.series[0].niveles[0].valor === 30 && g5.series[0].valores.length === VELAS.length,
+    `§293: el RSI va en SU panel, con la raya del 30 (${JSON.stringify(g5 && g5.series.map(s => [s.nombre, s.panel]))})`)
+  const g6 = S.graficoSenal({ tipo: 'condicion', filas: fila({ c: 'macdSenal', p: { rapida: 3, lenta: 6, senal: 2, lado: 'encima' } }) }, VELAS, 'A')
+  const h = g6 && g6.series.find(s => s.tipo === 'histograma'), ml = g6 && g6.series.find(s => s.nombre === 'MACD (3, 6, 2)'), sl = g6 && g6.series.find(s => s.nombre.endsWith('señal'))
+  ok(g6 && g6.series.length === 3 && g6.series.every(s => s.panel === 'ind:macd3_6_2') && h && ml && sl && Math.abs(h.valores[PRE + 20] - (ml.valores[PRE + 20] - sl.valores[PRE + 20])) < 1e-12,
+    '§293: el MACD en su panel: línea, señal e histograma (= línea − señal)')
+  const g7 = S.graficoSenal({ tipo: 'condicion', filas: fila({ c: 'bollingerBanda', p: { periodo: 5, desviaciones: 2, banda: 'superior', lado: 'encima' } }) }, VELAS, 'A')
+  ok(g7 && g7.series.length === 2 && g7.series.every(s => s.panel === 'precio') && g7.series[0].nombre.endsWith('superior'), '§293: Bollinger: sus dos bandas sobre el precio')
 
   // ── Siguiente / anterior / marcas ──
   const L = [F(10), F(12), F(30)]
