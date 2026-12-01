@@ -299,6 +299,12 @@ const VELAS = {
     ok(JSON.stringify(fija.B.entradas) === JSON.stringify([D[1], D[4]]), `una fila de otro símbolo es la misma para todos: B salta cuando A (${JSON.stringify(fija.B.entradas)})`)
     const mal = V.senalesVarios(solo, ['A', 'Z'], q => VELAS[q] || [], { ...mot, deCondicion: (fs, vd, fe) => { if (!fe.length) throw new Error('x'); return S.senalesCondicion(fs, vd, fe) } })
     ok(mal.Z.entradas.length === 0 && mal.A.entradas.length === 2, 'un valor que falla se queda sin señales y los demás siguen')
+    // §302: una fila de un valor DE LA LISTA (sin ninguna de «cada valor») → la señal solo en ese valor; un símbolo de fuera, en todos.
+    const enA = V.senalesVarios({ tipo: 'condicion', filas: [{ ...sma, quien: 'A' }] }, ['A', 'B', 'C'], q => VELAS[q] || [], mot)
+    ok(JSON.stringify(enA.A.entradas) === JSON.stringify([D[1], D[4]]) && !enA.B.entradas.length && !enA.C.entradas.length, `una fila sobre A (de la lista) solo da señal en A (${JSON.stringify(enA)})`)
+    ok(V.valoresConSenal({ tipo: 'condicion', filas: [{ quien: '^GSPC' }] }, ['A', 'B']).join() === 'A,B', 'una fila de fuera de la lista vale para todos')
+    ok(V.valoresConSenal({ tipo: 'condicion', filas: [{ quien: 'valor' }, { quien: 'A' }] }, ['A', 'B']).join() === 'A,B', 'con una fila de «cada valor», todos (A hace de filtro)')
+    ok(V.valoresConSenal({ tipo: 'pasos', def: { paso1: { filas: [{ quien: 'B' }] }, mientras: { filas: [{ quien: '^GSPC' }] } } }, ['A', 'B']).join() === 'B', 'con pasos: igual, solo B')
   }
 
   console.log(fallos ? `replay-varios: ${fallos} fallos` : 'replay-varios: todas bien')

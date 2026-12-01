@@ -4146,3 +4146,17 @@ Boceto bocetos/condiciones-con-pasos.html aceptado por Sergi el 24/11 («sí, a 
 - Motor: lib/editor/interprete.js (entra y subeStop, con pos.maxA por stop; también con «manda el más alto»); definicion.js (tipo, validación, frase); piezas.js (por defecto); historia.js (calentamiento periodo + 1); exporta.js (no exportable, como atrCompra).
 - Tarjeta: lib/builder/tarjetas.js (TIPOS_STOP «Que sube k ATR bajo el máximo (chandelier)», PIEZAS con su «?», CAMPOS_STOP_TARJETA, frase, ponDesdeAtr) y components/BuilderEditor.js (desplegable «máximo / cierre más alto»).
 - Comprobación scripts/comprobaciones/stop-atr-maximo.js (en comunes.sh): a mano con ATR (1) = rango verdadero: compra 101, stop 98,5 → 100,5 → 102, vende a 102; con el cierre más alto, a 101.
+
+## §302 · Replay con varios valores: la señal de un valor de la lista, solo en ese valor
+
+- Pedido por Sergi el 01/12 (captura: Replay de QLD, SPY y TQQQ con «cada vez que el precio de S&P 500…» puesta sobre SPY → la señal salía en los tres).
+- lib/replay/varios.js valoresConSenal(senal, valores): en una condición o «Condición con pasos» SIN ninguna fila de «cada valor», si alguna fila mira un valor DE LA LISTA, la señal es solo de esos valores; si solo mira símbolos de fuera (p. ej. ^GSPC), vale para todos, como un filtro de mercado; con una fila de «cada valor», todos (las de otros valores hacen de filtro). senalesVarios deja sin señales a los demás. Las estrategias no cambian.
+- components/ReplayVarios.js: la nota de la ventana de la señal lo dice.
+- Comprobación replay-varios.js: 4 casos nuevos (fila sobre A en la lista A, B, C → solo A; ^GSPC → todos; «cada valor» + A → todos; con pasos sobre B → solo B).
+
+## §303 · Replay: «✕ Salir» arriba a la derecha
+
+- Pedido por Sergi el 01/12 (captura: abajo a la derecha, en la barra, se veía poco).
+- components/PanelReplay.js BotonSalirReplay (rojo, con borde; data-salir-replay) en la cabecera del panel derecho, junto a «… € por orden» (prop onSalir de PanelOperar), en el Replay de un valor (pages/index.js) y en el de varios (ReplayVarios.js). Replay.js lo reexporta.
+- BarraReplay con prop conSalir (por defecto true): fuera de la barra cuando está arriba; en pantalla completa (sin panel derecho) sigue abajo.
+- Comprobación replay-grafico.js: 1 caso nuevo.

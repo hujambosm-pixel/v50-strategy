@@ -183,9 +183,16 @@ export function TarjetaDefecto({ form, onForm, estado, onCerrar, auto = null, on
     </div>)
 }
 
+// §303 (pedido por Sergi el 01/12): «✕ Salir» arriba a la derecha, en la cabecera del panel, en rojo y visible. La barra de abajo ya
+// no lo lleva cuando el que la usa lo pone arriba (conSalir = false).
+export function BotonSalirReplay({ onSalir }) {
+  return <button onClick={onSalir} data-salir-replay="" title="Salir del Replay (se queda guardado; vuelve el gráfico de siempre)"
+    style={{ background: 'rgba(255,77,109,0.12)', border: '1px solid #ff4d6d', color: '#ff4d6d', borderRadius: 5, padding: '3px 10px', fontWeight: 700, fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap' }}>✕ Salir</button>
+}
+
 // §250: el panel de la DERECHA: el nombre, las cifras de tu cuenta (o, con ⚙, los valores por defecto), avisos y Terminar.
 // Operar (botones, órdenes vivas, la posición) va en el panel de dentro del gráfico (PanelGrafico).
-export function PanelOperar({ estado, simbolo, r, cif, onTerminar, aviso = '', nombre = null, onNombre, guardado = '', onMisReplays, cfg = false, form = null, onForm, onCfg, auto = null, indice = null, onAjustes = null }) {
+export function PanelOperar({ estado, simbolo, r, cif, onTerminar, aviso = '', nombre = null, onNombre, guardado = '', onMisReplays, cfg = false, form = null, onForm, onCfg, auto = null, indice = null, onAjustes = null, onSalir = null }) {
   const terminada = !!estado.terminada
   const g = (x) => (x == null ? '—' : pc(x))
   const pf = cif.factorBeneficio == null ? '—' : cif.factorBeneficio === Infinity ? '∞' : loc(cif.factorBeneficio, 2)
@@ -194,6 +201,7 @@ export function PanelOperar({ estado, simbolo, r, cif, onTerminar, aviso = '', n
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
         <b style={{ color: '#ffd166' }}>⏪ REPLAY · {simbolo}</b>
         <span style={{ marginLeft: 'auto', color: BZ.gris, fontSize: 12 }}>{estado.comision ? `${com(estado.comision)} € por orden` : 'sin comisión'}</span>
+        {onSalir && <BotonSalirReplay onSalir={onSalir} />}
       </div>
       {nombre != null && <NombreReplay nombre={nombre} onNombre={onNombre} guardado={guardado} onMisReplays={onMisReplays} />}
       {cfg && form && onForm

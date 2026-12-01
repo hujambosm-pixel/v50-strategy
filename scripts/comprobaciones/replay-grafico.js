@@ -72,6 +72,8 @@ const VELAS = F.map((date, i) => ({ date, open: 10 + i, high: 11 + i, low: 9 + i
   ok(pasos.length === 0, 'otro espacio para')
   D.pulsa(m.raiz.busca(n => n.hasAttribute('data-salir-replay')))
   ok(salidas === 1, '«✕ Salir» sale del Replay')
+  // §303: con conSalir = false la barra ya no lo lleva (va arriba, en la cabecera del panel, en rojo).
+  ok(!/data-salir-replay/.test(require(R + '/node_modules/react-dom/server').renderToString(React.createElement(RP.BarraReplay, { velas: VELAS, estado: e0, onIr() {}, onSalir() {}, conSalir: false }))) && /data-salir-replay[^>]*>✕ Salir/.test(require(R + '/node_modules/react-dom/server').renderToString(React.createElement(RP.BotonSalirReplay, { onSalir() {} }))), '«✕ Salir» arriba: fuera de la barra y como botón propio')
   m.quita()
   m = D.monta(barra({ ...e0, hoy: F[9] }), RDC); await D.espera(20)
   ok(/última vela/.test(m.raiz.busca(n => n.hasAttribute('data-barra-replay')).textContent) && D.propsDe(boton("▶|")).disabled === true, 'en la última vela: «última vela» y ▶| apagado')

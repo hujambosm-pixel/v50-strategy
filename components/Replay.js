@@ -5,7 +5,8 @@ import { useState, useEffect, useRef } from 'react'
 import { TIPOS_SALTO } from '../lib/replay/senales'
 import { MONO } from '../lib/utils'
 import Ayuda from './BuilderAyuda'
-import { leeAjustesReplay } from './PanelReplay'
+import { leeAjustesReplay, BotonSalirReplay } from './PanelReplay'
+export { BotonSalirReplay }
 import { inicioHace, inicioAlAzar, velaDeInicio, posicion, anosCargados } from '../lib/replay/grafico'
 import FilasAlerta from './FilasAlerta'
 import EditorConPasos from './EditorConPasos'
@@ -299,7 +300,7 @@ export function VentanaSenal({ simbolo, senal = null, onAceptar, onCancelar, vel
     </div>)
 }
 
-export function BarraReplay({ velas, estado, onIr, onSalir, onIndicadores, ver = 120, onVer, senal = null }) {
+export function BarraReplay({ velas, estado, onIr, onSalir, onIndicadores, ver = 120, onVer, senal = null, conSalir = true }) {
   const [jugando, setJugando] = useState(false)
   const [vel, setVel] = useState(2)   // velas por segundo
   const [n, setN] = useState(5)       // cuántas avanza ▶▶ (y retrocede Mayús + ←)
@@ -375,6 +376,6 @@ export function BarraReplay({ velas, estado, onIr, onSalir, onIndicadores, ver =
       <span style={{ color: BZ.gris }} title={`Empezaste el ${fmt(estado.desde)}`}>· vela {p.vela} de {p.total}{fin ? ' · última vela' : ''}</span>
       {estado.retrocesos > 0 && <span style={{ color: BZ.ambar }} title="Veces que has vuelto atrás">· {estado.retrocesos} {estado.retrocesos === 1 ? 'retroceso' : 'retrocesos'}</span>}
       {estado.borradas > 0 && <span style={{ color: BZ.ambar }} title="Operaciones que has quitado del historial" data-borradas-replay="">· {estado.borradas} {estado.borradas === 1 ? 'operación quitada' : 'operaciones quitadas'}</span>}
-      {b('✕ Salir', 'Salir del Replay (vuelve el gráfico de siempre)', onSalir, true, {}, { 'data-salir-replay': '' })}
+      {conSalir && b('✕ Salir', 'Salir del Replay (vuelve el gráfico de siempre)', onSalir, true, {}, { 'data-salir-replay': '' })}
     </div>)
 }
