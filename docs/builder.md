@@ -4175,3 +4175,11 @@ Boceto bocetos/condiciones-con-pasos.html aceptado por Sergi el 24/11 («sí, a 
 - components/VentanaIndicadores.js: abajo, «En el gráfico:» con cada indicador, su nombre con sus números, ⚙ (onConfigurar) y ✕ (onQuitar). Las medias dicen cuáles son («Medias · EMA 20 · SMA 200», antes «Medias · 1»).
 - pages/index.js: al añadir uno se abre su configuración (encima de la ventana); ⚙ = la misma configuración de siempre; ✕ lo quita (como en la leyenda).
 - Comprobación indicadores-ventana.js: 2 casos nuevos.
+
+## §306 · Plan: escalones de caída en una parte Buy&Hold (motor)
+
+- Pedido por Sergi el 01–02/12 (boceto bocetos/plan-escalones.html, aceptado: «Sí, empieza»). Ej.: 90 % SPY + 10 % TQQQ; cada −10 % del SPY desde su máximo, 10 puntos más de TQQQ (80/20, 70/30…), opcionalmente solo cuando TQQQ pase a cerrar sobre su EMA 20; vuelve a 90/10 cuando el SPY vuelve a su máximo. Todo configurable (cualquier símbolo en cada sitio).
+- lib/planes/pesos.js: campo opcional `escalones` de la pieza «pesos» = { mide: { quien, desde: 'maxHist' | 'maxN', n }, pasos: [{ pct, pesos }], confirma: null | { filas, cuando: 'pasa' | 'esta' }, hondo: 'directo' | 'uno', veces: 'una' | 'cada' } (formato y reglas en el comentario); validaEscalones; simbolosAcciones/simbolosFilas los incluyen (se cargan solos); maximoVelaHasta (máximo de la vela, lib/nivelesCaida.js maximosVela, la misma cuenta que el indicador §304).
+- lib/planes/plan.js: decideEscalones al cierre (caída = 1 − cierre ÷ máximo; arma el más hondo no gastado; con «solo cuando», espera; luego pendiente el más hondo o el primero), ejecutaPendiente pasa a los pesos del escalón a la apertura siguiente (con «directo», los de antes quedan gastados), y «volver a los pesos» (sección 2) vuelve a los de PARTIDA y rearma. Esperan mientras una regla «si… entonces…» está en curso. No van con «volver si alguno se separa N puntos». Salida: ejecucion.pesos[id].escalones = { historial (arma / escalon / partida, con caída, lo movido y los pesos), estados (escalón de cada día) }.
+- Sin `escalones`, nada cambia. Comprobación nueva plan-escalones.js (a mano: final 8.634,73 €; «solo cuando» directo / uno / se cumple; «cada vez»; validación).
+- Pendiente: pantalla (las 4 piezas), «Da el dinero a una estrategia», «Detalle» y ejemplo.
