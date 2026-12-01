@@ -51,7 +51,7 @@ import { nDeUniverso, reglaDeUniverso, nombreUniverso, FRASE_REGLA, cargaUnivers
 import AvisoUniverso from '../components/AvisoUniverso'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1370'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1371'.replace('Trading Simulator ','')
 // memo: una vez montada, la pantalla 🎯 se queda montada (oculta) al cambiar de sección; así no se vuelve a pintar
 // con cada render de la página mientras sus props no cambien (todas son estables: estado, apiFetch y onProbarOptimiza).
 const OptimizacionPanelMemo = memo(OptimizacionPanel)
@@ -5977,7 +5977,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1370</title>
+        <title>Trading Simulator V9.1371</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -6066,7 +6066,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1370
+            <span className="dot"/>Trading Simulator V9.1371
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}
@@ -11140,7 +11140,8 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
         onValorAzar={()=>{ const l=[...new Set((watchlist||[]).map(w=>w?.symbol).filter(x=>x&&x!==simbolo))]; if(l.length) setSimbolo(l[Math.floor(Math.random()*l.length)]) }} onEmpezar={empiezaReplay} onCancelar={()=>setVentanaReplay(false)}
         guardados={ctxReplay?guardadosReplay:[]} onAbrir={ctxReplay?(f=>{ setVentanaReplay(false); abreReplayGuardado(f) }):null}/>}
       {ventanaInd&&<VentanaIndicadores zIndice={replayVarios?9500:1200} enGrafico={indicadores} onCerrar={()=>setVentanaInd(false)}
-        onAnadir={t=>{const n=nuevoIndicador(t,indicadores.length);if(n)ponIndicadores([...indicadores,n])}}/>}
+        onAnadir={t=>{const n=nuevoIndicador(t,indicadores.length);if(n){ponIndicadores([...indicadores,n]);abrirIndicador(n)}}}
+        onConfigurar={abrirIndicador} onQuitar={i=>ponIndicadores(indicadores.filter(x=>x.id!==i.id))}/>}   {/* §305: ⚙ y ✕ de cada uno; al añadir, su configuración */}
       {indEditando&&(()=>{
         const cat=CATALOGO_INDICADORES[indEditando.tipo]
         if(!cat) return null
@@ -11148,7 +11149,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
         const estiloInput={width:'100%',padding:'7px 9px',background:'#080c14',border:'1px solid #1a2d45',
           borderRadius:5,color:'#eef5ff',fontSize:12,fontFamily:MONO,boxSizing:'border-box',outline:'none'}
         return (
-        <div style={{position:'fixed',inset:0,background:'rgba(0,0,0,0.75)',zIndex:300,display:'flex',alignItems:'center',justifyContent:'center'}}
+        <div style={{position:'fixed',inset:0,background:'rgba(0,0,0,0.75)',zIndex:ventanaInd?(replayVarios?9600:1300):300,display:'flex',alignItems:'center',justifyContent:'center'}}
           onClick={e=>{if(e.target===e.currentTarget){setIndEditando(null);setIndError('')}}}>
           <div style={{background:'#0d1824',border:'1px solid #1e3a52',borderRadius:8,padding:24,
             width:cat.params.some(p=>p.tipo==='medias')?400:360,

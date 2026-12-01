@@ -4160,3 +4160,18 @@ Boceto bocetos/condiciones-con-pasos.html aceptado por Sergi el 24/11 («sí, a 
 - components/PanelReplay.js BotonSalirReplay (rojo, con borde; data-salir-replay) en la cabecera del panel derecho, junto a «… € por orden» (prop onSalir de PanelOperar), en el Replay de un valor (pages/index.js) y en el de varios (ReplayVarios.js). Replay.js lo reexporta.
 - BarraReplay con prop conSalir (por defecto true): fuera de la barra cuando está arriba; en pantalla completa (sin panel derecho) sigue abajo.
 - Comprobación replay-grafico.js: 1 caso nuevo.
+
+## §304 · Indicador «Niveles de caída desde el máximo» (en toda la app)
+
+- Pedido por Sergi el 01/12 (arreglo 4: ver en el gráfico del Replay los escalones de la «Condición con pasos»; «que sea un indicador de toda la app»).
+- lib/nivelesCaida.js (puro): nivelesCaida(velas, { paso, niveles, velas: null | n, conMaximoVela }) → una serie por nivel: máximo × (1 − k × paso %), con el máximo de la vela (o el cierre) de todas las velas o de las últimas n; nada mira al futuro. Misma cuenta que la fila «cae un X % desde…» de lib/condiciones/conPasos.js. rotuloNivel(pct) = «−10 %».
+- lib/indicadores.js: tipo nuevo nivelesCaida en el catálogo (cada 10 %, 3 niveles, máximo de todas las velas, con el máximo de la vela; color, grosor, trazo). Sale en la ventana «📈 Indicadores» («Sobre el precio»; se busca por «caída», «drawdown», «escalones»…). components/CandleChart.js lo dibuja como líneas escalonadas con su % y su precio en el eje (title + lastValueVisible).
+- Replay con «Condición con pasos»: lib/replay/senales.js seriesNivelesPasos añade al gráfico los niveles de sus filas «cae / se mueve … desde su máximo histórico / de las últimas N velas» de este valor (con «y luego cada X % más», 4 escalones), en naranja punteado y con su rótulo (campo nuevo `etiqueta` de las series declaradas: lib/graficoPaneles.js planDeclarado y CandleChart; sin él, igual que antes). El minigráfico de la ventana no los repite (ya lleva su línea de referencia).
+- Comprobación indicadores-ventana.js: casos a mano (máximo 120 → 108, 96, 84; con el cierre; últimas 2 velas) y Replay.
+
+## §305 · Ventana «Indicadores»: los puestos con ⚙ y ✕, y configurar al añadir
+
+- Pedido por Sergi el 01/12 (arreglo 3: en el Replay con varios valores no sabía quitar un indicador ni cambiar su periodo: la leyenda de los minigráficos está oculta, §256).
+- components/VentanaIndicadores.js: abajo, «En el gráfico:» con cada indicador, su nombre con sus números, ⚙ (onConfigurar) y ✕ (onQuitar). Las medias dicen cuáles son («Medias · EMA 20 · SMA 200», antes «Medias · 1»).
+- pages/index.js: al añadir uno se abre su configuración (encima de la ventana); ⚙ = la misma configuración de siempre; ✕ lo quita (como en la leyenda).
+- Comprobación indicadores-ventana.js: 2 casos nuevos.

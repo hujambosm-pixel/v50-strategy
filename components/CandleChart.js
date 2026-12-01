@@ -15,6 +15,7 @@ import { calcEMA, calcSMA, calcRSI, calcMACD, calcBollinger, calcVolumeAvg } fro
 // aquí (TIPOS_INDICADOR, más abajo); lo que comparten los dos sitios es la cadena `tipo`, así que al
 // añadir un tipo hay que tocar los dos.
 import { CATALOGO_INDICADORES, rotuloIndicador } from '../lib/indicadores'
+import { nivelesCaida, rotuloNivel } from '../lib/nivelesCaida'   // §304
 import { planDeclarado, planPaneles, flechasDeOperaciones, marcasRazonamiento, quitaDuplicados, campoEnVela,
          etiquetasDeNiveles, altoPanelDe, ALTO_PANEL_MIN, ALTO_PANEL_MAX, coma, lineaOperacion, COLOR_GANA } from '../lib/graficoPaneles'
 // Dibujar sobre el gráfico (docs/builder.md §208): solo con la prop `dibujar`; sin ella, nada cambia.
@@ -246,6 +247,9 @@ const TIPOS_INDICADOR = {
       { tipo: 'linea', color: ind.colorSenal, puntos: aPuntos(m.signal, data) },
     ]
   } },
+  // §304: los escalones de caída desde el máximo, una línea escalonada por nivel con su % y su precio en el eje.
+  nivelesCaida: { destino: 'precio', calcula: (data, ind) => nivelesCaida(data, { paso: ind.paso, niveles: ind.niveles, velas: ind.historico === false ? Number(ind.velas) : null, conMaximoVela: ind.conMaximoVela !== false })
+    .map(n => ({ tipo: 'linea', color: ind.color, lineWidth: ind.grosor ?? 1, puntos: aPuntos(n.valores, data), opcionesExtra: { lineType: 1, lastValueVisible: true, title: rotuloNivel(n.pct) } })) },
   // El tipo 'volumen' dibuja las BARRAS, y la media solo si se pide. Las barras van primero para que la
   // media quede por encima.
   volumen: { destino: 'volumen', calcula: (data, ind) => {
@@ -889,7 +893,7 @@ function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rule
       // el precio, el discontinuo es la marca de las del usuario. Sin `grafico` no da ni una vuelta.
       for(const s of planGrafico.precio){
         try{
-          const op={color:s.color,lineWidth:2,lastValueVisible:false,priceLineVisible:false,crosshairMarkerVisible:false,...(s.escalera?{lineType:1}:{}),...(s.punteada?{lineStyle:LineStyle.Dotted}:{})}   // V9.1059: escalera; V9.1062: punteada (el swing sin confirmar)
+          const op={color:s.color,lineWidth:2,lastValueVisible:false,priceLineVisible:false,crosshairMarkerVisible:false,...(s.escalera?{lineType:1}:{}),...(s.punteada?{lineStyle:LineStyle.Dotted}:{}),...(s.etiqueta?{lastValueVisible:true,title:s.etiqueta,lineWidth:1}:{})}   // V9.1059: escalera; V9.1062: punteada (el swing sin confirmar)
           const serie=s.tipo==='histograma'?chart.addHistogramSeries(op):chart.addLineSeries(op)
           serie.setData(s.puntos)
           overlaySeriesRef.current.push(serie)

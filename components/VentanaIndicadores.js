@@ -2,6 +2,9 @@
 // bocetos/grafico-indicadores-alertas.html, pestaña 2), como la de TradingView: grupos a la izquierda, buscador con ✕ y la lista.
 // Un clic añade el indicador con sus valores por defecto (se configura después como siempre: doble clic en su nombre, en la leyenda).
 // La ventana sigue abierta para poder añadir varios; abajo, lo que ya hay en el gráfico. ☆ marca favoritos (en el navegador).
+// §305 (arreglo 3, pedido por Sergi el 01/12: en el Replay con varios valores no sabía quitarlos ni cambiar el periodo): abajo, cada
+// indicador puesto con su nombre y sus números («Medias · EMA 20»), ⚙ para configurarlo (onConfigurar) y ✕ para quitarlo (onQuitar);
+// al añadir uno, se abre su configuración (lo hace quien añade).
 import { useEffect, useState } from 'react'
 import { CATALOGO_INDICADORES, rotuloIndicador } from '../lib/indicadores'
 import { GRUPOS, listaIndicadores, textoDonde } from '../lib/indicadoresVentana'
@@ -10,7 +13,7 @@ import { MONO } from '../lib/utils'
 const CLAVE_FAV = 'indicadores.favoritos'
 const leeFav = () => { try { const j = JSON.parse(localStorage.getItem(CLAVE_FAV) || '[]'); return Array.isArray(j) ? j : [] } catch (_) { return [] } }
 
-export default function VentanaIndicadores({ enGrafico = [], onAnadir, onCerrar, zIndice = 1200 }) {   // §255: zIndice (encima del Replay con varios valores)
+export default function VentanaIndicadores({ enGrafico = [], onAnadir, onCerrar, onConfigurar = null, onQuitar = null, zIndice = 1200 }) {   // §255: zIndice (encima del Replay con varios valores)
   const [grupo, setGrupo] = useState('todos')
   const [busca, setBusca] = useState('')
   const [fav, setFav] = useState([])
@@ -51,7 +54,7 @@ export default function VentanaIndicadores({ enGrafico = [], onAnadir, onCerrar,
           </div>
           <div style={{ flex: 1, padding: 6, overflowY: 'auto' }}>
             {lista.map(t => (
-              <div key={t} data-indicador={t} onClick={() => onAnadir?.(t)} title="Añadir al gráfico (con sus valores por defecto; doble clic en su nombre, en la leyenda, para configurarlo)"
+              <div key={t} data-indicador={t} onClick={() => onAnadir?.(t)} title={onConfigurar ? 'Añadir al gráfico (se abre su configuración)' : 'Añadir al gráfico (con sus valores por defecto; doble clic en su nombre, en la leyenda, para configurarlo)'}
                 onMouseOver={e => { e.currentTarget.style.background = 'rgba(0,212,255,0.08)' }} onMouseOut={e => { e.currentTarget.style.background = 'transparent' }}
                 style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '7px 10px', borderRadius: 4, cursor: 'pointer' }}>
                 <span>{CATALOGO_INDICADORES[t].nombre}</span>
@@ -65,8 +68,17 @@ export default function VentanaIndicadores({ enGrafico = [], onAnadir, onCerrar,
             {!lista.length && <div style={{ padding: 10, color: '#5a7a95' }}>{grupo === 'favoritos' && !busca ? 'Aún no tienes favoritos: márcalos con ☆.' : 'Ninguno con esa búsqueda.'}</div>}
           </div>
         </div>
-        <div data-en-grafico="" style={{ padding: '8px 14px', borderTop: '1px solid #1e3a52', fontSize: 11, color: '#7a9bc0' }}>
-          En el gráfico: {puestos.length ? puestos.map(i => rotuloIndicador(i)).join(' · ') : 'ninguno'}
+        <div data-en-grafico="" style={{ padding: '8px 14px', borderTop: '1px solid #1e3a52', fontSize: 11, color: '#7a9bc0', display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', maxHeight: 92, overflowY: 'auto' }}>
+          <span>En el gráfico:</span>
+          {!puestos.length && <span>ninguno</span>}
+          {puestos.map(i => (onConfigurar || onQuitar) ? (
+            <span key={i.id} data-puesto={i.tipo} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid #1e3a52', borderRadius: 4, padding: '2px 7px', color: '#c8dff5', opacity: i.visible === false ? 0.55 : 1 }}>
+              <span style={{ width: 7, height: 7, borderRadius: '50%', background: i.color || '#8aadcc' }} />
+              {rotuloIndicador(i)}
+              {onConfigurar && <span data-configura={i.id} onClick={() => onConfigurar(i)} title="Configurarlo (periodo, color…)" style={{ cursor: 'pointer', color: '#7a9bc0' }}>⚙</span>}
+              {onQuitar && <span data-quita={i.id} onClick={() => onQuitar(i)} title="Quitarlo del gráfico" style={{ cursor: 'pointer', color: '#ff4d6d' }}>✕</span>}
+            </span>
+          ) : <span key={i.id}>{rotuloIndicador(i)}</span>)}
         </div>
       </div>
     </div>

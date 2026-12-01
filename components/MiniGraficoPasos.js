@@ -50,7 +50,7 @@ export default function MiniGraficoPasos({ def, senal: senalProp = null, simbolo
   const iSenal = senales.length ? idxDe.get(senales[Math.min(k, senales.length - 1)]) : null
   const [a, b] = n ? ventanaDe(n, iSenal) : [0, 0]
   const dib = useMemo(() => (n ? dibujoEscenario(e, a, b) : null), [e, a, b])   // eslint-disable-line
-  const medias = useMemo(() => (n ? graficoSenal(senal, e.velas, sim)?.series || [] : []), [e])   // eslint-disable-line
+  const medias = useMemo(() => (n ? (graficoSenal(senal, e.velas, sim)?.series || []).filter(s => !s.etiqueta) : []), [e])   // eslint-disable-line   (§304: sin los niveles: aquí ya va la línea de referencia)
 
   const cabecera = (
     <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
