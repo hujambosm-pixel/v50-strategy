@@ -52,6 +52,8 @@ paso macd-histograma node "$DIR/macd-histograma.js" < /dev/null
 tail -1 "$SAL/macd-histograma.txt"
 paso rsi-media node "$DIR/rsi-media.js" < /dev/null
 tail -1 "$SAL/rsi-media.txt"
+paso stop-atr-maximo node "$DIR/stop-atr-maximo.js" < /dev/null
+tail -1 "$SAL/stop-atr-maximo.txt"
 paso condiciones-nuevas node "$DIR/condiciones-nuevas.js" < /dev/null
 tail -1 "$SAL/condiciones-nuevas.txt"
 paso tesis-enlaces node "$DIR/tesis-enlaces.js" < /dev/null

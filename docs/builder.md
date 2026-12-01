@@ -4139,3 +4139,10 @@ Boceto bocetos/condiciones-con-pasos.html aceptado por Sergi el 24/11 («sí, a 
 - Dibujo: la media va en el MISMO panel que su RSI (lib/builder/senales.js indicadoresDe junta la media con el RSI del mismo periodo; seriesOsciladores de lib/indicadoresGrafico.js la añade como ind_rsiM<periodo>_<n>).
 - Comprobación scripts/comprobaciones/rsi-media.js (en comunes.sh): a mano con RSI de 2 velas sobre 10 cierres (66,667 · 85,714 · 54,545 · 81,481 · 65,868 · 75,325 · 58,983 · 66,295), su media de 2 y el pre-cruce con la de 3 (vela 9: 66,295 frente a 66,868, a 0,573 puntos y sube); y una estrategia que compra al cruzar al alza y vende al cruzar a la baja.
 - components/BuilderSenales.js: el título del panel del RSI con su media dice «RSI en azul, su media de N en naranja» (antes, con dos líneas, siempre decía «MACD en azul, señal en naranja»).
+
+## §301 · P5: el stop que sube k ATR bajo el máximo («chandelier»)
+
+- Stop nuevo atrMaximo { k, periodo, desde: 'high' | 'close' } (por defecto 3 × ATR (22) desde el máximo): al entrar, la compra − k × ATR de la vela anterior (como atrCompra); después, en cada vela, el máximo desde la compra (de las velas cerradas; o el cierre más alto) − k × ATR de la vela anterior; nunca menos que el precio de compra como máximo; solo sube.
+- Motor: lib/editor/interprete.js (entra y subeStop, con pos.maxA por stop; también con «manda el más alto»); definicion.js (tipo, validación, frase); piezas.js (por defecto); historia.js (calentamiento periodo + 1); exporta.js (no exportable, como atrCompra).
+- Tarjeta: lib/builder/tarjetas.js (TIPOS_STOP «Que sube k ATR bajo el máximo (chandelier)», PIEZAS con su «?», CAMPOS_STOP_TARJETA, frase, ponDesdeAtr) y components/BuilderEditor.js (desplegable «máximo / cierre más alto»).
+- Comprobación scripts/comprobaciones/stop-atr-maximo.js (en comunes.sh): a mano con ATR (1) = rango verdadero: compra 101, stop 98,5 → 100,5 → 102, vende a 102; con el cierre más alto, a 101.
