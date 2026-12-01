@@ -77,6 +77,8 @@ import { AJUSTES_PLAN, AVISO_NO_EXISTE, avisoPrueba as textoAvisoPrueba, AYUDA_C
   esBloquePesos, sumaPesosBloque, resumenPesos, AYUDA_PESOS, VOLVER_OPCIONES, LLEGA_OPCIONES, PUNTOS_BANDA_DEFECTO, filaDeMedidas, sinBloque1, cuantosBloques, quitaBloque1, partesDe, cambiaTipoParte, AYUDA_PARTE, lineasPlan, hayParteEstrategia, AYUDA_ASI_SE_LEE, anadeParteEstrategia, AYUDA_VOLVER_CONDICION, AYUDA_BANDA, TIPOS_EVENTO } from '../lib/builder/planPantalla'
 import { MAX_SIMBOLOS_PESOS } from '../lib/planes/pesos'
 import ReglasPesos from './ReglasPesos'
+import EscalonesPesos from './EscalonesPesos'   // §307
+import { fraseEscalones } from '../lib/builder/escalonesPesos'
 import OciosoRegla from './OciosoRegla'
 import { reglaOciosoNueva, AYUDA_OCIOSO_REGLA, AYUDA_OCIOSO_SIEMPRE } from '../lib/builder/ociosoReglaPantalla'
 import { fraseBloquePesos, EJEMPLOS_PESOS, AYUDA_REGLAS } from '../lib/builder/reglasPesos'
@@ -1046,9 +1048,11 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
           </div>)}
           {seccion(3, 'El dinero que le llega', AYUDA_PESOS.llega, <Segmentos etiquetaGrupo={`El dinero que le llega a la parte ${n}`} valor={b.aportaciones || 'ahora'} onCambia={v => ponBloque(b.id, x => ({ ...x, aportaciones: v }))} opciones={LLEGA_OPCIONES}/>)}
           {seccion(4, 'Reglas «si… entonces…»', AYUDA_REGLAS.reglas, <ReglasPesos b={b} n={n} color={color} valores={valoresPesos} onCambia={rs => ponBloque(b.id, x => { const y = { ...x }; if (rs.length) y.reglas = rs; else delete y.reglas; return y })}/>)}
+          {/* §307: los escalones de caída, junto a las reglas */}
+          <EscalonesPesos b={b} n={n} valores={valoresPesos} Segmentos={Segmentos} onCambia={E => ponBloque(b.id, x => { const y = { ...x }; if (E) y.escalones = E; else delete y.escalones; return y })}/>
           <div data-asi-se-lee style={{ border: `1px dashed ${B.borde}`, borderRadius: B.radioBoton, padding: '8px 10px', background: B.fondo }}>
             <div style={{ fontWeight: 700, color: B.titulo, marginBottom: 4 }}>Así se lee</div>
-            {fraseBloquePesos(b).map((t, j) => <div key={j} data-frase-pesos={j} style={{ color: j ? B.texto : B.titulo, marginTop: j ? 4 : 0, lineHeight: 1.45 }}>{t}</div>)}
+            {[...fraseBloquePesos(b), ...fraseEscalones(b.escalones, b.volver)].map((t, j) => <div key={j} data-frase-pesos={j} style={{ color: j ? B.texto : B.titulo, marginTop: j ? 4 : 0, lineHeight: 1.45 }}>{t}</div>)}
           </div>
         </div>}
       </div>

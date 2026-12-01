@@ -4183,3 +4183,11 @@ Boceto bocetos/condiciones-con-pasos.html aceptado por Sergi el 24/11 («sí, a 
 - lib/planes/plan.js: decideEscalones al cierre (caída = 1 − cierre ÷ máximo; arma el más hondo no gastado; con «solo cuando», espera; luego pendiente el más hondo o el primero), ejecutaPendiente pasa a los pesos del escalón a la apertura siguiente (con «directo», los de antes quedan gastados), y «volver a los pesos» (sección 2) vuelve a los de PARTIDA y rearma. Esperan mientras una regla «si… entonces…» está en curso. No van con «volver si alguno se separa N puntos». Salida: ejecucion.pesos[id].escalones = { historial (arma / escalon / partida, con caída, lo movido y los pesos), estados (escalón de cada día) }.
 - Sin `escalones`, nada cambia. Comprobación nueva plan-escalones.js (a mano: final 8.634,73 €; «solo cuando» directo / uno / se cumple; «cada vez»; validación).
 - Pendiente: pantalla (las 4 piezas), «Da el dinero a una estrategia», «Detalle» y ejemplo.
+
+## §307 · Plan: la pantalla de los escalones de caída
+
+- Boceto bocetos/plan-escalones.html (pestaña 1, 4 piezas), aceptado por Sergi el 02/12.
+- components/EscalonesPesos.js, en «4 · Reglas» de una parte Buy&Hold (debajo de las reglas «si… entonces…»): «+ Escalones de caída» → 1 · qué los arma (la caída de cualquier símbolo desde su máximo histórico o el de las últimas N velas) · 2 · cada escalón con su caída y sus pesos (uno o varios símbolos, «+ símbolo», papelera; «+ Escalón»; «Rellenar: cada X % → N puntos de A a B · K escalones») · 3 · «Solo cuando» (sin esperar / una condición del catálogo con components/OciosoRegla.js; «el día en que pasa a cumplirse» o «cualquier día que se cumpla»; directo al más hondo o uno cada vez) · cada escalón una vez o cada vez · 4 · la vuelta = «2 · Volver a los pesos» de la parte. Errores en rojo (validaEscalones). Papelera de arriba = sin escalones.
+- lib/builder/escalonesPesos.js (puro): rellenaEscalones, escalonesNuevos (el 1.º símbolo de partida, 3 escalones cada 10 % moviendo 10 puntos al 2.º), escalonMas, fraseEscalones («Así se lee»), textos de los «?» con ejemplo.
+- lib/builder/planPantalla.js: la parte guarda `escalones` tal cual (símbolos en mayúsculas; filas de «solo cuando» con «Y»); resumen «· 3 escalones». lib/planes/evalua.js: «La parte N sin sus reglas» también sin sus escalones.
+- Comprobación nueva plan-escalones-pantalla.js.
