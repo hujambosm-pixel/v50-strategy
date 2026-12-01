@@ -4121,3 +4121,11 @@ Boceto bocetos/condiciones-con-pasos.html aceptado por Sergi el 24/11 («sí, a 
 - El trailing de las tarjetas ya no está atado a «una vela cierra bajo su media»: botón «✎ con otra condición» y la fila del catálogo entero (components/BuilderFila.js; con «cruza», «NO» y sus números); × vuelve a la de siempre. El motor ya lo admitía (interprete.js serieCond(s.si)).
 - lib/builder/tarjetas.js: trailingClasico, condTrailing (filaDe), TRAILING_CLASICO, ponCondTrailing; stopEditable acepta cualquier fila sola; camposStop sin el periodo de la media si no es la clásica; fraseStopTarjeta «cada vez que <frase de la condición> (al cierre), pasa al mínimo de…».
 - Comprobación scripts/comprobaciones/stop-condicion.js (en comunes.sh): a mano, compra 03/01 a 102, el cierre baja el 05/01 → stop al mínimo 103, vende el 06/01 a 103.
+
+## §299 · P3: el histograma del MACD y la línea que gira
+
+- Dos condiciones nuevas del catálogo (lib/condiciones/catalogo.js, fichas en lib/builder/fichas.js, grupo «osciladores»):
+  - macdHistograma «Histograma del MACD (12, 26, 9) <estado>»: h = MACD − señal frente a la vela anterior (a): verde fuerte h > 0 y h > a · verde débil h > 0 y h ≤ a · rojo fuerte h < 0 y h < a · rojo débil h < 0 y h ≥ a · creciendo h > a · decreciendo h < a.
+  - macdPendiente «Línea del MACD (12, 26) > / < la de la vela anterior» (sube o baja); en el catálogo también «La línea del MACD gira» (= con «cruza»: el día en que cambia de dirección).
+- Se dibujan como el MACD de siempre (lib/builder/senales.js indicadoresDe → panel con línea, señal e histograma); enlaces del MACD (lib/builder/enlaces.js) y el aviso «la rápida más corta que la lenta» (tarjetas.js).
+- Comprobación scripts/comprobaciones/macd-histograma.js (en comunes.sh): a mano con cierres 10, 11, 13, 12, 12,5, 14 y MACD (1, 2, 2): histograma 0,1667 · −0,2407 · −0,0123 · 0,1296 → rojo fuerte, rojo débil, verde fuerte; la línea gira al alza en la vela 4; y una estrategia que compra con verde fuerte y vende con rojo fuerte.

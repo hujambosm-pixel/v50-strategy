@@ -48,6 +48,8 @@ paso tarjetas-v50 node "$DIR/tarjetas-v50.js" < /dev/null
 tail -1 "$SAL/tarjetas-v50.txt"
 paso stop-condicion node "$DIR/stop-condicion.js" < /dev/null
 tail -1 "$SAL/stop-condicion.txt"
+paso macd-histograma node "$DIR/macd-histograma.js" < /dev/null
+tail -1 "$SAL/macd-histograma.txt"
 paso condiciones-nuevas node "$DIR/condiciones-nuevas.js" < /dev/null
 tail -1 "$SAL/condiciones-nuevas.txt"
 paso tesis-enlaces node "$DIR/tesis-enlaces.js" < /dev/null
