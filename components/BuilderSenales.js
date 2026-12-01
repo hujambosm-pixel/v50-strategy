@@ -307,7 +307,7 @@ function Graficos({ r, ocultos = new Set(), llaveZoom = '' }) {
       </div>
       {r.osciladores.map((o, j) => (
         <div key={j} data-oscilador={o.nombre} style={{ marginTop: 8, display: ocultos.has(`osc:${o.nombre}`) ? 'none' : 'block' }}>
-          <div style={{ fontSize: 12, color: B.secundario }}>{o.nombre}{o.nivel != null ? ` · nivel ${aTexto(o.nivel)}` : ''}{o.lineas.length > 1 ? ' · MACD en azul, señal en naranja' : ''}</div>
+          <div style={{ fontSize: 12, color: B.secundario }}>{o.nombre}{o.nivel != null ? ` · nivel ${aTexto(o.nivel)}` : ''}{o.lineas.length > 1 ? (o.tipo === 'rsi' ? ` · RSI en azul, su media de ${o.media} en naranja` : ' · MACD en azul, señal en naranja') : ''}</div>
           <div ref={el => { osc.current[j] = el }} style={{ width: '100%', minHeight: ALTO_OSC }}/>
         </div>
       ))}
