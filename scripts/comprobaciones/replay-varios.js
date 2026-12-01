@@ -241,12 +241,12 @@ const VELAS = {
     let uno = null, varios = null
     const VU = Array.from({ length: 400 }, (_, k) => v(new Date(Date.UTC(2020, 0, 1) + k * 864e5 * 2).toISOString().slice(0, 10), 100))
     const w = DF.monta(React.createElement(RP.VentanaReplay, { simbolo: 'AMD', velas: VU, intervalo: 'semanal', listas: [{ nombre: 'L', simbolos: ['A', 'B', 'C'] }],
-      onEmpezar: (f) => { uno = f }, onEmpezarVarios: (n) => { varios = n }, onCancelar() {} }), RDC)
+      onEmpezar: (f) => { uno = f }, onEmpezarVarios: (n) => { varios = n }, onCancelar() {}, cargaValores: async () => [{ simbolo: 'MSFT', nombre: 'Microsoft' }, { simbolo: 'NVDA', nombre: 'NVIDIA Corporation' }] }), RDC)
     await DF.espera(20)
     const txt = () => w.raiz.busca(n => n.hasAttribute('data-ventana-replay')).textContent
     const fu = w.raiz.busca(n => n.hasAttribute('data-fuente-replay'))
-    ok(/Solo AMD \(el del gráfico\)/.test(fu.textContent) && /Lista «L» \(3\)/.test(fu.textContent) && /Varios a mano/.test(fu.textContent) && !w.raiz.busca(n => n.hasAttribute('data-varios-replay')),
-      'una sola ventana: «Valores» con «Solo AMD (el del gráfico)», las listas y «Varios a mano…» (sin el botón «Varios valores…»)')
+    ok(/Solo AMD \(el del gráfico\)/.test(fu.textContent) && /Lista «L» \(3\)/.test(fu.textContent) && /Elegir valores \(uno o varios\)/.test(fu.textContent) && !w.raiz.busca(n => n.hasAttribute('data-varios-replay')),
+      'una sola ventana: «Valores» con «Solo AMD (el del gráfico)», las listas y «Elegir valores (uno o varios)…» (sin el botón «Varios valores…»)')
     ok(/Semanales \(las del gráfico/.test(txt()) && !w.raiz.busca(n => n.tagName === 'SELECT' && /Diarias/.test(n.textContent)), 'las velas no se preguntan: las del gráfico (aquí, semanales)')
     DF.escribe(fu, 'l:0'); await DF.espera(20)
     ok(/A, B, C\. Todos en la misma fecha/.test(txt()) && !w.raiz.busca(n => n.hasAttribute('data-valor-azar')), 'con una lista: dice sus valores y se va el 🎲')
@@ -255,8 +255,21 @@ const VELAS = {
     ok(uno === null && varios && varios.valores.join() === 'A,B,C' && varios.intervalo === 'semanal' && varios.capitalInicial > 0 && /^\d{4}-\d\d-\d\d$/.test(varios.fecha),
       `«Empezar» con una lista abre la rejilla con sus valores y las velas del gráfico (${JSON.stringify(varios)})`)
     DF.escribe(fu, 'mano'); await DF.espera(20)
-    DF.escribe(w.raiz.busca(n => n.hasAttribute('data-mano-replay')), 'nvda'); await DF.espera(20)
-    ok(/al menos 2 valores/.test(w.raiz.busca(n => n.hasAttribute('data-error-replay'))?.textContent || ''), 'a mano con un solo valor: «Elige al menos 2 valores»')
+    // §296: el buscador: se escribe, sale la lista filtrada (ticker o nombre), clic o Enter la añade; un símbolo que no está, también.
+    const buscar = () => w.raiz.busca(n => n.hasAttribute('data-buscar-replay'))
+    ok(!!buscar() && /al menos un valor/.test(w.raiz.busca(n => n.hasAttribute('data-error-replay'))?.textContent || ''), '§296: «Elegir valores»: un buscador y, sin ninguno, «Busca y elige al menos un valor»')
+    DF.escribe(buscar(), 'nvid'); await DF.espera(20)
+    const op = w.raiz.busca(n => n.getAttribute('data-opcion-replay') === 'NVDA')
+    ok(!!op && !w.raiz.busca(n => n.getAttribute('data-opcion-replay') === 'MSFT'), '§296: «nvid» encuentra NVDA por su nombre (y no MSFT)')
+    DF.propsDe(op).onMouseDown({ preventDefault() {} }); await DF.espera(20)
+    ok(!!w.raiz.busca(n => n.getAttribute('data-elegido') === 'NVDA') && !w.raiz.busca(n => n.hasAttribute('data-error-replay')), '§296: clic → etiqueta NVDA; con UN valor ya se puede empezar')
+    DF.escribe(buscar(), 'tqqq'); await DF.espera(20)
+    ok(!!w.raiz.busca(n => n.getAttribute('data-opcion-replay') === 'TQQQ'), '§296: un símbolo que no está en las listas se ofrece para añadirlo')
+    DF.propsDe(buscar()).onKeyDown({ key: 'Enter', preventDefault() {} }); await DF.espera(20)
+    DF.pulsa(w.raiz.busca(n => n.hasAttribute('data-empezar-replay'))); await DF.espera(10)
+    ok(varios && varios.valores.join() === 'NVDA,TQQQ', `§296: Enter lo añade y «Empezar» va con NVDA y TQQQ (${varios && varios.valores})`)
+    DF.propsDe(w.raiz.busca(n => n.getAttribute('data-quitar') === 'TQQQ')).onClick(); await DF.espera(20)
+    ok(!w.raiz.busca(n => n.getAttribute('data-elegido') === 'TQQQ'), '§296: ✕ quita la etiqueta')
     DF.escribe(fu, 'uno'); await DF.espera(20)
     DF.pulsa(w.raiz.busca(n => n.hasAttribute('data-empezar-replay'))); await DF.espera(10)
     ok(typeof uno === 'string', `«Solo AMD»: «Empezar» abre el Replay de siempre (${uno})`)

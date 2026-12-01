@@ -14,6 +14,8 @@ import { validaConPasos } from '../lib/condiciones/conPasos'
 import { conPasosNueva } from '../lib/replay/conPasosPantalla'
 import { unionSemanas, MAX_VALORES_VISTA, avisoNoSeAplica } from '../lib/replay/vistaReplay'
 import { FILTRO } from '../lib/screener/filtros'
+import { filtraValores } from '../lib/builder/buscar'   // §296
+import ConLimpiar from './LimpiarBusqueda'
 
 const fmt = (f) => (f ? `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}` : '—')
 const DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb']
@@ -79,6 +81,44 @@ function SeguirGuardado({ simbolo, guardados, onAbrir }) {
 // Replay de siempre en el gráfico grande; una lista de la Watchlist o varios a mano → la rejilla (onEmpezarVarios). Las velas no se
 // preguntan: las del gráfico que estás viendo (intervalo), como el valor.
 export const MAX_VARIOS = 30
+// §296: un símbolo escrito a mano vale si parece un ticker (AAPL, BRK-B, ^GSPC, EURUSD=X, SAN.MC…).
+export const pareceTicker = (t) => /^[A-Z0-9.^=-]{1,20}$/.test(String(t || '').trim().toUpperCase())
+// §296: «Elegir valores…»: se escribe y debajo sale la lista filtrada (ticker o nombre, sin mayúsculas ni acentos, como el buscador de la
+// Watchlist); clic o Enter lo añade como etiqueta (✕ la quita). Un símbolo que no está en la lista también se puede añadir (sus velas las
+// trae /api/velas). valores: [{ simbolo, nombre }]; elegidos: [símbolos]; onCambia(nuevos).
+export function SelectorValoresReplay({ valores = [], elegidos = [], onCambia, campo = {}, cargando = false }) {
+  const [texto, setTexto] = useState('')
+  const [activo, setActivo] = useState(0)
+  const q = texto.trim()
+  const lista = q ? filtraValores(valores, q).filter(v => !elegidos.includes(v.simbolo)).slice(0, 40) : []
+  const nuevo = q && pareceTicker(q) && !valores.some(v => v.simbolo === q.toUpperCase()) && !elegidos.includes(q.toUpperCase()) ? q.toUpperCase() : null
+  const opciones = [...lista.map(v => ({ simbolo: v.simbolo, nombre: v.nombre })), ...(nuevo ? [{ simbolo: nuevo, nombre: '', nuevo: true }] : [])]
+  const pon = (s) => { if (!s || elegidos.includes(s)) return; onCambia([...elegidos, s]); setTexto(''); setActivo(0) }
+  const tecla = (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setActivo(k => Math.min(k + 1, opciones.length - 1)) }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setActivo(k => Math.max(k - 1, 0)) }
+    else if (e.key === 'Enter') { e.preventDefault(); pon(opciones[activo]?.simbolo) }
+    else if (e.key === 'Backspace' && !texto && elegidos.length) onCambia(elegidos.slice(0, -1))
+  }
+  return (
+    <div data-selector-replay="" style={{ display: 'flex', flexDirection: 'column', gap: 5, minWidth: 0 }}>
+      {elegidos.length > 0 && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+        {elegidos.map(s => <span key={s} data-elegido={s} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '1px 6px', border: '1px solid #2f5b85', borderRadius: 10, color: '#e2eaf5', background: '#13243a' }}>
+          {s}<span data-quitar={s} title={`Quitar ${s}`} onClick={() => onCambia(elegidos.filter(x => x !== s))} style={{ cursor: 'pointer', color: '#f85149' }}>✕</span></span>)}
+      </div>}
+      <ConLimpiar valor={texto} onLimpia={() => { setTexto(''); setActivo(0) }}>
+        <input data-buscar-replay="" autoFocus placeholder={cargando ? 'Cargando valores…' : 'Busca por ticker o nombre (AAPL, nvidia…)'} value={texto} autoComplete="off" spellCheck={false}
+          onChange={e => { setTexto(e.target.value); setActivo(0) }} onKeyDown={tecla} style={{ ...campo, width: '100%', boxSizing: 'border-box' }} />
+      </ConLimpiar>
+      {q && <div data-lista-replay={opciones.length} style={{ maxHeight: 180, overflowY: 'auto', border: '1px solid #2f5b85', borderRadius: 3, background: '#08101a' }}>
+        {opciones.length ? opciones.map((v, i) => <div key={v.simbolo} data-opcion-replay={v.simbolo} onMouseDown={e => { e.preventDefault(); pon(v.simbolo) }} onMouseEnter={() => setActivo(i)}
+          style={{ padding: '3px 8px', cursor: 'pointer', background: i === activo ? '#1f3a5c' : 'transparent', display: 'flex', gap: 8 }}>
+          <b style={{ color: '#e2eaf5', minWidth: 64 }}>{v.simbolo}</b>
+          <span style={{ color: '#7a9bc0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v.nuevo ? 'añadir este símbolo (no está en tus listas; se descargan sus velas)' : v.nombre}</span></div>)
+          : <div style={{ padding: '3px 8px', color: '#7a9bc0' }}>Ningún valor con «{q}».</div>}
+      </div>}
+    </div>)
+}
 // §270: con una VISTA DEL SCREENER como valores, la lista de cada lunes (lo que pasaba la vista con lo que se sabía el viernes antes).
 export const AYUDA_VISTA_REPLAY = 'VISTA DEL SCREENER: cada lunes del Replay, los valores son los que pasaban tu vista ESE lunes, con lo que se sabía al cierre del viernes anterior ' +
   '(sus cuentas publicadas hasta entonces y su precio de ese día). Las fotos de cada semana están guardadas desde enero de 2011.\n\n' +
@@ -87,13 +127,16 @@ export const AYUDA_VISTA_REPLAY = 'VISTA DEL SCREENER: cada lunes del Replay, lo
   'Ejemplo: si la vista deja AAPL y MSFT el lunes 08/01/2024 y MSFT y NVDA el 15/01, el miércoles 10/01 ves AAPL y MSFT; el 16/01, MSFT y NVDA (entra NVDA, sale AAPL; si tenías AAPL comprada, sigue a la vista hasta que la vendas).'
 const haceAnosHoy = (n) => { const d = new Date(); d.setFullYear(d.getFullYear() - n); return d.toISOString().slice(0, 10) }
 export function VentanaReplay({ simbolo, velas, onEmpezar, onCancelar, onValorAzar = null, cargando = false, guardados = undefined, onAbrir = null,
-  listas = [], intervalo = 'diario', onEmpezarVarios = null, fuenteInicial = 'uno', vistas = [], pideSemanas = null }) {
+  listas = [], intervalo = 'diario', onEmpezarVarios = null, fuenteInicial = 'uno', vistas = [], pideSemanas = null, cargaValores = null }) {
   const [fuente, setFuente] = useState(() => { if (fuenteInicial !== 'lista') return 'uno'; const i = listas.findIndex(l => l.simbolos.length >= 2 && l.simbolos.length <= MAX_VARIOS); return i >= 0 ? `l:${i}` : 'mano' })
-  const [mano, setMano] = useState('')
+  const [mano, setMano] = useState([])   // §296: los valores elegidos con el buscador
   const varios = fuente !== 'uno' && !!onEmpezarVarios
+  const [todos, setTodos] = useState(null)   // §296: [{ simbolo, nombre }] para el buscador (se piden al elegir «Elegir valores…»)
+  useEffect(() => { if (fuente !== 'mano' || todos || !cargaValores) return; let vivo = true
+    cargaValores().then(x => { if (vivo) setTodos(Array.isArray(x) ? x : []) }).catch(() => { if (vivo) setTodos([]) }); return () => { vivo = false } }, [fuente])   // eslint-disable-line
   const esVista = String(fuente).startsWith('v:'), vistaElegida = esVista ? vistas.find(v => String(v.id) === String(fuente).slice(2)) : null
   const [semVista, setSemVista] = useState(null)   // { cargando } | { semanas, noSeAplican, error }
-  let valoresVarios = esVista ? [] : fuente === 'mano' ? [...new Set(mano.toUpperCase().split(/[\s,;]+/).map(x => x.trim()).filter(x => /^[A-Z0-9.^=-]{1,20}$/.test(x)))] : (listas[Number(String(fuente).slice(2))]?.simbolos || [])
+  let valoresVarios = esVista ? [] : fuente === 'mano' ? mano : (listas[Number(String(fuente).slice(2))]?.simbolos || [])
   const hoyISO = new Date().toISOString().slice(0, 10)
   const [fechaVarios, setFechaVarios] = useState(haceAnosHoy(1))
   useEffect(() => { if (!esVista || !vistaElegida || !pideSemanas || !fechaVarios || fechaVarios >= hoyISO) { setSemVista(null); return }
@@ -104,7 +147,7 @@ export function VentanaReplay({ simbolo, velas, onEmpezar, onCancelar, onValorAz
   if (esVista) valoresVarios = unionSemanas(semanasDesde)
   const errorVarios = !varios ? '' : esVista ? (!fechaVarios || fechaVarios >= hoyISO ? 'Elige un día del pasado.' : !semVista || semVista.cargando ? 'Calculando la lista de cada semana…' : semVista.error ? semVista.error
       : !valoresVarios.length ? 'Ninguna empresa pasa la vista en ese tiempo.' : valoresVarios.length > MAX_VALORES_VISTA ? `La vista deja entrar ${valoresVarios.length} valores distintos en ese tiempo (como mucho ${MAX_VALORES_VISTA}): empieza más tarde o endurece la vista.` : '')
-    : valoresVarios.length < 2 ? 'Elige al menos 2 valores.' : valoresVarios.length > MAX_VARIOS ? `Como mucho ${MAX_VARIOS} valores (tienes ${valoresVarios.length}).` : !fechaVarios || fechaVarios >= hoyISO ? 'Elige un día del pasado.' : ''
+    : valoresVarios.length < (fuente === 'mano' ? 1 : 2) ? (fuente === 'mano' ? 'Busca y elige al menos un valor.' : 'Elige al menos 2 valores.') : valoresVarios.length > MAX_VARIOS ? `Como mucho ${MAX_VARIOS} valores (tienes ${valoresVarios.length}).` : !fechaVarios || fechaVarios >= hoyISO ? 'Elige un día del pasado.' : ''
   const [fecha, setFecha] = useState(() => inicioHace(velas, 1))
   useEffect(() => { if (!fecha && Array.isArray(velas) && velas.length > 2) setFecha(inicioHace(velas, 1)) }, [velas])   // §233: las velas llegan después (valor al azar)
   // §264: el dinero inicial, la comisión y «a mercado» ya no se eligen aquí: los últimos que usaste (se cambian en el panel del Replay).
@@ -139,12 +182,12 @@ export function VentanaReplay({ simbolo, velas, onEmpezar, onCancelar, onValorAz
             <select data-fuente-replay="" value={fuente} onChange={e => setFuente(e.target.value)} style={{ ...campo, flex: 1, width: 'auto', minWidth: 0 }}>
               <option value="uno">Solo {simbolo} (el del gráfico)</option>
               {onEmpezarVarios && listas.map((l, i) => <option key={i} value={`l:${i}`}>Lista «{l.nombre}» ({l.simbolos.length})</option>)}
-              {onEmpezarVarios && <option value="mano">Varios a mano…</option>}
+              {onEmpezarVarios && <option value="mano">Elegir valores (uno o varios)…</option>}
               {onEmpezarVarios && pideSemanas && vistas.map(v => <option key={'v' + v.id} value={`v:${v.id}`}>Vista del screener «{v.nombre}» (la de cada semana)</option>)}
             </select>
             {onValorAzar && !varios && <button onClick={onValorAzar} data-valor-azar="" title="Cambiar a un valor al azar de tu Watchlist" style={boton()}>🎲</button>}
           </span>
-          {varios && fuente === 'mano' && <><span /><input data-mano-replay="" autoFocus placeholder="AAPL, MSFT, NVDA…" value={mano} onChange={e => setMano(e.target.value)} style={{ ...campo, width: '100%' }} /></>}
+          {varios && fuente === 'mano' && <><span /><SelectorValoresReplay valores={todos || []} cargando={!todos && !!cargaValores} elegidos={mano} onCambia={setMano} campo={campo} /></>}
           {varios && esVista && <><span /><span style={{ color: '#7a9bc0' }} data-vista-replay="">{semVista?.semanas && valoresVarios.length ? <>Cada semana, entre <b style={{ color: '#e2eaf5' }}>{Math.min(...semanasDesde.map(w => w[1].length))}</b> y <b style={{ color: '#e2eaf5' }}>{Math.max(...semanasDesde.map(w => w[1].length))}</b> valores; <b style={{ color: '#e2eaf5' }}>{valoresVarios.length}</b> distintos en {semanasDesde.length} semanas.</> : semVista?.cargando ? 'Calculando…' : ''}
             {(semVista?.noSeAplican || []).length > 0 && <span style={{ color: '#d29922' }} data-no-se-aplica=""> ⚠ {avisoNoSeAplica(semVista.noSeAplican, semVista.seAplicaDesde, id => FILTRO[id]?.nombre || id)}.</span>}
             {' '}<Ayuda texto={AYUDA_VISTA_REPLAY} etiqueta="Vista del screener en el Replay" zIndice={10100} /></span></>}
