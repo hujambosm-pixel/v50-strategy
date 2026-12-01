@@ -4110,3 +4110,14 @@ Boceto bocetos/condiciones-con-pasos.html aceptado por Sergi el 24/11 («sí, a 
 ## §296 · Ventana del Replay: buscar y elegir los valores (uno o varios)
 - Pedido por Sergi: «Varios a mano…» era un cuadro de texto (y pedía al menos 2). Ahora «Elegir valores (uno o varios)…» es un buscador como el de la Watchlist: se escribe y debajo sale la lista filtrada por ticker o nombre, sin mayúsculas ni acentos (filtraValores), con los valores que tienen precios guardados, los de la Watchlist y los del Nasdaq-100 (cargaValoresReplay en pages/index.js); clic o Enter lo añade como etiqueta (✕ la quita; Retroceso quita la última). Un símbolo que no está en ninguna lista también se puede añadir (sus velas, por /api/velas). Basta con UN valor: así se hace el Replay de un valor que no está en la Watchlist.
 - SelectorValoresReplay y pareceTicker en components/Replay.js. Prueba en replay-varios.js. Ninguna cifra cambia.
+
+## §297 · Replay: «Elegir valores» en segundo lugar y paneles alineados en los minigráficos
+
+- En la ventana del Replay, «Elegir valores (uno o varios)…» va justo después de «Solo X (el del gráfico)» (pedido por Sergi).
+- components/CandleChart.js: el eje de precios del gráfico y el de cada panel (RSI, MACD, volumen, paneles declarados) tienen el MISMO ancho (_igualaEjes: se mide con priceScale('right').width() tras pintar y al mover el gráfico, y se pone a todos el más ancho como minimumWidth). Cada eje mide lo que piden sus etiquetas («1.234,56» frente a «70,00»): con minimumWidth 40 en los minigráficos (mini) las velas y los paneles no quedaban uno encima de otro. Solo crece; sin paneles, nada.
+
+## §298 · P1: el stop que sube «cada vez que pasa una condición»
+
+- El trailing de las tarjetas ya no está atado a «una vela cierra bajo su media»: botón «✎ con otra condición» y la fila del catálogo entero (components/BuilderFila.js; con «cruza», «NO» y sus números); × vuelve a la de siempre. El motor ya lo admitía (interprete.js serieCond(s.si)).
+- lib/builder/tarjetas.js: trailingClasico, condTrailing (filaDe), TRAILING_CLASICO, ponCondTrailing; stopEditable acepta cualquier fila sola; camposStop sin el periodo de la media si no es la clásica; fraseStopTarjeta «cada vez que <frase de la condición> (al cierre), pasa al mínimo de…».
+- Comprobación scripts/comprobaciones/stop-condicion.js (en comunes.sh): a mano, compra 03/01 a 102, el cierre baja el 05/01 → stop al mínimo 103, vende el 06/01 a 103.

@@ -25,7 +25,7 @@ import { jsonCanonico } from '../lib/lotesLab'
 import { GRUPOS, buscaCatalogo, nombreCond, explicacionCond, filaNueva, soloDelValor, leeCompra, escribeCompra, leeFiltro, escribeFiltro, cambiaIndice, INDICES, nombreQuien,
   leeVenta, escribeVenta, leeProteccion, leeOrden, ponModoOrden, ponAjuste, ponVelasOrden, CANCELAR_DEFECTO, ponCancelar, vigilaDesdeLaCompra, ponVigilancia, AJUSTES, fraseCompra, TIPOS_STOP, CAMPOS_STOP_TARJETA, numeroStop, anadeStopDef, cambiaTipoStopDef, quitaStopDef, ponNumeroStop, ponSalida, DEFECTO_PROTECCION,
   opcionesClasico, frasesClasico, fraseStopTarjeta, erroresFila, erroresProteccion, cuentaErroresProteccion, fraseRegla,
-  datosSuficientes, aTexto, mueve, ORDEN_IGUAL, ORDEN_VENTA, ORDEN_STOPS, ORDEN_STOPS_MAS_ALTO, AYUDA_MODO_STOPS, leeModoStops, ponModoStops, PIEZAS, TIPOS_ORDEN, ponNivelOrden, avisoIndices, COMO_FILTRAR_INDICE, combinacionesImposibles, emaDelNivel, ponEmaNivel, trailingDe, ponRetira, ponSinPerdidas, limpiaRetira, camposStop, AYUDA_EMA_NIVEL, AYUDA_RETIRA, AYUDA_SIN_PERDIDAS } from '../lib/builder/tarjetas'
+  datosSuficientes, aTexto, mueve, ORDEN_IGUAL, ORDEN_VENTA, ORDEN_STOPS, ORDEN_STOPS_MAS_ALTO, AYUDA_MODO_STOPS, leeModoStops, ponModoStops, PIEZAS, TIPOS_ORDEN, ponNivelOrden, avisoIndices, COMO_FILTRAR_INDICE, combinacionesImposibles, emaDelNivel, ponEmaNivel, trailingDe, trailingClasico, condTrailing, ponCondTrailing, TRAILING_CLASICO, ponRetira, ponSinPerdidas, limpiaRetira, camposStop, AYUDA_EMA_NIVEL, AYUDA_RETIRA, AYUDA_SIN_PERDIDAS } from '../lib/builder/tarjetas'
 import { partesNombre, planGuardado, avisoVersion, pruebasDeLaRegla } from '../lib/builder/versiones'
 import { listarPruebas } from '../lib/pruebaAzar'
 import { ctxConSesion, hayConfigSupabase } from '../lib/supabase'
@@ -127,6 +127,7 @@ export default function BuilderEditor({ fila, estrategias = [], apiFetch, enlace
   const numeroEn = (actual, v, escribe) => esParametro(actual) ? ponValor(actual.slice(1), v) : setDef(escribe)
   const intervalo = valores.intervalo === 'semanal' ? 'semanal' : 'diario'
   const [modoCompraUI, setModoCompraUI] = useState(() => leeCompra(def).modo || 'todas')
+  const [trailLibre, setTrailLibre] = useState({})   // §298: stops que sube «con otra condición» elegidos en esta pantalla (aunque aún sea la de la media)
   const [modoVentaUI, setModoVentaUI] = useState(() => leeVenta(def).modo || 'alguna')
   const [buscar, setBuscar] = useState(buscarInicial)
   // V9.1065: al volver a entrar en el Builder (entradaBuilder cambia), el buscador del catálogo, vacío.
@@ -350,7 +351,16 @@ export default function BuilderEditor({ fila, estrategias = [], apiFetch, enlace
     return cuerpoTrailing(s, k)
   }
   const cuerpoTrailing = (s, k) => {
-    return <>Cuando una vela cierra bajo su <select style={mini} aria-label="Tipo de la media del stop" value={s.si.p.tipo} onChange={e => setDef(d => ponNumeroStop(d, k, ['si', 'p', 'tipo'], e.target.value))}><option value="SMA">SMA</option><option value="EMA">EMA</option></select> ({numStop(k, s, ['si', 'p', 'periodo'])}), sube al mínimo de las últimas {numStop(k, s, ['nivel', 'velas'])} velas</>
+    // §298 (P1): «cada vez que pasa esta condición» con la fila del creador (el catálogo entero; × vuelve a «cierra bajo su media»).
+    if (!trailingClasico(s) || trailLibre[s.id]) {
+      const f = condTrailing(s) || TRAILING_CLASICO
+      return <span data-trailing-cond="" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <span>Cada vez que pasa esto (al cierre), sube al mínimo de las últimas {numStop(k, s, ['nivel', 'velas'])} velas:</span>
+        <Fila f={f} errores={erroresFila(f, valoresEf, esquema)} valores={valoresEf} tarjeta="venta" color={NARANJA} enVarias intervalo={intervalo} onValor={ponValor}
+          onCambia={g => setDef(d => ponCondTrailing(d, k, g))} onQuita={() => { setTrailLibre(x => ({ ...x, [s.id]: false })); setDef(d => ponCondTrailing(d, k, TRAILING_CLASICO)) }}/>
+      </span>
+    }
+    return <>Cuando una vela cierra bajo su <select style={mini} aria-label="Tipo de la media del stop" value={s.si.p.tipo} onChange={e => setDef(d => ponNumeroStop(d, k, ['si', 'p', 'tipo'], e.target.value))}><option value="SMA">SMA</option><option value="EMA">EMA</option></select> ({numStop(k, s, ['si', 'p', 'periodo'])}), sube al mínimo de las últimas {numStop(k, s, ['nivel', 'velas'])} velas <button data-trailing-otra="" style={{ ...S.enlace, fontSize: 12 }} title="Que suba cada vez que pase otra condición del catálogo (un cruce de medias, el RSI, una vela roja…)" onClick={() => setTrailLibre(x => ({ ...x, [s.id]: true }))}>✎ con otra condición</button></>
   }
   const primerStop = prot.stops[0]?.s, objetivoValor = val(prot.objetivo.valor, valoresEf)
   const calculoObjetivo = primerStop?.tipo === 'porcentaje' && typeof val(primerStop.pct, valoresEf) === 'number' && typeof objetivoValor === 'number'

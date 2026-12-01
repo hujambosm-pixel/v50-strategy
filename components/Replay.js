@@ -181,8 +181,8 @@ export function VentanaReplay({ simbolo, velas, onEmpezar, onCancelar, onValorAz
           <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
             <select data-fuente-replay="" value={fuente} onChange={e => setFuente(e.target.value)} style={{ ...campo, flex: 1, width: 'auto', minWidth: 0 }}>
               <option value="uno">Solo {simbolo} (el del gráfico)</option>
-              {onEmpezarVarios && listas.map((l, i) => <option key={i} value={`l:${i}`}>Lista «{l.nombre}» ({l.simbolos.length})</option>)}
               {onEmpezarVarios && <option value="mano">Elegir valores (uno o varios)…</option>}
+              {onEmpezarVarios && listas.map((l, i) => <option key={i} value={`l:${i}`}>Lista «{l.nombre}» ({l.simbolos.length})</option>)}
               {onEmpezarVarios && pideSemanas && vistas.map(v => <option key={'v' + v.id} value={`v:${v.id}`}>Vista del screener «{v.nombre}» (la de cada semana)</option>)}
             </select>
             {onValorAzar && !varios && <button onClick={onValorAzar} data-valor-azar="" title="Cambiar a un valor al azar de tu Watchlist" style={boton()}>🎲</button>}

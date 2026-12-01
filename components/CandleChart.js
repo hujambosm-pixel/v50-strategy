@@ -1070,7 +1070,17 @@ function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rule
       // Alias de la de módulo: la usan las ramas de MACD de la estrategia, y ahora también el MACD del
       // usuario a través del catálogo. Una sola definición, un solo criterio de color.
       const _histColor=colorHistograma
+      // §297: el eje de precios del gráfico y el de cada panel con el MISMO ancho. Cada eje mide lo que piden sus etiquetas (un precio
+      // «1.234,56» pide más que un RSI «70,00»), y si son distintos las velas y los paneles no quedan una encima de otra (se veía en los
+      // minigráficos del Replay, con minimumWidth 40). Se mide tras pintar y al mover el gráfico, y se pone a todos el más ancho.
+      const _panelesEje=[]
+      const _igualaEjes=()=>{ if(disposed||!_panelesEje.length) return; try{
+        const cs=[chart,..._panelesEje], ws=cs.map(c=>c.priceScale('right').width()), w=Math.ceil(Math.max(...ws))
+        if(w>0&&ws.some(x=>Math.abs(x-w)>0.5)) cs.forEach(c=>c.priceScale('right').applyOptions({minimumWidth:w}))
+      }catch(_){} }
       const _syncPanels=(panelChart,panelSeries)=>{
+        if(!_panelesEje.length){ chart.timeScale().subscribeVisibleLogicalRangeChange(()=>setTimeout(_igualaEjes,0)) }
+        _panelesEje.push(panelChart); setTimeout(_igualaEjes,0); setTimeout(_igualaEjes,300)
         // §234 (Replay, margenDerecha): con hueco a la derecha de la última vela, el rango de FECHAS no sirve (el panel no tiene fechas
         // más allá de su último dato y se queda corto: los paneles salían desplazados frente a las velas). Se sincroniza por POSICIÓN
         // (rango lógico), con una serie vacía en el panel que tiene una posición por cada vela del gráfico. Sin margenDerecha, como siempre.
