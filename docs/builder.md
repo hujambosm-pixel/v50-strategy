@@ -4129,3 +4129,12 @@ Boceto bocetos/condiciones-con-pasos.html aceptado por Sergi el 24/11 («sí, a 
   - macdPendiente «Línea del MACD (12, 26) > / < la de la vela anterior» (sube o baja); en el catálogo también «La línea del MACD gira» (= con «cruza»: el día en que cambia de dirección).
 - Se dibujan como el MACD de siempre (lib/builder/senales.js indicadoresDe → panel con línea, señal e histograma); enlaces del MACD (lib/builder/enlaces.js) y el aviso «la rápida más corta que la lenta» (tarjetas.js).
 - Comprobación scripts/comprobaciones/macd-histograma.js (en comunes.sh): a mano con cierres 10, 11, 13, 12, 12,5, 14 y MACD (1, 2, 2): histograma 0,1667 · −0,2407 · −0,0123 · 0,1296 → rojo fuerte, rojo débil, verde fuerte; la línea gira al alza en la vela 4; y una estrategia que compra con verde fuerte y vende con rojo fuerte.
+
+## §300 · P2: el RSI frente a su media y el «pre-cruce»
+
+- lib/condiciones/indicadores.js rsiMedia(velas, periodo, n): la media simple de N velas del RSI (sin dato si falta algún RSI de la ventana).
+- Condiciones nuevas del catálogo (grupo «osciladores»):
+  - rsiMedia «RSI (14) > / < su media de 9 velas»; en la lista también «El RSI cruza su media» (con «cruza»).
+  - rsiCercaMedia «RSI a punto de cruzar su media»: al alza = por debajo de su media, a N puntos o menos, y sube frente a la vela anterior; a la baja = por encima, a N puntos o menos, y baja. Ejemplo: RSI 41, su media 43, ayer 39 → al alza a 2 puntos.
+- Dibujo: la media va en el MISMO panel que su RSI (lib/builder/senales.js indicadoresDe junta la media con el RSI del mismo periodo; seriesOsciladores de lib/indicadoresGrafico.js la añade como ind_rsiM<periodo>_<n>).
+- Comprobación scripts/comprobaciones/rsi-media.js (en comunes.sh): a mano con RSI de 2 velas sobre 10 cierres (66,667 · 85,714 · 54,545 · 81,481 · 65,868 · 75,325 · 58,983 · 66,295), su media de 2 y el pre-cruce con la de 3 (vela 9: 66,295 frente a 66,868, a 0,573 puntos y sube); y una estrategia que compra al cruzar al alza y vende al cruzar a la baja.

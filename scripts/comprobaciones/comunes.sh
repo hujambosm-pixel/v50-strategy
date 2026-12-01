@@ -50,6 +50,8 @@ paso stop-condicion node "$DIR/stop-condicion.js" < /dev/null
 tail -1 "$SAL/stop-condicion.txt"
 paso macd-histograma node "$DIR/macd-histograma.js" < /dev/null
 tail -1 "$SAL/macd-histograma.txt"
+paso rsi-media node "$DIR/rsi-media.js" < /dev/null
+tail -1 "$SAL/rsi-media.txt"
 paso condiciones-nuevas node "$DIR/condiciones-nuevas.js" < /dev/null
 tail -1 "$SAL/condiciones-nuevas.txt"
 paso tesis-enlaces node "$DIR/tesis-enlaces.js" < /dev/null
