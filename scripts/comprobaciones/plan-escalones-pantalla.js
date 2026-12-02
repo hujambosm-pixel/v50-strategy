@@ -39,6 +39,10 @@ const txt = (x) => JSON.stringify(x)
     ok(/· 3 escalones$/.test(Pa.resumenPesos(b)), `el resumen de la parte lo dice («${Pa.resumenPesos(b)}»)`)
     const sinE = Pa.planDe({ ...a, bloques: [parte()] }, null)
     ok(!('escalones' in sinE.piezas.find(z => z.tipo === 'pesos')), 'sin escalones, la parte no lleva el campo (planes guardados idénticos)')
+    const ls = Pa.lineasPlan(a).partes[0].texto
+    ok(/cuando SPY cae desde su máximo, cambia de pesos en 3 escalones \(−10 %, −20 %, −30 %\)/.test(ls), `«Así se lee tu plan» nombra los escalones («${ls}»)`)
+    const vac = Pa.planDe({ ...a, bloques: [parte({ escalones: { ...E, confirma: { filas: [], cuando: 'pasa' } } })] }, null)
+    ok(P.validaPlan(vac).some(t => /falta elegir la condición de «Solo cuando» \(pulsa «\+ condición»\) o elige «Sin esperar a nada»/.test(t)), `«Solo cuando» sin condición: lo dice claro (${P.validaPlan(vac).join(' | ')})`)
   }
 
   // ── 3 · El montaje ──

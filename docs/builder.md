@@ -4191,3 +4191,9 @@ Boceto bocetos/condiciones-con-pasos.html aceptado por Sergi el 24/11 («sí, a 
 - lib/builder/escalonesPesos.js (puro): rellenaEscalones, escalonesNuevos (el 1.º símbolo de partida, 3 escalones cada 10 % moviendo 10 puntos al 2.º), escalonMas, fraseEscalones («Así se lee»), textos de los «?» con ejemplo.
 - lib/builder/planPantalla.js: la parte guarda `escalones` tal cual (símbolos en mayúsculas; filas de «solo cuando» con «Y»); resumen «· 3 escalones». lib/planes/evalua.js: «La parte N sin sus reglas» también sin sus escalones.
 - Comprobación nueva plan-escalones-pantalla.js.
+
+## §308 · Escalones: «Solo cuando» sin condición lo dice claro, y «Así se lee tu plan» los nombra
+Pedido por Sergi (02/12) al no entender por qué su plan no calculaba (captura: parte 1 al 1 % sin activo y «Solo cuando» = «Cuando se cumpla una condición» sin ninguna).
+- lib/planes/pesos.js validaEscalones: con «solo cuando» sin filas, «Escalones: falta elegir la condición de «Solo cuando» (pulsa «+ condición») o elige «Sin esperar a nada».» (antes «de 1 a 6 condiciones»).
+- lib/builder/planPantalla.js lineasPlan: la parte Buy&Hold dice «cuando SPY cae desde su máximo, cambia de pesos en 3 escalones (−10 %, −20 %, −30 %)».
+- plan-escalones-pantalla.js: 2 comprobaciones más. Ninguna cifra cambia.
