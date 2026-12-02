@@ -4210,3 +4210,6 @@ Pedido por Sergi (01/12; decisiones 13 y 14 del boceto bocetos/plan-escalones.ht
 
 ## §311 · Ejemplo «90/10 que sube TQQQ por escalones»
 - lib/builder/reglasPesos.js EJEMPLOS_PESOS: 90 % SPY + 10 % TQQQ; −10/−20/−30 % del SPY → 80/20, 70/30, 60/40, solo el día en que el TQQQ pasa a cerrar sobre su EMA 20, directo, una vez; vuelve con el SPY en su máximo histórico. Cargar un ejemplo deja la parte sin las reglas y escalones que no traiga el ejemplo.
+
+## §312 · Escalones: «directo» al más hondo al que llegó, y «llega al escalón» una sola vez
+Visto con precios reales (ejemplo 90/10, 2016–2025): en marzo de 2020 el SPY llegó al −32 % (escalón 3) y, cuando el TQQQ cruzó su EMA 20 (07/04), la caída era del −22 %: iba al escalón 2. Con «directo al más hondo» (lo pedido por Sergi) ahora va al más hondo al que llegó mientras esperaba (escalón 3). Lo armado se recuerda hasta actuar o volver a la partida, así la tabla del «Detalle» no repite «llega al escalón 1» cada vez que la caída oscila alrededor del −10 %. Ejemplo 90/10 con precios reales: 60.923 € → 66.882 €. Prueba S4 en plan-escalones.js.
