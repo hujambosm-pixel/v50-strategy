@@ -82,6 +82,7 @@ import { fraseEscalones } from '../lib/builder/escalonesPesos'
 import OciosoRegla from './OciosoRegla'
 import { reglaOciosoNueva, AYUDA_OCIOSO_REGLA, AYUDA_OCIOSO_SIEMPRE } from '../lib/builder/ociosoReglaPantalla'
 import { fraseBloquePesos, EJEMPLOS_PESOS, AYUDA_REGLAS } from '../lib/builder/reglasPesos'
+import { AYUDA_SOLO_ESCALON } from '../lib/builder/escalonesPesos'   // §313
 // §187: los colores de los bloques (el 1, azul, como siempre): COLORES_BLOQUE de PlanDetalle (§188: los mismos en «Detalle»).
 
 const CLAVE_PANEL = 'builder_plan_panel_oculto'   // §165
@@ -1045,6 +1046,10 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
               onCambia={r => ponBloque(b.id, x => ({ ...x, volver: { ...(x.volver || {}), cada: 'condicion', filas: r.filas } }))} conSiNo={false} inicial={(b.volver?.filas || []).length ? null : { catalogo: true }} titulo="Vuelve a los pesos el día en que pase a cumplirse todo esto:" ayudaFilas={AYUDA_VOLVER_CONDICION}
               frase={`Al cierre de cada día se mira; el día en que pasa a cumplirse, a la apertura siguiente vende lo que sobra y compra lo que falta para volver a ${resumenPesos(b).replace(/ · .*$/, '')}. Mientras siga cumpliéndose, no hace nada más.`} tituloCatalogo={`Añadir condición · volver a los pesos de la parte ${n}`}/></div>}
             {cada === 'banda' && <span data-banda style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>más de <CampoNumero etiqueta={`Puntos de la parte ${n}`} valor={b.volver?.puntos} onCambia={v => ponBloque(b.id, x => ({ ...x, volver: { ...x.volver, puntos: v } }))} ancho={50} minimo={1}/> puntos<Ayuda texto={AYUDA_BANDA} etiqueta="Si alguno se separa"/></span>}
+            {b.escalones && cada !== 'nunca' && cada !== 'banda' && <span data-solo-tras-escalon style={{ display: 'inline-flex', flexDirection: 'row', alignItems: 'center', gap: 6, flex: '1 1 100%' }}>
+              <input type="checkbox" id={`solo-escalon-${b.id}`} checked={!!b.volver?.soloTrasEscalon} onChange={e => ponBloque(b.id, x => ({ ...x, volver: { ...(x.volver || {}), soloTrasEscalon: e.target.checked } }))} style={{ margin: 0 }}/>
+              <span style={{ cursor: 'pointer' }} onClick={() => ponBloque(b.id, x => ({ ...x, volver: { ...(x.volver || {}), soloTrasEscalon: !x.volver?.soloTrasEscalon } }))}>Solo después de un escalón</span>
+              <Ayuda texto={AYUDA_SOLO_ESCALON} etiqueta="Solo después de un escalón"/></span>}
           </div>)}
           {seccion(3, 'El dinero que le llega', AYUDA_PESOS.llega, <Segmentos etiquetaGrupo={`El dinero que le llega a la parte ${n}`} valor={b.aportaciones || 'ahora'} onCambia={v => ponBloque(b.id, x => ({ ...x, aportaciones: v }))} opciones={LLEGA_OPCIONES}/>)}
           {seccion(4, 'Reglas «si… entonces…»', AYUDA_REGLAS.reglas, <ReglasPesos b={b} n={n} color={color} valores={valoresPesos} onCambia={rs => ponBloque(b.id, x => { const y = { ...x }; if (rs.length) y.reglas = rs; else delete y.reglas; return y })}/>)}

@@ -45,6 +45,9 @@ const txt = (x) => JSON.stringify(x)
     ok(P.validaPlan(pd).length === 0 && xd.escalones.pasos[1].dar.activo === 'QLD' && xd.escalones.pasos[1].dar.de === 'SPY', `con «Da el dinero a una estrategia», válido y en mayúsculas (${P.validaPlan(pd).join(' | ')})`)
     const fd = G.fraseEscalones(Ed, { cada: 'nunca' })[0]
     ok(/−20 % → da el 10 % de la parte \(sale de SPY\) a «Cruce de medias 10\/20» en qld/i.test(fd) && /mientras está fuera, ese dinero espera/.test(fd), `«Así se lee» con la estrategia: «${fd}»`)
+    // §313: «solo después de un escalón» llega al motor y vuelve
+    const bs = { ...b, volver: { ...b.volver, soloTrasEscalon: true } }, ps3 = Pa.planDe({ ...a, bloques: [bs] }, null)
+    ok(ps3.piezas.find(z => z.tipo === 'pesos').volver.soloTrasEscalon === true && Pa.ajustesDe(ps3, null).bloques[0].volver.soloTrasEscalon === true && /\(solo después de un escalón\)/.test(Pa.lineasPlan({ ...a, bloques: [bs] }).partes[0].texto), '«Solo después de un escalón»: llega al motor, vuelve y «Así se lee tu plan» lo dice')
     // §311: el ejemplo «90/10 que sube TQQQ por escalones»
     const Rp = require(R + '/lib/builder/reglasPesos.js'), ej = Rp.EJEMPLOS_PESOS.find(z => z.id === 'escalones')
     const pe = Pa.planDe({ ...a, bloques: [{ ...Pa.bloquePesosNuevo('b1', 100), ...ej.bloque() }] }, null), xe = pe.piezas.find(z => z.tipo === 'pesos')

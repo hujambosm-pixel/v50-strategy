@@ -80,6 +80,16 @@ const txt = (x) => JSON.stringify(x)
     const esta = corre(bloque(esc({ confirma: conf('esta'), hondo: 'uno' })))
     ok(txt(actos(esta).slice(0, 2)) === txt(['2021-03-11 E1', '2021-03-12 E2']), `con «se cumple» (está por encima): el 1 el 11/03 y el 2 el 12/03 (${txt(actos(esta))})`)
   }
+  // §313: «solo después de un escalón». S6: 100, 99 el 08/03 y 105 desde el 09/03 (máximo nuevo sin caída) → sin la casilla vuelve a
+  // 90/10 el 10/03 (S ha subido, T no); con la casilla no vuelve (no viene de ningún escalón).
+  {
+    velas.S6 = serie(f => f < '2021-03-08' ? 100 : f === '2021-03-08' ? 99 : 105)
+    const sinC = corre(bloque(esc({}, 'S6'), enMax('S6'), 'S6')), conC = corre(bloque(esc({}, 'S6'), { ...enMax('S6'), soloTrasEscalon: true }, 'S6'))
+    ok(sinC.volveres.p.length === 1 && sinC.volveres.p[0].fecha === '2021-03-10', `sin la casilla: vuelve a 90/10 el 10/03 aunque no haya escalón (${txt(sinC.volveres.p.map(v => v.fecha))})`)
+    ok(conC.volveres.p.length === 0 && cerca(conC.valorNeto, 90 * 105 + 1000), `con «solo después de un escalón»: no vuelve (${txt(conC.volveres.p.map(v => v.fecha))}, final ${conC.valorNeto.toFixed(2)})`)
+    const conA = corre(bloque(esc(), { ...enMax('S'), soloTrasEscalon: true }))
+    ok(txt(actos(conA)) === txt(['2021-03-05 E1', '2021-03-09 E2', '2021-04-02 partida', '2021-04-16 E1']), `con la casilla y viniendo de un escalón, vuelve igual (${txt(actos(conA))})`)
+  }
   // ── C · «cada vez» ──
   {
     const cada = corre(bloque(esc({ veces: 'cada' }, 'S3'), { cada: 'nunca' }, 'S3'))
