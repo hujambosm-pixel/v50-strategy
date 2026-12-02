@@ -4197,3 +4197,16 @@ Pedido por Sergi (02/12) al no entender por qué su plan no calculaba (captura: 
 - lib/planes/pesos.js validaEscalones: con «solo cuando» sin filas, «Escalones: falta elegir la condición de «Solo cuando» (pulsa «+ condición») o elige «Sin esperar a nada».» (antes «de 1 a 6 condiciones»).
 - lib/builder/planPantalla.js lineasPlan: la parte Buy&Hold dice «cuando SPY cae desde su máximo, cambia de pesos en 3 escalones (−10 %, −20 %, −30 %)».
 - plan-escalones-pantalla.js: 2 comprobaciones más. Ninguna cifra cambia.
+
+## §309 · Escalones: «Da el dinero a una estrategia»
+Pedido por Sergi (01/12; decisiones 13 y 14 del boceto bocetos/plan-escalones.html). Un escalón puede, en vez de cambiar los pesos, apartar un % de la parte para una estrategia de tarjetas.
+- Formato (lib/planes/pesos.js): paso { pct, dar: { pct (fracción de la parte), de (símbolo del que sale y donde espera; LIQUIDEZ vale), activo, estrategia: foto { id, name, definition, params } } }. validaDar; simbolosEstrategiasEscalones (valor + índices de la estrategia) para datosServidor.
+- Motor (lib/planes/plan.js): al actuar el escalón, daDinero aparta pct × valor de la parte (apertura) en unidades de «de» (si no hay tanto, lo que haya): quedan RESERVADAS (subs). Lo reservado no cuenta en los pesos de la parte (valoresPesos, volverPesos y mueve usan libres()). operaSubs: las operaciones de la estrategia en su valor (operacionesDe, las del paso 1) que entran desde ese día; al entrar vende lo reservado de «de» y compra el valor al precio de la operación; al salir, lo cobrado vuelve a comprar «de» (a la apertura o al cierre, como la salida). Con «directo», los escalones «dar» de antes también se dan. Al volver a la partida: lo que está fuera vuelve ya; lo que está dentro, cuando la estrategia venda (decisión 14: no se corta), y se reparte con los pesos de partida. Impuestos de julio: lo reservado baja en la misma proporción que lo vendido. Salida: pesos[id].escalones.operaciones.
+- Pantalla (components/EscalonesPesos.js): en cada escalón «Nuevos pesos / Da el dinero a una estrategia» (con «?»): «Da el X % de la parte, que sale de [SPY], a [estrategia] en [QLD]». «Así se lee» lo cuenta.
+- Pruebas a mano en plan-escalones.js (escenario D: 865 € apartados, Q a 60, final 8.828,41 €; con stop 8.621,49 €; con vuelta; con impuestos y comisiones) y plan-escalones-pantalla.js.
+
+## §310 · «Detalle»: cuándo actuó cada escalón
+- lib/builder/detallePlan.js escalonesDeBloques: por parte con escalones, frases de cada escalón, tramos/tiempo (en qué escalón estaba cada día), filas del historial (escalón, da dinero, llega y espera a «solo cuando», vuelve a la partida) y operaciones de las estrategias. components/PlanDetalle.js TarjetaEscalones: franja, tabla y «Operaciones de las estrategias de los escalones» (puso, resultado). AYUDA_DETALLE.escalones con ejemplo.
+
+## §311 · Ejemplo «90/10 que sube TQQQ por escalones»
+- lib/builder/reglasPesos.js EJEMPLOS_PESOS: 90 % SPY + 10 % TQQQ; −10/−20/−30 % del SPY → 80/20, 70/30, 60/40, solo el día en que el TQQQ pasa a cerrar sobre su EMA 20, directo, una vez; vuelve con el SPY en su máximo histórico. Cargar un ejemplo deja la parte sin las reglas y escalones que no traiga el ejemplo.

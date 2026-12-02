@@ -83,6 +83,51 @@ const txt = (x) => JSON.stringify(x)
     const una = corre(bloque(esc({}, 'S3'), { cada: 'nunca' }, 'S3'))
     ok(txt(actos(una)) === txt(['2021-03-05 E1']), `«una vez»: solo el 05/03 (${txt(actos(una))})`)
   }
+  // ── D · «Da el dinero a una estrategia» (§309) ──
+  // Escalón 1 (−10 % de S) da el 10 % de la parte a «EMA2» en Q (compra a la apertura siguiente al cierre que cruza sobre su EMA 2;
+  // vende al cruzar por debajo o con el stop del 8 %), y mientras está fuera el dinero espera en S.
+  //   Q: 50 hasta el 12/03; 60 desde el 15/03 → cruza al cierre del 15/03 → compra a la apertura del 16/03 a 60.
+  //   Q2: igual, y 40 desde el 29/03 → el stop (60 × 0,92 = 55,2) salta a la apertura del 29/03 a 40 (hueco) → vuelve a S a 79.
+  //   · 05/03 (S 85): la parte vale 90 × 85 + 1.000 = 8.650 → aparta 865 € = 10,1765 S. · 16/03 (S 79): vende esas S = 803,94 € → 13,399 Q.
+  //   · Final (S 88): con Q (abierta): 79,8235 × 88 + 1.000 + 13,399 × 60 = 8.828,41 €.
+  //     Con Q2: 13,399 × 40 = 535,96 € → 6,7843 S el 29/03 → (79,8235 + 6,7843) × 88 + 1.000 = 8.621,49 €.
+  {
+    const EMA = { tipo: 'editor', motor: 1, formato: 1, nombre: 'EMA2', stops: [{ id: 'inicial', pct: 8, tipo: 'porcentaje', motivo: 'stop' }],
+      entrada: { orden: { tipo: 'apertura' }, senal: { c: 'cruza', de: { c: 'precioVsMedia', p: { lado: 'encima', tipo: 'EMA', periodo: '$ema' } } } },
+      salidas: [{ si: { c: 'cruza', de: { c: 'precioVsMedia', p: { lado: 'debajo', tipo: 'EMA', periodo: '$ema' } } }, tipo: 'condicion', motivo: 'cruce_bajista', precio: 'apertura' }],
+      parametros: { lista: [{ max: 400, min: 2, paso: 1, tipo: 'entero', nombre: 'ema', defecto: 20, ventana: true, descripcion: 'Periodo de la EMA' }], version: 1, restricciones: [] } }
+    velas.Q = serie(f => f < '2021-03-15' ? 50 : 60); velas.Q2 = serie(f => f < '2021-03-15' ? 50 : f < '2021-03-29' ? 60 : 40)
+    const est = { id: 'x', name: 'Cruce de medias 50/200', definition: EMA, params: { ema: 2 } }
+    const dar = (activo, volver = { cada: 'nunca' }) => bloque({ ...esc(), pasos: [{ pct: 10, dar: { pct: 0.1, de: 'S', activo, estrategia: est } }] }, volver)
+    const r = corre(dar('Q')), E = r.pesos.p.escalones
+    const uS = 865 / 85, cobra = uS * 79, uQ = cobra / 60
+    ok(E.historial[0].que === 'dar' && E.historial[0].actua === '2021-03-05' && cerca(E.historial[0].apartado, 865), `05/03: aparta 865 € de S para la estrategia (${txt(E.historial[0])})`)
+    ok(E.operaciones?.length === 1 && E.operaciones[0].entryDate === '2021-03-16' && E.operaciones[0].abierta && cerca(E.operaciones[0].capital, cobra), `compra Q el 16/03 con ${cobra.toFixed(2)} € y sigue abierta al final (${txt(E.operaciones)})`)
+    const fin1 = (90 - uS) * 88 + 1000 + uQ * 60
+    ok(cerca(r.valorNeto, fin1), `final ${fin1.toFixed(2)} € (${r.valorNeto.toFixed(4)})`)
+    const r2 = corre(dar('Q2')), E2 = r2.pesos.p.escalones, cobra2 = uQ * 40
+    ok(E2.operaciones?.length === 1 && E2.operaciones[0].exitDate === '2021-03-29' && cerca(E2.operaciones[0].resultado, cobra2 - cobra), `Q2: vende con el stop el 29/03 a 40 (resultado ${(cobra2 - cobra).toFixed(2)} €) (${txt(E2.operaciones)})`)
+    const fin2 = (90 - uS + cobra2 / 79) * 88 + 1000
+    ok(cerca(r2.valorNeto, fin2), `Q2: lo cobrado vuelve a S; final ${fin2.toFixed(2)} € (${r2.valorNeto.toFixed(4)})`)
+    // Con vuelta (S en su máximo el 01/04 → 02/04): la de Q sigue abierta (no se le corta) y lo demás vuelve a 90/10 sin tocarla.
+    const r3 = corre(dar('Q', enMax('S'))), h3 = r3.pesos.p.escalones.historial.map(h => `${h.actua} ${h.que}`)
+    const libreS = (90 - uS) * 100, tot = libreS + 1000
+    ok(txt(h3) === txt(['2021-03-05 dar', '2021-03-05 escalon', '2021-04-02 partida', '2021-04-16 dar', '2021-04-16 escalon']), `con vuelta: da el 05/03, vuelve el 02/04 y vuelve a dar el 16/04 (${txt(h3)})`)
+    ok(cerca(r3.pesos.p.escalones.historial[2].pesos.S, 0.9), 'al volver, lo que no es de la estrategia queda en 90/10')
+    const sinVal = W.validaPiezaPesos(bloque({ ...esc(), pasos: [{ pct: 10, dar: { pct: 0.1, de: 'S', activo: '', estrategia: null } }] })).join(' | ')
+    ok(/falta el valor en el que opera la estrategia/.test(sinVal) && /falta elegir la estrategia/.test(sinVal), `sin valor ni estrategia, lo dice (${sinVal})`)
+    ok(txt(W.simbolosEstrategiasEscalones(dar('Q'))) === txt(['Q']), 'se cargan las velas del valor de la estrategia')
+    void tot
+    // §310: el «Detalle» (cuándo actuó cada escalón y las operaciones de la estrategia)
+    const Dp = require(R + '/lib/builder/detallePlan.js'), pz = plan(dar('Q2')).piezas
+    const de = Dp.escalonesDeBloques(r2, pz, F)[0]
+    ok(de && de.filas[0].tipo === 'dar' && /^Da 865 € a «Cruce de medias 50\/200» en Q2 \(esperan en S\)$/.test(de.filas[0].que) && de.operaciones.length === 1 && de.pasos[0].frase.startsWith('Escalón 1 (−10 %): da el 10 % de la parte (sale de S)'), `«Detalle»: «${de?.filas[0].que}» y 1 operación de la estrategia`)
+    ok(de.tramos[0].estado === 0 && de.tramos[1].estado === 1 && de.tramos[1].desde === '2021-03-05', 'la franja: pesos de partida hasta el 04/03 y escalón 1 desde el 05/03')
+    // Con impuestos y comisiones: calcula y lo de la estrategia sigue contado (sin errores ni unidades negativas).
+    const pi = { ...plan(dar('Q2', enMax('S'))), impuestos: { regimen: 'ES-ahorro', reglaDosMeses: true }, costes: { comisionPct: 0.1, comisionMinEur: 1, horquillaPct: {} } }
+    const ri = P.ejecutaPlan(pi, D)
+    ok(Number.isFinite(ri.valorNeto) && ri.valorNeto > 0 && ri.valorNeto < r2.valorNeto + 1000, `con impuestos y comisiones también calcula (${ri.valorNeto.toFixed(2)} €)`)
+  }
   // ── Validación y símbolos ──
   {
     const malo = bloque({ ...esc(), pasos: [{ pct: 20, pesos: pesos([['S', 0.7], ['T', 0.3]]) }, { pct: 10, pesos: pesos([['S', 0.8], ['T', 0.3]]) }] }, { cada: 'banda', puntos: 5 })

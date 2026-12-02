@@ -407,6 +407,41 @@ function TarjetaReglas({ r }) {
     </Tarjeta>
   )
 }
+// §310 · los escalones de caída de una parte Buy&Hold: franja (gris = pesos de partida; cada escalón, su color), «cuándo actuó» y, si los
+// hay, las operaciones de las estrategias de «Da el dinero a una estrategia».
+const nombreEscalon = (e) => e ? `en el escalón ${e}` : 'con los pesos de partida'
+function TarjetaEscalones({ r }) {
+  const total = r.tramos.reduce((t, x) => t + x.dias, 0) || 1, veces = r.filas.filter(f => f.tipo === 'escalon').length
+  let x0 = 0
+  return (
+    <Tarjeta id={`detalle-escalones-${r.n}`} titulo={<span style={{ display: 'inline-flex', alignItems: 'center' }}><Punto n={r.n}/>Parte {r.n} · cuándo actuó cada escalón</span>} ayuda={AYUDA_DETALLE.escalones}
+      derecha={<span data-escalones-veces style={{ color: B.secundario, fontSize: 13 }}>{veces === 1 ? 'actuó 1 vez' : `actuó ${numero(veces, 0)} veces`}</span>}>
+      <div data-escalones-frases style={{ display: 'grid', gap: 3, fontSize: 12.5, color: B.secundario, marginBottom: 10 }}>{r.pasos.map(x => <div key={x.n}><span aria-hidden="true" style={{ display: 'inline-block', width: 9, height: 9, borderRadius: 2, background: colorRegla(x.n), marginRight: 6 }}/>{x.frase}</div>)}</div>
+      <div style={{ fontSize: 12, color: B.secundario, marginBottom: 4 }}>En qué escalón está la parte cada día</div>
+      <svg data-franja-escalones={r.n} viewBox={`0 0 1000 18`} preserveAspectRatio="none" width="100%" height={18} role="img" aria-label={r.tiempo.map(t => `${nombreEscalon(t.estado)} ${pct(t.parte, 0)}`).join(', ')} style={{ display: 'block', borderRadius: 3 }}>
+        {r.tramos.map((t, k) => { const x = x0 / total * 1000, w = t.dias / total * 1000; x0 += t.dias
+          return <rect key={k} data-tramo-escalon={t.estado} x={x} y={0} width={Math.max(w, 0.6)} height={18} fill={colorRegla(t.estado)} opacity={t.estado ? 0.9 : 0.35}><title>{`${nombreEscalon(t.estado)} · ${fechaCorta(t.desde)} → ${fechaCorta(t.hasta)}`}</title></rect> })}
+      </svg>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: B.apagado, marginTop: 2 }}><span>{fechaCorta(r.tramos[0]?.desde)}</span><span>{fechaCorta(r.tramos[r.tramos.length - 1]?.hasta)}</span></div>
+      <div data-escalones-tiempo style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px', fontSize: 12, color: B.secundario, margin: '6px 0 10px' }}>{r.tiempo.map(t => <span key={t.estado}><span aria-hidden="true" style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: colorRegla(t.estado), opacity: t.estado ? 0.9 : 0.35, marginRight: 5 }}/>{t.estado ? `Escalón ${t.estado}` : 'Pesos de partida'}: {pct(t.parte, 0)} de los días</span>)}</div>
+      {r.filas.length ? <div style={{ overflowX: 'auto' }}><table data-tabla={`escalones-${r.n}`} style={{ borderCollapse: 'collapse', width: '100%' }}>
+        <thead><tr>{['Se cumplió', 'Actuó', 'Qué hizo'].map(h => <th key={h} style={cab}>{h}</th>)}<th style={cabNum}>Movió</th><th style={cab}>Pesos después</th></tr></thead>
+        <tbody>{r.filas.map((f, k) => <tr key={k} data-fila-escalon={f.tipo} style={f.tipo === 'partida' || f.tipo === 'arma' ? { color: B.secundario } : undefined}>
+          <td style={{ ...celda, whiteSpace: 'nowrap' }}>{f.cumple ? fechaCorta(f.cumple) : '—'}</td><td style={{ ...celda, whiteSpace: 'nowrap' }}>{f.actua ? fechaCorta(f.actua) : '—'}</td>
+          <td style={celda}>{f.escalon ? <span aria-hidden="true" style={{ display: 'inline-block', width: 9, height: 9, borderRadius: 2, background: colorRegla(f.escalon), marginRight: 6 }}/> : null}{f.que}</td>
+          <td style={num}>{f.movido == null ? '—' : euros(f.movido, 0)}</td><td style={celda}>{f.pesos || '—'}</td></tr>)}</tbody>
+      </table></div> : <div data-escalones-ninguno style={S.secundario}>La caída no llegó a ningún escalón en este periodo: la parte se quedó con sus pesos de partida.</div>}
+      {r.operaciones.length > 0 && <><div style={{ fontSize: 12, color: B.secundario, margin: '12px 0 4px', fontWeight: 700 }}>Operaciones de las estrategias de los escalones · {numero(r.operaciones.length, 0)}</div>
+        <div style={{ overflowX: 'auto' }}><table data-tabla={`escalones-ops-${r.n}`} style={{ borderCollapse: 'collapse', width: '100%' }}>
+          <thead><tr>{['Escalón', 'Valor', 'Compra', 'Venta'].map(h => <th key={h} style={cab}>{h}</th>)}<th style={cabNum}>Puso</th><th style={cabNum}>Resultado</th></tr></thead>
+          <tbody>{r.operaciones.map((o, k) => <tr key={k} data-op-escalon={o.escalon}>
+            <td style={celda}><span aria-hidden="true" style={{ display: 'inline-block', width: 9, height: 9, borderRadius: 2, background: colorRegla(o.escalon), marginRight: 6 }}/>{o.escalon}</td><td style={celda}>{o.activo}</td>
+            <td style={{ ...celda, whiteSpace: 'nowrap' }}>{fechaCorta(o.entryDate)} · {numero(o.entryPrice, 2)}</td><td style={{ ...celda, whiteSpace: 'nowrap' }}>{o.abierta ? 'sigue abierta' : `${fechaCorta(o.exitDate)} · ${numero(o.exitPrice, 2)}`}</td>
+            <td style={num}>{euros(o.capital, 0)}</td><td style={{ ...num, color: o.abierta ? B.secundario : o.resultado >= 0 ? C.verde : C.rojo }}>{o.abierta ? '—' : euros(o.resultado, 0)}</td></tr>)}</tbody>
+        </table></div></>}
+    </Tarjeta>
+  )
+}
 function TablaBloques({ bloques, total, ocioso, s, cifras, senales, abiertos, abiertoTotal, todosAbiertos, onTotal, onAbre, onTodos, onVelas, onIrAValor, elegido }) {
   const nombreOc = nombreOcioso(ocioso.simbolo)
   return (
@@ -506,6 +541,7 @@ function PlanDetalleDentro({ detalle, cifras, graficoPlan = null, onIrAValor = n
       {bloques && <TablaBloques bloques={bloques} total={total} ocioso={ocioso} s={s} cifras={detalle.cifras} senales={detalle.senales} abiertos={abiertosB} abiertoTotal={abiertoTotalB} onTotal={() => setAbiertoTotalB(x => !x)} todosAbiertos={todosAbiertos}
         onAbre={(n) => setAbiertosB(x => { const y = new Set(x); if (y.has(n)) y.delete(n); else y.add(n); return y })} onTodos={() => { setAbiertoTotalB(!todosAbiertos); setAbiertosB(todosAbiertos ? new Set() : new Set(bloques.map(b => b.n))) }} onVelas={abreVelas} onIrAValor={onIrAValor} elegido={verValor}/>}
       {(detalle.reglas || []).map(r => <TarjetaReglas key={r.id} r={r}/>)}
+      {(detalle.escalones || []).map(r => <TarjetaEscalones key={`e${r.id}`} r={r}/>)}
       {!unValor && !bloques && <Tarjeta id="detalle-valores" titulo="Qué aportó cada valor" ayuda={`${AYUDA_DETALLE.tabla} ${AYUDA_DETALLE.ocioso}`}>
         <div style={{ overflowX: 'auto' }}><table data-tabla="detalle-valores" style={{ borderCollapse: 'collapse', width: '100%' }}>
           <thead><tr><th style={cab}>Valor</th>{[['Aportó', AYUDA_DETALLE.tabla], ['Aportó %', AYUDA_DETALLE.aportoPct], ['CAGR de su aportación', AYUDA_DETALLE.cagrValor], ['Operaciones'], ['Ganadoras'], ['Profit Factor'], ['Peor caída', AYUDA_DETALLE.caidaValor], ['Dinero en él', AYUDA_DETALLE.enEl], ['Tiempo dentro']].map(([h, a]) => <th key={h} data-columna={h} style={cabNum}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>{h}{a && <Ayuda texto={a} etiqueta={h}/>}</span></th>)}</tr></thead>

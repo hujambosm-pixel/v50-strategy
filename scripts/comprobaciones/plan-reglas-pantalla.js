@@ -27,7 +27,7 @@ const FOTO = { id: 'x', name: 'Cruce de medias 50/200', definition: EMA, params:
       const plan = Pa.planDe(a, FOTO), x = plan.piezas.find(z => z.tipo === 'pesos')
       ok(P.validaPlan(plan).length === 0 && J(x.reglas) === J(b.reglas), `ejemplo «${e.nombre}»: válido para el motor y sus reglas llegan tal cual (${P.validaPlan(plan).join(' ')})`)
       ok(J(Pa.ajustesDe(plan, FOTO).bloques) === J(a.bloques), `ejemplo «${e.nombre}»: ida y vuelta por los ajustes, idéntico`)
-      for (const r of b.reglas) for (const fs of [r.filas, r.despues?.filas || []]) ok(J(G.filasGuardadasRegla(fs.map(G.filaDePantallaRegla))) === J(fs), `ejemplo «${e.nombre}»: las filas pasan a pantalla y vuelven idénticas`)
+      for (const r of b.reglas || []) for (const fs of [r.filas, r.despues?.filas || []]) ok(J(G.filasGuardadasRegla(fs.map(G.filaDePantallaRegla))) === J(fs), `ejemplo «${e.nombre}»: las filas pasan a pantalla y vuelven idénticas`)
     }
     const fr = G.fraseBloquePesos(blq(G.EJEMPLOS_PESOS[0]))
     ok(fr[0] === 'La parte empieza con 80 % SPY + 20 % TQQQ; cada año vuelve a sus pesos; el dinero que le llega va según los pesos de ese momento.', `«Así se lee», 1.ª línea: «${fr[0]}»`)

@@ -37,6 +37,19 @@ const txt = (x) => JSON.stringify(x)
     ok(J(x.escalones.pasos) === J(E.pasos) && x.escalones.confirma.cuando === 'pasa' && x.escalones.mide.quien === 'SPY', 'los escalones llegan al motor tal cual')
     ok(J(Pa.ajustesDe(plan, null).bloques[0].escalones) === J(x.escalones), 'ida y vuelta por los ajustes')
     ok(/· 3 escalones$/.test(Pa.resumenPesos(b)), `el resumen de la parte lo dice («${Pa.resumenPesos(b)}»)`)
+    // §309: un escalón «Da el dinero a una estrategia», válido para el motor y en «Así se lee»
+    const EMA = { tipo: 'editor', motor: 1, formato: 1, nombre: 'EMA2', stops: [], entrada: { orden: { tipo: 'apertura' }, senal: { c: 'cruza', de: { c: 'precioVsMedia', p: { lado: 'encima', tipo: 'EMA', periodo: 20 } } } },
+      salidas: [{ si: { c: 'cruza', de: { c: 'precioVsMedia', p: { lado: 'debajo', tipo: 'EMA', periodo: 20 } } }, tipo: 'condicion', motivo: 'cruce_bajista', precio: 'apertura' }], parametros: { lista: [], version: 1, restricciones: [] } }
+    const Ed = { ...E, pasos: [E.pasos[0], { pct: 20, pesos: E.pasos[1].pesos, dar: { pct: 0.1, de: 'spy', activo: 'qld', estrategia: { id: 'x', name: 'Cruce de medias 10/20', definition: EMA, params: {} } } }] }
+    const pd = Pa.planDe({ ...a, bloques: [parte({ escalones: Ed })] }, null), xd = pd.piezas.find(z => z.tipo === 'pesos')
+    ok(P.validaPlan(pd).length === 0 && xd.escalones.pasos[1].dar.activo === 'QLD' && xd.escalones.pasos[1].dar.de === 'SPY', `con «Da el dinero a una estrategia», válido y en mayúsculas (${P.validaPlan(pd).join(' | ')})`)
+    const fd = G.fraseEscalones(Ed, { cada: 'nunca' })[0]
+    ok(/−20 % → da el 10 % de la parte \(sale de SPY\) a «Cruce de medias 10\/20» en qld/i.test(fd) && /mientras está fuera, ese dinero espera/.test(fd), `«Así se lee» con la estrategia: «${fd}»`)
+    // §311: el ejemplo «90/10 que sube TQQQ por escalones»
+    const Rp = require(R + '/lib/builder/reglasPesos.js'), ej = Rp.EJEMPLOS_PESOS.find(z => z.id === 'escalones')
+    const pe = Pa.planDe({ ...a, bloques: [{ ...Pa.bloquePesosNuevo('b1', 100), ...ej.bloque() }] }, null), xe = pe.piezas.find(z => z.tipo === 'pesos')
+    ok(P.validaPlan(pe).length === 0 && J(xe.escalones.pasos.map(p => [p.pct, p.pesos.map(q => q.peso)])) === J([[10, [0.8, 0.2]], [20, [0.7, 0.3]], [30, [0.6, 0.4]]]) && xe.escalones.confirma.filas[0].quien === 'TQQQ' && xe.volver.filas[0].quien === 'SPY',
+      `el ejemplo «${ej.nombre}» es válido: 80/20, 70/30, 60/40, solo cuando TQQQ, vuelve con el SPY en su máximo (${P.validaPlan(pe).join(' | ')})`)
     const sinE = Pa.planDe({ ...a, bloques: [parte()] }, null)
     ok(!('escalones' in sinE.piezas.find(z => z.tipo === 'pesos')), 'sin escalones, la parte no lleva el campo (planes guardados idénticos)')
     const ls = Pa.lineasPlan(a).partes[0].texto
@@ -73,6 +86,12 @@ const txt = (x) => JSON.stringify(x)
   ok(b.escalones.hondo === 'uno' && b.escalones.veces === 'cada', '«Un escalón cada vez» y «Cada vez que vuelva a caer»')
   D.pulsa(boton('rellenar')); await D.espera(30)
   ok(J(b.escalones.pasos) === J(r), '«Rellenar» con lo de por defecto (cada 10 % → 10 puntos de SPY a TQQQ, 3) deja 80/20, 70/30, 60/40')
+  // §309: «Da el dinero a una estrategia» en el escalón 1
+  D.pulsa(m.raiz.busca(n => n.getAttribute('data-seg') === 'dar' && /escalón 1,/.test(n.parentNode?.getAttribute?.('data-segmentos') || ''))); await D.espera(30)
+  ok(b.escalones.pasos[0].dar && b.escalones.pasos[0].dar.pct === 0.1 && b.escalones.pasos[0].dar.de === 'SPY' && !!m.raiz.busca(n => n.getAttribute('data-dar-escalon') === '1'), '«Da el dinero a una estrategia»: el 10 % de la parte, sale de SPY, con su fila en pantalla')
+  ok(/falta elegir la estrategia/.test(m.raiz.busca(n => n.hasAttribute('data-errores-escalones'))?.textContent || ''), 'sin estrategia ni valor, lo dice en rojo')
+  D.pulsa(m.raiz.busca(n => n.getAttribute('data-seg') === 'pesos' && /escalón 1,/.test(n.parentNode?.getAttribute?.('data-segmentos') || ''))); await D.espera(30)
+  ok(!b.escalones.pasos[0].dar && b.escalones.pasos[0].pesos.length === 2, '«Nuevos pesos» vuelve a los pesos que tenía')
   D.pulsa(boton('quitar-escalones')); await D.espera(30)
   ok(!b.escalones && !!boton('anadir-escalones'), 'la papelera de arriba quita los escalones')
   m.quita()

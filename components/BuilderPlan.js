@@ -1024,7 +1024,7 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
         {abierto && <div data-cuerpo-bloque style={{ borderTop: `1px solid ${B.borde}`, padding: 12, display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div data-ejemplos-pesos style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             <span style={{ ...S.secundario, display: 'inline-flex', alignItems: 'center' }}>Cargar un ejemplo<Ayuda texto={AYUDA_REGLAS.ejemplos} etiqueta="Cargar un ejemplo"/>:</span>
-            {EJEMPLOS_PESOS.map(e => <button key={e.id} type="button" data-ejemplo={e.id} onClick={() => { const vacio = !(b.pesos || []).some(p => p.simbolo) && !(b.reglas || []).length; if (vacio) ponBloque(b.id, x => ({ ...x, ...e.bloque() })); else setEjemploPesos({ id: b.id, n, e }) }} style={{ ...S.boton, padding: '3px 9px', fontSize: 13 }}>{e.nombre}</button>)}
+            {EJEMPLOS_PESOS.map(e => <button key={e.id} type="button" data-ejemplo={e.id} onClick={() => { const vacio = !(b.pesos || []).some(p => p.simbolo) && !(b.reglas || []).length; if (vacio) ponBloque(b.id, x => { const y = { ...x, reglas: [], ...e.bloque() }; if (!e.bloque().escalones) delete y.escalones; return y }); else setEjemploPesos({ id: b.id, n, e }) }} style={{ ...S.boton, padding: '3px 9px', fontSize: 13 }}>{e.nombre}</button>)}
           </div>
           {seccion(1, 'Pesos de partida', AYUDA_PESOS.partida, <>
             {ps.map((p, j) => (
@@ -1049,7 +1049,7 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
           {seccion(3, 'El dinero que le llega', AYUDA_PESOS.llega, <Segmentos etiquetaGrupo={`El dinero que le llega a la parte ${n}`} valor={b.aportaciones || 'ahora'} onCambia={v => ponBloque(b.id, x => ({ ...x, aportaciones: v }))} opciones={LLEGA_OPCIONES}/>)}
           {seccion(4, 'Reglas «si… entonces…»', AYUDA_REGLAS.reglas, <ReglasPesos b={b} n={n} color={color} valores={valoresPesos} onCambia={rs => ponBloque(b.id, x => { const y = { ...x }; if (rs.length) y.reglas = rs; else delete y.reglas; return y })}/>)}
           {/* §307: los escalones de caída, junto a las reglas */}
-          <EscalonesPesos b={b} n={n} valores={valoresPesos} Segmentos={Segmentos} onCambia={E => ponBloque(b.id, x => { const y = { ...x }; if (E) y.escalones = E; else delete y.escalones; return y })}/>
+          <EscalonesPesos b={b} n={n} valores={valoresPesos} Segmentos={Segmentos} estrategias={tarjetas} onCambia={E => ponBloque(b.id, x => { const y = { ...x }; if (E) y.escalones = E; else delete y.escalones; return y })}/>
           <div data-asi-se-lee style={{ border: `1px dashed ${B.borde}`, borderRadius: B.radioBoton, padding: '8px 10px', background: B.fondo }}>
             <div style={{ fontWeight: 700, color: B.titulo, marginBottom: 4 }}>Así se lee</div>
             {[...fraseBloquePesos(b), ...fraseEscalones(b.escalones, b.volver)].map((t, j) => <div key={j} data-frase-pesos={j} style={{ color: j ? B.texto : B.titulo, marginTop: j ? 4 : 0, lineHeight: 1.45 }}>{t}</div>)}
@@ -1474,8 +1474,8 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
           <button onClick={limpiaDialogos} style={S.boton}>Cancelar</button>
         </Pregunta>)}
       {ejemploPesos && (
-        <Pregunta id="ejemplo-pesos" texto={`¿Cargar «${ejemploPesos.e.nombre}» en la parte ${ejemploPesos.n}?`} detalle="Cambia sus pesos, «volver a los pesos», el dinero que le llega y sus reglas (no su % del plan). Si no te gusta, «Descartar cambios» vuelve a lo guardado.">
-          <button type="button" data-boton="si-ejemplo" onClick={() => { const { id, e } = ejemploPesos; ponBloque(id, x => ({ ...x, ...e.bloque() })); setEjemploPesos(null) }} style={S.botonVerde}>Sí, cargarlo</button>
+        <Pregunta id="ejemplo-pesos" texto={`¿Cargar «${ejemploPesos.e.nombre}» en la parte ${ejemploPesos.n}?`} detalle="Cambia sus pesos, «volver a los pesos», el dinero que le llega, sus reglas y sus escalones (no su % del plan). Si no te gusta, «Descartar cambios» vuelve a lo guardado.">
+          <button type="button" data-boton="si-ejemplo" onClick={() => { const { id, e } = ejemploPesos; ponBloque(id, x => { const y = { ...x, reglas: [], ...e.bloque() }; if (!e.bloque().escalones) delete y.escalones; return y }); setEjemploPesos(null) }} style={S.botonVerde}>Sí, cargarlo</button>
           <button type="button" data-boton="no-ejemplo" onClick={() => setEjemploPesos(null)} style={S.boton}>Cancelar</button>
         </Pregunta>)}
       {borrando && (
