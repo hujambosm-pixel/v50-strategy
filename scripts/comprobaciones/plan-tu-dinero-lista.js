@@ -338,9 +338,16 @@ const cerca = (x, y, tol = 1e-9) => Math.abs(x - y) < tol
   {
     const cif = b.raiz.conAtributo('data-cifra', 'ocioso')[0]?.textContent || '', dentro = m7.ejecucion.estrategias.e.dentro, media = Pa.parteOciosaLista(dentro)
     const esperado = Pa.pct(media, 0)
+    // §315: la franja enseña por defecto las caídas; con una parte con estrategia, el botón «Dinero ocioso» cambia a la del ocioso
+    const caidas = b.raiz.conAtributo('data-franja-caidas')[0], pc = m7.ejecucion.serie.map(p => p.vl)
+    let pk = 1, peor = 0; for (const v of pc) { if (v > pk) pk = v; peor = Math.min(peor, v / pk - 1) }
+    ok(!!caidas && !b.raiz.conAtributo('data-franja-proporcion').length && Math.abs(Number(b.raiz.conAtributo('data-peor-caida')[0]?.getAttribute('data-peor-caida')) - peor) < 1e-12 && txt.includes('caídas de tu plan desde su máximo'),
+      `por defecto, la franja «Caídas», con la peor marcada (${(peor * 100).toFixed(2)} %, la de la serie del motor)`)
+    D.pulsa(b.raiz.conAtributo('data-franja-vista', 'ocioso')[0]); await D.espera(50)
     ok(cif.includes(`${esperado} de media`) && cif.includes(`de tu dinero · en valores, el ${Pa.pct(1 - media, 0)}`) && media > 0 && media < 1,
       `cifra «En el ocioso»: «${cif}» (media de ${dentro.length} días: ${(media * 100).toFixed(2)} %)`)
-    ok(Number(b.raiz.conAtributo('data-franja-proporcion')[0]?.getAttribute('data-franja-proporcion')) === dentro.length && txt.includes('parte en valores') && txt.includes('parte en el ocioso'),
+    const txt2 = b.raiz.textContent
+    ok(Number(b.raiz.conAtributo('data-franja-proporcion')[0]?.getAttribute('data-franja-proporcion')) === dentro.length && txt2.includes('parte en valores') && txt2.includes('parte en el ocioso'),
       `franja de altura con ${dentro.length} días y su leyenda`)
   }
   // §94: «El mismo plan con el ocioso en liquidez»: fila, línea y «El ocioso añadió»; su final, el del plan con liquidez en /api/plan.

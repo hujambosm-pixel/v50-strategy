@@ -99,7 +99,9 @@ const planMano = (fs, extra = {}) => ({ tipo: 'plan', formato: 1, calculo: 1, di
 
   // ── 3 · El VL de QQQ y SPY en la respuesta no cambia ninguna cifra de la pestaña ──
   const sinVl = Pa.cifrasPlan(conResp(pA, dA, true), pA), conVl = Pa.cifrasPlan(rA, pA), sinVlB = Pa.cifrasPlan(conResp(pB, datosMano(fs), true), pB), conVlB = Pa.cifrasPlan(rB, pB)
-  ok(JSON.stringify(sinVl) === JSON.stringify(conVl) && JSON.stringify(sinVlB) === JSON.stringify(conVlB), 'cifrasPlan: idéntico con y sin el VL de QQQ y SPY (regla de oro: ninguna cifra cambia)')
+  // §315: el VL de QQQ y SPY solo añade sus caídas (curva.caidas.qqq/spy, para dibujar); lo demás, idéntico
+  const sinCaidasRef = (c) => JSON.stringify({ ...c, curva: { ...c.curva, caidas: { ...c.curva.caidas, qqq: null, spy: null } } })
+  ok(sinCaidasRef(sinVl) === sinCaidasRef(conVl) && sinCaidasRef(sinVlB) === sinCaidasRef(conVlB) && !sinVl.curva.caidas.spy && conVl.curva.caidas.spy?.length === conVl.curva.fechas.length, 'cifrasPlan: idéntico con y sin el VL de QQQ y SPY, salvo sus caídas para el gráfico (regla de oro: ninguna cifra cambia)')
 
   // ── 4 · Montada dentro del paso 3 ──
   const React = require(path.join(R, 'node_modules', 'react')), RDC = require(path.join(R, 'node_modules', 'react-dom', 'client')), h = React.createElement

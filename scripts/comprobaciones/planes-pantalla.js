@@ -114,7 +114,7 @@ const planMano = (fs, extra = {}) => ({ tipo: 'plan', formato: 1, calculo: 1, di
   ok(hB.slice(hB.indexOf('data-cifra="ocioso"')).includes(`${Pa.pct(5 / 12, 1)}<span style="font-size:13px;font-weight:400;color:${require(R + '/lib/builder/estilo.js').B.secundario}"> del tiempo`), `la tarjeta «En el ocioso»: ${Pa.pct(5 / 12, 1)} del tiempo`)
   const tCostes = hB.slice(hB.indexOf('data-cifra="costes"'), hB.indexOf('</div></div>', hB.indexOf('data-cifra="costes"')))
   ok(tCostes.includes('white-space:nowrap') && tCostes.includes(' · <span data-comisiones') && !tCostes.includes('flex-direction:column'), '«Impuestos y comisiones», en una línea')
-  ok(/height="39[0-9]|height="40[0-9]/.test(hB) , 'el gráfico, 1,5 veces más alto (375 px + la franja)')
+  ok(/data-grafico="plan" width="[0-9.]+" height="521"/.test(hB) && hB.includes('data-franja-caidas'), 'el gráfico, 1,5 veces más alto (375 px + la franja de caídas de 90 px, §315)')
   ok(hB.includes('data-casilla="activo"') && hB.includes('data-casilla="spy"') && hB.includes('data-casilla="qqq"') && hB.includes('data-casilla="ociosoLiquidez"') && hB.includes('data-casilla="aportado"') && !hB.includes('data-casilla="plan"'), 'las casillas de la leyenda, salvo Tu plan')
   ok(hB.includes('data-linea="plan"') && hB.includes('data-linea="activo"') && !hB.includes('data-linea="spy"') && !hB.includes('data-linea="qqq"') && hB.includes('data-linea="ociosoLiquidez"') && hB.includes('data-linea="aportado"'), 'por defecto: Buy&Hold del valor, ocioso en liquidez y lo aportado sí; SPY y QQQ no')
   hB = pintaB({ lineas: { activo: true, spy: true, qqq: true, ociosoLiquidez: true, aportado: true } })
