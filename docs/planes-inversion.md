@@ -364,3 +364,4 @@ Bloque «Con pesos» (docs/builder.md §193): pieza `{ id, tipo: 'pesos', peso, 
 §282 (27/11): con una lista, «Tu dinero» se calcula también con «Slots iguales»: cada valor con su hucha (dinero inicial ÷ n), que se lleva entera en cada compra y recibe lo cobrado; aportaciones a partes iguales entre las huchas; impuesto de julio de cada hucha en proporción a lo que vale. Falta «Position Sizing» y slots con varios bloques.
 
 §317 (03/12): reglas únicas en la parte Buy&Hold (`normas`, lib/planes/normas.js): cada regla con 4 piezas (cuándo se arma, espera a, qué hace, cuándo acaba) y su propio estado; sustituirán a volver / reglas / escalones (de momento, motor al lado del de siempre; sin `normas`, nada cambia). Ver docs/builder.md §317.
+§318 (03/12): la pantalla de las reglas únicas («3 · Reglas» de la parte Buy&Hold, components/NormasPesos.js); los planes guardados con lo de antes se abren convertidos. Ver docs/builder.md §318.

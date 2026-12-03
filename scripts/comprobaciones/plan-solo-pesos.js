@@ -163,14 +163,19 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
     m.quita(); await D.espera(5)
   }
 
-  // ── §286 · «Volver a los pesos: Según una condición»: ida y vuelta pantalla ↔ plan guardado ──
+  // ── §286 · «Volver a los pesos: Según una condición»; §318: un plan guardado así se abre en la pantalla como REGLA ÚNICA ──
   {
+    const Nm = require(R + '/lib/builder/normasPesos.js')
     const fila = { quien: 'SPY', si: { c: 'precioVsMedia', p: { tipo: 'EMA', periodo: 200, lado: 'encima' } }, velas: 'semanales' }
-    const a = { ...Pa.AJUSTES_PLAN, activo: 'AAPL', sinBloque1: true, bloques: [{ ...Pa.bloquePesosNuevo('b2', 100), pesos: [{ simbolo: 'SPY', peso: 78 }, { simbolo: 'TQQQ', peso: 22 }], volver: { cada: 'condicion', puntos: 10, filas: [fila] } }] }
-    const p = Pa.planDe(a, est), v = p.piezas[0].volver, b2 = Pa.ajustesDe(p).bloques[0]
-    ok(v.cada === 'condicion' && v.filas.length === 1 && v.filas[0].quien === 'SPY' && v.filas[0].velas === 'semanales' && !('union' in v.filas[0]), 'al plan: { cada: condicion, filas } (la primera fila sin unión)')
-    ok(b2.volver.cada === 'condicion' && JSON.stringify(b2.volver.filas) === JSON.stringify(v.filas) && JSON.stringify(Pa.planDe(Pa.ajustesDe(p), est)) === JSON.stringify(p), 'y de vuelta, idéntico')
-    ok(/vuelve a los pesos cada vez que su condición pasa a cumplirse/.test(Pa.lineasPlan(a).partes[0].texto), `«Así se lee tu plan» lo dice («${Pa.lineasPlan(a).partes[0].texto}»)`)
+    const viejo = { ...Pa.planDe({ ...Pa.AJUSTES_PLAN, activo: 'AAPL', sinBloque1: true, bloques: [{ ...Pa.bloquePesosNuevo('b2', 100), pesos: [{ simbolo: 'SPY', peso: 78 }, { simbolo: 'TQQQ', peso: 22 }] }] }, est) }
+    viejo.piezas = viejo.piezas.map(x => { const { normas: _n, ...y } = x; return { ...y, volver: { cada: 'condicion', filas: [fila] } } })   // como se guardaba antes de §318
+    const b2 = Pa.ajustesDe(viejo).bloques[0]
+    ok(!b2.volver && b2.normas.length === 1 && b2.normas[0].arma.filas[0].quien === 'SPY' && b2.normas[0].arma.filas[0].velas === 'semanales' && b2.normas[0].hace.tipo === 'partida' && b2.normas[0].acaba.tipo === 'momento',
+      '§318: al abrirlo, «volver según una condición» es una regla: se arma al pasar a cumplirse → vuelve a los pesos de partida')
+    const p = Pa.planDe(Pa.ajustesDe(viejo), est)
+    ok(JSON.stringify(p) === JSON.stringify(Nm.planConNormas(viejo)) && !('volver' in p.piezas[0]), 'abrirlo no cuenta como cambio: la pantalla da lo mismo que el guardado convertido')
+    ok(JSON.stringify(Pa.planDe(Pa.ajustesDe(p), est)) === JSON.stringify(p), 'y de vuelta, idéntico')
+    ok(/cambia sus pesos con 1 regla/.test(Pa.lineasPlan(Pa.ajustesDe(p)).partes[0].texto), `«Así se lee tu plan» lo dice («${Pa.lineasPlan(Pa.ajustesDe(p)).partes[0].texto}»)`)
   }
   // ── §289 · el impuesto del cierre final también es un evento del gráfico ──
   {
