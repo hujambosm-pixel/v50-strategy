@@ -4243,3 +4243,15 @@ Forma A del boceto bocetos/reglas-unicas.html (elegida por Sergi el 03/12). En l
 - Guardado: la parte de pantalla lleva `normas` en el formato del motor (lib/builder/normasPesos.js normasMotor: símbolos en mayúsculas). Un plan guardado con lo de antes se ABRE convertido (normasDesdeViejo) y abrirlo no cuenta como cambio (BuilderPlan compara con planConNormas del guardado); se guarda en el formato nuevo la próxima vez que se guarde. Hasta entonces, la portada calcula el guardado con lo de antes (en «SPY con caídas a QQQ y TQQQ», 47.097 € en la portada y 46.955 € al abrirlo: el cambio aceptado en §317).
 - «Así se lee» de la parte, resumen de la fila, «Así se lee tu plan», portada y «Comparar planes» cuentan las reglas únicas; la fila «La parte N sin sus reglas» quita todas (comprar y mantener). Todavía NO en «Detalle» ni en las marcas del gráfico (parte 3).
 - Comprobaciones: nueva plan-normas-pantalla.js (lo puro a mano: escalones, ↑, ⧉, 🗑, frases, los 8 ejemplos válidos y de ida y vuelta, lo de antes convertido; el montaje con estado dentro del plan). Adaptadas plan-pesos-pantalla.js y plan-solo-pesos.js; retiradas plan-reglas-pantalla.js y plan-escalones-pantalla.js (su pantalla ya no existe).
+
+## §319 · Reglas únicas de la parte Buy&Hold: «Detalle» y marcas del gráfico (parte 3 de 4)
+- «Detalle» tiene, por cada parte Buy&Hold con reglas, la tarjeta «Parte N · cuándo actuó cada regla» (components/PlanDetalle.js TarjetaNormas; datos de lib/builder/detallePlan.js normasDeBloques, con ej.pesos[id].normas del motor):
+  - una fila por regla con su nombre («Regla 1» / «Escalón 2»), su frase (la de «Así se lee») y una franja de todo el periodo: color = días en curso (bit k de `estados`), raya fina = día en que actuó; a la derecha «actuó N veces · en curso el X % del tiempo» (un ajuste, «al momento» o «se queda así», no queda en curso: solo rayas);
+  - «Sin ninguna regla en curso: X % de los días»;
+  - tabla Se cumplió · Actuó · Regla · Qué hizo · Movió · Pesos después, con las vueltas («Acaba: vuelve a los pesos de partida / que había antes»);
+  - si alguna regla da un % a una estrategia, sus operaciones.
+  - «Copiar para Claude» la incluye.
+- Motor (lib/planes/plan.js operaNormas): la fila «acaba» apunta ahora también el día en que se cumplió (el cierre anterior), lo que movió y los pesos después; si otra regla actuó ese mismo día, «Movió» va en la suya y la vuelta sale con «—». Solo el historial: ninguna cifra cambia.
+- Marcas del gráfico «Cómo crece tu dinero» (lib/builder/planPantalla.js eventosPlan): ▲ «Regla 1 · actúa» / «· acaba» con el día en que se cumplió, qué hizo y lo que movió. En la leyenda, la casilla se llama «Reglas» (antes «Reglas «si… entonces…»»).
+- Arreglo de texto: «al mes vuelve…» en lugar de «a los 1 mes vuelve…».
+- Comprobación nueva plan-normas-detalle.js (a mano: 30 sesiones, 80 % B + 20 % T; regla 1 caída de T ≥ 40 % → 50/50 un mes; regla 2 cada mes reequilibra; movió 3.500 / 1.350 / 3.510 €; final 11.700 €; franja 22 de 30 días).

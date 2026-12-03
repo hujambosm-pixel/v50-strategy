@@ -442,6 +442,47 @@ function TarjetaEscalones({ r }) {
     </Tarjeta>
   )
 }
+// §319 · las REGLAS ÚNICAS de una parte Buy&Hold: una fila por regla (su frase y una franja con los días en que estuvo en curso; ▲ = el
+// día en que actuó), los días sin ninguna en curso, la tabla «cuándo actuó» y, si las hay, las operaciones de «Da un % a una estrategia».
+function TarjetaNormas({ r }) {
+  const total = r.dias || 1, veces = r.reglas.reduce((t, x) => t + x.veces, 0)
+  return (
+    <Tarjeta id={`detalle-normas-${r.n}`} titulo={<span style={{ display: 'inline-flex', alignItems: 'center' }}><Punto n={r.n}/>Parte {r.n} · cuándo actuó cada regla</span>} ayuda={AYUDA_DETALLE.normas}
+      derecha={<span data-normas-veces style={{ color: B.secundario, fontSize: 13 }}>{veces === 1 ? 'actuó 1 vez' : `actuaron ${numero(veces, 0)} veces`}</span>}>
+      <div style={{ display: 'grid', gap: 10 }}>
+        {r.reglas.map(x => <div key={x.k} data-norma-fila={x.k + 1}>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap', fontSize: 12.5 }}>
+            <span style={{ fontWeight: 700, color: colorRegla(x.k + 1), whiteSpace: 'nowrap' }}><span aria-hidden="true" style={{ display: 'inline-block', width: 9, height: 9, borderRadius: 2, background: colorRegla(x.k + 1), marginRight: 6 }}/>{x.nombre}</span>
+            <span style={{ color: B.secundario, flex: 1, minWidth: 200 }}>{x.frase}</span>
+            <span data-norma-resumen style={{ color: B.secundario, whiteSpace: 'nowrap' }}>{x.veces === 1 ? 'actuó 1 vez' : `actuó ${numero(x.veces, 0)} veces`}{x.enCurso ? ` · en curso el ${pct(x.dias / total, 0)} del tiempo` : ''}</span>
+          </div>
+          <svg data-franja-norma={x.k + 1} viewBox="0 0 1000 14" preserveAspectRatio="none" width="100%" height={14} role="img" aria-label={`${x.nombre}: ${x.veces} veces`} style={{ display: 'block', borderRadius: 3, marginTop: 3 }}>
+            <rect x={0} y={0} width={1000} height={14} fill={GRIS} opacity={0.3}/>
+            {x.tramos.map((t, j) => <rect key={j} data-tramo-norma={x.k + 1} x={t.i0 / total * 1000} y={0} width={Math.max((t.i1 - t.i0 + 1) / total * 1000, 0.8)} height={14} fill={colorRegla(x.k + 1)} opacity={0.85}><title>{`${x.nombre} en curso · ${fechaCorta(t.desde)} → ${fechaCorta(t.hasta)}`}</title></rect>)}
+            {x.actuo.map((i, j) => <rect key={'a' + j} data-actuo-norma={x.k + 1} x={i / total * 1000 - 1} y={0} width={2.5} height={14} fill={B.texto}><title>{`${x.nombre} actúa · ${fechaCorta(r.fechas?.[i])}`}</title></rect>)}
+          </svg>
+        </div>)}
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: B.apagado, marginTop: 2 }}><span>{fechaCorta(r.desde)}</span><span>{fechaCorta(r.hasta)}</span></div>
+      <div data-normas-ninguna style={{ fontSize: 12, color: B.secundario, margin: '6px 0 10px' }}>Sin ninguna regla en curso (la parte con los pesos de partida o los que dejó un ajuste): {pct(r.ninguna, 0)} de los días. La raya fina marca el día en que actuó cada regla.</div>
+      {r.filas.length ? <div style={{ overflowX: 'auto' }}><table data-tabla={`normas-${r.n}`} style={{ borderCollapse: 'collapse', width: '100%' }}>
+        <thead><tr>{['Se cumplió', 'Actuó', 'Regla', 'Qué hizo'].map(h => <th key={h} style={cab}>{h}</th>)}<th style={cabNum}>Movió</th><th style={cab}>Pesos después</th></tr></thead>
+        <tbody>{r.filas.map((f, k) => <tr key={k} data-fila-norma={f.k + 1} data-tipo={f.tipo} style={f.tipo === 'acaba' ? { color: B.secundario } : undefined}>
+          <td style={{ ...celda, whiteSpace: 'nowrap' }}>{f.cumple ? fechaCorta(f.cumple) : '—'}</td><td style={{ ...celda, whiteSpace: 'nowrap' }}>{fechaCorta(f.actua)}</td>
+          <td style={{ ...celda, whiteSpace: 'nowrap' }}><span aria-hidden="true" style={{ display: 'inline-block', width: 9, height: 9, borderRadius: 2, background: colorRegla(f.k + 1), marginRight: 6 }}/>{f.nombre}</td>
+          <td style={celda}>{f.que}</td><td style={num}>{f.movido == null ? '—' : euros(f.movido, 0)}</td><td style={celda}>{f.pesos || '—'}</td></tr>)}</tbody>
+      </table></div> : <div data-normas-ninguna-vez style={S.secundario}>Ninguna regla llegó a actuar en este periodo: la parte se quedó con sus pesos de partida.</div>}
+      {r.operaciones.length > 0 && <><div style={{ fontSize: 12, color: B.secundario, margin: '12px 0 4px', fontWeight: 700 }}>Operaciones de las estrategias de las reglas · {numero(r.operaciones.length, 0)}</div>
+        <div style={{ overflowX: 'auto' }}><table data-tabla={`normas-ops-${r.n}`} style={{ borderCollapse: 'collapse', width: '100%' }}>
+          <thead><tr>{['Regla', 'Valor', 'Compra', 'Venta'].map(h => <th key={h} style={cab}>{h}</th>)}<th style={cabNum}>Puso</th><th style={cabNum}>Resultado</th></tr></thead>
+          <tbody>{r.operaciones.map((o, k) => <tr key={k} data-op-norma={o.escalon}>
+            <td style={{ ...celda, whiteSpace: 'nowrap' }}><span aria-hidden="true" style={{ display: 'inline-block', width: 9, height: 9, borderRadius: 2, background: colorRegla(o.escalon), marginRight: 6 }}/>{r.reglas[o.escalon - 1]?.nombre || o.escalon}</td><td style={celda}>{o.activo}</td>
+            <td style={{ ...celda, whiteSpace: 'nowrap' }}>{fechaCorta(o.entryDate)} · {numero(o.entryPrice, 2)}</td><td style={{ ...celda, whiteSpace: 'nowrap' }}>{o.abierta ? 'sigue abierta' : `${fechaCorta(o.exitDate)} · ${numero(o.exitPrice, 2)}`}</td>
+            <td style={num}>{euros(o.capital, 0)}</td><td style={{ ...num, color: o.abierta ? B.secundario : o.resultado >= 0 ? C.verde : C.rojo }}>{o.abierta ? '—' : euros(o.resultado, 0)}</td></tr>)}</tbody>
+        </table></div></>}
+    </Tarjeta>
+  )
+}
 function TablaBloques({ bloques, total, ocioso, s, cifras, senales, abiertos, abiertoTotal, todosAbiertos, onTotal, onAbre, onTodos, onVelas, onIrAValor, elegido }) {
   const nombreOc = nombreOcioso(ocioso.simbolo)
   return (
@@ -542,6 +583,7 @@ function PlanDetalleDentro({ detalle, cifras, graficoPlan = null, onIrAValor = n
         onAbre={(n) => setAbiertosB(x => { const y = new Set(x); if (y.has(n)) y.delete(n); else y.add(n); return y })} onTodos={() => { setAbiertoTotalB(!todosAbiertos); setAbiertosB(todosAbiertos ? new Set() : new Set(bloques.map(b => b.n))) }} onVelas={abreVelas} onIrAValor={onIrAValor} elegido={verValor}/>}
       {(detalle.reglas || []).map(r => <TarjetaReglas key={r.id} r={r}/>)}
       {(detalle.escalones || []).map(r => <TarjetaEscalones key={`e${r.id}`} r={r}/>)}
+      {(detalle.normas || []).map(r => <TarjetaNormas key={`n${r.id}`} r={r}/>)}
       {!unValor && !bloques && <Tarjeta id="detalle-valores" titulo="Qué aportó cada valor" ayuda={`${AYUDA_DETALLE.tabla} ${AYUDA_DETALLE.ocioso}`}>
         <div style={{ overflowX: 'auto' }}><table data-tabla="detalle-valores" style={{ borderCollapse: 'collapse', width: '100%' }}>
           <thead><tr><th style={cab}>Valor</th>{[['Aportó', AYUDA_DETALLE.tabla], ['Aportó %', AYUDA_DETALLE.aportoPct], ['CAGR de su aportación', AYUDA_DETALLE.cagrValor], ['Operaciones'], ['Ganadoras'], ['Profit Factor'], ['Peor caída', AYUDA_DETALLE.caidaValor], ['Dinero en él', AYUDA_DETALLE.enEl], ['Tiempo dentro']].map(([h, a]) => <th key={h} data-columna={h} style={cabNum}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>{h}{a && <Ayuda texto={a} etiqueta={h}/>}</span></th>)}</tr></thead>
