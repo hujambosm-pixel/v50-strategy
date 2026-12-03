@@ -5,7 +5,6 @@
 // pesos» de la parte. No calcula nada: cambia `escalones` de la parte (formato del motor, lib/planes/pesos.js §306) con onCambia(E | null).
 //   b: la parte de pantalla; n: su número; valores: [{ simbolo, nombre }] (con la liquidez); Segmentos: el grupo de botones del plan.
 //   §309: estrategias: las de tarjetas (filas con id, name, definition, params) para «Da el dinero a una estrategia».
-import { useState } from 'react'
 import { B, C, S } from '../lib/builder/estilo'
 import Ayuda from './BuilderAyuda'
 import BuscadorValor from './BuscadorValor'
@@ -14,7 +13,7 @@ import { Numero, mini } from './BuilderFila'
 import { SelectorEstrategia } from './ListaEstrategias'   // §309
 import { fotoDe } from '../lib/pruebaAzar'
 import { validaEscalones, MAX_SIMBOLOS_PESOS } from '../lib/planes/pesos'
-import { escalonesNuevos, escalonMas, rellenaEscalones, sumaEscalon, MAX_ESCALONES, HONDO_TEXTO, VECES_TEXTO, DESDE_TEXTO, CUANDO_TEXTO, AYUDA_ESCALONES } from '../lib/builder/escalonesPesos'
+import { escalonesNuevos, escalonMas, sumaEscalon, MAX_ESCALONES, HONDO_TEXTO, VECES_TEXTO, DESDE_TEXTO, CUANDO_TEXTO, AYUDA_ESCALONES } from '../lib/builder/escalonesPesos'
 
 const ROJO = C.rojo, VERDE = C.verde
 const eti = { color: B.secundario, fontSize: 13, display: 'flex', alignItems: 'center', gap: 4, margin: '8px 0 4px', fontWeight: 700 }
@@ -27,7 +26,6 @@ export default function EscalonesPesos({ b, n, onCambia, valores = [], Segmentos
   const E = b?.escalones || null
   const sinLiquidez = valores.filter(v => v.simbolo !== 'LIQUIDEZ')
   const simsPartida = (b?.pesos || []).map(p => String(p.simbolo || '').trim().toUpperCase()).filter(s => s && s !== 'LIQUIDEZ')
-  const [rell, setRell] = useState(() => ({ cada: 10, puntos: 10, de: simsPartida[0] || 'SPY', a: simsPartida[1] || 'LIQUIDEZ', n: 3 }))
   if (!E) return (
     <div data-escalones="no" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
       <button type="button" data-boton="anadir-escalones" onClick={() => onCambia(escalonesNuevos(b))} style={boton}>+ Escalones de caída</button>
@@ -37,7 +35,7 @@ export default function EscalonesPesos({ b, n, onCambia, valores = [], Segmentos
   const pon = (f) => onCambia(f(E))
   const ponPaso = (k, f) => pon(x => ({ ...x, pasos: x.pasos.map((p, j) => j === k ? f(p) : p) }))
   const errores = validaEscalones({ escalones: E, volver: b?.volver })
-  const elige = (valor, onCambia_, etq) => <span style={{ display: 'inline-block', minWidth: 130 }}><BuscadorValor valores={valores} valor={valor || ''} onCambia={onCambia_} etiqueta={etq} anchoNombre={70} anchoCampo="9ch"/></span>
+  const elige = (valor, onCambia_, etq) => <span style={{ display: 'inline-block', minWidth: 130 }}><BuscadorValor valores={valores} valor={valor || ''} onCambia={onCambia_} etiqueta={etq} anchoNombre={0} anchoCampo="11ch"/></span>
   return (
     <div data-escalones="si" style={{ border: `1px solid ${B.borde}`, borderRadius: B.radioBoton, padding: 10, background: B.fondo, display: 'flex', flexDirection: 'column', gap: 6 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -98,14 +96,6 @@ export default function EscalonesPesos({ b, n, onCambia, valores = [], Segmentos
       })}
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
         <button type="button" data-boton="anadir-escalon" disabled={E.pasos.length >= MAX_ESCALONES} onClick={() => onCambia(escalonMas(E))} style={boton}>+ Escalón</button>
-      </div>
-      <div data-rellenar style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', border: `1px dashed ${B.borde}`, borderRadius: B.radioBoton, padding: '5px 8px' }}>
-        <span>Rellenar: cada</span><Numero etiqueta="Rellenar: cada %" valor={rell.cada} onCambia={v => setRell(r => ({ ...r, cada: v }))}/><span>% →</span>
-        <Numero etiqueta="Rellenar: puntos" valor={rell.puntos} onCambia={v => setRell(r => ({ ...r, puntos: v }))}/><span>puntos de</span>
-        {elige(rell.de, s => setRell(r => ({ ...r, de: s })), 'Rellenar: de')}<span>a</span>{elige(rell.a, s => setRell(r => ({ ...r, a: s })), 'Rellenar: a')}
-        <span>·</span><Numero etiqueta="Rellenar: cuántos escalones" valor={rell.n} onCambia={v => setRell(r => ({ ...r, n: v }))}/><span>escalones</span>
-        <button type="button" data-boton="rellenar" onClick={() => { const ps = rellenaEscalones(b, rell); if (ps.length) pon(x => ({ ...x, pasos: ps })) }} style={boton}>Rellenar</button>
-        <Ayuda texto={AYUDA_ESCALONES.rellenar} etiqueta="Rellenar"/>
       </div>
 
       <div style={eti}>3 · Solo cuando (opcional)<Ayuda texto={AYUDA_ESCALONES.confirma} etiqueta="Solo cuando"/></div>
