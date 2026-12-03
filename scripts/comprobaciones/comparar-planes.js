@@ -318,6 +318,27 @@ const planMano = (fs, extra = {}) => ({ tipo: 'plan', formato: 1, calculo: 1, di
     ok(q('data-menu', 'elige-estrategia').length === 0 && q('data-boton', 'elige-estrategia')[0].textContent.startsWith('EMA4') && (q('data-resumen-bloque')[0]?.textContent || '').includes('EMA4'), `§175: al elegir otra, se cierra y el bloque pasa a EMA4 (${q('data-resumen-bloque')[0]?.textContent})`)
     m.quita(); await D.espera(5) }
 
+  // ── 11 · §316: cambiar el nombre de un plan (✎ y doble clic en su pestaña) ──
+  { const patches = []
+    const fetchFalso = async (u, o = {}) => { const s = String(u), mt = o.method || 'GET'
+      if (s.includes('planes_inversion') && mt === 'PATCH') { const b = JSON.parse(o.body), id = Number(/id=eq\.(\d+)/.exec(s)[1]); patches.push({ id, ...b }); const r = { ...filas.find(x => x.id === id), nombre: b.nombre, plan: b.plan, huella: b.huella }; return { ok: true, status: 200, json: async () => [r], text: async () => JSON.stringify([r]) } }
+      return { ok: true, status: 200, json: async () => [], text: async () => '[]' } }
+    const ctxF = { url: 'https://falso.invalid', headers: {}, fetch: fetchFalso }
+    m = D.monta(h(BPlan, { estrategias: [ESTR, ESTR2], deps: { ctx: ctxF, calcula: calcula2 }, tema: 'oscuro', inicial: { planes: filas, orden: ['g1', 'g2'], pestana: 'g1', simbolos: ['TEST'], pruebas: [], anchoPestanas: 1400 } }), RDC)
+    await D.espera(120)
+    const nB = filas.find(x => x.id === 2)?.nombre, nA = filas.find(x => x.id === 1)?.nombre
+    ok(q('data-renombrar', 'g1').length === 1 && q('data-renombrar', 'g2').length === 1, '§316: cada pestaña lleva su ✎')
+    D.pulsa(q('data-renombrar', 'g2')[0]); await D.espera(20)
+    const caja = q('data-pregunta', 'nombre-plan')[0] || m.raiz, entrada = caja.conAtributo('aria-label', 'Nombre del plan')[0]
+    ok(m.raiz.textContent.includes(`Cambiar el nombre de «${nB}»`) && entrada?.value === nB, `§316: pide el nombre nuevo, con el de ahora («${entrada?.value}»)`)
+    D.escribe(entrada, '  Plan   B renombrado '); await D.espera(10)
+    D.pulsa(q('data-boton', 'confirmar-nombre')[0]); await D.espera(120)
+    ok(patches.length === 1 && patches[0].id === 2 && patches[0].nombre === 'Plan B renombrado' && JSON.stringify({ ...patches[0].plan, nombre: undefined }) === JSON.stringify({ ...filas.find(x => x.id === 2).plan, nombre: undefined }), '§316: guarda en la base solo el nombre (limpio); el plan, tal cual')
+    ok(q('data-pestana', 'g2')[0]?.textContent.includes('Plan B renombrado') && q('data-pregunta', 'nombre-plan').length === 0 && q('data-pestana', 'g1')[0]?.getAttribute('aria-selected') === 'true', '§316: la pestaña lleva el nombre nuevo, se cierra la ventana y el plan abierto sigue siendo el primero')
+    D.propsDe(q('data-pestana', 'g1')[0]).onDoubleClick?.({}); await D.espera(20)
+    ok(m.raiz.textContent.includes(`Cambiar el nombre de «${nA}»`), '§316: el doble clic en el nombre también lo pide')
+    m.quita(); await D.espera(5) }
+
   console.log(fallos ? `\n${fallos} FALLOS` : '\nTodo bien')
   process.exit(fallos ? 1 : 0)
 })().catch(e => { console.error(e); process.exit(1) })

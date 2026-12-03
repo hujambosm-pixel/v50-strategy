@@ -2,7 +2,7 @@
 // papelera roja (borra el plan de la base) y × (solo lo quita de la vista); ● amarillo si tiene cambios sin guardar. Si no caben, «+N ▾» con las que no caben. Al final, «+ Añadir plan ▾»:
 // «Crear nuevo plan» y todos los planes guardados, con buscador si hay más de 6. Solo pinta: lo que pasa al pulsar, en components/BuilderPlan.js. Qué cabe, en lib/builder/pestanasPlan.js.
 //   pestanas: [{ clave, nombre, guardado, sucia }]; actual: la clave abierta; planes: las filas guardadas; abiertas: las claves abiertas; finales: { id: € al final, si está calculado }.
-//   Avisa con onAbrir(clave), onDuplicar(clave), onBorrar(clave), onCerrar(clave), onCrear(), onAnadir(id). ancho, menuInicial y buscaInicial: para las pruebas de montaje.
+//   Avisa con onAbrir(clave), onRenombrar(clave) (§316: ✎ o doble clic en el nombre), onDuplicar(clave), onBorrar(clave), onCerrar(clave), onCrear(), onAnadir(id). ancho, menuInicial y buscaInicial: para las pruebas de montaje.
 import { useState, useEffect, useRef } from 'react'
 import { B, C, S } from '../lib/builder/estilo'
 import { ANCHO_ANADIR, ANCHO_NOMBRE_MAX, anchoPestana, claveDe, repartePestanas } from '../lib/builder/pestanasPlan'
@@ -34,7 +34,7 @@ function useCierra(abierto, cierra) {
   return ref
 }
 
-export default function BuilderPestanas({ pestanas = [], actual = null, planes = [], abiertas = [], finales = {}, onAbrir, onDuplicar, onBorrar, onCerrar, onCrear, onAnadir, ancho = null, menuInicial = null, buscaInicial = '' }) {
+export default function BuilderPestanas({ pestanas = [], actual = null, planes = [], abiertas = [], finales = {}, onAbrir, onRenombrar, onDuplicar, onBorrar, onCerrar, onCrear, onAnadir, ancho = null, menuInicial = null, buscaInicial = '' }) {
   const caja = useRef(null)
   const [medido, setMedido] = useState(1200)
   useEffect(() => {
@@ -62,12 +62,13 @@ export default function BuilderPestanas({ pestanas = [], actual = null, planes =
     <div ref={caja} role="tablist" aria-label="Tus planes" data-fila-planes style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', minWidth: 0 }}>
       {visibles.map(c => { const p = de(c), on = c === actual, nombreLargo = p.guardado ? p.nombre : `${p.nombre} · ${SIN_GUARDAR_PESTANA}`; return (
         <span key={c} data-caja-pestana={c} style={{ display: 'inline-flex', alignItems: 'center', flex: 'none', gap: 1, borderRadius: B.radioBoton, padding: '0 4px 0 0', border: `1px solid ${on ? B.siguienteBorde : B.borde}`, background: on ? B.cabecera : 'transparent' }}>
-          <button role="tab" data-pestana={c} aria-selected={on} title={nombreLargo} onClick={() => { if (!on) onAbrir?.(c) }}
+          <button role="tab" data-pestana={c} aria-selected={on} title={`${nombreLargo}${onRenombrar ? ' · doble clic para cambiar el nombre' : ''}`} onClick={() => { if (!on) onAbrir?.(c) }} onDoubleClick={() => onRenombrar?.(c)}
             style={{ background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: B.letra, fontSize: 13, padding: '6px 6px 6px 10px', display: 'inline-flex', alignItems: 'center', gap: 5, color: on ? B.titulo : B.secundario, fontWeight: on ? 700 : 400 }}>
             {p.sucia && <span data-sucia aria-label="Con cambios sin guardar" title="Con cambios sin guardar" style={{ color: AMARILLO, flex: 'none' }}>●</span>}
             <span style={{ display: 'inline-block', maxWidth: ANCHO_NOMBRE_MAX, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.nombre}</span>
             {!p.guardado && <span data-sin-guardar-pestana style={{ color: AMARILLO, fontSize: 11, fontWeight: 400, flex: 'none' }}>sin guardar</span>}
           </button>
+          {onRenombrar && <button data-renombrar={c} aria-label={`Cambiar el nombre de ${p.nombre}`} title="Cambiar el nombre de este plan" onClick={() => onRenombrar(c)} style={{ ...icono, fontSize: 14 }}>✎</button>}
           <button data-duplicar={c} aria-label={`Duplicar ${p.nombre}`} title="Duplicar este plan" onClick={() => onDuplicar?.(c)} style={icono}><IconoDuplicar/></button>
           {p.guardado && <button data-papelera={c} aria-label={`Borrar ${p.nombre}`} title="Borrar este plan de la base" onClick={() => onBorrar?.(c)} style={icono}><Papelera tamano={15}/></button>}
           <button data-cerrar={c} aria-label={`Quitar ${p.nombre} de la vista`} title={p.guardado ? 'Quitar de la vista (el plan sigue guardado)' : 'Cerrar este plan sin guardar'} onClick={() => onCerrar?.(c)} style={icono}>×</button>

@@ -764,12 +764,25 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
     if (idDe(clave) == null) { const e = clave === actual ? { a, estId } : edic.current[clave]; if (e) creaNuevo({ a: { ...e.a }, estId: e.estId, version: 'actual' }, clave); return }
     limpiaDialogos(); setNombreNuevo(`${nombreDe(clave)} (copia)`); setVentana({ duplica: clave })
   }
+  // §316: cambiar el nombre. Un plan guardado se renombra en la base al momento, SIN guardar los cambios que tenga sin guardar (el nombre no
+  // cuenta en la huella: siguen pendientes igual). Uno nuevo, sin guardar, solo cambia el nombre de su pestaña.
+  const pideRenombrar = (clave) => { limpiaDialogos(); setNombreNuevo(nombreDe(clave)); setVentana({ renombra: clave }) }
+  const renombra = async (clave) => {
+    const n = nombreLimpio(nombreNuevo), id = idDe(clave)
+    if (id == null) { setNuevas(xs => xs.map(x => x.clave === clave ? { ...x, nombre: n } : x)); limpiaDialogos(); return }
+    const f0 = (planes || []).find(p => String(p.id) === String(id)); if (!f0 || !ctx) return
+    if (n === f0.nombre) { limpiaDialogos(); return }
+    setGuardando(true); setFalloGuardar(null)
+    try { const r = await cambiarPlan(ctx, f0.id, { nombre: n, plan: f0.plan }); setPlanes(xs => xs.map(x => x.id === r.id ? r : x)); setGuardando(false); limpiaDialogos() }
+    catch (e) { setFalloGuardar(e.message); setGuardando(false) }
+  }
   const pideDuplicar = (clave) => { if (clave === actual) duplica(clave); else pide({ tipo: 'duplicar', clave }) }
   // §173: «Guardar como plan» de una copia de la comparación: pide el nombre y la guarda como plan nuevo (su pestaña, detrás de la abierta).
   // Se sigue comparando: en su sitio queda el plan guardado. El plan abierto no cambia (ni sus cambios sin guardar).
   const pideGuardarCopia = (id) => { const c = copiasComp.find(x => mismoId(x.id, id)); if (!c) return; limpiaDialogos(); setNombreNuevo(nombreParaGuardar(c, nombreDe(actual))); setVentana({ copia: c.id }) }
   const guardaVentana = async () => {
     if (!ventana || !nombreLimpio(nombreNuevo) || guardando) return
+    if (ventana.renombra) { await renombra(ventana.renombra); return }   // §316
     if (ventana === 'nuevo') { if (await guardaAbierta()) limpiaDialogos(); return }
     if (ventana.copia) {
       const c = copiasComp.find(x => mismoId(x.id, ventana.copia))
@@ -945,7 +958,7 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
       <div style={{ display: 'flex', alignItems: 'center', gap: '6px 10px', flexWrap: 'wrap' }}>
         <div style={{ flex: '1 1 300px', minWidth: 0 }}>
           <BuilderPestanas pestanas={pestanas} actual={actual} planes={planes || []} abiertas={orden || []} finales={finales} ancho={inicial?.anchoPestanas ?? null} menuInicial={inicial?.menu ?? null} buscaInicial={inicial?.buscaMenu ?? ''}
-            onAbrir={c => pide({ tipo: 'abrir', clave: c })} onDuplicar={pideDuplicar} onBorrar={c => { limpiaDialogos(); setBorrando(c) }} onCerrar={pulsaCerrar} onCrear={() => pide({ tipo: 'crear' })}
+            onAbrir={c => pide({ tipo: 'abrir', clave: c })} onRenombrar={pideRenombrar} onDuplicar={pideDuplicar} onBorrar={c => { limpiaDialogos(); setBorrando(c) }} onCerrar={pulsaCerrar} onCrear={() => pide({ tipo: 'crear' })}
             onAnadir={id => { if (claveDe(id) !== actual) pide({ tipo: 'anadir', id }) }}/>
         </div>
         {actual && <span data-comparar-arriba style={{ display: 'inline-flex', gap: 8, alignItems: 'center', flex: 'none', marginLeft: 'auto' }}>
@@ -1514,7 +1527,7 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
           <button data-salida="cancelar" disabled={guardando} onClick={() => responde('cancelar')} style={S.boton}>Cancelar</button>
         </Pregunta>)}
       {ventana && (
-        <Pregunta id="nombre-plan" texto={ventana === 'nuevo' ? 'Guardar este plan' : ventana.copia ? `Guardar «${copiasComp.find(x => mismoId(x.id, ventana.copia))?.nombre || 'la copia'}» como plan nuevo` : `Duplicar «${nombreDe(ventana.duplica)}»`} aviso={falloGuardar}
+        <Pregunta id="nombre-plan" texto={ventana === 'nuevo' ? 'Guardar este plan' : ventana.renombra ? `Cambiar el nombre de «${nombreDe(ventana.renombra)}»` : ventana.copia ? `Guardar «${copiasComp.find(x => mismoId(x.id, ventana.copia))?.nombre || 'la copia'}» como plan nuevo` : `Duplicar «${nombreDe(ventana.duplica)}»`} aviso={falloGuardar} detalle={ventana.renombra && idDe(ventana.renombra) != null ? 'Se cambia al momento. Si tienes otros cambios sin guardar, siguen pendientes.' : undefined}
           extra={<input type="text" autoFocus aria-label="Nombre del plan" placeholder="Nombre del plan" maxLength={200} value={nombreNuevo} onChange={e => setNombreNuevo(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') guardaVentana(); if (e.key === 'Escape') limpiaDialogos() }} style={{ ...campo, width: '100%', boxSizing: 'border-box', marginBottom: 16 }}/>}>
           <button data-boton="confirmar-nombre" disabled={guardando || !nombreLimpio(nombreNuevo)} onClick={guardaVentana} style={!guardando && nombreLimpio(nombreNuevo) ? S.botonVerde : S.botonDesactivado}>{guardando ? 'Guardando…' : 'Guardar'}</button>
           <button onClick={limpiaDialogos} style={S.boton}>Cancelar</button>
