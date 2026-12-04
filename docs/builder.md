@@ -4255,3 +4255,17 @@ Forma A del boceto bocetos/reglas-unicas.html (elegida por Sergi el 03/12). En l
 - Marcas del gráfico «Cómo crece tu dinero» (lib/builder/planPantalla.js eventosPlan): ▲ «Regla 1 · actúa» / «· acaba» con el día en que se cumplió, qué hizo y lo que movió. En la leyenda, la casilla se llama «Reglas» (antes «Reglas «si… entonces…»»).
 - Arreglo de texto: «al mes vuelve…» en lugar de «a los 1 mes vuelve…».
 - Comprobación nueva plan-normas-detalle.js (a mano: 30 sesiones, 80 % B + 20 % T; regla 1 caída de T ≥ 40 % → 50/50 un mes; regla 2 cada mes reequilibra; movió 3.500 / 1.350 / 3.510 €; final 11.700 €; franja 22 de 30 días).
+
+## §320 · Reglas en 3 piezas: el motor (parte a)
+
+Pedido por Sergi el 03–04/12 (boceto bocetos/reglas-tres-piezas.html; «planes versátiles para cualquier escenario antes de probar mis estrategias»). Solo el MOTOR (lib/planes/normas.js, lib/planes/plan.js, lib/planes/pesos.js); la pantalla todavía no lo ofrece. Todo son AÑADIDOS: una regla que no los usa calcula igual (plan-normas.js, plan-normas-detalle.js, plan-escalones.js, plan-pesos*.js en verde sin tocarlos).
+
+- Condición LISTA { conds: [cond], … }: varias condiciones con «Y» / «O» (Y antes que O, como las filas). Cualquier condición puede llevar «cuando: 'pasa'» (solo el día en que pasa a cumplirse), «no» y «ultimas: N» (se cumplió en alguna de las últimas N velas, hoy incluida; 1–500).
+- Caída con modo 'ha' («ha caído un X % en esta caída»): se sigue cumpliendo aunque rebote, hasta un máximo nuevo (el día en que el máximo de la vela supera al anterior). Sin modo, «está ahora» (lo de siempre).
+- Condición «Condición con pasos» ({ conPasos: def }, lib/condiciones/conPasos.js): se cumple el día en que da la señal. En un plan no vale «tu última compra» ni «este valor».
+- Condiciones del propio plan, calculadas cada día al cierre: { peso: { simbolo, op: 'mas' | 'menos', pct } } (el peso de un símbolo en la parte) y { caidaPlan: pct } (el valor liquidativo del plan, como «Peor caída», un pct % o más por debajo de su máximo). La caída de UNA parte (con varias partes) queda para más adelante: con una sola parte es lo mismo.
+- arma.cuando: 'esta': se arma cualquier día que se cumple (no solo el día en que pasa a cumplirse).
+- norma.soloLibre: solo actúa si no hay ninguna otra regla en curso (ni otra de más arriba que vaya a quedar en curso ese día). Caso de Sergi: «100 % en TQQQ o en BTAL, el que dé primero la entrada, hasta que cierre bajo su media».
+- «Según lo que haya caído» (hace { tipo: 'escalones', pasos: [{ pct, hace }] }): mira la PRIMERA condición de caída de la pieza 1; por dentro (expandeNormas) es un grupo de reglas, una por escalón con su pct, directo al más hondo, con la pieza 4 de la regla. La respuesta trae pesos[id].normas.origen (de qué regla y escalón es cada una) cuando hay escalones.
+- Comprobación nueva plan-normas-tres-piezas.js (a mano, velas inventadas): «ha caído» 10.166,84 € frente a «está ahora» 10.290 €; «últimas 7 velas» actúa y «últimas 3» no; escalones 80/20 y 70/30 → 8.812,39 € y directo al más hondo; o TQ o BT 6.666,67 € (con «cualquier día» 7.500 €); 50 % en cada uno sobre su media 9.761,90 €; peso > 60 % → 16.500 €; caída del plan 15 % → 8.350 €; con pasos → 8.894,24 €; y los avisos.
+- Siguiente: la pantalla (3 piezas, «El dinero que le llega» a «Tu dinero») y abrir lo guardado convertido; luego «Detalle» y quitar lo viejo.

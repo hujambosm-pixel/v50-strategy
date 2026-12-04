@@ -365,3 +365,5 @@ Bloque «Con pesos» (docs/builder.md §193): pieza `{ id, tipo: 'pesos', peso, 
 
 §317 (03/12): reglas únicas en la parte Buy&Hold (`normas`, lib/planes/normas.js): cada regla con 4 piezas (cuándo se arma, espera a, qué hace, cuándo acaba) y su propio estado; sustituirán a volver / reglas / escalones (de momento, motor al lado del de siempre; sin `normas`, nada cambia). Ver docs/builder.md §317.
 §318 (03/12): la pantalla de las reglas únicas («3 · Reglas» de la parte Buy&Hold, components/NormasPesos.js); los planes guardados con lo de antes se abren convertidos. Ver docs/builder.md §318.
+
+- (04/12, docs/builder.md §320) Reglas de una parte Buy&Hold: el motor ya entiende listas de condiciones con «Y»/«O», «ha caído en esta caída», «en las últimas N velas», «Condición con pasos», el peso de un símbolo en la parte, la caída del plan, «solo si no hay otra regla en curso» y «según lo que haya caído» (escalones). Ninguna cifra de lo guardado cambia; la pantalla llega en la parte siguiente.
