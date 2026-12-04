@@ -79,6 +79,14 @@ const txt = (x) => JSON.stringify(x)
       const viejo = corre(b), nuevo = corre(N.piezaConNormas(b))
       ok(cerca(viejo.valorNeto, nuevo.valorNeto) && viejo.costes.ordenes === nuevo.costes.ordenes, `${nombre}: ${viejo.valorNeto.toFixed(4)} € = ${nuevo.valorNeto.toFixed(4)} € (${viejo.costes.ordenes} / ${nuevo.costes.ordenes} órdenes)`)
     }
+    // §321: pasadas a 3 piezas (lo que hace la pantalla al abrir), dan lo mismo salvo las que esperaban a algo («solo cuando»), que
+    // ahora son una condición más de la lista (Sergi aceptó que esas cifras puedan moverse).
+    const X = require(R + '/lib/builder/normasPesos.js')
+    for (const [nombre, b] of casos) {
+      const viejo = corre(b), nb = N.piezaConNormas(b), tres = corre({ ...nb, normas: X.enTresPiezas(nb.normas) }), espera = /solo cuando|solo después/.test(nombre)
+      if (espera) console.log(`     (3 piezas, ${nombre}: ${viejo.valorNeto.toFixed(2)} € → ${tres.valorNeto.toFixed(2)} €)`)
+      else ok(cerca(viejo.valorNeto, tres.valorNeto) && viejo.costes.ordenes === tres.costes.ordenes, `en 3 piezas, ${nombre}: ${tres.valorNeto.toFixed(4)} € (${tres.costes.ordenes} órdenes)`)
+    }
     const n = N.normasDesdeViejo(bloque(esc()))
     ok(n.length === 3 && n[0].hace.tipo === 'partida' && n[1].grupo === 'escalones' && n[2].grupo === 'escalones' && n[1].arma.caida.pct === 10 && n[2].arma.caida.pct === 20, `escalones con vuelta → 1 regla «volver a partida» + 2 escalones enlazados (${txt(n.map(r => r.hace.tipo))})`)
     const conv = corre(N.piezaConNormas(dar('Q2'))).pesos.p.normas

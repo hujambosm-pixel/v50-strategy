@@ -170,7 +170,7 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
     const viejo = { ...Pa.planDe({ ...Pa.AJUSTES_PLAN, activo: 'AAPL', sinBloque1: true, bloques: [{ ...Pa.bloquePesosNuevo('b2', 100), pesos: [{ simbolo: 'SPY', peso: 78 }, { simbolo: 'TQQQ', peso: 22 }] }] }, est) }
     viejo.piezas = viejo.piezas.map(x => { const { normas: _n, ...y } = x; return { ...y, volver: { cada: 'condicion', filas: [fila] } } })   // como se guardaba antes de §318
     const b2 = Pa.ajustesDe(viejo).bloques[0]
-    ok(!b2.volver && b2.normas.length === 1 && b2.normas[0].arma.filas[0].quien === 'SPY' && b2.normas[0].arma.filas[0].velas === 'semanales' && b2.normas[0].hace.tipo === 'partida' && b2.normas[0].acaba.tipo === 'momento',
+    ok(!b2.volver && b2.normas.length === 1 && b2.normas[0].arma.conds[0].filas[0].quien === 'SPY' && b2.normas[0].arma.conds[0].filas[0].velas === 'semanales' && b2.normas[0].hace.tipo === 'partida' && b2.normas[0].acaba.tipo === 'momento',
       '§318: al abrirlo, «volver según una condición» es una regla: se arma al pasar a cumplirse → vuelve a los pesos de partida')
     const p = Pa.planDe(Pa.ajustesDe(viejo), est)
     ok(JSON.stringify(p) === JSON.stringify(Nm.planConNormas(viejo)) && !('volver' in p.piezas[0]), 'abrirlo no cuenta como cambio: la pantalla da lo mismo que el guardado convertido')

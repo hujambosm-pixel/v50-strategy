@@ -1062,6 +1062,10 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
   // y «Liquidez») y el dinero que le llega. §318: sus REGLAS ÚNICAS (components/NormasPesos.js; sustituyen a «Volver a los pesos», a las reglas
   // «si… entonces…» y a los escalones), «Así se lee» y «Cargar un ejemplo» (si la parte ya tiene algo, pregunta antes de cambiarlo).
   const valoresPesos = useMemo(() => [{ simbolo: 'LIQUIDEZ', nombre: 'Liquidez de la parte · efectivo que no rinde' }, ...valoresLista], [valoresLista])
+  // §321 (03/12, acordado con Sergi): «El dinero que le llega» de las partes Buy&Hold va en «Tu dinero», junto a la aportación, y solo
+  // si hay aportaciones (sin ellas, a una parte Buy&Hold solo le llega dinero de las ventas de otras partes: se reparte igual). Una sola
+  // elección para todas las partes Buy&Hold.
+  const partesPesos = bloquesDe(a).filter(esBloquePesos), conAportaciones = Number(a.aportacion) > 0
   const bloquePesos = (b, k) => {
     const n = k + primerN, color = COLORES_BLOQUE[(n - 1) % COLORES_BLOQUE.length], abierto = extraAbiertos[b.id] !== false
     const ps = b.pesos || [], suma = sumaPesosBloque(b), nNormas = (b.normas || []).length
@@ -1072,7 +1076,7 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
       <div key={b.id} data-bloque={n} data-tipo-bloque="pesos" style={marcoBloque(color)}>
         {cabeceraParte({ n, color, id: b.id, tipo: 'pesos', pct: b.peso, onPct: v => ponBloque(b.id, x => ({ ...x, peso: v })), abierto, onPliega: () => setExtraAbiertos(x => ({ ...x, [b.id]: !abierto })),
           resumen: `Buy&Hold · ${resumenPesos(b)}`, tituloResumen: resumenPesos(b), quitarId: 'quitar-bloque', onQuitar: () => setA(x => quitaBloque(x, b.id)), ayudaQuitar: AYUDA_BLOQUES.quitar,
-          detalle: <>{nNormas ? (nNormas === 1 ? '1 regla' : `${nNormas} reglas`) : 'sin reglas: compra y mantiene'} · el dinero que llega: {textoLlega.toLowerCase()}</> })}
+          detalle: <>{nNormas ? (nNormas === 1 ? '1 regla' : `${nNormas} reglas`) : 'sin reglas: compra y mantiene'}{conAportaciones ? <> · el dinero que llega: {textoLlega.toLowerCase()}</> : null}</> })}
         {abierto && <div data-cuerpo-bloque style={{ borderTop: `1px solid ${B.borde}`, padding: 12, display: 'flex', flexDirection: 'column', gap: 16 }}>
           {seccion(1, 'Pesos de partida', AYUDA_PESOS.partida, <>
             {ps.map((p, j) => (
@@ -1087,8 +1091,7 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
               <span data-suma-pesos={suma} style={{ color: Math.abs(suma - 100) < 1e-6 ? VERDE : ROJO }}>{Math.abs(suma - 100) < 1e-6 ? 'Suman 100 % ✓' : `✕ Suman ${textoCampo(suma)} %: tienen que sumar 100 %`}</span>
             </div>
           </>)}
-          {seccion(2, 'El dinero que le llega', AYUDA_PESOS.llega, <Segmentos etiquetaGrupo={`El dinero que le llega a la parte ${n}`} valor={b.aportaciones || 'ahora'} onCambia={v => ponBloque(b.id, x => ({ ...x, aportaciones: v }))} opciones={LLEGA_OPCIONES}/>)}
-          {seccion(3, 'Reglas', AYUDA_NORMAS.reglas, <NormasPesos b={b} n={n} valores={valoresPesos} estrategias={tarjetas} onCambia={ns => ponBloque(b.id, x => ({ ...x, normas: ns }))}
+          {seccion(2, 'Reglas', AYUDA_NORMAS.reglas, <NormasPesos b={b} n={n} valores={valoresPesos} estrategias={tarjetas} onCambia={ns => ponBloque(b.id, x => ({ ...x, normas: ns }))}
             onEjemplo={e => { const vacio = !(b.pesos || []).some(p => p.simbolo) && !(b.normas || []).length; if (vacio) ponBloque(b.id, x => ({ ...x, ...e.bloque(tarjetas) })); else setEjemploPesos({ id: b.id, n, e }) }}/>)}
           <div data-asi-se-lee style={{ border: `1px dashed ${B.borde}`, borderRadius: B.radioBoton, padding: '8px 10px', background: B.fondo }}>
             <div style={{ fontWeight: 700, color: B.titulo, marginBottom: 4 }}>Así se lee</div>
@@ -1305,6 +1308,10 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
           <div><Etiqueta texto="Dinero inicial" ayuda={AYUDA_PLAN.capital}/><span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><CampoNumero enEuros etiqueta="Dinero inicial" valor={a.capital} onCambia={v => cambia('capital', v)} ancho={120}/> €</span></div>
           <div><Etiqueta texto="Aportación mensual" ayuda={AYUDA_PLAN.aportacion}/><span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><CampoNumero enEuros etiqueta="Aportación mensual" valor={a.aportacion} onCambia={v => cambia('aportacion', v)} ancho={100}/> €</span></div>
         </div>
+        {partesPesos.length > 0 && conAportaciones && <div data-llega-tu-dinero>
+          <Etiqueta texto={partesPesos.length > 1 ? 'En las partes Buy&Hold, la aportación va' : 'En la parte Buy&Hold, la aportación va'} ayuda={AYUDA_PESOS.llega}/>
+          <Segmentos etiquetaGrupo="El dinero que llega a las partes Buy&Hold" valor={partesPesos[0].aportaciones || 'ahora'} onCambia={v => setA(x => ({ ...x, bloques: bloquesDe(x).map(b => esBloquePesos(b) ? { ...b, aportaciones: v } : b) }))} opciones={LLEGA_OPCIONES}/>
+        </div>}
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
           <Segmentos etiquetaGrupo="Cómo es la aportación" valor={a.sube ? 'sube' : 'fija'} onCambia={v => setA(x => ({ ...x, sube: v === 'sube', subePct: v === 'sube' && !(Number(x.subePct) > 0) ? SUBIDA_DEFECTO : x.subePct }))} opciones={[['fija', 'Fija'], ['sube', 'Sube cada año']]}/>
           {a.sube && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><CampoNumero etiqueta="Cuánto sube cada año" valor={a.subePct} onCambia={v => cambia('subePct', v)} ancho={70} minimo={-Infinity}/> % al año</span>}

@@ -1,47 +1,52 @@
-// components/NormasPesos.js — la sección «3 · Reglas» de una parte Buy&Hold del plan: las REGLAS ÚNICAS (docs/builder.md §318; boceto
-// bocetos/reglas-unicas.html, forma A, elegida por Sergi el 03/12). Sustituye a «Volver a los pesos», «Reglas «si… entonces…»» y
-// «Escalones». Cada regla es una tarjeta de su color plegada a una frase; al abrirla, sus 4 piezas numeradas: 1 · cuándo se arma,
-// 2 · y luego espera a (opcional), 3 · qué hace, 4 · cuándo acaba. En la cabecera: ＋▾ (añadir escalón), ↑, ⧉ y 🗑 roja. Las condiciones
-// del catálogo son las filas del creador de estrategias (components/BuilderFila.js), como en las reglas de antes. No calcula nada: cambia
-// b.normas (formato del motor, lib/planes/normas.js) con onCambia(normas nuevas).
+// components/NormasPesos.js — la sección «3 · Reglas» de una parte Buy&Hold del plan (docs/builder.md §318 y §321; bocetos
+// bocetos/reglas-unicas.html y bocetos/reglas-tres-piezas.html, aceptados por Sergi el 03/12). Cada regla es una tarjeta de su color
+// plegada a una frase; al abrirla, sus 3 piezas: 1 · cuándo da la señal (una lista de condiciones con «y además / o bien»), 2 · qué hace
+// (con «Según lo que haya caído» = una tabla de escalones) y 3 · cuándo acaba. En la cabecera: ↑, ⧉ y 🗑 roja. Las condiciones del
+// catálogo son las filas del creador de estrategias (components/BuilderFila.js); la «Condición con pasos», la del Replay
+// (components/EditorConPasos.js). No calcula nada: cambia b.normas (formato del motor, lib/planes/normas.js) con onCambia(normas nuevas).
 //   b: la parte de pantalla ({ pesos (en %), aportaciones, normas }); n: su número; valores: [{ simbolo, nombre }] con la liquidez;
 //   estrategias: las de tarjetas (id, name, definition, params); onEjemplo(ejemplo): «Cargar un ejemplo» (la pregunta la hace el plan).
-//   inicial (para las pruebas de montaje): { abiertas: [k…], ventana: { k, donde }, buscar }.
+//   inicial (para las pruebas de montaje): { abiertas: [k…], ventana: { k, j } (el catálogo, para la condición j de la regla k), buscar }.
 import { useState, useEffect } from 'react'
 import { B, C, S } from '../lib/builder/estilo'
 import Ayuda from './BuilderAyuda'
 import ConLimpiar from './LimpiarBusqueda'
 import BuscadorValor from './BuscadorValor'
+import EditorConPasos from './EditorConPasos'
 import { Fila, Numero, entrada, mini } from './BuilderFila'
 import { SelectorEstrategia } from './ListaEstrategias'
 import { fotoDe } from '../lib/pruebaAzar'
 import { nombreCond, explicacionCond } from '../lib/builder/tarjetas'
 import { validaNormas, claseCond } from '../lib/planes/normas'
 import { OTRO_REGLA, MAX_FILAS_REGLA, filaDePantallaRegla, filasGuardadasRegla, catalogoRegla, filaNuevaRegla, opcionesQuienRegla, erroresFilaRegla, AYUDA_REGLAS } from '../lib/builder/reglasPesos'
-import { MAX_NORMAS, CLASES_COND, VECES_TEXTO, HACE_TEXTO, ACABA_TEXTO, CALENDARIO_TEXTO, DESDE_TEXTO, CUANDO_TEXTO, HONDO_TEXTO, EJEMPLOS_NORMAS, AYUDA_NORMAS,
-  condNueva, haceNuevo, acabaNuevo, normaNueva, anadeEscalon, subeNorma, duplicaNorma, borraNorma, cambiaNorma, cambiaHondo, nombreNorma, esPrimeraDelGrupo, fraseNorma } from '../lib/builder/normasPesos'
+import { MAX_NORMAS, MAX_CONDS, MAX_PASOS_ESCALONES, CLASES_COND, VECES_TEXTO, HACE_TEXTO, HACE_ESCALON, ACABA_TEXTO, CALENDARIO_TEXTO, DESDE_TEXTO, CUANDO_TEXTO, MODO_CAIDA, OP_PESO, ARMA_CUANDO,
+  EJEMPLOS_NORMAS, AYUDA_NORMAS, condNueva, haceNuevo, acabaNuevo, normaNueva, ajustaEscalones, anadePaso, subeNorma, duplicaNorma, borraNorma, cambiaNorma, nombreNorma, fraseNorma } from '../lib/builder/normasPesos'
 
 const ROJO = C.rojo, VERDE = C.verde
-// Un color por regla (los escalones de un grupo, el de su grupo).
 const COLORES = [C.amarillo, C.azul, C.verde, C.naranja, C.morado || C.azul, C.cian || C.verde, C.rojo]
 const icono = (on = true, rojo = false) => ({ ...S.boton, padding: '2px 7px', fontSize: 13, lineHeight: 1.2, color: !on ? B.apagado : rojo ? ROJO : B.texto, borderColor: !on ? B.borde : rojo ? ROJO : B.borde })
 const pz = { border: `1px solid ${B.borde}`, borderRadius: B.radioBoton, padding: '6px 8px', background: B.fondo, display: 'flex', flexDirection: 'column', gap: 6 }
+const caja = { border: `1px dashed ${B.borde}`, borderRadius: B.radioBoton, padding: '6px 8px', display: 'flex', flexDirection: 'column', gap: 6 }
 const linea = { display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }
 const pctDe = (x) => Number.isFinite(Number(x)) ? Math.round(Number(x) * 1e6) / 1e4 : x   // fracción → %
 const fracDe = (v) => typeof v === 'number' ? Math.round(v * 1e4) / 1e6 : v                  // % → fracción
+const entero = (v) => typeof v === 'number' ? Math.round(v) : v
 const sel = (etq, valor, ops, onCambia, extra = {}) => <select style={{ ...mini, maxWidth: '100%' }} aria-label={etq} value={valor ?? ''} onChange={e => onCambia(e.target.value)} {...extra}>{ops.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
+const sinClave = (x, ...ks) => { const y = { ...x }; for (const k of ks) delete y[k]; return y }
 
 export default function NormasPesos({ b, n, onCambia, valores = [], estrategias = [], onEjemplo = null, inicial = null }) {
   const ns = Array.isArray(b?.normas) ? b.normas : []
   const [abiertas, setAbiertas] = useState(() => new Set(inicial?.abiertas || []))
-  const [ventana, setVentana] = useState(inicial?.ventana || null)   // el catálogo abierto: { k, donde: 'arma' | 'espera' | 'acaba' }
+  // El catálogo abierto: { k, j } (añade o completa la condición j de la pieza 1 de la regla k; j = null: una condición nueva al final)
+  // o { k, acaba: true } (la condición de «Cuándo acaba»).
+  const [ventana, setVentana] = useState(inicial?.ventana || null)
   const [buscar, setBuscar] = useState(inicial?.buscar || '')
-  const [otro, setOtro] = useState(null)   // { k, donde, j }: la fila que está eligiendo «Otro símbolo…»
+  const [otro, setOtro] = useState(null)   // 'clave:fila' de la fila que está eligiendo «Otro símbolo…»
   const sinLiquidez = valores.filter(v => v.simbolo !== 'LIQUIDEZ')
   const simsParte = (b?.pesos || []).map(p => String(p.simbolo || '').trim().toUpperCase()).filter(s => s && s !== 'LIQUIDEZ')
   const errores = validaNormas({ normas: ns })
   const pon = (xs, abre = null) => { onCambia(xs); if (abre != null) setAbiertas(new Set([abre])) }
-  const ponNorma = (k, f) => onCambia(cambiaNorma(ns, k, f))
+  const ponNorma = (k, f) => onCambia(cambiaNorma(ns, k, r => ajustaEscalones(f(r), b)))
   const cierra = () => { setVentana(null); setBuscar('') }
   useEffect(() => {
     if (!ventana) return
@@ -49,15 +54,19 @@ export default function NormasPesos({ b, n, onCambia, valores = [], estrategias 
     document.addEventListener('keydown', tecla)
     return () => document.removeEventListener('keydown', tecla)
   }, [ventana])
-  // La condición de una pieza y cómo se cambia.
-  const condDe = (r, donde) => donde === 'arma' ? r.arma : donde === 'espera' ? r.espera : r.acaba?.cond
-  // En la pieza 1, el calendario y «se separa» van siempre «cada vez» (con «una vez por caída» o «solo una vez» actuarían una sola vez).
-  const armaCon = (r, c) => ({ ...c, veces: ['calendario', 'separa'].includes(claseCond(c)) ? 'cada' : (r.arma?.veces || 'cada') })
-  const ponCond = (k, donde, f) => ponNorma(k, r => donde === 'arma' ? { ...r, arma: armaCon(r, f(r.arma)) } : donde === 'espera' ? { ...r, espera: f(r.espera) } : { ...r, acaba: { ...r.acaba, cond: f(r.acaba?.cond) } })
-  const ponFilas = (k, donde, f) => ponCond(k, donde, c => ({ ...c, filas: filasGuardadasRegla(f((c?.filas || []).map(filaDePantallaRegla))) }))
+  // La lista de condiciones de la pieza 1 y cómo se cambia una (j) o toda.
+  const condsDe = (r) => r?.arma?.conds || []
+  const ponConds = (k, f) => ponNorma(k, r => ({ ...r, arma: { ...r.arma, conds: f(condsDe(r)) } }))
+  const ponItem = (k, j, f) => ponConds(k, cs => cs.map((c, q) => q === j ? f(c) : c))
+  const ponAcabaCond = (k, f) => ponNorma(k, r => ({ ...r, acaba: { ...r.acaba, cond: f(r.acaba?.cond) } }))
   const eligeCat = (clave) => {
-    const { k, donde } = ventana, ya = condDe(ns[k], donde)?.filas || []
-    ponCond(k, donde, c => ({ ...c, filas: [...(c?.filas || []), filaNuevaRegla(clave, ya[0]?.quien || simsParte[0] || 'SPY')] }))
+    const v = ventana
+    if (v.acaba) ponAcabaCond(v.k, c => ({ ...c, filas: [...(c?.filas || []), filaNuevaRegla(clave, c?.filas?.[0]?.quien || simsParte[0] || 'SPY')] }))
+    else {
+      const fila = filaNuevaRegla(clave, simsParte[0] || 'SPY')
+      if (v.j == null) ponConds(v.k, cs => [...cs, { filas: [fila], ...(cs.length ? { union: 'Y' } : {}) }])
+      else ponItem(v.k, v.j, c => ({ ...c, filas: [...(c?.filas || []), { ...fila, ...(c?.filas?.length ? { union: 'Y' } : {}) }] }))
+    }
     cierra()
   }
   const simbolo = (valor, onElige, etq, vs = sinLiquidez) => <span style={{ display: 'inline-block', minWidth: 120 }}><BuscadorValor valores={vs} valor={valor || ''} onCambia={onElige} etiqueta={etq} anchoNombre={0} anchoCampo="11ch"/></span>
@@ -68,135 +77,227 @@ export default function NormasPesos({ b, n, onCambia, valores = [], estrategias 
       onElige={id => { const s = estrategias.find(z => String(z.id) === String(id)); if (s) onElige(fotoDe(s)) }}/></span>
   )
 
-  // Las filas del catálogo de una pieza (Y / O, de quién, con qué velas, «Otro símbolo…»).
-  const filas = (k, donde, c, color) => {
+  // Las filas del catálogo de una condición (Y / O, de quién, con qué velas, «Otro símbolo…»). set(f) cambia la condición entera.
+  const filasEd = (clave, c, set, color, { masFilas, opciones }) => {
     const fs = (c?.filas || []).map(filaDePantallaRegla)
+    const ponFilas = (f) => set(x => ({ ...x, filas: filasGuardadasRegla(f((x?.filas || []).map(filaDePantallaRegla))) }))
     return (
-      <div data-filas-norma={`${k}-${donde}`}>
+      <div data-filas-norma={clave}>
         {fs.map((f, j) => (
           <div key={j} data-fila-norma={j}>
-            {j > 0 && <div style={{ marginTop: 6 }}>{sel(`Y / O antes de la condición ${j + 1}`, f.union, [['Y', 'y además'], ['O', 'o bien']], v => ponFilas(k, donde, xs => xs.map((y, q) => q === j ? { ...y, union: v } : y)))}</div>}
+            {j > 0 && <div style={{ marginTop: 6 }}>{sel(`Y / O antes de la fila ${j + 1}`, f.union, [['Y', 'y además'], ['O', 'o bien']], v => ponFilas(xs => xs.map((y, q) => q === j ? { ...y, union: v } : y)))}</div>}
             {f.rara ? (
               <div data-fila-rara style={{ ...linea, marginTop: 6, color: B.secundario }}>
                 <span style={{ flex: 1 }}>Una condición que aquí no se puede editar.</span>
-                <button type="button" style={{ ...S.enlace, color: B.apagado, fontSize: 18, lineHeight: 1 }} aria-label="Quitar esta condición" onClick={() => ponFilas(k, donde, xs => xs.filter((_, q) => q !== j))}>×</button>
+                <button type="button" style={{ ...S.enlace, color: B.apagado, fontSize: 18, lineHeight: 1 }} aria-label="Quitar esta condición" onClick={() => ponFilas(xs => xs.filter((_, q) => q !== j))}>×</button>
               </div>
             ) : (
               <Fila f={f} errores={erroresFilaRegla(f)} valores={{}} tarjeta="filtro" color={color} enVarias intervalo={f.velas === 'semanales' ? 'semanal' : 'diario'}
                 quien={f.quien} opcionesDeQuien={opcionesQuienRegla(simsParte, f.quien)} ayudaQuien={AYUDA_REGLAS.quien}
-                onQuien={q => { if (q === OTRO_REGLA) setOtro({ k, donde, j }); else { setOtro(null); ponFilas(k, donde, xs => xs.map((y, p) => p === j ? { ...y, quien: q } : y)) } }}
-                extra={sel('Con qué velas se mira', f.velas, [['diarias', 'velas diarias'], ['semanales', 'velas semanales']], v => ponFilas(k, donde, xs => xs.map((y, p) => p === j ? { ...y, velas: v } : y)), { 'data-velas-norma': true, title: 'Con qué velas se mira esta condición (semanales: la semana ya cerrada)' })}
-                onCambia={g => ponFilas(k, donde, xs => xs.map((y, p) => p === j ? { ...g, quien: f.quien, velas: f.velas, union: f.union } : y))}
-                onQuita={() => { setOtro(null); ponFilas(k, donde, xs => xs.filter((_, p) => p !== j)) }}/>
+                onQuien={q => { if (q === OTRO_REGLA) setOtro(`${clave}:${j}`); else { setOtro(null); ponFilas(xs => xs.map((y, p) => p === j ? { ...y, quien: q } : y)) } }}
+                extra={sel('Con qué velas se mira', f.velas, [['diarias', 'velas diarias'], ['semanales', 'velas semanales']], v => ponFilas(xs => xs.map((y, p) => p === j ? { ...y, velas: v } : y)), { 'data-velas-norma': true, title: 'Con qué velas se mira esta condición (semanales: la semana ya cerrada)' })}
+                onCambia={g => ponFilas(xs => xs.map((y, p) => p === j ? { ...g, quien: f.quien, velas: f.velas, union: f.union } : y))}
+                onQuita={() => { setOtro(null); ponFilas(xs => xs.filter((_, p) => p !== j)) }}/>
             )}
-            {otro && otro.k === k && otro.donde === donde && otro.j === j && (
+            {otro === `${clave}:${j}` && (
               <div data-otro-simbolo style={{ ...linea, marginTop: 6 }}>
                 <span style={S.secundario}>Símbolo:</span>
-                <BuscadorValor valores={sinLiquidez} valor="" onCambia={s => { ponFilas(k, donde, xs => xs.map((y, p) => p === j ? { ...y, quien: s } : y)); setOtro(null) }} etiqueta="Símbolo de la condición"/>
+                <BuscadorValor valores={sinLiquidez} valor="" onCambia={s => { ponFilas(xs => xs.map((y, p) => p === j ? { ...y, quien: s } : y)); setOtro(null) }} etiqueta="Símbolo de la condición"/>
                 <button type="button" style={{ ...S.enlace, fontSize: 13, color: B.secundario }} onClick={() => setOtro(null)}>Cancelar</button>
               </div>
             )}
           </div>
         ))}
-        <div style={{ ...linea, marginTop: 6 }}>
-          <button type="button" data-boton="anadir-condicion" disabled={fs.length >= MAX_FILAS_REGLA} title={fs.length >= MAX_FILAS_REGLA ? `Como mucho ${MAX_FILAS_REGLA} condiciones` : 'Otra condición del catálogo'}
-            style={{ ...S.boton, padding: '3px 9px', fontSize: 13 }} onClick={() => setVentana({ k, donde })}>+ condición</button>
-          {fs.length > 0 && sel('Se cumple o no', c.no ? 'no' : 'si', [['si', 'cuando se cumple'], ['no', 'cuando NO se cumple']], v => ponCond(k, donde, x => { const y = { ...x }; if (v === 'no') y.no = true; else delete y.no; return y }), { 'data-no-norma': true })}
-          {donde !== 'arma' && fs.length > 0 && sel('Cuándo cuenta', c.cuando || 'pasa', CUANDO_TEXTO, v => ponCond(k, donde, x => ({ ...x, cuando: v })), { 'data-cuando-norma': true })}
-        </div>
+        {(masFilas || opciones) && <div style={{ ...linea, marginTop: 6 }}>
+          {masFilas && <button type="button" data-boton="anadir-fila-norma" disabled={fs.length >= MAX_FILAS_REGLA} title={fs.length >= MAX_FILAS_REGLA ? `Como mucho ${MAX_FILAS_REGLA} condiciones` : 'Otra condición del catálogo'}
+            style={{ ...S.boton, padding: '3px 9px', fontSize: 13 }} onClick={masFilas}>+ condición</button>}
+          {opciones}
+        </div>}
       </div>
     )
   }
-  // Una condición de cualquier clase (piezas 1, 2 y 4).
-  const condicion = (k, donde, c, color) => {
-    const kc = claseCond(c), etq = `${donde === 'arma' ? 'Cuándo se arma' : donde === 'espera' ? 'A qué espera' : 'Cuándo vuelve'} la ${nombreNorma(ns, k).toLowerCase()}`
-    return (
-      <div data-cond-norma={`${k}-${donde}`} data-clase={kc || ''} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <div style={linea}>
-          {sel(etq, kc || 'filas', CLASES_COND[donde], v => { ponCond(k, donde, () => condNueva(v, b, estrategias, donde)); if (v === 'filas') setVentana({ k, donde }) }, { 'data-clase-norma': donde })}
-          {kc === 'caida' && <>
-            {simbolo(c.caida.quien, s => ponCond(k, donde, x => ({ ...x, caida: { ...x.caida, quien: s } })), `Símbolo que cae (${etq})`)}
-            <span>un</span><Numero etiqueta={`Caída en % (${etq})`} valor={c.caida.pct} onCambia={v => ponCond(k, donde, x => ({ ...x, caida: { ...x.caida, pct: v } }))}/><span>% desde</span>
-            {sel(`Desde qué máximo (${etq})`, c.caida.desde, DESDE_TEXTO, v => ponCond(k, donde, x => ({ ...x, caida: { ...x.caida, desde: v, ...(v === 'maxN' ? { n: x.caida.n || 252 } : {}) } })))}
-            {c.caida.desde === 'maxN' && <span>N = <Numero etiqueta={`N velas (${etq})`} valor={c.caida.n} onCambia={v => ponCond(k, donde, x => ({ ...x, caida: { ...x.caida, n: typeof v === 'number' ? Math.round(v) : v } }))}/></span>}
-          </>}
-          {kc === 'calendario' && sel(`Qué periodo (${etq})`, c.calendario, CALENDARIO_TEXTO.map(([v, t]) => [v, `empieza ${t}`]), v => ponCond(k, donde, x => ({ ...x, calendario: v })))}
-          {kc === 'separa' && <><span>más de</span><Numero etiqueta={`Puntos (${etq})`} valor={c.separa} onCambia={v => ponCond(k, donde, x => ({ ...x, separa: v }))}/><span>puntos</span><Ayuda texto={AYUDA_SEPARA} etiqueta="Un peso se separa"/></>}
-          {kc === 'senal' && <>{estrategia(c.senal.estrategia, e => ponCond(k, donde, x => ({ ...x, senal: { ...x.senal, estrategia: e } })))}<span>en</span>
-            {simbolo(c.senal.activo, s => ponCond(k, donde, x => ({ ...x, senal: { ...x.senal, activo: s } })), `Valor de la señal (${etq})`)}</>}
-        </div>
-        {kc === 'filas' && filas(k, donde, c, color)}
-      </div>
-    )
+  // Los campos de una condición de cualquier clase (sin el selector de clase). set(f) la cambia; masFilas: abre el catálogo.
+  const campos = (clave, c, set, color, etq, masFilas, opcionesFilas = null) => {
+    const kc = claseCond(c)
+    return <>
+      {kc !== 'filas' && kc !== 'conPasos' && <div style={linea}>
+        {kc === 'caida' && <>
+          {simbolo(c.caida.quien, s => set(x => ({ ...x, caida: { ...x.caida, quien: s } })), `Símbolo que cae (${etq})`)}
+          {c.caida.modo && sel(`Ha caído o está ahora (${etq})`, c.caida.modo, MODO_CAIDA, v => set(x => ({ ...x, caida: { ...x.caida, modo: v } })), { 'data-modo-caida': c.caida.modo })}
+          {!c.caida.modo && <span>cae</span>}
+          <span>un</span><Numero etiqueta={`Caída en % (${etq})`} valor={c.caida.pct} onCambia={v => set(x => ({ ...x, caida: { ...x.caida, pct: v } }))}/><span>% desde</span>
+          {sel(`Desde qué máximo (${etq})`, c.caida.desde, DESDE_TEXTO, v => set(x => ({ ...x, caida: { ...x.caida, desde: v, ...(v === 'maxN' ? { n: x.caida.n || 252 } : {}) } })))}
+          {c.caida.desde === 'maxN' && <span>N = <Numero etiqueta={`N velas (${etq})`} valor={c.caida.n} onCambia={v => set(x => ({ ...x, caida: { ...x.caida, n: entero(v) } }))}/></span>}
+          {c.caida.modo && <Ayuda texto={AYUDA_NORMAS.modoCaida} etiqueta="Ha caído o está ahora"/>}
+        </>}
+        {kc === 'peso' && <>
+          {simbolo(c.peso.simbolo, s => set(x => ({ ...x, peso: { ...x.peso, simbolo: s } })), `Símbolo cuyo peso se mira (${etq})`, valores)}
+          {sel(`Más o menos (${etq})`, c.peso.op, OP_PESO, v => set(x => ({ ...x, peso: { ...x.peso, op: v } })))}
+          <Numero etiqueta={`Peso en % (${etq})`} valor={c.peso.pct} onCambia={v => set(x => ({ ...x, peso: { ...x.peso, pct: v } }))}/><span>% de la parte</span>
+          <Ayuda texto={AYUDA_NORMAS.peso} etiqueta="El peso de un símbolo"/>
+        </>}
+        {kc === 'caidaPlan' && <><span>tu plan está un</span><Numero etiqueta={`Caída del plan en % (${etq})`} valor={c.caidaPlan} onCambia={v => set(x => ({ ...x, caidaPlan: v }))}/><span>% o más por debajo de su máximo</span>
+          <Ayuda texto={AYUDA_NORMAS.caidaPlan} etiqueta="El plan cae"/></>}
+        {kc === 'calendario' && sel(`Qué periodo (${etq})`, c.calendario, CALENDARIO_TEXTO.map(([v, t]) => [v, `empieza ${t}`]), v => set(x => ({ ...x, calendario: v })))}
+        {kc === 'separa' && <><span>más de</span><Numero etiqueta={`Puntos (${etq})`} valor={c.separa} onCambia={v => set(x => ({ ...x, separa: v }))}/><span>puntos</span><Ayuda texto={AYUDA_SEPARA} etiqueta="Un peso se separa"/></>}
+        {kc === 'senal' && <>{estrategia(c.senal.estrategia, e => set(x => ({ ...x, senal: { ...x.senal, estrategia: e } })))}<span>en</span>
+          {simbolo(c.senal.activo, s => set(x => ({ ...x, senal: { ...x.senal, activo: s } })), `Valor de la señal (${etq})`)}</>}
+      </div>}
+      {kc === 'filas' && filasEd(clave, c, set, color, { masFilas, opciones: opcionesFilas })}
+      {kc === 'conPasos' && <div data-con-pasos-norma style={{ fontSize: 13 }}><EditorConPasos simbolo={simsParte[0] || 'SPY'} def={c.conPasos} onCambia={d => set(x => ({ ...x, conPasos: d }))}/></div>}
+    </>
   }
-  // 3 · Qué hace.
-  const hace = (k, r) => {
-    const h = r.hace || {}, ponH = (f) => ponNorma(k, x => ({ ...x, hace: f(x.hace || {}) }))
+
+  // 1 · Cuándo da la señal: la lista de condiciones.
+  const senal = (k, r, color) => {
+    const cs = condsDe(r)
+    const item = (c, j) => {
+      const kc = claseCond(c), etq = `condición ${j + 1} de la ${nombreNorma(ns, k).toLowerCase()}`, set = (f) => ponItem(k, j, f)
+      const opciones = <span data-opciones-item style={{ ...linea, fontSize: 13 }}>
+        {sel(`Cuándo cuenta la ${etq}`, c.cuando === 'pasa' ? 'pasa' : 'esta', [['esta', 'cualquier día que se cumpla'], ['pasa', 'solo el día en que pasa a cumplirse']], v => set(x => v === 'pasa' ? { ...x, cuando: 'pasa' } : sinClave(x, 'cuando')), { 'data-cuando-item': true })}
+        {sel(`Se cumple o no (${etq})`, c.no ? 'no' : 'si', [['si', 'se cumple'], ['no', 'NO se cumple']], v => set(x => v === 'no' ? { ...x, no: true } : sinClave(x, 'no')), { 'data-no-item': true })}
+        <span>en las últimas</span><Numero etiqueta={`En las últimas N velas (${etq}; vacío = solo hoy)`} valor={c.ultimas || ''} onCambia={v => set(x => { const m = entero(v); return typeof m === 'number' && m > 1 ? { ...x, ultimas: m } : sinClave(x, 'ultimas') })}/><span>velas</span>
+        <Ayuda texto={AYUDA_NORMAS.opciones} etiqueta="Cuándo cuenta una condición"/>
+      </span>
+      return (
+        <div key={j} data-item-norma={j}>
+          {j > 0 && <div style={{ margin: '2px 0 6px' }}>{sel(`Y / O antes de la ${etq}`, c.union === 'O' ? 'O' : 'Y', [['Y', 'y además'], ['O', 'o bien']], v => set(x => ({ ...x, union: v })), { 'data-union-item': j })}</div>}
+          <div data-cond-norma={`${k}-arma-${j}`} data-clase={kc || ''} style={caja}>
+            <div style={linea}>
+              {sel(`Qué condición es la ${etq}`, kc || 'filas', CLASES_COND.lista, v => { set(x => ({ ...condNueva(v, b, estrategias, 'lista'), ...(x.union ? { union: x.union } : {}) })); if (v === 'filas') setVentana({ k, j }) }, { 'data-clase-item': j })}
+              <span style={{ flex: 1 }}/>
+              <button type="button" data-boton="quitar-item-norma" disabled={cs.length <= 1} title={cs.length <= 1 ? 'La señal necesita al menos una condición' : 'Quitar esta condición'} aria-label={`Quitar la ${etq}`}
+                onClick={() => ponConds(k, xs => xs.filter((_, q) => q !== j).map((x, q) => q === 0 ? sinClave(x, 'union') : x))} style={icono(cs.length > 1, true)}>🗑</button>
+            </div>
+            {campos(`${k}-${j}`, c, set, color, etq, () => setVentana({ k, j }), null)}
+            {opciones}
+          </div>
+        </div>
+      )
+    }
+    return <>
+      {cs.map(item)}
+      <div style={linea}>
+        <select data-anadir-item-norma style={{ ...mini, fontSize: 13 }} aria-label="Añadir una condición a la señal" value="" disabled={cs.length >= MAX_CONDS}
+          onChange={e => { const v = e.target.value; if (!v) return; if (v === 'filas') setVentana({ k, j: null }); else ponConds(k, xs => [...xs, { ...condNueva(v, b, estrategias, 'lista'), ...(xs.length ? { union: 'Y' } : {}) }]) }}>
+          <option value="">{cs.length >= MAX_CONDS ? `Como mucho ${MAX_CONDS} condiciones` : '+ Añadir condición…'}</option>
+          {CLASES_COND.lista.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+        </select>
+      </div>
+      <div style={linea}><span>Se arma</span>
+        {sel('Cuándo se arma', r.arma?.cuando === 'esta' ? 'esta' : 'pasa', ARMA_CUANDO, v => ponNorma(k, x => ({ ...x, arma: v === 'esta' ? { ...x.arma, cuando: 'esta' } : sinClave(x.arma, 'cuando') })), { 'data-arma-cuando': true })}
+        <span>· cuántas veces:</span>
+        {sel('Cuántas veces', r.arma?.veces || 'cada', VECES_TEXTO, v => ponNorma(k, x => ({ ...x, arma: { ...x.arma, veces: v } })), { 'data-veces-norma': true })}
+      </div>
+      <label style={{ ...linea, fontSize: 13, cursor: 'pointer', flexDirection: 'row' }}>
+        <input type="checkbox" data-solo-libre checked={!!r.soloLibre} onChange={e => ponNorma(k, x => e.target.checked ? { ...x, soloLibre: true } : sinClave(x, 'soloLibre'))} style={{ width: 'auto', margin: 0 }}/>
+        <span>Solo si no hay otra regla en curso</span><Ayuda texto={AYUDA_NORMAS.soloLibre} etiqueta="Solo si no hay otra regla en curso"/>
+      </label>
+    </>
+  }
+  // Los campos de un «qué hace» (h) con su setter; ops: los tipos que se pueden elegir.
+  const haceEd = (h, setH, etq, ops, onTipo) => {
     const ps = h.tipo === 'pesos' ? (h.pesos || []) : [], suma = ps.reduce((t, p) => t + (Number(p.peso) || 0), 0)
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <div style={linea}>{sel(`Qué hace la ${nombreNorma(ns, k).toLowerCase()}`, h.tipo || 'pesos', HACE_TEXTO, v => ponNorma(k, x => ({ ...x, hace: haceNuevo(v, b, estrategias), ...(v !== 'dar' && x.acaba?.tipo === 'estrVende' ? { acaba: { tipo: 'queda' } } : {}) })), { 'data-hace-norma': h.tipo })}</div>
+        <div style={linea}>{sel(etq, h.tipo || 'pesos', ops, onTipo, { 'data-hace-norma': h.tipo })}</div>
         {h.tipo === 'pesos' && <>
           {ps.map((p, j) => (
             <div key={j} data-peso-norma={j} style={linea}>
-              {simbolo(p.simbolo, s => ponH(x => ({ ...x, pesos: x.pesos.map((y, q) => q === j ? { ...y, simbolo: s } : y) })), `Activo ${j + 1} de la ${nombreNorma(ns, k).toLowerCase()}`, valores)}
-              <span><Numero etiqueta={`Peso del activo ${j + 1}`} valor={pctDe(p.peso)} onCambia={v => ponH(x => ({ ...x, pesos: x.pesos.map((y, q) => q === j ? { ...y, peso: fracDe(v) } : y) }))}/> %</span>
-              <button type="button" data-boton="quitar-peso-norma" disabled={ps.length <= 1} title="Quitar este activo" onClick={() => ponH(x => ({ ...x, pesos: x.pesos.filter((_, q) => q !== j) }))} style={icono(ps.length > 1, true)}>🗑</button>
+              {simbolo(p.simbolo, s => setH(x => ({ ...x, pesos: x.pesos.map((y, q) => q === j ? { ...y, simbolo: s } : y) })), `Activo ${j + 1} (${etq})`, valores)}
+              <span><Numero etiqueta={`Peso del activo ${j + 1} (${etq})`} valor={pctDe(p.peso)} onCambia={v => setH(x => ({ ...x, pesos: x.pesos.map((y, q) => q === j ? { ...y, peso: fracDe(v) } : y) }))}/> %</span>
+              <button type="button" data-boton="quitar-peso-norma" disabled={ps.length <= 1} title="Quitar este activo" onClick={() => setH(x => ({ ...x, pesos: x.pesos.filter((_, q) => q !== j) }))} style={icono(ps.length > 1, true)}>🗑</button>
             </div>))}
           <div style={linea}>
-            <button type="button" data-boton="anadir-peso-norma" disabled={ps.length >= 10} onClick={() => ponH(x => ({ ...x, pesos: [...(x.pesos || []), { simbolo: '', peso: Math.max(0, Math.round((1 - suma) * 1e6) / 1e6) }] }))} style={{ ...S.boton, padding: '3px 9px', fontSize: 13 }}>+ símbolo</button>
+            <button type="button" data-boton="anadir-peso-norma" disabled={ps.length >= 10} onClick={() => setH(x => ({ ...x, pesos: [...(x.pesos || []), { simbolo: '', peso: Math.max(0, Math.round((1 - suma) * 1e6) / 1e6) }] }))} style={{ ...S.boton, padding: '3px 9px', fontSize: 13 }}>+ símbolo</button>
             <span data-suma-norma={pctDe(suma)} style={{ color: Math.abs(suma - 1) < 1e-9 ? VERDE : ROJO, fontSize: 13 }}>{Math.abs(suma - 1) < 1e-9 ? 'Suman 100 % ✓' : `✕ Suman ${String(pctDe(suma)).replace('.', ',')} %`}</span>
           </div>
         </>}
         {h.tipo === 'mover' && <div data-mover-norma style={linea}>
-          <span>mover</span><Numero etiqueta="% que se mueve" valor={h.pct} onCambia={v => ponH(x => ({ ...x, pct: v }))}/><span>%</span>
-          {sel('De qué se cuenta el %', h.sobre || 'parte', [['parte', 'de toda la parte, desde'], ['simbolo', 'de lo que hay en']], v => ponH(x => ({ ...x, sobre: v })))}
-          {simbolo(h.de, s => ponH(x => ({ ...x, de: s })), 'De dónde sale el dinero', valores)}<span>a</span>{simbolo(h.a, s => ponH(x => ({ ...x, a: s })), 'A dónde va el dinero', valores)}
+          <span>mover</span><Numero etiqueta={`% que se mueve (${etq})`} valor={h.pct} onCambia={v => setH(x => ({ ...x, pct: v }))}/><span>%</span>
+          {sel(`De qué se cuenta el % (${etq})`, h.sobre || 'parte', [['parte', 'de toda la parte, desde'], ['simbolo', 'de lo que hay en']], v => setH(x => ({ ...x, sobre: v })))}
+          {simbolo(h.de, s => setH(x => ({ ...x, de: s })), `De dónde sale el dinero (${etq})`, valores)}<span>a</span>{simbolo(h.a, s => setH(x => ({ ...x, a: s })), `A dónde va el dinero (${etq})`, valores)}
         </div>}
         {h.tipo === 'vender' && <div data-vender-norma style={linea}>
-          <span>vender todo</span>{simbolo(h.de, s => ponH(x => ({ ...x, de: s })), 'Qué se vende')}
-          {sel('A dónde va lo vendido', h.a === undefined ? 'reparte' : 'a', [['reparte', 'y repartirlo entre los demás'], ['a', 'y pasarlo a']], v => ponH(x => { const y = { ...x }; if (v === 'a') y.a = 'LIQUIDEZ'; else delete y.a; return y }))}
-          {h.a !== undefined && simbolo(h.a, s => ponH(x => ({ ...x, a: s })), 'A dónde va lo vendido', valores)}
+          <span>vender todo</span>{simbolo(h.de, s => setH(x => ({ ...x, de: s })), `Qué se vende (${etq})`)}
+          {sel(`A dónde va lo vendido (${etq})`, h.a === undefined ? 'reparte' : 'a', [['reparte', 'y repartirlo entre los demás'], ['a', 'y pasarlo a']], v => setH(x => { const y = { ...x }; if (v === 'a') y.a = 'LIQUIDEZ'; else delete y.a; return y }))}
+          {h.a !== undefined && simbolo(h.a, s => setH(x => ({ ...x, a: s })), `A dónde va lo vendido (${etq})`, valores)}
         </div>}
         {h.tipo === 'dar' && <div data-dar-norma style={linea}>
-          <span>da el</span><Numero etiqueta="% de la parte que se da a la estrategia" valor={pctDe(h.pct)} onCambia={v => ponH(x => ({ ...x, pct: fracDe(v) }))}/><span>% de la parte, que sale de</span>
-          {simbolo(h.de, s => ponH(x => ({ ...x, de: s })), 'De dónde sale el dinero')}<span>, a</span>
-          {estrategia(h.estrategia, e => ponH(x => ({ ...x, estrategia: e })))}<span>en</span>
-          {simbolo(h.activo, s => ponH(x => ({ ...x, activo: s })), 'Valor en el que opera la estrategia')}
+          <span>da el</span><Numero etiqueta={`% de la parte que se da a la estrategia (${etq})`} valor={pctDe(h.pct)} onCambia={v => setH(x => ({ ...x, pct: fracDe(v) }))}/><span>% de la parte, que sale de</span>
+          {simbolo(h.de, s => setH(x => ({ ...x, de: s })), `De dónde sale el dinero (${etq})`)}<span>, a</span>
+          {estrategia(h.estrategia, e => setH(x => ({ ...x, estrategia: e })))}<span>en</span>
+          {simbolo(h.activo, s => setH(x => ({ ...x, activo: s })), `Valor en el que opera la estrategia (${etq})`)}
         </div>}
       </div>
     )
   }
-  // 4 · Cuándo acaba (en un grupo, solo en el escalón 1).
+  // 2 · Qué hace (con la tabla «Según lo que haya caído»).
+  const hace = (k, r) => {
+    const h = r.hace || {}, nom = nombreNorma(ns, k).toLowerCase()
+    const onTipo = (v) => ponNorma(k, x => ({ ...x, hace: haceNuevo(v, b, estrategias), ...(v !== 'dar' && x.acaba?.tipo === 'estrVende' ? { acaba: { tipo: 'queda' } } : {}) }))
+    if (h.tipo !== 'escalones') return haceEd(h, (f) => ponNorma(k, x => ({ ...x, hace: f(x.hace || {}) })), `Qué hace la ${nom}`, HACE_TEXTO, onTipo)
+    const ps = h.pasos || [], ponPaso = (j, f) => ponNorma(k, x => ({ ...x, hace: { ...x.hace, pasos: x.hace.pasos.map((p, q) => q === j ? f(p) : p) } }))
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <div style={linea}>{sel(`Qué hace la ${nom}`, 'escalones', HACE_TEXTO, onTipo, { 'data-hace-norma': 'escalones' })}<Ayuda texto={AYUDA_NORMAS.escalones} etiqueta="Según lo que haya caído"/></div>
+        {ps.map((p, j) => (
+          <div key={j} data-paso-norma={j} style={caja}>
+            <div style={linea}>
+              <strong style={{ color: B.titulo }}>Escalón {j + 1}</strong><span>· si ha caído un</span>
+              {j === 0
+                ? <span data-pct-paso0 title="El del escalón 1 es el % de la caída de «Cuándo da la señal»: cámbialo allí">{String(p.pct).replace('.', ',')}</span>
+                : <Numero etiqueta={`Caída del escalón ${j + 1} en %`} valor={p.pct} onCambia={v => ponPaso(j, x => ({ ...x, pct: v }))}/>}
+              <span>%{j === 0 ? ' o más' : ''}</span>
+              <span style={{ flex: 1 }}/>
+              <button type="button" data-boton="quitar-paso-norma" disabled={ps.length <= 1} title="Quitar este escalón" aria-label={`Quitar el escalón ${j + 1}`}
+                onClick={() => ponNorma(k, x => ({ ...x, hace: { ...x.hace, pasos: x.hace.pasos.filter((_, q) => q !== j) } }))} style={icono(ps.length > 1, true)}>🗑</button>
+            </div>
+            {haceEd(p.hace || {}, (f) => ponPaso(j, x => ({ ...x, hace: f(x.hace || {}) })), `Qué hace el escalón ${j + 1}`, HACE_ESCALON, v => ponPaso(j, x => ({ ...x, hace: haceNuevo(v, b, estrategias) })))}
+          </div>
+        ))}
+        <div style={linea}><button type="button" data-boton="anadir-paso-norma" disabled={ps.length >= MAX_PASOS_ESCALONES} onClick={() => ponNorma(k, x => anadePaso(x, b))} style={{ ...S.boton, padding: '3px 9px', fontSize: 13 }}
+          title="Copia el último con un 10 % más de caída y 10 puntos más del símbolo que sube">+ Añadir escalón</button></div>
+      </div>
+    )
+  }
+  // 3 · Cuándo acaba.
   const acaba = (k, r, color) => {
-    if (!esPrimeraDelGrupo(ns, k)) return <div data-acaba-grupo style={S.secundario}>La misma que el escalón 1 (cámbiala allí): vale para todos los escalones.</div>
     const a = r.acaba || {}, ponA = (f) => ponNorma(k, x => ({ ...x, acaba: f(x.acaba || {}) }))
     const ops = ACABA_TEXTO.filter(([v]) => v !== 'estrVende' || r.hace?.tipo === 'dar')
     const min = a.minVelas ? 'velas' : 'meses', minN = a.minVelas || a.minMeses || ''
+    const c = a.cond, kc = claseCond(c), etq = `cuándo vuelve la ${nombreNorma(ns, k).toLowerCase()}`
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <div style={linea}>
           {sel(`Cuándo acaba la ${nombreNorma(ns, k).toLowerCase()}`, a.tipo || 'momento', ops, v => ponNorma(k, x => ({ ...x, acaba: acabaNuevo(v, x, b) })), { 'data-acaba-norma': a.tipo })}
-          {a.tipo === 'meses' && <><Numero etiqueta="Meses" valor={a.meses} onCambia={v => ponA(x => ({ ...x, meses: typeof v === 'number' ? Math.round(v) : v }))}/><span>meses</span></>}
+          {a.tipo === 'meses' && <><Numero etiqueta="Meses" valor={a.meses} onCambia={v => ponA(x => ({ ...x, meses: entero(v) }))}/><span>meses</span></>}
           {(a.tipo === 'cond' || a.tipo === 'meses') && sel('A qué pesos vuelve', a.a || 'partida', [['partida', '→ a los pesos de partida'], ['antes', '→ a los que había antes']], v => ponA(x => ({ ...x, a: v })))}
         </div>
         {a.tipo === 'cond' && <>
-          {condicion(k, 'acaba', a.cond, color)}
+          <div data-cond-norma={`${k}-acaba`} data-clase={kc || ''} style={caja}>
+            <div style={linea}>{sel(`Qué condición (${etq})`, kc || 'filas', CLASES_COND.acaba, v => { ponAcabaCond(k, () => condNueva(v, b, estrategias, 'acaba')); if (v === 'filas') setVentana({ k, acaba: true }) }, { 'data-clase-norma': 'acaba' })}</div>
+            {campos(`${k}-acaba`, c, (f) => ponAcabaCond(k, f), color, etq, () => setVentana({ k, acaba: true }),
+              kc === 'filas' && c.filas?.length ? <>
+                {sel('Se cumple o no', c.no ? 'no' : 'si', [['si', 'cuando se cumple'], ['no', 'cuando NO se cumple']], v => ponAcabaCond(k, x => v === 'no' ? { ...x, no: true } : sinClave(x, 'no')), { 'data-no-norma': true })}
+                {sel('Cuándo cuenta', c.cuando || 'pasa', CUANDO_TEXTO, v => ponAcabaCond(k, x => ({ ...x, cuando: v })), { 'data-cuando-norma': true })}
+              </> : null)}
+          </div>
           <div data-no-antes style={linea}>
             <span>pero no antes de</span>
-            <Numero etiqueta="No antes de" valor={minN} onCambia={v => ponA(x => { const y = { ...x }; delete y.minMeses; delete y.minVelas; const m = typeof v === 'number' ? Math.round(v) : 0; if (m > 0) y[min === 'velas' ? 'minVelas' : 'minMeses'] = m; return y })}/>
-            {sel('Meses o velas', min, [['meses', 'meses'], ['velas', 'velas']], v => ponA(x => { const y = { ...x }, m = x.minMeses || x.minVelas; delete y.minMeses; delete y.minVelas; if (m) y[v === 'velas' ? 'minVelas' : 'minMeses'] = m; return y }))}
+            <Numero etiqueta="No antes de" valor={minN} onCambia={v => ponA(x => { const y = sinClave(x, 'minMeses', 'minVelas'), m = entero(v); if (typeof m === 'number' && m > 0) y[min === 'velas' ? 'minVelas' : 'minMeses'] = m; return y })}/>
+            {sel('Meses o velas', min, [['meses', 'meses'], ['velas', 'velas']], v => ponA(x => { const y = sinClave(x, 'minMeses', 'minVelas'), m = x.minMeses || x.minVelas; if (m) y[v === 'velas' ? 'minVelas' : 'minMeses'] = m; return y }))}
             <span style={S.apagado}>(vacío = sin mínimo)</span>
           </div>
         </>}
       </div>
     )
   }
-  const pieza = (num, titulo, ayuda, hijos, extra = null) => (
+  const pieza = (num, titulo, ayuda, hijos) => (
     <div data-pieza-norma={num} style={pz}>
       <div style={{ ...linea, color: B.titulo, fontWeight: 700, fontSize: 13 }}>
         <span aria-hidden="true" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 18, height: 18, borderRadius: 9, background: B.borde, color: B.titulo, fontSize: 11 }}>{num}</span>
-        {titulo}<Ayuda texto={ayuda} etiqueta={titulo}/>{extra}
+        {titulo}<Ayuda texto={ayuda} etiqueta={titulo}/>
       </div>
       {hijos}
     </div>
@@ -209,14 +310,11 @@ export default function NormasPesos({ b, n, onCambia, valores = [], estrategias 
       <Ayuda texto={explicacionCond(id)} etiqueta={nombreCond(id)} zIndice={3100}/>
     </div>
   )
-  // El color de cada regla: el de su grupo para los escalones.
-  let ci = -1
-  const colores = ns.map((r, k) => { if (!r.grupo || esPrimeraDelGrupo(ns, k)) ci++; return COLORES[ci % COLORES.length] })
   return (
     <div data-normas={ns.length} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       {!ns.length && <div style={S.apagado}>Sin reglas: la parte compra sus pesos el primer día y los mantiene hasta el final.</div>}
       {ns.map((r, k) => {
-        const abierta = abiertas.has(k), color = colores[k], nombre = nombreNorma(ns, k), frase = fraseNorma(ns, k)
+        const abierta = abiertas.has(k), color = COLORES[k % COLORES.length], nombre = nombreNorma(ns, k), frase = fraseNorma(ns, k)
         const toggle = () => setAbiertas(s => { const x = new Set(s); if (x.has(k)) x.delete(k); else x.add(k); return x })
         return (
           <div key={k} data-norma={k} style={{ border: `1px solid ${B.borde}`, borderLeft: `4px solid ${color}`, borderRadius: B.radioBoton, background: B.fondo }}>
@@ -224,28 +322,17 @@ export default function NormasPesos({ b, n, onCambia, valores = [], estrategias 
               <button type="button" data-boton="plegar-norma" aria-expanded={abierta} onClick={toggle} title={frase} style={{ ...S.enlace, display: 'flex', alignItems: 'center', gap: 6, flex: '1 1 auto', minWidth: 0, color: B.texto, textAlign: 'left', padding: 0 }}>
                 <span aria-hidden="true" style={{ color: B.secundario }}>{abierta ? '▾' : '▸'}</span>
                 <strong style={{ color, flex: 'none' }}>{nombre}</strong>
-                {r.grupo && <span style={{ flex: 'none', fontSize: 11, color: B.secundario, border: `1px solid ${B.borde}`, borderRadius: 8, padding: '0 6px' }}>escalones</span>}
+                {r.hace?.tipo === 'escalones' && <span style={{ flex: 'none', fontSize: 11, color: B.secundario, border: `1px solid ${B.borde}`, borderRadius: 8, padding: '0 6px' }}>{(r.hace.pasos || []).length} escalones</span>}
                 <span data-frase-norma style={{ ...S.secundario, fontSize: 12.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{frase}</span>
               </button>
-              <button type="button" data-boton="anadir-escalon-norma" disabled={ns.length >= MAX_NORMAS} title={`＋ Añadir escalón: ${AYUDA_NORMAS.escalon}`} aria-label={`Añadir un escalón a la ${nombre.toLowerCase()}`} onClick={() => { const x = anadeEscalon(ns, k, b); pon(x.normas, x.nueva) }} style={icono(ns.length < MAX_NORMAS)}>＋▾</button>
               <button type="button" data-boton="subir-norma" disabled={k === 0} title="Subir: si dos actúan el mismo día, manda la de más arriba" aria-label={`Subir la ${nombre.toLowerCase()}`} onClick={() => { const x = subeNorma(ns, k); pon(x.normas, x.nueva) }} style={icono(k > 0)}>↑</button>
-              <button type="button" data-boton="duplicar-norma" disabled={ns.length >= MAX_NORMAS} title="Duplicar (una regla suelta igual, debajo)" aria-label={`Duplicar la ${nombre.toLowerCase()}`} onClick={() => { const x = duplicaNorma(ns, k); pon(x.normas, x.nueva) }} style={icono(ns.length < MAX_NORMAS)}>⧉</button>
+              <button type="button" data-boton="duplicar-norma" disabled={ns.length >= MAX_NORMAS} title="Duplicar (una regla igual, debajo)" aria-label={`Duplicar la ${nombre.toLowerCase()}`} onClick={() => { const x = duplicaNorma(ns, k); pon(x.normas, x.nueva) }} style={icono(ns.length < MAX_NORMAS)}>⧉</button>
               <button type="button" data-boton="borrar-norma" title="Borrar la regla" aria-label={`Borrar la ${nombre.toLowerCase()}`} onClick={() => { setOtro(null); pon(borraNorma(ns, k), -1) }} style={icono(true, true)}>🗑</button>
             </div>
             {abierta && <div data-cuerpo-norma style={{ borderTop: `1px solid ${B.borde}`, padding: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {pieza(1, 'Cuándo se arma', AYUDA_NORMAS.arma, <>
-                {condicion(k, 'arma', r.arma, color)}
-                {!['calendario', 'separa'].includes(claseCond(r.arma)) && <div style={linea}><span>Cuántas veces:</span>
-                  {sel('Cuántas veces', r.arma?.veces || 'cada', VECES_TEXTO, v => ponNorma(k, x => ({ ...x, arma: { ...x.arma, veces: v } })), { 'data-veces-norma': true })}</div>}
-              </>)}
-              {pieza(2, 'Y luego espera a', AYUDA_NORMAS.espera, <>
-                <div style={linea}>{sel('A qué espera', r.espera ? 'si' : 'no', [['no', 'Nada: actúa al momento'], ['si', 'Que además se cumpla…']], v => { ponNorma(k, x => ({ ...x, espera: v === 'si' ? condNueva('filas', b, estrategias, 'espera') : null })); if (v === 'si') setVentana({ k, donde: 'espera' }) }, { 'data-espera-norma': r.espera ? 'si' : 'no' })}</div>
-                {r.espera && condicion(k, 'espera', r.espera, color)}
-                {r.grupo && r.espera && esPrimeraDelGrupo(ns, k) && <div style={linea}><span>Si mientras espera llega a un escalón más hondo:</span>
-                  {sel('Con uno más hondo', r.hondo || 'directo', HONDO_TEXTO, v => onCambia(cambiaHondo(ns, k, v)))}<Ayuda texto={AYUDA_NORMAS.hondo} etiqueta="Con uno más hondo"/></div>}
-              </>, <span style={{ ...S.apagado, fontWeight: 400 }}>opcional</span>)}
-              {pieza(3, 'Qué hace', AYUDA_NORMAS.hace, hace(k, r))}
-              {pieza(4, 'Cuándo acaba', AYUDA_NORMAS.acaba, acaba(k, r, color), r.grupo ? <span style={{ ...S.apagado, fontWeight: 400 }}>la misma para todos los escalones</span> : null)}
+              {pieza(1, 'Cuándo da la señal', AYUDA_NORMAS.arma, senal(k, r, color))}
+              {pieza(2, 'Qué hace', AYUDA_NORMAS.hace, hace(k, r))}
+              {pieza(3, 'Cuándo acaba', AYUDA_NORMAS.acaba, acaba(k, r, color))}
             </div>}
           </div>
         )
@@ -292,4 +379,4 @@ export default function NormasPesos({ b, n, onCambia, valores = [], estrategias 
     </div>
   )
 }
-const AYUDA_SEPARA = 'Se arma el día en que algún peso de la parte se separa más de esos puntos del que le toca (los de partida, o los que haya dejado otra regla). Con «Reequilibrar a los pesos que tocan» es el «volver a los pesos si alguno se separa» de antes. Ej.: 80 % SPY + 20 % TQQQ y 5 puntos: el TQQQ sube y pasa a pesar el 26 % → al día siguiente vende TQQQ y compra SPY hasta 80/20.'
+const AYUDA_SEPARA = 'Se cumple el día en que algún peso de la parte se separa más de esos puntos del que le toca (los de partida, o los que haya dejado otra regla). Con «Reequilibrar a los pesos que tocan» es el «volver a los pesos si alguno se separa» de antes. Ej.: 80 % SPY + 20 % TQQQ y 5 puntos: el TQQQ sube y pasa a pesar el 26 % → al día siguiente vende TQQQ y compra SPY hasta 80/20.'

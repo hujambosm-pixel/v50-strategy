@@ -37,7 +37,7 @@ const FOTO = { id: 'x', name: 'Cruce de medias 50/200', definition: EMA, params:
     { const BPm = require(R + '/components/BuilderPlan.js')
       ok(BPm.enBloques('Pieza b2: Falta algo.', pv) === 'Parte 2: Falta algo.' && BPm.enBloques('Pieza zz: algo', pv) === 'Pieza zz: algo' && BPm.enBloques('Sin capital.', pv) === 'Sin capital.', '§201: en pantalla «Pieza b2:» pasa a «Bloque 2:» (un id que no está, o un texto sin pieza, igual)') }
     ok(Pa.resumenPesos(b) === '100 % ¿?', `resumen en blanco: «${Pa.resumenPesos(b)}»`)
-    const separa = { arma: { separa: 15, veces: 'cada' }, espera: null, hace: { tipo: 'ahora' }, acaba: { tipo: 'momento' } }
+    const separa = { arma: { conds: [{ separa: 15 }], veces: 'cada', cuando: 'esta' }, hace: { tipo: 'ahora' }, acaba: { tipo: 'momento' } }   // §321: en 3 piezas
     const a2 = { ...a1, peso: 60, bloques: [{ ...b, peso: 40, pesos: [{ simbolo: 'SPY', peso: 80 }, { simbolo: 'TQQQ', peso: 20 }], normas: [separa], aportaciones: 'atras' }] }
     const p = Pa.planDe(a2, FOTO)
     const x = p.piezas[1]
@@ -92,7 +92,7 @@ const FOTO = { id: 'x', name: 'Cruce de medias 50/200', definition: EMA, params:
       D.pulsa(boton('anadir-bloque')); await hasta(() => m.raiz.conAtributo('data-tipo-bloque', 'pesos').length === 1)
       const bq = m.raiz.conAtributo('data-tipo-bloque', 'pesos')[0]
       ok(!!bq && bq.getAttribute('data-bloque') === '2' && !m.raiz.conAtributo('data-menu', 'anadir-bloque').length && m.raiz.conAtributo('data-parte').map(z => z.getAttribute('data-parte')).join('|') === '50 %|50 %', 'añade la parte 2 «Buy&Hold» al 50 %')
-      ok(['1', '2', '3'].every(s => bq.conAtributo('data-seccion-pesos', s).length === 1) && !bq.conAtributo('data-seccion-pesos', '4').length && /1 · Pesos de partida/.test(bq.textContent) && /2 · El dinero que le llega/.test(bq.textContent) && /3 · Reglas/.test(bq.textContent) && !/Volver a los pesos|Escalones de caída/.test(bq.textContent) && bq.conAtributo('data-normas', '0').length === 1, 'con sus tres secciones')
+      ok(['1', '2'].every(s => bq.conAtributo('data-seccion-pesos', s).length === 1) && !bq.conAtributo('data-seccion-pesos', '3').length && /1 · Pesos de partida/.test(bq.textContent) && /2 · Reglas/.test(bq.textContent) && !/El dinero que le llega|Volver a los pesos|Escalones de caída/.test(bq.textContent) && bq.conAtributo('data-normas', '0').length === 1, 'con sus dos secciones (§321: «El dinero que le llega» va en «Tu dinero»)')
       ok(/Buy&Hold · 100 % ¿\?/.test(bq.textContent) && bq.conAtributo('data-suma-pesos', '100').length === 1, 'en blanco: «Buy&Hold · 100 % ¿?» y «Suman 100 % ✓»')
       await hasta(() => m.raiz.conAtributo('data-errores-plan').length > 0)
       { const tx = m.raiz.conAtributo('data-errores-plan')[0]?.textContent || ''
@@ -110,15 +110,15 @@ const FOTO = { id: 'x', name: 'Cruce de medias 50/200', definition: EMA, params:
       await hasta(() => pedidos.length > 0)
       ok(/Buy&Hold · 80 % SPY \+ 20 % TQQQ/.test(bq().textContent) && /sin reglas: compra y mantiene · el dinero que llega: según los pesos de ahora/.test(bq().textContent), 'la fila resume el bloque')
       ok(pieza()?.pesos?.map(q => `${q.simbolo}:${q.peso}`).join() === 'SPY:0.8,TQQQ:0.2' && pieza().peso === 0.4, 'lo que se calcula: la pieza «pesos» al 40 % con 80/20')
-      const seg = (sec, texto) => bq().conAtributo('data-seccion-pesos', sec)[0].conAtributo('aria-pressed').find(z => z.textContent === texto)
+      const seg = (texto) => m.raiz.conAtributo('data-llega-tu-dinero')[0].conAtributo('aria-pressed').find(z => z.textContent === texto)
       // §318: «+ Añadir regla» (en «3 · Reglas») se calcula con la regla; la papelera la quita.
       D.pulsa(bq().conAtributo('data-boton', 'anadir-norma')[0]); await hasta(() => pieza()?.normas?.length === 1)
-      ok(pieza()?.normas?.length === 1 && pieza().normas[0].arma.caida?.quien === 'SPY' && !('volver' in pieza()) && /1 regla · el dinero que llega/.test(bq().textContent) && /Regla 1: Cuando SPY cae un 10 %/.test(bq().conAtributo('data-asi-se-lee')[0]?.textContent || ''),
+      ok(pieza()?.normas?.length === 1 && pieza().normas[0].arma.conds?.[0]?.caida?.quien === 'SPY' && !('volver' in pieza()) && /1 regla · el dinero que llega/.test(bq().textContent) && /Regla 1: Cuando SPY ha caído un 10 %/.test(bq().conAtributo('data-asi-se-lee')[0]?.textContent || ''),
         '§318: «+ Añadir regla»: se calcula con ella (SPY cae un 10 %…) y el resumen y «Así se lee» la cuentan')
       D.pulsa(bq().conAtributo('data-boton', 'borrar-norma')[0]); await hasta(() => pieza()?.normas?.length === 0)
       ok(pieza()?.normas?.length === 0 && /sin reglas: compra y mantiene/.test(bq().textContent), 'la papelera la quita (sin preguntar)')
-      D.pulsa(seg('2', 'Al que más se ha quedado atrás')); await hasta(() => pieza()?.aportaciones === 'atras')
-      ok(pieza()?.aportaciones === 'atras' && /el dinero que llega: al que más se ha quedado atrás/.test(bq().textContent), '«El dinero que le llega»: al que más se ha quedado atrás')
+      D.pulsa(seg('Al que más se ha quedado atrás')); await hasta(() => pieza()?.aportaciones === 'atras')
+      ok(pieza()?.aportaciones === 'atras' && /el dinero que llega: al que más se ha quedado atrás/.test(bq().textContent), '«Tu dinero» → en la parte Buy&Hold, la aportación va al que más se ha quedado atrás')
       D.pulsa(bq().conAtributo('data-boton', 'anadir-activo')[0]); await hasta(() => bq().conAtributo('data-fila-peso').length === 3)
       ok(bq().conAtributo('data-fila-peso').length === 3 && bq().conAtributo('data-suma-pesos', '100').length === 1, '«+ Añadir activo»: una fila más (con lo que falta para el 100 %: 0 %)')
       D.pulsa(bq().conAtributo('data-fila-peso', '2')[0].conAtributo('data-boton', 'quitar-activo')[0]); await hasta(() => bq().conAtributo('data-fila-peso').length === 2)
