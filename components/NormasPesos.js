@@ -19,7 +19,7 @@ import { fotoDe } from '../lib/pruebaAzar'
 import { nombreCond, explicacionCond } from '../lib/builder/tarjetas'
 import { validaNormas, claseCond } from '../lib/planes/normas'
 import { OTRO_REGLA, MAX_FILAS_REGLA, filaDePantallaRegla, filasGuardadasRegla, catalogoRegla, filaNuevaRegla, opcionesQuienRegla, erroresFilaRegla, AYUDA_REGLAS } from '../lib/builder/reglasPesos'
-import { MAX_NORMAS, MAX_CONDS, MAX_PASOS_ESCALONES, CLASES_COND, VECES_TEXTO, HACE_TEXTO, HACE_ESCALON, ACABA_TEXTO, CALENDARIO_TEXTO, DESDE_TEXTO, CUANDO_TEXTO, MODO_CAIDA, OP_PESO, ARMA_CUANDO,
+import { MAX_NORMAS, MAX_CONDS, MAX_PASOS_ESCALONES, CLASES_COND, vecesDe, ajustaVeces, HACE_TEXTO, HACE_ESCALON, ACABA_TEXTO, CALENDARIO_TEXTO, DESDE_TEXTO, CUANDO_TEXTO, MODO_CAIDA, OP_PESO, ARMA_CUANDO,
   EJEMPLOS_NORMAS, AYUDA_NORMAS, condNueva, haceNuevo, acabaNuevo, normaNueva, ajustaEscalones, anadePaso, subeNorma, duplicaNorma, borraNorma, cambiaNorma, nombreNorma, fraseNorma } from '../lib/builder/normasPesos'
 
 const ROJO = C.rojo, VERDE = C.verde
@@ -42,11 +42,25 @@ export default function NormasPesos({ b, n, onCambia, valores = [], estrategias 
   const [ventana, setVentana] = useState(inicial?.ventana || null)
   const [buscar, setBuscar] = useState(inicial?.buscar || '')
   const [otro, setOtro] = useState(null)   // 'clave:fila' de la fila que está eligiendo «Otro símbolo…»
+  // §322: las opciones finas de cada condición, de cada regla y de «Cuándo acaba», plegadas tras «⚙ más opciones» (Sergi, 05/12).
+  const [masAb, setMasAb] = useState(() => new Set(inicial?.mas || []))
+  const toggleMas = (clave) => setMasAb(s => { const x = new Set(s); if (x.has(clave)) x.delete(clave); else x.add(clave); return x })
+  // El botón y, plegado, una línea con lo que no está como viene (textos: lo cambiado, en palabras).
+  const mas = (clave, textos, hijos) => {
+    const ab = masAb.has(clave)
+    return <>
+      <div style={{ ...linea, fontSize: 12.5 }}>
+        <button type="button" data-boton="mas-opciones" data-mas={clave} aria-expanded={ab} onClick={() => toggleMas(clave)} style={{ ...S.enlace, fontSize: 12.5, color: B.secundario, padding: 0 }}>⚙ más opciones {ab ? '▴' : '▾'}</button>
+        {!ab && textos.length > 0 && <span data-mas-cambiado={clave} title="Opciones que no están como vienen: pulsa «⚙ más opciones» para verlas" style={{ color: C.amarillo }}>cambiado: {textos.join(' · ')}</span>}
+      </div>
+      {ab && hijos}
+    </>
+  }
   const sinLiquidez = valores.filter(v => v.simbolo !== 'LIQUIDEZ')
   const simsParte = (b?.pesos || []).map(p => String(p.simbolo || '').trim().toUpperCase()).filter(s => s && s !== 'LIQUIDEZ')
   const errores = validaNormas({ normas: ns })
   const pon = (xs, abre = null) => { onCambia(xs); if (abre != null) setAbiertas(new Set([abre])) }
-  const ponNorma = (k, f) => onCambia(cambiaNorma(ns, k, r => ajustaEscalones(f(r), b)))
+  const ponNorma = (k, f) => onCambia(cambiaNorma(ns, k, r => ajustaVeces(ajustaEscalones(f(r), b))))
   const cierra = () => { setVentana(null); setBuscar('') }
   useEffect(() => {
     if (!ventana) return
@@ -109,8 +123,8 @@ export default function NormasPesos({ b, n, onCambia, valores = [], estrategias 
           </div>
         ))}
         {(masFilas || opciones) && <div style={{ ...linea, marginTop: 6 }}>
-          {masFilas && <button type="button" data-boton="anadir-fila-norma" disabled={fs.length >= MAX_FILAS_REGLA} title={fs.length >= MAX_FILAS_REGLA ? `Como mucho ${MAX_FILAS_REGLA} condiciones` : 'Otra condición del catálogo'}
-            style={{ ...S.boton, padding: '3px 9px', fontSize: 13 }} onClick={masFilas}>+ condición</button>}
+          {masFilas && <button type="button" data-boton="anadir-fila-norma" disabled={fs.length >= MAX_FILAS_REGLA} title={fs.length >= MAX_FILAS_REGLA ? `Como mucho ${MAX_FILAS_REGLA} condiciones` : fs.length ? 'Otra condición del catálogo' : 'Elegir la condición en el catálogo'}
+            style={{ ...S.boton, padding: '3px 9px', fontSize: 13 }} onClick={masFilas}>{fs.length ? '+ condición' : 'Elegir la condición…'}</button>}
           {opciones}
         </div>}
       </div>
@@ -153,6 +167,7 @@ export default function NormasPesos({ b, n, onCambia, valores = [], estrategias 
     const cs = condsDe(r)
     const item = (c, j) => {
       const kc = claseCond(c), etq = `condición ${j + 1} de la ${nombreNorma(ns, k).toLowerCase()}`, set = (f) => ponItem(k, j, f)
+      const cambiado = [c.cuando === 'pasa' && 'solo el día en que pasa a cumplirse', c.no && 'NO se cumple', c.ultimas > 1 && `en las últimas ${c.ultimas} velas`].filter(Boolean)
       const opciones = <span data-opciones-item style={{ ...linea, fontSize: 13 }}>
         {sel(`Cuándo cuenta la ${etq}`, c.cuando === 'pasa' ? 'pasa' : 'esta', [['esta', 'cualquier día que se cumpla'], ['pasa', 'solo el día en que pasa a cumplirse']], v => set(x => v === 'pasa' ? { ...x, cuando: 'pasa' } : sinClave(x, 'cuando')), { 'data-cuando-item': true })}
         {sel(`Se cumple o no (${etq})`, c.no ? 'no' : 'si', [['si', 'se cumple'], ['no', 'NO se cumple']], v => set(x => v === 'no' ? { ...x, no: true } : sinClave(x, 'no')), { 'data-no-item': true })}
@@ -169,8 +184,9 @@ export default function NormasPesos({ b, n, onCambia, valores = [], estrategias 
               <button type="button" data-boton="quitar-item-norma" disabled={cs.length <= 1} title={cs.length <= 1 ? 'La señal necesita al menos una condición' : 'Quitar esta condición'} aria-label={`Quitar la ${etq}`}
                 onClick={() => ponConds(k, xs => xs.filter((_, q) => q !== j).map((x, q) => q === 0 ? sinClave(x, 'union') : x))} style={icono(cs.length > 1, true)}>🗑</button>
             </div>
-            {campos(`${k}-${j}`, c, set, color, etq, () => setVentana({ k, j }), null)}
-            {opciones}
+            {/* §322: una condición = una fila; la 2.ª va con «+ Añadir condición ▾». Si aún no tiene fila, «Elegir la condición…». */}
+            {campos(`${k}-${j}`, c, set, color, etq, kc === 'filas' && !(c.filas || []).length ? () => setVentana({ k, j }) : null, null)}
+            {mas(`${k}-${j}`, cambiado, opciones)}
           </div>
         </div>
       )
@@ -178,21 +194,25 @@ export default function NormasPesos({ b, n, onCambia, valores = [], estrategias 
     return <>
       {cs.map(item)}
       <div style={linea}>
-        <select data-anadir-item-norma style={{ ...mini, fontSize: 13 }} aria-label="Añadir una condición a la señal" value="" disabled={cs.length >= MAX_CONDS}
+        <select data-anadir-item-norma style={{ ...S.boton, padding: '3px 9px', fontSize: 13, width: 'auto' }} aria-label="Añadir una condición a la señal" value="" disabled={cs.length >= MAX_CONDS}
           onChange={e => { const v = e.target.value; if (!v) return; if (v === 'filas') setVentana({ k, j: null }); else ponConds(k, xs => [...xs, { ...condNueva(v, b, estrategias, 'lista'), ...(xs.length ? { union: 'Y' } : {}) }]) }}>
-          <option value="">{cs.length >= MAX_CONDS ? `Como mucho ${MAX_CONDS} condiciones` : '+ Añadir condición…'}</option>
+          <option value="">{cs.length >= MAX_CONDS ? `Como mucho ${MAX_CONDS} condiciones` : '+ Añadir condición ▾'}</option>
           {CLASES_COND.lista.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
         </select>
       </div>
-      <div style={linea}><span>Se arma</span>
-        {sel('Cuándo se arma', r.arma?.cuando === 'esta' ? 'esta' : 'pasa', ARMA_CUANDO, v => ponNorma(k, x => ({ ...x, arma: v === 'esta' ? { ...x.arma, cuando: 'esta' } : sinClave(x.arma, 'cuando') })), { 'data-arma-cuando': true })}
-        <span>· cuántas veces:</span>
-        {sel('Cuántas veces', r.arma?.veces || 'cada', VECES_TEXTO, v => ponNorma(k, x => ({ ...x, arma: { ...x.arma, veces: v } })), { 'data-veces-norma': true })}
+      <div style={linea}><span>Cuántas veces:</span>
+        {sel('Cuántas veces', r.arma?.veces || 'cada', vecesDe(r), v => ponNorma(k, x => ({ ...x, arma: { ...x.arma, veces: v } })), { 'data-veces-norma': true })}
+        <Ayuda texto={AYUDA_VECES} etiqueta="Cuántas veces"/>
       </div>
-      <label style={{ ...linea, fontSize: 13, cursor: 'pointer', flexDirection: 'row' }}>
-        <input type="checkbox" data-solo-libre checked={!!r.soloLibre} onChange={e => ponNorma(k, x => e.target.checked ? { ...x, soloLibre: true } : sinClave(x, 'soloLibre'))} style={{ width: 'auto', margin: 0 }}/>
-        <span>Solo si no hay otra regla en curso</span><Ayuda texto={AYUDA_NORMAS.soloLibre} etiqueta="Solo si no hay otra regla en curso"/>
-      </label>
+      {mas(`${k}-regla`, [r.arma?.cuando === 'esta' && 'se arma cualquier día que se cumpla', r.soloLibre && 'solo si no hay otra regla en curso'].filter(Boolean), <>
+        <div style={{ ...linea, fontSize: 13 }}><span>Se arma</span>
+          {sel('Cuándo se arma', r.arma?.cuando === 'esta' ? 'esta' : 'pasa', ARMA_CUANDO, v => ponNorma(k, x => ({ ...x, arma: v === 'esta' ? { ...x.arma, cuando: 'esta' } : sinClave(x.arma, 'cuando') })), { 'data-arma-cuando': true })}
+        </div>
+        <label style={{ ...linea, fontSize: 13, cursor: 'pointer', flexDirection: 'row' }}>
+          <input type="checkbox" data-solo-libre checked={!!r.soloLibre} onChange={e => ponNorma(k, x => e.target.checked ? { ...x, soloLibre: true } : sinClave(x, 'soloLibre'))} style={{ width: 'auto', margin: 0 }}/>
+          <span>Solo si no hay otra regla en curso</span><Ayuda texto={AYUDA_NORMAS.soloLibre} etiqueta="Solo si no hay otra regla en curso"/>
+        </label>
+      </>)}
     </>
   }
   // Los campos de un «qué hace» (h) con su setter; ops: los tipos que se pueden elegir.
@@ -277,18 +297,20 @@ export default function NormasPesos({ b, n, onCambia, valores = [], estrategias 
         {a.tipo === 'cond' && <>
           <div data-cond-norma={`${k}-acaba`} data-clase={kc || ''} style={caja}>
             <div style={linea}>{sel(`Qué condición (${etq})`, kc || 'filas', CLASES_COND.acaba, v => { ponAcabaCond(k, () => condNueva(v, b, estrategias, 'acaba')); if (v === 'filas') setVentana({ k, acaba: true }) }, { 'data-clase-norma': 'acaba' })}</div>
-            {campos(`${k}-acaba`, c, (f) => ponAcabaCond(k, f), color, etq, () => setVentana({ k, acaba: true }),
-              kc === 'filas' && c.filas?.length ? <>
-                {sel('Se cumple o no', c.no ? 'no' : 'si', [['si', 'cuando se cumple'], ['no', 'cuando NO se cumple']], v => ponAcabaCond(k, x => v === 'no' ? { ...x, no: true } : sinClave(x, 'no')), { 'data-no-norma': true })}
-                {sel('Cuándo cuenta', c.cuando || 'pasa', CUANDO_TEXTO, v => ponAcabaCond(k, x => ({ ...x, cuando: v })), { 'data-cuando-norma': true })}
-              </> : null)}
+            {campos(`${k}-acaba`, c, (f) => ponAcabaCond(k, f), color, etq, () => setVentana({ k, acaba: true }), null)}
           </div>
-          <div data-no-antes style={linea}>
-            <span>pero no antes de</span>
-            <Numero etiqueta="No antes de" valor={minN} onCambia={v => ponA(x => { const y = sinClave(x, 'minMeses', 'minVelas'), m = entero(v); if (typeof m === 'number' && m > 0) y[min === 'velas' ? 'minVelas' : 'minMeses'] = m; return y })}/>
-            {sel('Meses o velas', min, [['meses', 'meses'], ['velas', 'velas']], v => ponA(x => { const y = sinClave(x, 'minMeses', 'minVelas'), m = x.minMeses || x.minVelas; if (m) y[v === 'velas' ? 'minVelas' : 'minMeses'] = m; return y }))}
-            <span style={S.apagado}>(vacío = sin mínimo)</span>
-          </div>
+          {mas(`${k}-acaba`, [kc === 'filas' && c.no && 'cuando NO se cumple', kc === 'filas' && (c.cuando || 'pasa') === 'pasa' && 'solo el día en que pasa a cumplirse', minN && `no antes de ${minN} ${min}`].filter(Boolean), <>
+            {kc === 'filas' && c.filas?.length > 0 && <div style={{ ...linea, fontSize: 13 }}>
+              {sel('Se cumple o no', c.no ? 'no' : 'si', [['si', 'cuando se cumple'], ['no', 'cuando NO se cumple']], v => ponAcabaCond(k, x => v === 'no' ? { ...x, no: true } : sinClave(x, 'no')), { 'data-no-norma': true })}
+              {sel('Cuándo cuenta', c.cuando || 'pasa', CUANDO_TEXTO, v => ponAcabaCond(k, x => ({ ...x, cuando: v })), { 'data-cuando-norma': true })}
+            </div>}
+            <div data-no-antes style={{ ...linea, fontSize: 13 }}>
+              <span>pero no antes de</span>
+              <Numero etiqueta="No antes de" valor={minN} onCambia={v => ponA(x => { const y = sinClave(x, 'minMeses', 'minVelas'), m = entero(v); if (typeof m === 'number' && m > 0) y[min === 'velas' ? 'minVelas' : 'minMeses'] = m; return y })}/>
+              {sel('Meses o velas', min, [['meses', 'meses'], ['velas', 'velas']], v => ponA(x => { const y = sinClave(x, 'minMeses', 'minVelas'), m = x.minMeses || x.minVelas; if (m) y[v === 'velas' ? 'minVelas' : 'minMeses'] = m; return y }))}
+              <span style={S.apagado}>(vacío = sin mínimo)</span>
+            </div>
+          </>)}
         </>}
       </div>
     )
@@ -379,4 +401,5 @@ export default function NormasPesos({ b, n, onCambia, valores = [], estrategias 
     </div>
   )
 }
+const AYUDA_VECES = '«Cada vez que pase»: la regla vuelve a valer cada vez que la señal pasa de no cumplirse a cumplirse (ej.: TQQQ cruza su EMA 20 hacia arriba en marzo y otra vez en junio → actúa las dos veces). «Una vez por caída» (solo con «Cae un % desde su máximo»): actúa una vez y no vuelve a valer hasta que ese símbolo marca un máximo nuevo (ej.: SPY cae un 10 %, actúa; si cae un 15 % sin pasar por su máximo, no repite). «Solo una vez»: una sola vez en todo el plan.'
 const AYUDA_SEPARA = 'Se cumple el día en que algún peso de la parte se separa más de esos puntos del que le toca (los de partida, o los que haya dejado otra regla). Con «Reequilibrar a los pesos que tocan» es el «volver a los pesos si alguno se separa» de antes. Ej.: 80 % SPY + 20 % TQQQ y 5 puntos: el TQQQ sube y pasa a pesar el 26 % → al día siguiente vende TQQQ y compra SPY hasta 80/20.'

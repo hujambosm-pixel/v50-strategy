@@ -4281,3 +4281,10 @@ Pedido por Sergi (03/12, boceto bocetos/reglas-tres-piezas.html, «sí a las rec
 - «Detalle» y las marcas del gráfico cuentan cada escalón como de su regla («Regla 1 · escalón 2»), con pesos[id].normas.origen. Entre reglas y escalones, como mucho 30 (el motor apunta en 31 cifras qué está en curso).
 - Ejemplos nuevos: «TQQQ o BTAL: el primero que cruce su media, al 100 %» y «Mitad en TQQQ y mitad en BTAL, cada uno solo sobre su media» (casos de Sergi del 04/12); todos en 3 piezas.
 - Comprobaciones: plan-normas-pantalla.js rehecha (41), plan-pesos-pantalla.js y plan-normas.js al día.
+
+## §322 · Reglas: más sencillas de montar (05/12, pedido por Sergi)
+Sergi montó «liquidez → 100 % TQQQ cuando TQQQ cruza su EMA 20» y no entraba en 2022–2024: la regla nueva venía con «Una vez por caída» y, con una condición del catálogo, eso no vuelve a valer hasta un máximo nuevo de TQQQ (el de 2021). Sus tres cambios (dijo «sí» el 05/12):
+- «Cuántas veces» empieza en «Cada vez que pase». «Una vez por caída» solo se ofrece si la señal lleva «Cae un % desde su máximo» (vecesDe; si una regla guardada ya la tenía, sigue en la lista). Al cambiar una regla que ya no tiene caída, pasa sola a «Cada vez que pase» (ajustaVeces, en ponNorma). Cambian las cifras solo de las reglas nuevas o de las que se editan así.
+- Un solo botón «+ Añadir condición ▾» en «Cuándo da la señal»: cada condición, una fila. Fuera el «+ condición» de dentro de una condición del catálogo (si aún no tiene fila: «Elegir la condición…»). Lo guardado con varias filas en una condición se sigue viendo y editando. En «Cuándo acaba» (una sola condición) el «+ condición» se queda.
+- Opciones finas plegadas tras «⚙ más opciones», con una línea amarilla «cambiado: …» si alguna no está como viene: en cada condición (cualquier día / solo el día en que pasa, se cumple / NO, en las últimas N velas), en la regla («Se arma», «Solo si no hay otra regla en curso») y en «Cuándo acaba» (se cumple / NO, cuándo cuenta, «pero no antes de N meses»). «?» nuevo en «Cuántas veces» con ejemplos.
+- El motor no cambia. Comprobación: plan-normas-pantalla.js con 5 nuevas.
