@@ -65,6 +65,8 @@
 
 const fs = require('fs')
 const path = require('path')
+// §333: tras una copia completa se quedan solo las últimas (scripts/limpiaBackups.js); --sin-limpiar no borra nada.
+const { limpiaCopias, GUARDAR } = require('./limpiaBackups')
 const { spawnSync } = require('child_process')
 const { sqlLocal, urlSql, cabecerasSql } = require('./sqlDestino')   // §129: SQL a Supabase local si .env.local tiene SUPABASE_SQL_URL
 
@@ -381,6 +383,10 @@ async function main() {
     console.log(AMBAR + '  ℹ ' + r.tabla + ' (' + r.recuentoReal + ' filas) excluida a propósito: ' + r.motivo + '.' + FIN)
     console.log(AMBAR + '    Su definición y sus políticas sí están en la copia. Para incluir sus filas:' + FIN)
     console.log(AMBAR + '    npm run backup -- --con-cache' + FIN)
+  }
+  if (!process.argv.includes('--sin-limpiar')) {
+    const l = limpiaCopias(path.dirname(DESTINO), path.basename(DESTINO))
+    console.log('  Copias antiguas borradas: ' + l.borradas + ' · quedan ' + l.quedan + ' (se guardan las ' + GUARDAR + ' últimas completas).')
   }
   console.log('══════════════════════════════════════════════════════════════════════')
   console.log('')
