@@ -26,9 +26,14 @@ const FOTO = { id: 'x', name: 'Cruce de medias 50/200', definition: EMA, params:
   // ── 1 · Lo puro ──
   {
     const b = { pesos: [{ simbolo: 'SPY', peso: 90 }, { simbolo: 'TQQQ', peso: 10 }], aportaciones: 'ahora', normas: [] }
-    const r0 = X.normaNueva(b), q0 = r0.arma.conds?.[0]?.caida
-    ok(q0?.quien === 'SPY' && q0.pct === 10 && q0.modo === 'ha' && r0.arma.veces === 'cada' && r0.espera === undefined && pesos(r0.hace) === 'SPY:90,TQQQ:10' && r0.acaba.tipo === 'cond' && r0.acaba.cond.filas[0].si.c === 'enMaximoHistorico' && N.validaNormas({ normas: [r0] }).length === 0,
-      'regla nueva: «SPY ha caído un 10 %» (cada vez que pase, §322) → pasa a unos pesos (los de partida) → vuelve cuando el SPY está en su máximo histórico; válida')
+    // §337: la regla nueva nace SIN condición (la elige Sergi), pasa a los pesos de partida y «Se queda así»; hasta elegirla, lo dice en rojo.
+    const n0 = X.normaNueva(b), e0 = N.validaNormas({ normas: [n0] })
+    ok(n0.arma.conds.length === 0 && n0.arma.veces === 'cada' && pesos(n0.hace) === 'SPY:90,TQQQ:10' && n0.acaba.tipo === 'queda' && e0.length === 1 && /falta elegir la condición/.test(e0[0]),
+      `§337: regla nueva sin condición → «${e0[0]}»`)
+    // Una regla con la caída de antes, para lo que sigue.
+    const r0 = { ...n0, arma: { conds: [{ caida: { quien: 'SPY', desde: 'maxHist', pct: 10, modo: 'ha' } }], veces: 'cada' }, acaba: X.acabaNuevo('cond', null, b) }, q0 = r0.arma.conds[0].caida
+    ok(q0.quien === 'SPY' && r0.acaba.tipo === 'cond' && r0.acaba.cond.filas[0].si.c === 'enMaximoHistorico' && N.validaNormas({ normas: [r0] }).length === 0,
+      'con la condición «SPY ha caído un 10 %» y «Cuándo acaba» = cuando el SPY está en su máximo histórico; válida')
     // §322: «Una vez por caída» solo con una caída en la señal; sin ella, pasa sola a «Cada vez que pase».
     const sinCaidaV = { ...r0, arma: { conds: [{ filas: [] }], veces: 'porCaida' } }
     ok(X.vecesDe(r0).map(x => x[0]).join() === 'cada,porCaida,una' && X.vecesDe({ arma: { conds: [{ filas: [] }], veces: 'cada' } }).map(x => x[0]).join() === 'cada,una'
@@ -100,7 +105,11 @@ const FOTO = { id: 'x', name: 'Cruce de medias 50/200', definition: EMA, params:
     const tarjeta = (k) => bq().conAtributo('data-norma', String(k))[0]
     const porEtiqueta = (z, re) => z.todos(n => re.test(n.getAttribute('aria-label') || ''))[0]
     ok(!!s3() && /Reglas de la cartera/.test(s3().textContent) && /Sin reglas/.test(s3().textContent) && s3().conAtributo('data-ejemplo-normas').length === 1, '§335: «Reglas de la cartera»: sin reglas, con «+ Añadir regla» y «Cargar un ejemplo…»')
-    D.pulsa(boton('anadir-norma')); await hasta(() => pieza()?.normas?.length === 1)
+    D.pulsa(boton('anadir-norma')); await hasta(() => m.raiz.conAtributo('data-errores-plan').length > 0)
+    { const tx = m.raiz.conAtributo('data-errores-plan')[0]?.textContent || ''
+      ok(bq().conAtributo('data-norma').length === 1 && /falta elegir la condición/.test(tx) && !pieza()?.normas?.length, `§337: la regla nueva nace sin condición; no se calcula y lo dice («${tx}»)`) }
+    // La elige él: «Cae un % desde su máximo».
+    D.escribe(tarjeta(0).conAtributo('data-anadir-item-norma')[0], 'caida'); await hasta(() => pieza()?.normas?.length === 1)
     ok(bq().conAtributo('data-norma').length === 1 && tarjeta(0).conAtributo('data-cuerpo-norma').length === 1 && ['1', '2', '3'].every(s => tarjeta(0).conAtributo('data-pieza-norma', s).length === 1) && !tarjeta(0).conAtributo('data-pieza-norma', '4').length,
       '«+ Añadir regla»: una tarjeta abierta con sus 3 piezas')
     ok(/Cuándo da la señal/.test(tarjeta(0).textContent) && /Cuando SPY ha caído un 10 %/.test(tarjeta(0).conAtributo('data-frase-norma')[0]?.textContent || '') && regla().arma.conds[0].caida.quien === 'SPY', 'la cabecera lleva su frase («ha caído») y se calcula con ella')
@@ -116,8 +125,8 @@ const FOTO = { id: 'x', name: 'Cruce de medias 50/200', definition: EMA, params:
     D.escribe(tarjeta(0).conAtributo('data-union-item', '1')[0], 'O'); await hasta(() => regla()?.arma?.conds?.[1]?.union === 'O')
     ok(regla().arma.conds[1].union === 'O' && / o bien /.test(tarjeta(0).conAtributo('data-frase-norma')[0].textContent), '«o bien» entre las dos')
     ok(tarjeta(0).conAtributo('data-item-norma').every(z => !z.conAtributo('data-boton', 'anadir-fila-norma').length) && !tarjeta(0).conAtributo('data-cuando-item').length && !tarjeta(0).conAtributo('data-arma-cuando').length && !tarjeta(0).conAtributo('data-solo-libre').length
-      && tarjeta(0).conAtributo('data-boton', 'mas-opciones').length === 4 && /\+ Añadir condición ▾/.test(tarjeta(0).conAtributo('data-anadir-item-norma')[0].textContent),
-      '§322: sin «+ condición» dentro de una condición; un solo «+ Añadir condición ▾»; las opciones finas, plegadas tras «⚙ más opciones» (2 condiciones, la regla y «Cuándo acaba»)')
+      && tarjeta(0).conAtributo('data-boton', 'mas-opciones').length === 3 && /\+ Añadir condición ▾/.test(tarjeta(0).conAtributo('data-anadir-item-norma')[0].textContent),
+      '§322: sin «+ condición» dentro de una condición; un solo «+ Añadir condición ▾»; las opciones finas, plegadas tras «⚙ más opciones» (2 condiciones y la regla; §337: «Se queda así» no lleva)')
     D.pulsa(tarjeta(0).conAtributo('data-mas', '0-1')[0]); await hasta(() => tarjeta(0).conAtributo('data-cuando-item').length === 1)
     D.escribe(tarjeta(0).conAtributo('data-cuando-item')[0], 'pasa'); await hasta(() => regla()?.arma?.conds?.[1]?.cuando === 'pasa')
     D.escribe(porEtiqueta(tarjeta(0), /^En las últimas N velas \(condición 2/), '5'); await hasta(() => regla()?.arma?.conds?.[1]?.ultimas === 5)

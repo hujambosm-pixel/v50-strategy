@@ -69,7 +69,8 @@ export default function CarteraPlan({ c, onCambia, capital = 0, conAportaciones 
   const cargaEjemplo = (e) => { onCambia(carteraDeEjemplo(e, estrategias)); setPideEjemplo(null) }
 
   // ── Las piezas ──
-  // §336: la cabecera de cada pieza, en UNA línea: si no cabe, se acorta el nombre del activo (con «…»), no baja la papelera.
+  // §336: la cabecera de cada pieza, en UNA línea: si no cabe, se acorta el nombre del activo (con «…»), no baja la papelera. §337: sin
+  // recortar lo que sobresale (la lista de sugerencias del buscador se ve debajo): encoge el buscador (prop encoge de BuscadorValor).
   const cabecera = (p, k, hijos) => {
     const eur = (Number(capital) || 0) * (Number(p.peso) || 0) / 100
     return (
@@ -87,8 +88,8 @@ export default function CarteraPlan({ c, onCambia, capital = 0, conAportaciones 
     <div key={p.id} data-pieza={p.id} data-tipo-pieza={esLiquidez(p) ? 'liquidez' : 'activo'} style={{ border: `1px solid ${B.borde}`, borderRadius: B.radioBoton, background: B.fondo }}>
       {cabecera(p, k, esLiquidez(p)
         ? <span style={{ fontWeight: 600, color: B.titulo }} title="Efectivo que no rinde: queda quieto (o lo usan las reglas)">💵 Liquidez</span>
-        : <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flex: '1 1 auto', overflow: 'hidden' }}><span aria-hidden="true">📦</span>
-            <BuscadorValor valores={valores.filter(v => v.simbolo !== LIQUIDEZ)} valor={p.simbolo || ''} onCambia={s => pon(p.id, { simbolo: s })} etiqueta={`Activo de la pieza ${k + 1}`} anchoNombre={110} anchoCampo="11ch"/></span>)}
+        : <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flex: '1 1 auto' }}><span aria-hidden="true">📦</span>
+            <BuscadorValor valores={valores.filter(v => v.simbolo !== LIQUIDEZ)} valor={p.simbolo || ''} onCambia={s => pon(p.id, { simbolo: s })} etiqueta={`Activo de la pieza ${k + 1}`} anchoNombre={110} anchoCampo="11ch" encoge/></span>)}
     </div>
   )
   const piezaEstrategia = (p, k) => {

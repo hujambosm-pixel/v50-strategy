@@ -110,10 +110,11 @@ const FOTO = { id: 'x', name: 'Cruce de medias 50/200', definition: EMA, params:
       D.pulsa(boton('repartir-resto')); await hasta(() => m.raiz.conAtributo('data-suma-cartera', '100').length === 1)
       await hasta(() => /^E:\d/.test(resumen(cartera())) && Math.abs(cartera().piezas.reduce((s, z) => s + z.peso, 0) - 1) < 1e-9)
       ok(m.raiz.conAtributo('data-suma-cartera', '100').length === 1, `«Repartir el resto»: suman 100 % (${resumen(cartera())})`)
-      // §318: «+ Añadir regla» (las reglas son de la cartera) se calcula con la regla; la papelera la quita.
+      // §318/§337: «+ Añadir regla» (las reglas son de la cartera) añade una regla SIN condición: no se calcula y dice qué falta; la papelera la quita.
       const rg = () => m.raiz.conAtributo('data-reglas-cartera')[0]
-      D.pulsa(rg().conAtributo('data-boton', 'anadir-norma')[0]); await hasta(() => cartera()?.normas?.length === 1)
-      ok(cartera()?.normas?.length === 1 && rg().conAtributo('data-norma').length === 1, `§318: «+ Añadir regla»: se calcula con ella (${cartera()?.normas?.length} · ${m.raiz.conAtributo('data-errores-plan')[0]?.textContent || 'sin errores'})`)
+      D.pulsa(rg().conAtributo('data-boton', 'anadir-norma')[0]); await hasta(() => m.raiz.conAtributo('data-errores-plan').length > 0)
+      { const tx = m.raiz.conAtributo('data-errores-plan')[0]?.textContent || ''
+        ok(rg().conAtributo('data-norma').length === 1 && /falta elegir la condición/.test(tx) && cartera()?.normas?.length === 0, `§337: «+ Añadir regla»: sin condición, no se calcula y lo dice («${tx}»)`) }
       D.pulsa(rg().conAtributo('data-boton', 'borrar-norma')[0]); await hasta(() => cartera()?.normas?.length === 0)
       ok(cartera()?.normas?.length === 0 && !rg().conAtributo('data-norma').length, 'la papelera la quita (sin preguntar)')
       // Con aportaciones, a dónde van: «A la que más se ha quedado atrás».

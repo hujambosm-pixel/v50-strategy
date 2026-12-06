@@ -11,7 +11,8 @@ import Resaltado from './Resaltado'
 import ConLimpiar from './LimpiarBusqueda'
 
 const MAX_FILAS = 200
-export default function BuscadorValor({ valores = [], valor, onCambia = () => {}, etiqueta = 'Valor', textoInicial = null, anchoNombre, anchoCampo = '12ch', muestra = null }) {
+// §337: encoge (opcional) = dentro de una fila que no se parte, el buscador puede encoger: lo que no cabe es el nombre (con «…»).
+export default function BuscadorValor({ valores = [], valor, onCambia = () => {}, etiqueta = 'Valor', textoInicial = null, anchoNombre, anchoCampo = '12ch', muestra = null, encoge = false }) {
   const [texto, setTexto] = useState(textoInicial)   // null: no se está escribiendo
   const [abierto, setAbierto] = useState(textoInicial != null)
   const [activo, setActivo] = useState(0)
@@ -28,7 +29,7 @@ export default function BuscadorValor({ valores = [], valor, onCambia = () => {}
     else if (e.key === 'Escape') { setTexto(null); setAbierto(false) }
   }
   return (
-    <span style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+    <span style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 6, ...(encoge ? { minWidth: 0, flex: '1 1 auto' } : {}) }}>
       <ConLimpiar valor={texto || ''} onLimpia={() => { setTexto(''); setActivo(0); setAbierto(true) }}><input type="text" role="combobox" aria-label={etiqueta} aria-expanded={abierto} aria-controls="buscador-valor-lista" aria-autocomplete="list"
         aria-activedescendant={abierto && visibles[activo] ? `buscador-valor-${activo}` : undefined} data-buscador-valor
         value={texto ?? (muestra && valor ? muestra(valor) : valor) ?? ''} placeholder="Ticker o nombre" autoComplete="off" spellCheck={false}
