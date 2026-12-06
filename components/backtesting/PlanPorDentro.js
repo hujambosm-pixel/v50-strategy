@@ -28,6 +28,11 @@ import { esUniversoVista, estadoUniversoVista, idDeVista } from '../../lib/plane
 import { costesDe, creaCalculador, fechasDe, filtrosDelPlan, textoComision, velasDelPlan } from '../../lib/builder/planPantalla'
 import { fotoDe } from '../../lib/pruebaAzar'
 import { definicionEfectiva } from '../../lib/planes/estrategia'
+import { reglaDeFoto } from '../../lib/pruebaAzar'
+import { planDeCartera } from '../../lib/builder/carteraPantalla'
+import { estrategiaBloque } from '../../lib/builder/planPantalla'
+import { planParaMotor } from '../../lib/planes/cartera'
+import { esBloques, esSueltas, motivoListaNoCalculable } from '../../lib/planes/plan'
 const McMonthlyGainsChart = dynamic(() => import('../McMonthlyGainsChart'), { ssr: false })
 
 // Los valores de partida de pages/index.js (los useState del panel de «Backtest de un valor» y del Backtesting).
@@ -95,6 +100,47 @@ export function motivoSinPeticion({ a, estrategia, universoDatos = {} }) {
   if (!per?.desde || !per?.hasta) return 'Elige el periodo en «Tu dinero».'
   if (!(Number(a?.capital) > 0)) return 'Pon el dinero inicial en «Tu dinero».'
   return null
+}
+
+// §334: LA CARTERA ÚNICA, LO QUE SE PIDE A /api/plan (parte 3a de la pantalla de la cartera; la pantalla aún no lo usa). A partir de los
+// ajustes de la pantalla con su cartera (a.cartera, lib/builder/carteraPantalla.js): el plan (formato 2) y, por cada pieza de estrategia
+// con lista, la MISMA petición de siempre (peticionPorDentro) con su parte del dinero inicial (dinero inicial × su %). Va en cuerpoLista si
+// el plan que calcula el motor (planParaMotor) tiene una sola pieza con lista y nada más (el cálculo de siempre), o en cuerposLista
+// { id de la pieza: petición } si es de piezas sueltas (activos + estrategias, varias estrategias o con reglas), como espera /api/plan.
+// Con lista, de momento sin apalancar (como antes: planListaCalculable): esas piezas van con apalancamiento 1 y se dice en «ignorado».
+// La petición usa la estrategia que usa el plan (la foto guardada o la de ahora, estrategiaBloque); el Backtesting calcula con la de
+// AHORA por su id: si está borrada o su regla ha cambiado, no se pide y se dice por qué (motivo).
+// Devuelve { plan, cuerpoLista, cuerposLista, motivo, ignorado }; plan = null si la cartera todavía no se puede calcular (validaPlan lo dice).
+export function peticionesCartera({ a, estrategiaDe = null, wlData = {}, universoDatos = {} }) {
+  const c = a?.cartera || { piezas: [] }, ignorado = []
+  const pant = (id) => (c.piezas || []).find(p => p.id === id) || null
+  const conLista = (c.piezas || []).filter(p => p.tipo === 'estrategia' && p.donde === 'lista')
+  if (conLista.some(p => (p.apalancamiento || 1) !== 1)) ignorado.push('apalancamiento')
+  const a1 = ignorado.length ? { ...a, cartera: { ...c, piezas: c.piezas.map(p => p.tipo === 'estrategia' && p.donde === 'lista' ? { ...p, apalancamiento: 1 } : p) } } : a
+  const plan = planDeCartera(a1, null, estrategiaDe), motor = planParaMotor(plan)
+  const vacio = { plan, cuerpoLista: null, cuerposLista: null, motivo: null, ignorado }
+  if (!motor) return vacio
+  const piezas = motor.piezas.filter(p => p.tipo === 'estrategia' && p.donde === 'lista')
+  if (!piezas.length) return vacio
+  const varias = esBloques(motor) || esSueltas(motor), cuerpos = {}
+  let motivo = null
+  piezas.forEach((P, k) => {
+    const p = pant(P.id), est = p ? estrategiaBloque(p, estrategiaDe) : null, actual = p ? estrategiaDe?.(p.estId) || null : null
+    const nombre = piezas.length > 1 || varias ? `En «${est?.name || 'la estrategia ' + (k + 1)}»: ` : ''
+    let m = null, cu = null
+    if (!est) m = 'Elige la estrategia.'
+    else if (!actual) m = 'La estrategia está borrada: con varios valores, el plan solo sabe calcular con una estrategia que siga entre las tuyas.'
+    else if (est !== actual && reglaDeFoto(est) !== reglaDeFoto(actual)) m = 'La estrategia ha cambiado desde que guardaste este plan y, con varios valores, el plan solo sabe calcular con la de ahora: pulsa «Usar la versión actual» para verlo.'
+    else {
+      const ab = { ...a, activo: p.activo, donde: 'lista', lista: p.lista, velas: p.velas, filtros: p.filtros, capital: motor.dinero.capitalInicial * P.peso }
+      cu = peticionPorDentro({ a: ab, estrategia: est, wlData, universoDatos })
+      m = !cu ? motivoSinPeticion({ a: ab, estrategia: est, universoDatos }) || 'Falta algo para pedir sus valores.' : motivoListaNoCalculable(motor, cu.symbols || null, varias ? P : null)
+    }
+    cuerpos[P.id] = cu
+    if (m && !motivo) motivo = nombre + m
+  })
+  if (motivo) return { ...vacio, motivo }
+  return varias ? { ...vacio, cuerposLista: cuerpos } : { ...vacio, cuerpoLista: cuerpos[piezas[0].id] }
 }
 
 export default function PlanPorDentro({ a, estrategia, estrategias = VACIO, apiFetch = apiFetchApp, version = null, visible = true, onIrAValor = null, wlData = null, calcula = null, motivo: motivoFuera = null, universoDatos = null }) {
