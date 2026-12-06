@@ -94,7 +94,7 @@ const fs = require('fs')
   // 3 · Ida y vuelta con los planes guardados
   {
     const res = await fetch(urlSql(''), { method: 'POST', headers: cabecerasSql(''), body: JSON.stringify({ query: 'SELECT id, plan FROM public.planes_inversion ORDER BY id' }) })
-    const filas = await res.json()
+    const filas = (await res.json() || []).filter?.(x => Array.isArray(x?.plan?.piezas)) ?? []   // §340: los guardados ya como cartera (formato 2) no tienen piezas: los prueba plan-cartera-pantalla
     ok(Array.isArray(filas), `planes guardados leídos de la base (${Array.isArray(filas) ? filas.length : 'error'})`)
     for (const { id, plan } of Array.isArray(filas) ? filas : []) {
       const antes = { ...plan, piezas: plan.piezas.map(x => x.tipo === 'pesos' && x.normas === undefined ? N.piezaConNormas(x) : x) }
@@ -128,7 +128,7 @@ const fs = require('fs')
     const S = env.SUPABASE_SERVICE_ROLE_KEY, U = env.NEXT_PUBLIC_SUPABASE_URL
     ok(!!S && /^http:\/\/(127\.0\.0\.1|localhost)/.test(U || ''), 'base local con clave de servicio en .env.local')
     const res = await fetch(urlSql(''), { method: 'POST', headers: cabecerasSql(''), body: JSON.stringify({ query: 'SELECT id, plan FROM public.planes_inversion ORDER BY id' }) })
-    const filas = await res.json()
+    const filas = (await res.json() || []).filter?.(x => Array.isArray(x?.plan?.piezas)) ?? []   // §340: los guardados ya como cartera (formato 2) no tienen piezas: los prueba plan-cartera-pantalla
     for (const { id, plan } of Array.isArray(filas) && S ? filas : []) {
       if (plan.piezas.some(x => x.donde === 'lista')) { console.log(`--   plan ${id}: con lista (necesita /api/multibacktest), no se mide aquí`); continue }
       const { plan: cart } = K.carteraDesdePlan(plan)
