@@ -69,10 +69,11 @@ export default function CarteraPlan({ c, onCambia, capital = 0, conAportaciones 
   const cargaEjemplo = (e) => { onCambia(carteraDeEjemplo(e, estrategias)); setPideEjemplo(null) }
 
   // ── Las piezas ──
+  // §336: la cabecera de cada pieza, en UNA línea: si no cabe, se acorta el nombre del activo (con «…»), no baja la papelera.
   const cabecera = (p, k, hijos) => {
     const eur = (Number(capital) || 0) * (Number(p.peso) || 0) / 100
     return (
-      <div style={{ ...linea, padding: '8px 10px' }}>
+      <div style={{ ...linea, flexWrap: 'nowrap', padding: '8px 10px' }}>
         <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: '50%', background: colorDe(k), flex: 'none' }}/>
         {hijos}
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginLeft: 'auto' }}><CampoNumero etiqueta={`% de la pieza ${k + 1}`} valor={p.peso} onCambia={v => pon(p.id, { peso: v })} ancho={62}/> %</span>
@@ -86,7 +87,7 @@ export default function CarteraPlan({ c, onCambia, capital = 0, conAportaciones 
     <div key={p.id} data-pieza={p.id} data-tipo-pieza={esLiquidez(p) ? 'liquidez' : 'activo'} style={{ border: `1px solid ${B.borde}`, borderRadius: B.radioBoton, background: B.fondo }}>
       {cabecera(p, k, esLiquidez(p)
         ? <span style={{ fontWeight: 600, color: B.titulo }} title="Efectivo que no rinde: queda quieto (o lo usan las reglas)">💵 Liquidez</span>
-        : <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span aria-hidden="true">📦</span>
+        : <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flex: '1 1 auto', overflow: 'hidden' }}><span aria-hidden="true">📦</span>
             <BuscadorValor valores={valores.filter(v => v.simbolo !== LIQUIDEZ)} valor={p.simbolo || ''} onCambia={s => pon(p.id, { simbolo: s })} etiqueta={`Activo de la pieza ${k + 1}`} anchoNombre={110} anchoCampo="11ch"/></span>)}
     </div>
   )
