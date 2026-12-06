@@ -11,13 +11,20 @@
 //     (A a 10 y B a 20; el último día A a 12 y B a 18) → 500 × 12 + 250 × 18 = 10.500 €, lo mismo que la parte Buy&Hold. Una cartera
 //     mixta (estrategia + activo) todavía no se calcula y lo dice. PRUEBA DE ORO con PRECIOS REALES (caché local, solo lectura, clave de
 //     servicio local): cada plan guardado, como cartera, da EXACTAMENTE la misma evaluación (plan y referencias).
+// 5 · ACTIVOS Y ESTRATEGIAS JUNTOS (§327), cada pieza con su dinero. A mano (la estrategia de planes-estrategia.js: compra el día 2 a 105 y
+//     vende el 9 a 114; ocioso plano a 50; SPY plano a 100 y el último cierre a 110): 80 % SPY + 20 % estrategia con 10.000 € → 80 × 110 +
+//     2.000 × 114 / 105 = 10.971,43 €. Aportación de 1.000 € el 1 de abril: «según lo que vale ahora» (SPY 8.000 €, estrategia 2.000 × 112 /
+//     105) o «según los de partida» (800 / 200). PRUEBA DE ORO con precios reales: sin impuestos y con comisión de % sin mínimo, la cartera
+//     = 0,8 × todo a SPY + 0,2 × todo a la estrategia (la de tu primer plan guardado con estrategia de un valor).
 process.env.NEXT_PUBLIC_SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://arnes.invalid'; process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'clave-falsa-del-arnes'
 const C0 = require('./cargador'), R = C0.RAIZ
 const { urlSql, cabecerasSql } = require('../sqlDestino')
 let fallos = 0
 const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallos++ }
 const cerca = (a, b) => Math.abs(a - b) < 1e-12
+const cerca2 = (a, b) => Number.isFinite(a) && Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b))
 
+const fs = require('fs')
 ;(async () => {
   await C0.prepara(); C0.registra(R)
   const K = require(R + '/lib/planes/cartera.js'), N = require(R + '/lib/planes/normas.js'), L = require(R + '/lib/lotesLab.js')
@@ -38,7 +45,7 @@ const cerca = (a, b) => Math.abs(a - b) < 1e-12
     ok(cerca(w['@e'], 0.6) && cerca(w.SPY, 0.32) && cerca(w.TQQQ, 0.08), `mixta: estrategia 60 %, SPY 32 %, TQQQ 8 % (${JSON.stringify(w)})`)
     ok(plan.cartera.aportaciones === 'partida' && avisos.length === 0, 'mixta: aportaciones según los de partida, sin avisos (no hay reglas)')
     ok(K.validaCartera(plan).length === 0, `mixta: la cartera es válida ${JSON.stringify(K.validaCartera(plan))}`)
-    ok(K.planDesdeCartera(plan) === null, 'mixta: el motor de hoy todavía no la calcula (null)')
+    { const m = K.planDesdeCartera(plan), ps = m && m.piezas; ok(!!m && m.reparto.cuenta === 'piezas' && m.reparto.aportacionesA === 'pesos' && ps.length === 2 && ps[0].tipo === 'pesos' && cerca(ps[0].peso, 0.4) && cerca(ps[0].pesos[0].peso, 0.8) && cerca(ps[0].pesos[1].peso, 0.2) && ps[1].id === 'e' && cerca(ps[1].peso, 0.6), 'mixta (§327): los activos en una parte Buy&Hold al 40 % (SPY 80 / TQQQ 20 dentro) y la estrategia al 60 %, cada una con su dinero') }
     ok(K.claveDe(plan.cartera.piezas[0]) === '@e' && K.claveDe(plan.cartera.piezas[1]) === 'SPY', 'claves: «@e» para la estrategia, el símbolo para un activo')
   }
   {
@@ -92,7 +99,7 @@ const cerca = (a, b) => Math.abs(a - b) < 1e-12
 
   // 4 · El motor con una cartera
   {
-    const fs = require('fs')
+
     const Pl = require(R + '/lib/planes/plan.js'), Ev = require(R + '/lib/planes/evalua.js'), Ds = require(R + '/lib/planes/datosServidor.js')
     const F = ['2020-01-02', '2020-01-03', '2020-01-06'], v = (px) => F.map((_, k) => ({ open: px[k], close: px[k] }))
     const vel = (cs) => cs.map((c, k) => ({ date: F[k], open: c, high: c, low: c, close: c }))
@@ -103,8 +110,8 @@ const cerca = (a, b) => Math.abs(a - b) < 1e-12
     try { r = Pl.ejecutaPlan(c, datos) } catch (x) { e = x.message }
     ok(r && Math.abs(r.valorNeto - 10500) < 1e-6, `500 × 12 + 250 × 18 = 10.500 € (${r ? r.valorNeto : e})`)
     ok(r && JSON.stringify(r) === JSON.stringify(Pl.ejecutaPlan(K.planDesdeCartera(c), datos)), 'la misma ejecución que la parte Buy&Hold de siempre')
-    const mixta = { ...c, cartera: { ...c.cartera, piezas: [est('e', 0.5), { id: 'A', tipo: 'activo', simbolo: 'A', peso: 0.5 }] } }
-    ok(Pl.validaPlan(mixta).join() === K.AVISO_CARTERA_TODAVIA, `cartera mixta: todavía no se calcula y lo dice (${Pl.validaPlan(mixta).join(' ')})`)
+    const mixta = { ...c, cartera: { ...c.cartera, piezas: [est('e', 0.5), { id: 'A', tipo: 'activo', simbolo: 'A', peso: 0.5 }], normas: [{ arma: { calendario: 'anio', veces: 'cada' }, espera: null, hace: { tipo: 'ahora' }, acaba: { tipo: 'momento' } }] } }
+    ok(Pl.validaPlan(mixta).join() === K.AVISO_CARTERA_TODAVIA, `cartera mixta CON REGLAS: todavía no se calcula y lo dice (${Pl.validaPlan(mixta).join(' ')})`)
     ok(Pl.validaPlan({ ...c, cartera: { ...c.cartera, piezas: [c.cartera.piezas[0]] } }).some(m => m.includes('suman 50 %')), 'cartera que suma 50 %: lo dice validaPlan')
 
     // Prueba de oro con precios reales
@@ -122,6 +129,68 @@ const cerca = (a, b) => Math.abs(a - b) < 1e-12
       const hoy = { ...plan, piezas: plan.piezas.map(x => x.tipo === 'pesos' && x.normas === undefined ? N.piezaConNormas(x) : x) }
       const a = Ev.evaluaPlan(hoy, cd.datos, { detalle: false }), b = Ev.evaluaPlan(cart, cd.datos, { detalle: false })
       ok(JSON.stringify(a) === JSON.stringify(b), `plan ${id}: como cartera, la misma evaluación (${Math.round(a.plan.medidas.valorNeto * 100) / 100} €)`)
+    }
+  }
+
+  // 5 · ACTIVOS Y ESTRATEGIAS EN LA MISMA CARTERA (§327), cada pieza con su dinero.
+  {
+    const Pl = require(R + '/lib/planes/plan.js'), Ev = require(R + '/lib/planes/evalua.js'), Ds = require(R + '/lib/planes/datosServidor.js')
+    const dia = (f, n) => new Date(Date.parse(f + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10)
+    // La estrategia de planes-estrategia.js: cruce del cierre sobre su EMA 2 (compra el día 2 a 105, vende el 9 a 114); ocioso OCI plano a 50.
+    const EMA = { tipo: 'editor', motor: 1, formato: 1, nombre: 'Cruce EMA', stops: [{ id: 'inicial', pct: 8, tipo: 'porcentaje', motivo: 'stop' }],
+      entrada: { orden: { tipo: 'apertura' }, senal: { c: 'cruza', de: { c: 'precioVsMedia', p: { lado: 'encima', tipo: 'EMA', periodo: '$ema' } } } },
+      salidas: [{ si: { c: 'cruza', de: { c: 'precioVsMedia', p: { lado: 'debajo', tipo: 'EMA', periodo: '$ema' } } }, tipo: 'condicion', motivo: 'cruce_bajista', precio: 'apertura' }],
+      parametros: { lista: [{ max: 400, min: 2, paso: 1, tipo: 'entero', nombre: 'ema', defecto: 20, ventana: true, descripcion: 'Periodo de la EMA' }], version: 1, restricciones: [] } }
+    const PER = [[100, 100, 100, 100], [100, 105, 100, 104], [105, 108, 104, 107], [107, 111, 106, 110], [110, 113, 109, 112], [112, 116, 111, 115],
+      [115, 119, 114, 118], [118, 121, 117, 120], [120, 120, 112, 113], [114, 115, 113, 114], [114, 115, 113, 114], [114, 115, 113, 114]]
+    const datosMano = (fp) => {
+      const cal = Array.from({ length: 300 }, (_, i) => dia('2019-01-01', i)), fechas = [...cal, ...fp], n = fechas.length
+      const vela = (date, [o, h, l, c]) => ({ date, open: o, high: h, low: l, close: c, volume: 1000 })
+      const spy = fechas.map((date, i) => ({ date, open: 100, close: i === n - 1 ? 110 : 100 }))   // SPY plano a 100; el último cierre, 110
+      return { fechas, qqq: fechas.map(date => ({ date, open: 100, close: 100 })), spy, etf: fechas.map(() => null),
+        velas: { TEST: fechas.map((f, i) => vela(f, i < 300 ? [100, 100, 100, 100] : PER[i - 300])), OCI: fechas.map(f => vela(f, [50, 50, 50, 50])) } }
+    }
+    const seguidas = Array.from({ length: 12 }, (_, i) => dia('2020-03-02', i))
+    const conAbril = [...Array.from({ length: 5 }, (_, i) => dia('2020-03-02', i)), ...Array.from({ length: 7 }, (_, i) => dia('2020-04-01', i))]
+    const pe = { id: 'e', tipo: 'estrategia', estrategia: { id: 'x', name: 'Cruce EMA', definition: EMA, params: { ema: 2 } }, activo: 'TEST', peso: 0.2, ocioso: 'OCI', aportacionDentro: 'espera', apalancamiento: 1 }
+    const cart = (fp, aport = 'ahora', ap = { frecuencia: 'ninguna' }) => ({ ...base, formato: 2, dinero: { ...base.dinero, aportaciones: ap }, periodo: { desde: fp[0], hasta: fp[fp.length - 1] },
+      cartera: { piezas: [{ id: 'SPY', tipo: 'activo', simbolo: 'SPY', peso: 0.8 }, pe], aportaciones: aport, normas: [] } })
+    {
+      const c = cart(seguidas)
+      ok(Pl.validaPlan(c).length === 0, `80 % SPY + 20 % estrategia: válida (${Pl.validaPlan(c).join(' ')})`)
+      const r = Pl.ejecutaPlan(c, datosMano(seguidas)), esp = 8000 / 100 * 110 + 2000 * 114 / 105
+      ok(cerca2(r.valorNeto, esp), `a mano: SPY 80 × 110 = 8.800 € + estrategia 2.000 × 114 / 105 = 2.171,43 € → ${esp.toFixed(6)} (obtenido ${r.valorNeto.toFixed(6)})`)
+      ok(r.estrategias.e.operaciones.length === 1 && r.estrategias.e.dentro.join('') === '001111111000', 'la estrategia, con SU dinero: la misma operación y la misma franja que sola')
+    }
+    // Aportación de 1.000 € el 1 de abril (el día 5; la estrategia está dentro: abre a 112, vale 2.000 × 112 / 105).
+    {
+      const ap = { importe: 1000, frecuencia: 'mensual' }, dm = datosMano(conAbril)
+      const vE = 2000 * 112 / 105, T0 = 8000 + vE, aS = 1000 * 8000 / T0, aE = 1000 * vE / T0
+      const rA = Pl.ejecutaPlan(cart(conAbril, 'ahora', ap), dm), espA = (8000 + aS) / 100 * 110 + 2000 * 114 / 105 + aE
+      ok(cerca2(rA.valorNeto, espA), `«según lo que vale ahora»: SPY recibe 1.000 × 8.000 / ${T0.toFixed(2)} = ${aS.toFixed(2)} €, la estrategia ${aE.toFixed(2)} € (espera en OCI) → ${espA.toFixed(6)} (obtenido ${rA.valorNeto.toFixed(6)})`)
+      const rP = Pl.ejecutaPlan(cart(conAbril, 'partida', ap), dm), espP = 8800 / 100 * 110 + 2000 * 114 / 105 + 200
+      ok(cerca2(rP.valorNeto, espP), `«según los de partida»: 800 € a SPY y 200 € a la estrategia → ${espP.toFixed(6)} (obtenido ${rP.valorNeto.toFixed(6)})`)
+    }
+    // PRUEBA DE ORO con precios reales: sin impuestos y con una comisión de % sin mínimo, las piezas no se tocan entre sí: la cartera
+    // 80 % SPY + 20 % de la estrategia de un plan guardado = 0,8 × (todo a SPY) + 0,2 × (todo a la estrategia).
+    const env = Object.fromEntries(fs.readFileSync(R + '/.env.local', 'utf8').split(/\r?\n/).filter(l => /^[A-Z_]+=/.test(l)).map(l => { const i = l.indexOf('='); return [l.slice(0, i), l.slice(i + 1).trim()] }))
+    const S = env.SUPABASE_SERVICE_ROLE_KEY, U = env.NEXT_PUBLIC_SUPABASE_URL
+    const res = await fetch(urlSql(''), { method: 'POST', headers: cabecerasSql(''), body: JSON.stringify({ query: "SELECT id, plan FROM public.planes_inversion WHERE plan->'piezas'->0->>'tipo' = 'estrategia' AND coalesce(plan->'piezas'->0->>'donde', 'accion') <> 'lista' ORDER BY id LIMIT 1" }) })
+    const [fila] = await res.json()
+    if (!fila) console.log('--   no hay ningún plan guardado con una estrategia de un valor: la prueba de oro con precios reales no se hace')
+    else {
+      const x = fila.plan.piezas[0], comun = { ...base, formato: 2, periodo: fila.plan.periodo, impuestos: { regimen: 'ninguno', reglaDosMeses: true }, costes: { comisionPct: 0.1, comisionMinEur: 0, horquillaPct: { QQQ: 0, ETF: 0, SPY: 0 } } }
+      const mezcla = { ...comun, cartera: { piezas: [{ id: 'SPY', tipo: 'activo', simbolo: 'SPY', peso: 0.8 }, { ...x, peso: 0.2 }], aportaciones: 'ahora', normas: [] } }
+      const soloSpy = { ...comun, cartera: { piezas: [{ id: 'SPY', tipo: 'activo', simbolo: 'SPY', peso: 1 }], aportaciones: 'ahora', normas: [] } }
+      const soloEst = { ...comun, cartera: { piezas: [{ ...x, peso: 1 }], aportaciones: 'ahora', normas: [] } }
+      const cd = await Ds.cargaDatosPlan(mezcla, { d0: comun.periodo.desde, d1: comun.periodo.hasta, supaUrl: U, headers: { apikey: S, Authorization: `Bearer ${S}` } })
+      if (cd.error) ok(false, `plan ${fila.id}: ${cd.error}`)
+      else {
+        const v = (p) => Pl.ejecutaPlan(p, cd.datos, { detalle: false }).valorNeto
+        const a = v(mezcla), b = 0.8 * v(soloSpy) + 0.2 * v(soloEst)
+        ok(Math.abs(a - b) < 1e-6, `precios reales (estrategia del plan ${fila.id} en ${x.activo}): 80 % SPY + 20 % estrategia = 0,8 × solo SPY + 0,2 × solo la estrategia (${a.toFixed(4)} € y ${b.toFixed(4)} €)`)
+        ok(Ev.evaluaPlan(mezcla, cd.datos, { detalle: false }).referencias.length > 0, 'y se evalúa con sus referencias')
+      }
     }
   }
 
