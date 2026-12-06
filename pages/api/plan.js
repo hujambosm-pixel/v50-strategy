@@ -24,6 +24,7 @@ import { ejecutaPlan } from '../../lib/planes/plan'
 import { cargaDatosPlan, cargaDiarias } from '../../lib/planes/datosServidor'
 import { listaEnSuDia, cambiaFiltros, definicionEfectiva } from '../../lib/planes/estrategia'
 import { esUniversoVista, universoDeVista } from '../../lib/planes/vistaUniverso'
+import { planParaMotor } from '../../lib/planes/cartera'   // §326
 
 export const config = { maxDuration: 60 }
 
@@ -64,10 +65,11 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Método no permitido' })
   const auth = await exigeAuth('plan', req)
   if (!auth.ok) return res.status(401).json({ error: 'no autenticado' })
-  const { plan, rodantes = null, curvas = false, libro = false } = req.body || {}
-  const errores = validaPlan(plan)
+  const { plan: planPedido, rodantes = null, curvas = false, libro = false } = req.body || {}
+  const errores = validaPlan(planPedido)
   if (rodantes && !(rodantes.duracion == null || (Number.isInteger(rodantes.duracion) && rodantes.duracion >= 1 && rodantes.duracion <= 30))) errores.push('La duración de los inicios rodantes, de 1 a 30 años.')
   if (errores.length) return res.status(400).json({ error: errores.join(' '), errores })
+  const plan = planParaMotor(planPedido)   // §326: con una cartera, el plan de siempre (validaPlan ya ha dicho si se puede)
   // §185: con varios bloques, una petición por bloque con lista en cuerposLista: { id del bloque: petición }.
   const BL = esBloques(plan), conLista = plan.piezas.filter(x => x.tipo === 'estrategia' && x.donde === 'lista')
   const pLista = BL ? null : conLista[0] || null
