@@ -3,7 +3,7 @@
 // (lib/builder/buscar.js). Con teclado (flechas, Enter, Escape) y con ratón. Mientras no se escribe, enseña el valor elegido.
 // V9.1063: en cada resultado, las letras que coinciden con lo escrito, resaltadas (components/Resaltado.js). V9.1065: la «×» que limpia.
 //   valores: [{ simbolo, nombre }]; valor: el símbolo elegido; onCambia(simbolo). textoInicial (para las pruebas de montaje): lo
-//   escrito, con la lista abierta.
+//   escrito, con la lista abierta. §332: muestra(simbolo) (opcional): lo que se enseña en lugar del símbolo (las estrategias de la cartera, «@e1»).
 import { useState, useMemo, useRef, useEffect } from 'react'
 import { B, C } from '../lib/builder/estilo'
 import { filtraValores } from '../lib/builder/buscar'
@@ -11,7 +11,7 @@ import Resaltado from './Resaltado'
 import ConLimpiar from './LimpiarBusqueda'
 
 const MAX_FILAS = 200
-export default function BuscadorValor({ valores = [], valor, onCambia = () => {}, etiqueta = 'Valor', textoInicial = null, anchoNombre, anchoCampo = '12ch' }) {
+export default function BuscadorValor({ valores = [], valor, onCambia = () => {}, etiqueta = 'Valor', textoInicial = null, anchoNombre, anchoCampo = '12ch', muestra = null }) {
   const [texto, setTexto] = useState(textoInicial)   // null: no se está escribiendo
   const [abierto, setAbierto] = useState(textoInicial != null)
   const [activo, setActivo] = useState(0)
@@ -31,7 +31,7 @@ export default function BuscadorValor({ valores = [], valor, onCambia = () => {}
     <span style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
       <ConLimpiar valor={texto || ''} onLimpia={() => { setTexto(''); setActivo(0); setAbierto(true) }}><input type="text" role="combobox" aria-label={etiqueta} aria-expanded={abierto} aria-controls="buscador-valor-lista" aria-autocomplete="list"
         aria-activedescendant={abierto && visibles[activo] ? `buscador-valor-${activo}` : undefined} data-buscador-valor
-        value={texto ?? valor ?? ''} placeholder="Ticker o nombre" autoComplete="off" spellCheck={false}
+        value={texto ?? (muestra && valor ? muestra(valor) : valor) ?? ''} placeholder="Ticker o nombre" autoComplete="off" spellCheck={false}
         onFocus={e => { e.target.select(); setAbierto(true); setActivo(Math.max(0, visibles.findIndex(v => v.simbolo === valor))) }}
         onChange={e => { setTexto(e.target.value); setActivo(0); setAbierto(true) }}
         onBlur={() => { setTexto(null); setAbierto(false) }} onKeyDown={tecla}
@@ -44,7 +44,7 @@ export default function BuscadorValor({ valores = [], valor, onCambia = () => {}
           <li key={v.simbolo} id={`buscador-valor-${k}`} ref={el => { filas.current[k] = el }} role="option" aria-selected={k === activo} data-opcion-valor={v.simbolo}
             onMouseDown={e => { e.preventDefault(); elige(v.simbolo) }} onMouseEnter={() => setActivo(k)}
             style={{ display: 'flex', gap: 10, alignItems: 'baseline', padding: '5px 8px', borderRadius: 4, cursor: 'pointer', background: k === activo ? C.hover : 'transparent' }}>
-            <span style={{ color: v.simbolo === valor ? C.verde : B.titulo, fontWeight: 600, minWidth: '7ch' }}><Resaltado texto={v.simbolo} consulta={texto}/></span>
+            <span style={{ color: v.simbolo === valor ? C.verde : B.titulo, fontWeight: 600, minWidth: '7ch' }}><Resaltado texto={muestra ? muestra(v.simbolo) : v.simbolo} consulta={texto}/></span>
             <span style={{ color: B.secundario, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}><Resaltado texto={v.nombre} consulta={texto}/></span>
           </li>
         ))}

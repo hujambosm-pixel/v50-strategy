@@ -128,6 +128,8 @@ paso plan-impuesto-julio node "$DIR/plan-impuesto-julio.js" < /dev/null
 tail -1 "$SAL/plan-impuesto-julio.txt"
 paso plan-cartera-pantalla node "$DIR/plan-cartera-pantalla.js" < /dev/null
 tail -1 "$SAL/plan-cartera-pantalla.txt"
+paso plan-cartera-editor node "$DIR/plan-cartera-editor.js" < /dev/null
+tail -1 "$SAL/plan-cartera-editor.txt"
 paso plan-reglas-detalle node "$DIR/plan-reglas-detalle.js" < /dev/null
 tail -1 "$SAL/plan-reglas-detalle.txt"
 paso plan-ocioso-regla node "$DIR/plan-ocioso-regla.js" < /dev/null

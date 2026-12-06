@@ -15,6 +15,7 @@ import BuscadorValor from './BuscadorValor'
 import EditorConPasos from './EditorConPasos'
 import { Fila, Numero, entrada, mini } from './BuilderFila'
 import { SelectorEstrategia } from './ListaEstrategias'
+import { conNombres, muestraClave } from '../lib/builder/carteraPantalla'
 import { fotoDe } from '../lib/pruebaAzar'
 import { nombreCond, explicacionCond } from '../lib/builder/tarjetas'
 import { validaNormas, claseCond } from '../lib/planes/normas'
@@ -34,7 +35,9 @@ const entero = (v) => typeof v === 'number' ? Math.round(v) : v
 const sel = (etq, valor, ops, onCambia, extra = {}) => <select style={{ ...mini, maxWidth: '100%' }} aria-label={etq} value={valor ?? ''} onChange={e => onCambia(e.target.value)} {...extra}>{ops.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
 const sinClave = (x, ...ks) => { const y = { ...x }; for (const k of ks) delete y[k]; return y }
 
-export default function NormasPesos({ b, n, onCambia, valores = [], estrategias = [], onEjemplo = null, inicial = null }) {
+export default function NormasPesos({ b, n, onCambia, valores = [], estrategias = [], onEjemplo = null, inicial = null, etiquetas = null }) {
+  // §332: en la cartera, las reglas nombran las estrategias por su clave («@e1»): etiquetas = { '@e1': 'EMA20 (en AAPL)' } para enseñar su nombre.
+  const muestra = etiquetas ? muestraClave(etiquetas) : null
   const ns = Array.isArray(b?.normas) ? b.normas : []
   const [abiertas, setAbiertas] = useState(() => new Set(inicial?.abiertas || []))
   // El catálogo abierto: { k, j } (añade o completa la condición j de la pieza 1 de la regla k; j = null: una condición nueva al final)
@@ -56,8 +59,8 @@ export default function NormasPesos({ b, n, onCambia, valores = [], estrategias 
       {ab && hijos}
     </>
   }
-  const sinLiquidez = valores.filter(v => v.simbolo !== 'LIQUIDEZ')
-  const simsParte = (b?.pesos || []).map(p => String(p.simbolo || '').trim().toUpperCase()).filter(s => s && s !== 'LIQUIDEZ')
+  const sinLiquidez = valores.filter(v => v.simbolo !== 'LIQUIDEZ' && !String(v.simbolo).startsWith('@'))
+  const simsParte = (b?.pesos || []).map(p => String(p.simbolo || '').trim().toUpperCase()).filter(s => s && s !== 'LIQUIDEZ' && !s.startsWith('@'))
   const errores = validaNormas({ normas: ns })
   const pon = (xs, abre = null) => { onCambia(xs); if (abre != null) setAbiertas(new Set([abre])) }
   const ponNorma = (k, f) => onCambia(cambiaNorma(ns, k, r => ajustaVeces(ajustaEscalones(f(r), b))))
@@ -83,7 +86,7 @@ export default function NormasPesos({ b, n, onCambia, valores = [], estrategias 
     }
     cierra()
   }
-  const simbolo = (valor, onElige, etq, vs = sinLiquidez) => <span style={{ display: 'inline-block', minWidth: 120 }}><BuscadorValor valores={vs} valor={valor || ''} onCambia={onElige} etiqueta={etq} anchoNombre={0} anchoCampo="11ch"/></span>
+  const simbolo = (valor, onElige, etq, vs = sinLiquidez) => <span style={{ display: 'inline-block', minWidth: 120 }}><BuscadorValor valores={vs} valor={valor || ''} onCambia={onElige} etiqueta={etq} anchoNombre={0} anchoCampo={muestra && String(valor || '').startsWith('@') ? '24ch' : '11ch'} muestra={muestra}/></span>
   const estrategia = (g, onElige) => (
     <span style={{ display: 'inline-block', minWidth: 160 }}><SelectorEstrategia valor={g?.id ?? ''} estiloBoton={{ ...mini, maxWidth: 220 }}
       extra={g && !estrategias.some(s => String(s.id) === String(g.id)) ? { id: g.id, name: g.name } : null}
@@ -336,7 +339,7 @@ export default function NormasPesos({ b, n, onCambia, valores = [], estrategias 
     <div data-normas={ns.length} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       {!ns.length && <div style={S.apagado}>Sin reglas: la parte compra sus pesos el primer día y los mantiene hasta el final.</div>}
       {ns.map((r, k) => {
-        const abierta = abiertas.has(k), color = COLORES[k % COLORES.length], nombre = nombreNorma(ns, k), frase = fraseNorma(ns, k)
+        const abierta = abiertas.has(k), color = COLORES[k % COLORES.length], nombre = nombreNorma(ns, k), frase = etiquetas ? conNombres(fraseNorma(ns, k), etiquetas) : fraseNorma(ns, k)
         const toggle = () => setAbiertas(s => { const x = new Set(s); if (x.has(k)) x.delete(k); else x.add(k); return x })
         return (
           <div key={k} data-norma={k} style={{ border: `1px solid ${B.borde}`, borderLeft: `4px solid ${color}`, borderRadius: B.radioBoton, background: B.fondo }}>

@@ -201,7 +201,7 @@ const FOTO = { id: 'x', name: 'Cruce de medias 50/200', definition: EMA, params:
     const props = (ini) => ({ estrategias: [FOTO, estS], estrategiaId: 'x', datosLista: { watchlist: [{ symbol: 'AAPL', name: 'Apple', list_ids: [] }, { symbol: 'MSFT', name: 'Microsoft', list_ids: [] }], wlLists: [], rankingData: {} },
       deps: { ctx: null, calcula: async (...xs) => { pedidos.push(xs); throw new Error('sin motor en la prueba') } }, inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL', 'MSFT', 'GLD'], pruebas: [], resultadoPrueba: null, ...ini } })
     const hasta = async (cond, max = 20000) => { const t0 = Date.now(); do { await D.espera(5); try { if (cond()) { await D.espera(5); return true } } catch (_) {} } while (Date.now() - t0 < max); return false }
-    const m = D.monta(React.createElement(BP, props({ ajustes: a2 })), RDC); await D.espera(60)
+    const m = D.monta(React.createElement(BP, props({ ajustes: a2 })), RDC); await hasta(() => m.raiz.conAtributo('data-bloque', '2').length === 1 && m.raiz.conAtributo('data-parte').length === 2)   // §332: espera a lo que busca (con el equipo cargado, 60 ms fijos no bastaban)
     const tarjeta = (id) => m.raiz.conAtributo('data-tarjeta', id)[0], boton = (id) => m.raiz.conAtributo('data-boton', id)[0]
     const tipoBtn = (n, t) => (m.raiz.conAtributo('data-cabecera-parte', String(n))[0]?.conAtributo('aria-pressed') || []).find(z => z.textContent.includes(t === 'pesos' ? 'Buy&Hold' : 'Con una estrategia'))
     ok(m.raiz.conAtributo('data-bloque', '1').length === 1 && m.raiz.conAtributo('data-bloque', '2').length === 1 && m.raiz.conAtributo('data-barra-cartera', 'bloques').length === 1, 'dos bloques en filas y la barra con los dos')
