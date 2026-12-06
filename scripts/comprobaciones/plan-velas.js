@@ -91,7 +91,7 @@ const EMA = { tipo: 'editor', motor: 1, formato: 1, nombre: 'EMA2', stops: [{ id
 
   // ── 3 · La pantalla ──
   const estD = { id: 'x', name: 'Cruce de medias 50/200', definition: EMA, params: { ema: 2 } }, estS = { id: 'y', name: 'Cruce semanal', definition: EMA, params: { ema: 2, intervalo: 'semanal' } }
-  const a0 = { ...Pa.AJUSTES_PLAN, activo: 'AAPL' }
+  const a0 = { ...Pa.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300, activo: 'AAPL' }
   ok(Pa.AJUSTES_PLAN.velas === null && Pa.velasDelPlan(a0, estD) === 'diarias' && Pa.velasDelPlan(a0, estS) === 'semanales', 'de entrada, las velas de la estrategia (diarias o semanales)')
   ok(Pa.planDe(a0, estD).piezas[0].velas === 'diarias' && Pa.planDe(a0, estS).piezas[0].velas === 'semanales', 'planDe guarda las velas con que se calcula')
   ok(Pa.planDe({ ...a0, velas: 'semanales' }, estD).piezas[0].velas === 'semanales' && Pa.planDe({ ...a0, velas: 'diarias' }, estS).piezas[0].velas === 'diarias', 'y las del plan mandan sobre las de la estrategia')
@@ -170,7 +170,7 @@ const EMA = { tipo: 'editor', motor: 1, formato: 1, nombre: 'EMA2', stops: [{ id
     // La petición y la comprobación.
     const PD = require(R + '/components/backtesting/PlanPorDentro.js'), Api = require(R + '/pages/api/plan.js')
     const est = { id: 'x', name: 'Cruce de medias 50/200', definition: EMA, params: { ema: 2 } }
-    const aL = (velas) => ({ ...Pa.AJUSTES_PLAN, activo: 'AAPL', donde: 'lista', lista: Li.mergeLista({ simbolos: ['AAPL', 'MSFT'] }), velas })
+    const aL = (velas) => ({ ...Pa.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300, activo: 'AAPL', donde: 'lista', lista: Li.mergeLista({ simbolos: ['AAPL', 'MSFT'] }), velas })
     const cS = PD.peticionPorDentro({ a: aL('semanales'), estrategia: est }), cD = PD.peticionPorDentro({ a: aL(null), estrategia: est })
     ok(cS?.intervalo === 'semanal' && cD?.intervalo === 'diario' && Lt.jsonCanonico({ ...cS, intervalo: 'diario' }) === Lt.jsonCanonico(cD), 'la petición de la lista: «semanal» con velas semanales y, en lo demás, idéntica a la diaria')
     const pS2 = Pa.planDe(aL('semanales'), est), pD2 = Pa.planDe(aL(null), est)

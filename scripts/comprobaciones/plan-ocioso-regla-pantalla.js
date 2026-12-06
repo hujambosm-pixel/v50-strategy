@@ -30,7 +30,7 @@ const FOTO = { id: 'x', name: 'Cruce de medias 50/200', definition: EMA, params:
     ok(/no usa ninguna parte/.test(fr2) && /va a SHV/.test(fr2) && /velas semanales/.test(fr2) && /Si una parte necesita/.test(fr2), `«Así se lee» con varios bloques, SHV y semanales: «${fr2}»`)
     ok(J(O.conY([{ quien: 'A', union: 'O' }, { quien: 'B', union: 'O' }])) === J([{ quien: 'A' }, { quien: 'B', union: 'Y' }]), 'todas las filas con «Y» (la primera, sin unión)')
     // Un bloque
-    const sin = { ...Pa.AJUSTES_PLAN, activo: 'AAPL', ocioso: 'GLD' }
+    const sin = { ...Pa.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300, activo: 'AAPL', ocioso: 'GLD' }
     const p0 = Pa.planDe(sin, FOTO)
     ok(!('ociosoRegla' in p0.piezas[0]) && !('ociosoRegla' in Pa.ajustesDe(p0)), 'sin regla: la pieza no lleva «ociosoRegla» (el plan de siempre) y los ajustes tampoco')
     const a1 = { ...sin, ociosoRegla: r }, p1 = Pa.planDe(a1, FOTO)

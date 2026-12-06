@@ -18,7 +18,7 @@ const EMA = { tipo: 'editor', motor: 1, formato: 1, nombre: 'EMA2', stops: [{ id
   const BP = require(R + '/components/BuilderPanel.js').default, TP = require(R + '/components/TesisPanel.js').default, Pa = require(R + '/lib/builder/planPantalla.js'), T = require(R + '/lib/tesis.js')
   const est = (id, name) => ({ id, name, definition: EMA, params: { ema: 2 } })
   const ests = [est('e0', 'Sin tesis'), est('e1', 'Con una'), est('e2', 'Con dos')]
-  const fila = (id, nombre, e) => ({ id, nombre, huella: 'h', created_at: '2026-10-01T10:00:00Z', updated_at: '2026-10-02T10:00:00Z', plan: Pa.planDe({ ...Pa.AJUSTES_PLAN, ocioso: 'GLD' }, e, nombre) })
+  const fila = (id, nombre, e) => ({ id, nombre, huella: 'h', created_at: '2026-10-01T10:00:00Z', updated_at: '2026-10-02T10:00:00Z', plan: Pa.planDe({ ...Pa.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300, ocioso: 'GLD' }, e, nombre) })
   const PLANES = [fila(10, 'Plan sin tesis', ests[0]), fila(11, 'Plan con una', ests[1]), fila(12, 'Plan con dos', ests[2])]
   const tesis = (id, titulo, relacionados, dias = id) => ({ id, titulo, relacionados, created_at: '2026-10-01T10:00:00Z', updated_at: '2026-10-01T10:00:00Z', revisada_en: new Date(Date.UTC(2026, 9, dias)).toISOString(), texto: '', estado: 'idea' })
   const TESIS = [

@@ -79,7 +79,7 @@ function universoPrueba(SIMB, regla, n) {
     // La comisión del plan, de sus cuatro formas, y lo que debe llegar al motor (escrito a mano: fijas 0, % y mínimo por orden).
     const [com, comEsperada] = uno([[{ comisionTipo: 'pct', comision: 0 }, { compra: 0, venta: 0, porcentaje: 0 }], [{ comisionTipo: 'pct', comision: 0.1 }, { compra: 0, venta: 0, porcentaje: 0.1 }],
       [{ comisionTipo: 'fija', comisionFija: 2 }, { compra: 0, venta: 0, porcentaje: 0, minimo: 2 }], [{ comisionTipo: 'pctMin', comision: 0.25, comisionMin: 1.5 }, { compra: 0, venta: 0, porcentaje: 0.25, minimo: 1.5 }]])
-    const a = { ...Pa.AJUSTES_PLAN, ...com, donde: 'lista', lista, capital: uno([10000, 2500, 50000]), periodo: uno(['todo', 'p1', 'p2']) }
+    const a = { ...Pa.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300, ...com, donde: 'lista', lista, capital: uno([10000, 2500, 50000]), periodo: uno(['todo', 'p1', 'p2']) }
     const wl = Object.fromEntries(SIMB.filter(() => az() < 0.5).map(s => [s, { active: { scoreMetricas: Math.round(az() * 100) } }]))
     const per = Pa.fechasDe(a), l = Li.mergeLista(a.lista), P = PD.PANEL_DEFECTO
     const ref = antes({ mcMode: l.modo, mcSelected: l.simbolos, mcWeights: l.pesos, emaR: P.emaR, emaL: P.emaL, _mcYears: null, mcCapitalIni: a.capital, _mcFrom: per.desde, _mcTo: per.hasta,
@@ -90,13 +90,13 @@ function universoPrueba(SIMB, regla, n) {
     if (JSON.stringify(ref) === JSON.stringify(PD.peticionPorDentro({ a, estrategia: est, wlData: wl }))) iguales++
   }
   ok(iguales === 400, `la petición del plan es la del Backtesting con los mismos ajustes y las comisiones del plan (${iguales}/400 listas al azar)`)
-  const aBase = { ...Pa.AJUSTES_PLAN, donde: 'lista', periodo: 'todo', capital: 10000, lista: Li.mergeLista({ simbolos: SIMB, modo: 'compartido' }) }
+  const aBase = { ...Pa.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300, donde: 'lista', periodo: 'todo', capital: 10000, lista: Li.mergeLista({ simbolos: SIMB, modo: 'compartido' }) }
   ok(PD.peticionPorDentro({ a: { ...aBase, lista: { ...aBase.lista, simbolos: [] } }, estrategia: est }) === null && PD.motivoSinPeticion({ a: { ...aBase, lista: { ...aBase.lista, simbolos: [] } }, estrategia: est }) === 'Elige al menos un valor de la lista.', 'sin valores: no pide nada y lo dice')
   // ── 1c · §111: el Nasdaq-100 ──
   { const UM = require(R + '/lib/universoMc.js'); let igualesU = 0, casosU = 0
     for (const univ of ['ndx_vol_10', 'ndx_mom_20', 'ndx_vol_30']) for (const periodo of ['todo', 'p1', 'p2']) for (const filtros of FILTROS) {
       const n = UM.nDeUniverso(univ), datosU = universoPrueba(SIMB, UM.reglaDeUniverso(univ), Math.min(n, 5))
-      const a = { ...Pa.AJUSTES_PLAN, donde: 'lista', periodo, capital: 10000, lista: Li.mergeLista({ universo: univ, modo: 'concentrado', simbolos: ['AAPL'], maxPosiciones: 4, prioridad: 'momentum', filtros }) }
+      const a = { ...Pa.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300, donde: 'lista', periodo, capital: 10000, lista: Li.mergeLista({ universo: univ, modo: 'concentrado', simbolos: ['AAPL'], maxPosiciones: 4, prioridad: 'momentum', filtros }) }
       const per = Pa.fechasDe(a), l = Li.mergeLista(a.lista), P = PD.PANEL_DEFECTO
       const _estU = UM.estadoUniversoMc({ universo: univ, datos: datosU, fromDate: per.desde, toDate: per.hasta, estrategias: [est.id] })
       const _activosMc = _estU.universo.simbolos

@@ -80,7 +80,7 @@ const txt = (x) => JSON.stringify(x)
   const est = { ...EMA20 }
   const SIMB = ['AAPL', 'AMZN', 'MSFT', 'NVDA', 'META', 'GOOGL']
   const semanas = []; for (let d = new Date('2011-01-03T00:00:00Z'), k = 0; d < new Date('2026-11-24T00:00:00Z'); d = new Date(d.getTime() + 7 * 864e5), k++) semanas.push([d.toISOString().slice(0, 10), [SIMB[k % 6], SIMB[(k + 1) % 6]]])
-  const a = { ...Pa.AJUSTES_PLAN, activo: 'AAPL', ocioso: 'LIQUIDEZ', donde: 'lista', lista: Li.mergeLista({ universo: 'vista:7', modo: 'concentrado' }) }
+  const a = { ...Pa.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300, activo: 'AAPL', ocioso: 'LIQUIDEZ', donde: 'lista', lista: Li.mergeLista({ universo: 'vista:7', modo: 'concentrado' }) }
   const datos = { 'vista:7': { semanas, nombre: 'Poca deuda' } }
   const c = PD.peticionPorDentro({ a, estrategia: est, universoDatos: datos })
   const per = Pa.fechasDe(a)
@@ -104,7 +104,7 @@ const txt = (x) => JSON.stringify(x)
   const cV = VP.cuentaVista(semanas, '2016-01-01', '2025-12-31')
   ok(cV.min === 2 && cV.max === 2 && cV.distintos === 6 && VP.textoCuenta(cV) === 'Cada lunes, entre 2 y 2 valores · 6 distintos en el periodo', `cuántos valores (${VP.textoCuenta(cV)})`)
   const pedidas = [], cuerpos = []
-  const aV = { ...Pa.AJUSTES_PLAN, activo: 'AAPL', ocioso: 'LIQUIDEZ', donde: 'lista', lista: Li.mergeLista({ universo: 'vista:5', modo: 'concentrado' }) }
+  const aV = { ...Pa.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300, activo: 'AAPL', ocioso: 'LIQUIDEZ', donde: 'lista', lista: Li.mergeLista({ universo: 'vista:5', modo: 'concentrado' }) }
   const props = (ini = {}) => ({ estrategias: [est], estrategiaId: est.id, datosLista: { watchlist: [], wlLists: [], rankingData: {} },
     deps: { ctx: null, calcula: async (p, cuerpoLista) => { cuerpos.push(cuerpoLista); throw new Error('no calcula') }, semanasVista: async (v) => { pedidas.push(v); return datosSem } },
     inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL'], pruebas: [], resultadoPrueba: { periodos: [] }, valoresAbiertos: true, ajustes: aV, vistasScreener: vistas, ...ini } })

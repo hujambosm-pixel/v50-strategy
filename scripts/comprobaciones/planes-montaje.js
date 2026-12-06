@@ -17,7 +17,7 @@ const EMA = { tipo: 'editor', motor: 1, formato: 1, nombre: 'EMA2', stops: [{ id
   const est = (id, name) => ({ id, name, definition: EMA, params: { ema: 2 } })
   const ests = [est('e4', 'Copia editor 23'), est('e7', 'Prueba editor EMA20'), est('e6', 'SuperTrend 10/3')]
   // Las de Sergi (03/11/2026): el plan 4 es el primero Y el cambiado más recientemente, así que si se pierde el plan pedido sale el 4 (lo que vio en la pantalla).
-  const fila = (id, nombre, e, cuando) => ({ id, nombre, huella: 'h', created_at: '2026-10-01T10:00:00Z', updated_at: cuando, plan: Pa.planDe({ ...Pa.AJUSTES_PLAN, ocioso: 'GLD' }, e, nombre) })
+  const fila = (id, nombre, e, cuando) => ({ id, nombre, huella: 'h', created_at: '2026-10-01T10:00:00Z', updated_at: cuando, plan: Pa.planDe({ ...Pa.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300, ocioso: 'GLD' }, e, nombre) })
   const PLANES = [fila(4, 'Copia editor 23 / gold', ests[0], '2026-11-01T23:20:21Z'), fila(6, 'SuperTrend 10/3 / gold', ests[2], '2026-10-31T18:20:40Z'), fila(7, 'Prueba editor EMA20', ests[1], '2026-11-01T23:18:57Z')]
   // La base simulada. tarda: los ms de cada lectura de la base (la carrera entre leer los planes y leer las pestañas).
   const base = (pestanas, tarda = {}) => {
@@ -82,7 +82,10 @@ const EMA = { tipo: 'editor', motor: 1, formato: 1, nombre: 'EMA2', stops: [{ id
   const tarjetaP = (id) => m.raiz.conAtributo('data-tarjeta', id)[0], bloque1 = () => m.raiz.conAtributo('data-bloque', '1')[0]
   ok(tarjetaP('bloques')?.textContent.startsWith('Cartera') && !!botonP(m, 'anadir-bloque') && !/Bloque 1|Modo de asignación|Parte de tu dinero|Bloques/.test(m.raiz.textContent) && m.raiz.conAtributo('data-parte')[0]?.getAttribute('data-parte') === '100 %', '§142: «Cartera», con el bloque al 100 % y sin lo que prometía de más (§187: «+ Añadir bloque» vuelve, ya funciona)')
   ok(!/Dinero ocioso/.test(bloque1().textContent) && /Apalancamiento/.test(bloque1().textContent) && /Dinero ocioso/.test(tarjetaP('tu-dinero').textContent) && tarjetaP('tu-dinero').conAtributo('data-ocioso-de', 'plan').length === 1 && !/Apalancamiento|operación abierta/.test(tarjetaP('tu-dinero').textContent) && /Periodo/.test(tarjetaP('tu-dinero').textContent) && /Impuestos/.test(tarjetaP('tu-dinero').textContent) && /Comisión/.test(tarjetaP('tu-dinero').textContent), '§284: el apalancamiento, en la parte; el dinero ocioso, en «Tu dinero» (con periodo, impuestos y comisión)')
-  ok(/^Estrategia · /.test(m.raiz.conAtributo('data-resumen-bloque')[0]?.textContent) && /^en AAPL · velas /.test(m.raiz.conAtributo('data-resumen-donde')[0]?.textContent), `§142: la fila resume el bloque («${m.raiz.conAtributo('data-resumen-bloque')[0]?.textContent}» · «${m.raiz.conAtributo('data-resumen-donde')[0]?.textContent}»)`)
+  // Plan nuevo: sin valor elegido ni aportación por defecto; no se calcula y lo dice en palabras.
+  { const tx = m.raiz.conAtributo('data-errores-plan')[0]?.textContent || ''
+    ok(Pa.AJUSTES_PLAN.activo === '' && Pa.AJUSTES_PLAN.aportacion === 0 && /Parte 1: falta elegir el valor en «Valores · dónde se aplica»/.test(tx), `plan nuevo sin valor ni aportación por defecto: «${tx}»`) }
+  ok(/^Estrategia · /.test(m.raiz.conAtributo('data-resumen-bloque')[0]?.textContent) && /^en ¿\? · velas /.test(m.raiz.conAtributo('data-resumen-donde')[0]?.textContent), `§142: la fila resume el bloque (plan nuevo: sin valor elegido) («${m.raiz.conAtributo('data-resumen-bloque')[0]?.textContent}» · «${m.raiz.conAtributo('data-resumen-donde')[0]?.textContent}»)`)
   D.pulsa(m.raiz.conAtributo('data-fila-bloque')[0]); await D.espera(5)
   ok(!m.raiz.conAtributo('data-cuerpo-bloque').length && !/Apalancamiento/.test(bloque1().textContent) && m.raiz.conAtributo('data-resumen-bloque').length === 1, '§142: pulsar la fila pliega el bloque y deja su resumen')
   D.pulsa(m.raiz.conAtributo('data-fila-bloque')[0]); await D.espera(5)

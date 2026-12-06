@@ -39,7 +39,7 @@ const hasta = async (cond, max = 20000) => { const t0 = Date.now(); do { await D
   for (const c of claves) for (const velas of [null, 'semanal']) {
     const f = { ...F.filaNuevaPlan(c), velas }, g = F.guardaFiltros([f], true), v = F.filasDePantalla(g)
     if (v.length === 1 && !v[0].rara && txt(v[0]) === txt(f) && txt(F.guardaFiltros(v, true)) === txt(g) && txt(Object.keys(g.filas[0])) === txt(velas ? ['quien', 'si', 'velas'] : ['quien', 'si'])) idaVuelta++
-    const e = P.validaPlan(Pa.planDe({ ...Pa.AJUSTES_PLAN, activo: 'VAL', filtros: g }, est()))
+    const e = P.validaPlan(Pa.planDe({ ...Pa.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300, activo: 'VAL', filtros: g }, est()))
     if (!e.length) validas++; else malas.push(`${c}: ${e[0]}`)
   }
   ok(idaVuelta === claves.length * 2, `fila de pantalla → guardada → pantalla: idéntica en las ${claves.length} condiciones del catálogo, con velas del plan y semanales (${idaVuelta}/${claves.length * 2})`)
@@ -71,7 +71,7 @@ const hasta = async (cond, max = 20000) => { const t0 = Date.now(); do { await D
   const VAL = serie(i => i < 10 ? 100 : 104 + 2 * (i - 10)), REF = serie(i => i < 13 ? 50 : 52 + 2 * (i - 13)), REFW = serie(i => i < 10 ? 50 : 60 + 10 * (Math.floor(i / 5) - 2))
   const plano = fechas.map(date => ({ date, open: 100, close: 100 }))
   const datos = () => ({ fechas, qqq: plano, spy: plano, etf: fechas.map(() => null), qqqVelas: plano, velas: { VAL, REF, REFW } })
-  const aBase = { ...Pa.AJUSTES_PLAN, activo: 'VAL', periodo: 'otras', desde: per[0], hasta: per[29], capital: 10000, aportacion: 0, ocioso: 'LIQUIDEZ', impuestos: 'ninguno', comision: 0 }
+  const aBase = { ...Pa.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300, activo: 'VAL', periodo: 'otras', desde: per[0], hasta: per[29], capital: 10000, aportacion: 0, ocioso: 'LIQUIDEZ', impuestos: 'ninguno', comision: 0 }
   const corre = (filtros) => { const p = Pa.planDe({ ...aBase, filtros }, est()), e = P.validaPlan(p); if (e.length) throw new Error(e.join(' ')); const r = P.ejecutaPlan(p, datos()); return { ops: r.estrategias.e.operaciones.map(o => [o.entryDate, o.entryPrice]), final: r.valorNeto, p } }
   const conNumeros = (f, cambios) => Object.entries(cambios).reduce((x, [k, v]) => T.conNumero(x, k, v), f)
   const filaRef = { ...conNumeros(F.filaNuevaPlan(cMedia), { tipo: 'SMA', periodo: 3 }), quien: 'REF' }

@@ -169,9 +169,9 @@ const FOTO = { id: 'x', name: 'Cruce de medias 50/200', definition: EMA, params:
   const Pa = require(R + '/lib/builder/planPantalla.js'), Lt = require(R + '/lib/lotesLab.js')
   const estS = { id: 'y', name: 'Sigue la tendencia', definition: EMA, params: { ema: 3 } }, deId = (id) => ({ x: FOTO, y: estS })[id] || null
   {
-    const a0 = { ...Pa.AJUSTES_PLAN, activo: 'AAPL', ocioso: 'GLD', impuestos: 'ninguno' }
+    const a0 = { ...Pa.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300, activo: 'AAPL', ocioso: 'GLD', impuestos: 'ninguno' }
     const a1 = Pa.anadeBloque(a0, 'x')
-    ok(a1.peso === 50 && a1.bloques.length === 1 && a1.bloques[0].peso === 50 && a1.bloques[0].estId === 'x' && a1.bloques[0].activo === 'AAPL' && a1.dineroLibre === 'tope', '«+ Añadir bloque» con uno: 50 % y 50 %, con la estrategia y el valor del bloque 1')
+    ok(a1.peso === 50 && a1.bloques.length === 1 && a1.bloques[0].peso === 50 && a1.bloques[0].estId === 'x' && a1.bloques[0].activo === '' && a1.dineroLibre === 'tope', '«+ Añadir bloque» con uno: 50 % y 50 %, con la estrategia del bloque 1 y sin valor elegido (§323)')
     const a2 = { ...a1, peso: 60, bloques: [{ ...a1.bloques[0], peso: 40, estId: 'y', activo: 'MSFT' }] }
     const p = Pa.planDe(a2, FOTO, null, deId)
     ok(p.piezas.length === 2 && p.piezas[0].peso === 0.6 && p.piezas[1].peso === 0.4 && p.piezas.every(x => x.ocioso === 'GLD' && x.apalancamiento === 1 && x.aportacionDentro === 'espera') && p.piezas[1].estrategia.name === 'Sigue la tendencia' && p.piezas[1].activo === 'MSFT' && p.reparto.dineroLibre === 'tope', 'planDe: dos piezas (60 % y 40 %), el ocioso de la cuenta en las dos, la estrategia y el valor de cada bloque')
@@ -189,7 +189,7 @@ const FOTO = { id: 'x', name: 'Cruce de medias 50/200', definition: EMA, params:
     ok(r.peso === 50 && r.bloques[0].peso === 50, '«Repartir el resto»: 30 y 30 pasan a 50 y 50')
     const r3 = Pa.repartirResto({ ...a3, peso: 10, bloques: [{ ...a3.bloques[0], peso: 10 }, { ...a3.bloques[1], peso: 10 }] })
     ok(Pa.sumaPesos(r3) === 100 && r3.peso === 33.34, `con tres iguales: 33,34 / 33,33 / 33,33 (${r3.peso}, ${r3.bloques.map(x => x.peso)})`)
-    ok(P.validaPlan(Pa.planDe(r3, FOTO, null, deId)).length === 0, 'y suman 100 % para el motor')
+    ok(P.validaPlan(Pa.planDe({ ...r3, bloques: r3.bloques.map(x => ({ ...x, activo: x.activo || 'NVDA' })) }, FOTO, null, deId)).length === 0, 'y suman 100 % para el motor (con un valor elegido en cada parte)')
   }
 
   // ── 8 · La pantalla (§187): bloques en filas, «+ Añadir bloque», «Reparto entre bloques» y el ocioso en «Tu dinero» ──

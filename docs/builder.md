@@ -4289,3 +4289,9 @@ Sergi montó «liquidez → 100 % TQQQ cuando TQQQ cruza su EMA 20» y no entrab
 - Opciones finas plegadas tras «⚙ más opciones», con una línea amarilla «cambiado: …» si alguna no está como viene: en cada condición (cualquier día / solo el día en que pasa, se cumple / NO, en las últimas N velas), en la regla («Se arma», «Solo si no hay otra regla en curso») y en «Cuándo acaba» (se cumple / NO, cuándo cuenta, «pero no antes de N meses»). «?» nuevo en «Cuántas veces» con ejemplos.
 - El motor no cambia. Comprobación: plan-normas-pantalla.js con 5 nuevas.
 - Visto al montar la regla de Sergi en la app (TQQQ cruza ↑ su EMA 20 → 100 % TQQQ; vuelve al cruzar ↓; actúa también en 2022–2024): los avisos rojos de las reglas numeran las piezas como en pantalla (1 cuándo da la señal, 2 qué hace, 3 cuándo acaba) y dicen «elígela en el catálogo» en vez de «pulsa «+ condición»».
+
+## §323 · Plan nuevo sin valor ni aportación por defecto (06/12, pedido por Sergi)
+- AJUSTES_PLAN (lib/builder/planPantalla.js): activo '' (antes AAPL) y aportacion 0 (antes 300 €/mes). Las partes nuevas «Con una estrategia» tampoco copian el valor de la parte 1 (bloqueNuevo con activo '').
+- Sin valor elegido el plan no se calcula y lo dice: «Parte 1: falta elegir el valor en «Valores · dónde se aplica».» (validaPiezaEstrategia en lib/planes/estrategia.js; una pieza con lista ya no exige activo). Donde se resume la parte sale «en ¿?».
+- Los planes guardados no cambian (llevan su valor y su aportación). Las comprobaciones que partían de AJUSTES_PLAN ponen AAPL y 300 €/mes a mano; planes-montaje.js comprueba lo nuevo.
+- DECIDIDO (06/12, Sergi): con la cartera única, el impuesto de julio se paga como en la realidad: primero la liquidez, luego lo que espera y los activos (a prorrata) y solo al final las operaciones abiertas.

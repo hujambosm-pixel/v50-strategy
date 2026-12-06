@@ -74,7 +74,7 @@ const txt = (x) => JSON.stringify(x)
   ok(P.validaPlan(plan({ filtros: { filas: [{ quien: 'ref', si: sobre(3) }] } })).length >= 1 && P.validaPlan(plan({ filtros: 'x' })).length >= 1 && P.validaPlan(plan({ filtros: { propios: 'no' } })).length >= 1, 'una fila mal hecha o un campo raro: el plan lo dice y no se calcula')
 
   // ── 6 · La pantalla: ajustes, plan guardado y la petición de la lista ──
-  const est = foto(), a0 = { ...Pa.AJUSTES_PLAN, activo: 'VAL', ocioso: 'LIQUIDEZ' }
+  const est = foto(), a0 = { ...Pa.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300, activo: 'VAL', ocioso: 'LIQUIDEZ' }
   ok(Pa.AJUSTES_PLAN.filtros === null && Pa.filtrosDelPlan(a0) === null && Pa.filtrosDelPlan({ filtros: { propios: true, filas: [] } }) === null && !('filtros' in Pa.planDe(a0, est).piezas[0]), 'sin filtros del plan, la pieza no lleva el campo (el plan guardado es el de siempre)')
   const aF = { ...a0, filtros: { propios: false, filas: [fREF, fSem] } }, pF = Pa.planDe(aF, est)
   ok(txt(pF.piezas[0].filtros) === txt({ propios: false, filas: [fREF, fSem] }) && txt(Pa.ajustesDe(pF).filtros) === txt(pF.piezas[0].filtros) && Pa.ajustesDe(Pa.planDe(a0, est)).filtros === null, 'los filtros se guardan con el plan y vuelven iguales al abrirlo')

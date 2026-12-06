@@ -983,7 +983,7 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
   const velasEst = velasDeEstrategia(estrategia), velasPlan = velasDelPlan(a, estrategia)
   const variosValores = enLista && ((L.universo && L.universo !== 'manual') || (L.simbolos || []).length >= 2)
   // §152: «La estrategia, tal como la usa este plan», siempre a la vista: en azul, lo que el plan cambia respecto a la estrategia guardada.
-  const dondeUso = enLista ? (esUniversoVista(L.universo) ? `en la vista «${nombreVistaDe(L.universo)}»` : L.universo && L.universo !== 'manual' ? 'en el Nasdaq-100' : (L.simbolos || []).length === 1 ? `en ${L.simbolos[0]}` : `en ${(L.simbolos || []).length} valores`) : `en ${a.activo}`
+  const dondeUso = enLista ? (esUniversoVista(L.universo) ? `en la vista «${nombreVistaDe(L.universo)}»` : L.universo && L.universo !== 'manual' ? 'en el Nasdaq-100' : (L.simbolos || []).length === 1 ? `en ${L.simbolos[0]}` : `en ${(L.simbolos || []).length} valores`) : `en ${a.activo || '¿?'}`
   const uso = estrategia && actual && !multi && !eligiendo ? (
     <div data-uso-estrategia title="En azul, lo que este plan cambia respecto a la estrategia guardada (la estrategia no se toca)" style={{ ...S.secundario, fontSize: 13 }}>
       La estrategia, tal como la usa este plan:{' '}
@@ -1190,7 +1190,7 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
         {!sin1 && <div data-bloque="1" style={marcoBloque(AZUL)}>
           {cabeceraParte({ n: 1, color: AZUL, id: 'e', tipo: 'estrategia', pct: a.peso, onPct: v => cambia('peso', v), abierto: bloqueAbierto, onPliega: () => setBloqueAbierto(x => !x),
             resumen: `Estrategia · ${estrategia?.name || 'sin elegir'}`, quitarId: 'quitar-bloque-1', onQuitar: () => setA(x => quitaBloque1(x)), ayudaQuitar: AYUDA_BLOQUES.quitar1,
-            detalle: <>en {enLista ? (esVista ? `la vista «${nombreVistaDe(L.universo)}»` : L.universo && L.universo !== 'manual' ? 'el Nasdaq-100' : (L.simbolos || []).length === 1 ? L.simbolos[0] : `${(L.simbolos || []).length} valores`) : a.activo}{` · velas ${velasPlan}`}</> })}
+            detalle: <>en {enLista ? (esVista ? `la vista «${nombreVistaDe(L.universo)}»` : L.universo && L.universo !== 'manual' ? 'el Nasdaq-100' : (L.simbolos || []).length === 1 ? L.simbolos[0] : `${(L.simbolos || []).length} valores`) : (a.activo || '¿?')}{` · velas ${velasPlan}`}</> })}
           {bloqueAbierto && <div data-cuerpo-bloque style={{ borderTop: `1px solid ${B.borde}`, padding: 12, display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div>
             <Etiqueta texto="Estrategia" ayuda={AYUDA_PLAN.estrategia}/>
@@ -1337,7 +1337,7 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
 
   // ── Columna derecha ──
   // §284: «Así se lee tu plan» (boceto, pestaña 1): una frase por parte, las aportaciones y la venta del último día. Se pliega (se recuerda).
-  const dondeDe = (x) => x === a ? (enLista ? resumenDe(L) : a.activo) : x.donde === 'lista' ? resumenDe(x.lista || {}) : x.activo
+  const dondeDe = (x) => x === a ? (enLista ? resumenDe(L) : a.activo || '¿?') : x.donde === 'lista' ? resumenDe(x.lista || {}) : x.activo || '¿?'
   const lectura = lineasPlan(a, { nombreEst: estrategia?.name || null, estrategiaDe, dondeDe })
   const asiSeLee = (
     <div data-tarjeta="asi-se-lee" data-abierta={asiAbierto ? 'si' : 'no'} style={{ ...S.tarjeta, overflow: 'visible' }}>

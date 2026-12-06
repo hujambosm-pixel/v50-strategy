@@ -169,7 +169,7 @@ const cerca = (x, y, tol = 1e-9) => Math.abs(x - y) < tol
   // ── 2 · Qué se calcula ──
   const est = E.FILAS.find(s => s.name === 'Prueba editor EMA20'); if (!est) throw new Error('falta «Prueba editor EMA20»')
   const SIMB = ['AAPL', 'AMZN', 'ASML', 'GOOGL', 'MA', 'META', 'MSFT', 'NFLX', 'NVDA', 'TSLA', 'UNH', 'V']
-  const aBase = { ...Pa.AJUSTES_PLAN, donde: 'lista', periodo: 'todo', capital: 10000, lista: Li.mergeLista({ simbolos: SIMB, modo: 'compartido' }) }
+  const aBase = { ...Pa.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300, donde: 'lista', periodo: 'todo', capital: 10000, lista: Li.mergeLista({ simbolos: SIMB, modo: 'compartido' }) }
   {
     const p = Pa.planDe(aBase, est)   // por defecto: 300 €/mes, impuestos de España, ocioso en liquidez
     const c = Pl.planListaCalculable(p)
@@ -217,7 +217,7 @@ const cerca = (x, y, tol = 1e-9) => Math.abs(x - y) < tol
   CASOS.push({ modo: 'compartido', com: COMS[3], est, filtros: filtroMercado, simbolos: ['AAPL', 'MSFT', 'NVDA', 'TSLA'] })
   let iguales = 0, peor = 0
   for (const [k, cs] of CASOS.entries()) {
-    const a = { ...Pa.AJUSTES_PLAN, ...cs.com, donde: 'lista', periodo: cs.periodo || 'todo', capital: 10000, aportacion: 0, impuestos: 'ninguno',
+    const a = { ...Pa.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300, ...cs.com, donde: 'lista', periodo: cs.periodo || 'todo', capital: 10000, aportacion: 0, impuestos: 'ninguno',
       lista: Li.mergeLista({ simbolos: cs.simbolos || SIMB, modo: cs.modo, filtros: cs.filtros || [], ...(cs.extra || {}) }) }
     const cuerpo = PD.peticionPorDentro({ a, estrategia: cs.est })
     const r = await E.llama(H, { ...cuerpo, conCandidatos: true })
@@ -233,7 +233,7 @@ const cerca = (x, y, tol = 1e-9) => Math.abs(x - y) < tol
   }
   // §91: con comisión 0, un ocioso de precio fijo es como la liquidez: el plan con 300 €/mes acaba igual con los dos.
   for (const [k, cs] of [{ modo: 'slots' }, { modo: 'compartido' }, { modo: 'concentrado', extra: { maxPosiciones: 4 } }, { modo: 'concentrado', extra: { prioridad: 'momentum', maxPosiciones: 2 } }].entries()) {
-    const a = { ...Pa.AJUSTES_PLAN, comisionTipo: 'pct', comision: 0, donde: 'lista', periodo: 'todo', capital: 10000, aportacion: 300, impuestos: 'ninguno', lista: Li.mergeLista({ simbolos: SIMB, modo: cs.modo, ...(cs.extra || {}) }) }
+    const a = { ...Pa.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300, comisionTipo: 'pct', comision: 0, donde: 'lista', periodo: 'todo', capital: 10000, aportacion: 300, impuestos: 'ninguno', lista: Li.mergeLista({ simbolos: SIMB, modo: cs.modo, ...(cs.extra || {}) }) }
     const r = await E.llama(H, { ...PD.peticionPorDentro({ a, estrategia: est }), conCandidatos: true }), j = JSON.parse(r.cuerpo)
     const fechas = [...new Set(j.candidatosAzar.activos.flatMap(x => x.fechas))].sort()
     const datos = { fechas, qqq: fechas.map(() => null), etf: fechas.map(() => null), spy: fechas.map(() => null), lista: j.candidatosAzar, velas: { FIJO: fechas.map(date => ({ date, open: 100, high: 100, low: 100, close: 100, volume: 0 })) } }
@@ -250,7 +250,7 @@ const cerca = (x, y, tol = 1e-9) => Math.abs(x - y) < tol
   const CASOS_U = [{ u: 'ndx_vol_10', com: COMS[2], extra: { maxPosiciones: 4, prioridad: 'momentum', criterioUso: 'desempate' } }, { u: 'ndx_mom_10', com: COMS[1], extra: { maxPosiciones: 2 } },
     { u: 'ndx_vol_10', com: COMS[3], extra: { maxPosiciones: 3 }, filtros: filtroMercado, periodo: 'p2' }]
   for (const [k, cs] of CASOS_U.entries()) {
-    const a = { ...Pa.AJUSTES_PLAN, ...cs.com, donde: 'lista', periodo: cs.periodo || 'todo', capital: 10000, aportacion: 0, impuestos: 'ninguno', lista: Li.mergeLista({ universo: cs.u, modo: 'concentrado', filtros: cs.filtros || [], ...cs.extra }) }
+    const a = { ...Pa.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300, ...cs.com, donde: 'lista', periodo: cs.periodo || 'todo', capital: 10000, aportacion: 0, impuestos: 'ninguno', lista: Li.mergeLista({ universo: cs.u, modo: 'concentrado', filtros: cs.filtros || [], ...cs.extra }) }
     const cuerpo = PD.peticionPorDentro({ a, estrategia: est, universoDatos: UD })
     const r = await E.llama(H, { ...cuerpo, conCandidatos: true })
     if (r.status !== 200) { ok(false, `Nasdaq-100 ${k}: /api/multibacktest ${r.status} ${String(r.cuerpo).slice(0, 200)}`); continue }
@@ -266,7 +266,7 @@ const cerca = (x, y, tol = 1e-9) => Math.abs(x - y) < tol
 
   // ── 4 · /api/plan y la pantalla ──
   const HP = require(R + '/pages/api/plan.js').default
-  const aP = { ...Pa.AJUSTES_PLAN, comisionTipo: 'fija', comisionFija: 0.185, donde: 'lista', periodo: 'todo', capital: 10000, aportacion: 0, impuestos: 'ninguno', lista: Li.mergeLista({ simbolos: SIMB, modo: 'concentrado', maxPosiciones: 4 }) }
+  const aP = { ...Pa.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300, comisionTipo: 'fija', comisionFija: 0.185, donde: 'lista', periodo: 'todo', capital: 10000, aportacion: 0, impuestos: 'ninguno', lista: Li.mergeLista({ simbolos: SIMB, modo: 'concentrado', maxPosiciones: 4 }) }
   const cuerpoP = PD.peticionPorDentro({ a: aP, estrategia: est }), planP = Pl.planListaCalculable(Pa.planDe(aP, est)).plan
   const rp = await E.llama(HP, { plan: planP, curvas: true, cuerpoLista: cuerpoP })
   const jp = rp.status === 200 ? JSON.parse(rp.cuerpo) : null

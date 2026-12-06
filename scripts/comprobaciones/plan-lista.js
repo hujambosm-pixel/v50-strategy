@@ -44,7 +44,7 @@ const EMA = { tipo: 'editor', motor: 1, formato: 1, nombre: 'EMA2', stops: [{ id
   const elige = (xs) => xs[Math.floor(azar() * xs.length)]
   let iguales = 0, sinClaves = 0
   for (let k = 0; k < 300; k++) {
-    const a = { ...PaV.AJUSTES_PLAN, activo: elige(['AAPL', 'MSFT', 'NVDA']), periodo: elige(['todo', 'p1', 'p2', 'otras']), capital: Math.round(azar() * 50000), aportacion: elige([0, 300, 1000]), sube: azar() < 0.5, ocioso: elige(['LIQUIDEZ', 'QQQ', 'GLD']),
+    const a = { ...PaV.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300, activo: elige(['AAPL', 'MSFT', 'NVDA']), periodo: elige(['todo', 'p1', 'p2', 'otras']), capital: Math.round(azar() * 50000), aportacion: elige([0, 300, 1000]), sube: azar() < 0.5, ocioso: elige(['LIQUIDEZ', 'QQQ', 'GLD']),
       apalancamiento: elige([1, 2, 3]), impuestos: elige(['ES-ahorro', 'ninguno']), comisionTipo: elige(['pct', 'fija', 'pctMin']), comision: elige([0, 0.1, 0.25]) }
     const nuevo = Pa.planDe({ ...a, donde: 'accion', lista: Li.LISTA_DEFECTO }, est), viejo = PaV.planDe(a, est)
     if (Lt.jsonCanonico(nuevo) === Lt.jsonCanonico(viejo)) iguales++
@@ -52,11 +52,11 @@ const EMA = { tipo: 'editor', motor: 1, formato: 1, nombre: 'EMA2', stops: [{ id
   }
   ok(iguales === 300, `planDe con «Una acción»: idéntico a la versión anterior en ${iguales}/300 ajustes al azar`)
   ok(sinClaves === 300, `y sin \`donde\` ni \`lista\` en la pieza (${sinClaves}/300)`)
-  const pAccion = Pa.planDe(Pa.AJUSTES_PLAN, est), aAccion = Pa.ajustesDe(pAccion)
+  const pAccion = Pa.planDe({ ...Pa.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300 }, est), aAccion = Pa.ajustesDe(pAccion)
   ok(aAccion.donde === 'accion' && Lt.jsonCanonico(aAccion.lista) === Lt.jsonCanonico(Li.LISTA_DEFECTO), 'ajustesDe de un plan de antes: «Una acción» y la lista de partida')
 
   // ── 3 · Con lista ──
-  const aL = { ...Pa.AJUSTES_PLAN, donde: 'lista', lista: { ...Li.LISTA_DEFECTO, simbolos: ['AAPL', 'MSFT', 'NVDA'], modo: 'slots', maxPosiciones: '5' } }
+  const aL = { ...Pa.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300, donde: 'lista', lista: { ...Li.LISTA_DEFECTO, simbolos: ['AAPL', 'MSFT', 'NVDA'], modo: 'slots', maxPosiciones: '5' } }
   const pL = Pa.planDe(aL, est)
   ok(pL.piezas[0].donde === 'lista' && pL.piezas[0].lista.simbolos.join() === 'AAPL,MSFT,NVDA' && pL.piezas[0].lista.maxPosiciones === 5, 'la pieza lleva donde: lista y la lista saneada («5» → 5)')
   ok(Pl.validaPlan(pL).length === 0, `el plan con lista es válido ${Pl.validaPlan(pL).join(' ')}`)

@@ -65,18 +65,18 @@ const FOTO = { id: 'x', name: 'Cruce de medias 50/200', definition: EMA, params:
     ok(sep.arma.cuando === 'esta' && sep.arma.conds[0].separa === 5, '«un peso se separa» suelto: se arma cualquier día que se cumple (como antes)')
     // Los ejemplos: todos en 3 piezas, válidos para el motor y de ida y vuelta idénticos.
     for (const ej of X.EJEMPLOS_NORMAS) {
-      const bl = ej.bloque([FOTO]), a = { ...Pa.AJUSTES_PLAN, activo: 'AAPL', ocioso: 'LIQUIDEZ', peso: 60, bloques: [{ ...Pa.bloquePesosNuevo('b2', 40), ...bl }] }
+      const bl = ej.bloque([FOTO]), a = { ...Pa.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300, activo: 'AAPL', ocioso: 'LIQUIDEZ', peso: 60, bloques: [{ ...Pa.bloquePesosNuevo('b2', 40), ...bl }] }
       const plan = Pa.planDe(a, FOTO)
       ok(bl.normas.every(x => Array.isArray(x.arma.conds) && x.espera === undefined && !x.grupo) && P.validaPlan(plan).length === 0 && J(Pa.planDe(Pa.ajustesDe(plan), FOTO)) === J(plan), `ejemplo «${ej.nombre}»: en 3 piezas, válido y de ida y vuelta idéntico (${P.validaPlan(plan).join(' ')})`)
     }
     // Lo de antes se abre convertido; abrirlo no es un cambio.
-    const viejo = Pa.planDe({ ...Pa.AJUSTES_PLAN, activo: 'AAPL', ocioso: 'LIQUIDEZ', peso: 60, bloques: [{ ...Pa.bloquePesosNuevo('b2', 40), pesos: [{ simbolo: 'SPY', peso: 80 }, { simbolo: 'TQQQ', peso: 20 }] }] }, FOTO)
+    const viejo = Pa.planDe({ ...Pa.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300, activo: 'AAPL', ocioso: 'LIQUIDEZ', peso: 60, bloques: [{ ...Pa.bloquePesosNuevo('b2', 40), pesos: [{ simbolo: 'SPY', peso: 80 }, { simbolo: 'TQQQ', peso: 20 }] }] }, FOTO)
     viejo.piezas = viejo.piezas.map(x => { if (x.tipo !== 'pesos') return x; const { normas: _n, ...y } = x; return { ...y, volver: { cada: 'anio' }, reglas: [{ filas: [{ quien: 'TQQQ', si: { c: 'caidaDesdeMaximoHistorico', p: { pct: 40 } }, velas: 'diarias' }], accion: { tipo: 'pesos', pesos: [{ simbolo: 'SPY', peso: 0.6 }, { simbolo: 'TQQQ', peso: 0.4 }] }, mantenerMeses: 12, despues: { tipo: 'partida' }, repetir: 'porCaida' }] } })
     const ab = Pa.ajustesDe(viejo).bloques[0]
     ok(!ab.volver && !ab.reglas && ab.normas.length === 2 && ab.normas[0].arma.conds[0].calendario === 'anio' && ab.normas[1].acaba.tipo === 'meses' && J(Pa.planDe(Pa.ajustesDe(viejo), FOTO)) === J(X.planConNormas(viejo)),
       'un plan guardado con «volver cada año» y una regla se abre con 2 reglas en 3 piezas, igual que el guardado convertido (no cuenta como cambio)')
     // Uno ya guardado en 4 piezas (con «espera a») también se abre convertido.
-    const cuatro = Pa.planDe({ ...Pa.AJUSTES_PLAN, activo: 'AAPL', ocioso: 'LIQUIDEZ', peso: 60, bloques: [{ ...Pa.bloquePesosNuevo('b2', 40), pesos: [{ simbolo: 'SPY', peso: 100 }] }] }, FOTO)
+    const cuatro = Pa.planDe({ ...Pa.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300, activo: 'AAPL', ocioso: 'LIQUIDEZ', peso: 60, bloques: [{ ...Pa.bloquePesosNuevo('b2', 40), pesos: [{ simbolo: 'SPY', peso: 100 }] }] }, FOTO)
     cuatro.piezas = cuatro.piezas.map(x => x.tipo !== 'pesos' ? x : { ...x, normas: [{ arma: { caida: { quien: 'SPY', desde: 'maxHist', pct: 10 }, veces: 'porCaida' }, espera: { filas: [{ quien: 'SPY', si: { c: 'precioVsMedia', p: { tipo: 'EMA', periodo: 20, lado: 'encima' } }, velas: 'diarias' }], cuando: 'pasa' }, hace: { tipo: 'pesos', pesos: [{ simbolo: 'GLD', peso: 1 }] }, acaba: { tipo: 'queda' } }] })
     const ab4 = Pa.ajustesDe(cuatro).bloques[0]
     ok(ab4.normas[0].arma.conds.length === 2 && ab4.normas[0].espera === undefined && J(Pa.planDe(Pa.ajustesDe(cuatro), FOTO)) === J(X.planConNormas(cuatro)), 'uno guardado con «y luego espera a» se abre con esa condición en la lista (no cuenta como cambio)')

@@ -21,7 +21,7 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
   const est = { id: 7, name: 'Cruce de medias 50/200', definition: { tipo: 'editor', motor: 1, formato: 1, nombre: 'X', entrada: { orden: { tipo: 'apertura' }, senal: { c: 'precioVsMedia', p: {} } }, stops: [], salidas: [] } }
 
   // ── 1 · Ajustes ↔ plan ──
-  let a = { ...Pa.AJUSTES_PLAN }
+  let a = { ...Pa.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300, activo: 'AAPL', aportacion: 300 }
   a = Pa.anadeBloque(a, '7', 'pesos')
   ok(Pa.cuantosBloques(a) === 2 && a.peso === 50 && a.bloques[0].peso === 50, 'con un bloque «Con pesos»: 50 % y 50 %')
   ok(JSON.stringify(Pa.quitaBloque(Pa.quitaBloque1(a), a.bloques[0].id)) === JSON.stringify(Pa.quitaBloque1(a)), 'sin el bloque 1, el último bloque no se puede quitar')
@@ -87,7 +87,7 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
     const path = require('path'), React = require(path.join(R, 'node_modules', 'react')), RDC = require(path.join(R, 'node_modules', 'react-dom', 'client'))
     const BP = require(R + '/components/BuilderPlan.js').default
     const pedidos = []
-    const ini = { ...Pa.AJUSTES_PLAN, activo: 'AAPL', ocioso: 'LIQUIDEZ', peso: 50, dineroLibre: 'tope', bloques: [{ ...Pa.bloquePesosNuevo('b2', 50), pesos: [{ simbolo: 'SPY', peso: 100 }] }] }
+    const ini = { ...Pa.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300, activo: 'AAPL', ocioso: 'LIQUIDEZ', peso: 50, dineroLibre: 'tope', bloques: [{ ...Pa.bloquePesosNuevo('b2', 50), pesos: [{ simbolo: 'SPY', peso: 100 }] }] }
     const props = { estrategias: [est], estrategiaId: 7, datosLista: { watchlist: [], wlLists: [], rankingData: {} },
       deps: { ctx: null, calcula: async (p) => { pedidos.push(p); if (p.piezas.length !== 1) throw new Error('sin motor en la prueba')
         const F2 = ['2016-01-04', '2020-01-02', '2025-12-31'], pl = (x) => F2.map(() => ({ open: x, close: x }))
@@ -119,7 +119,7 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
 
   // ── §283 · Cambiar el tipo de una parte (cambiaTipoParte, partesDe), a mano ──
   {
-    const uno = { ...Pa.AJUSTES_PLAN, activo: 'AAPL', ocioso: 'LIQUIDEZ' }
+    const uno = { ...Pa.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300, activo: 'AAPL', ocioso: 'LIQUIDEZ' }
     const a1 = Pa.cambiaTipoParte(uno, 'e', 'pesos')
     ok(a1.sinBloque1 === true && a1.bloques.length === 1 && Pa.esBloquePesos(a1.bloques[0]) && a1.bloques[0].peso === 100 && a1.activo === 'AAPL' && Pa.partesDe(a1).map(p => p.tipo).join() === 'pesos',
       'una parte con estrategia → Buy&Hold: un solo bloque «Con pesos» al 100 % (los ajustes de la estrategia se quedan)')
@@ -141,11 +141,11 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
 
   // ── §284 · «Así se lee tu plan» (lineasPlan), a mano ──
   {
-    const x = { ...Pa.AJUSTES_PLAN, capital: 10000, aportacion: 300, sube: false, impuestos: 'ES-ahorro', sinBloque1: true, bloques: [{ id: 'b2', peso: 100, tipo: 'pesos', pesos: [{ simbolo: 'SPY', peso: 78 }, { simbolo: 'TQQQ', peso: 22 }], volver: { cada: 'nunca' } }] }
+    const x = { ...Pa.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300, capital: 10000, aportacion: 300, sube: false, impuestos: 'ES-ahorro', sinBloque1: true, bloques: [{ id: 'b2', peso: 100, tipo: 'pesos', pesos: [{ simbolo: 'SPY', peso: 78 }, { simbolo: 'TQQQ', peso: 22 }], volver: { cada: 'nunca' } }] }
     const l1 = Pa.lineasPlan(x)
     ok(l1.partes.length === 1 && l1.partes[0].texto === 'El 100 % (10.000 €) compra el primer día SPY (7.800 €) y TQQQ (2.200 €) y los mantiene hasta el final.', `el plan del vídeo: «${l1.partes[0].texto}»`)
     ok(l1.resto[0] === 'Cada mes llegan 300 €: se compran como dice «El dinero que llega».' && /impuestos pendientes/.test(l1.resto[1]) && !Pa.hayParteEstrategia(x), 'aportaciones de una parte Buy&Hold, la venta final y sin parte con estrategia (no hay ocioso)')
-    const y = { ...Pa.AJUSTES_PLAN, capital: 10000, aportacion: 0, activo: 'AAPL', ocioso: 'GLD', peso: 60, bloques: [{ id: 'b2', peso: 40, tipo: 'pesos', pesos: [{ simbolo: 'SPY', peso: 80 }, { simbolo: 'TQQQ', peso: 20 }], volver: { cada: 'anio' }, reglas: [{}] }] }
+    const y = { ...Pa.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300, capital: 10000, aportacion: 0, activo: 'AAPL', ocioso: 'GLD', peso: 60, bloques: [{ id: 'b2', peso: 40, tipo: 'pesos', pesos: [{ simbolo: 'SPY', peso: 80 }, { simbolo: 'TQQQ', peso: 20 }], volver: { cada: 'anio' }, reglas: [{}] }] }
     const l2 = Pa.lineasPlan(y, { nombreEst: 'Cruce de medias 50/200' })
     ok(l2.partes[0].texto === 'El 60 % (6.000 €) opera «Cruce de medias 50/200» en AAPL: compra y vende con sus señales; mientras no hay señal, el dinero espera en oro (GLD).' && l2.partes[1].texto === 'El 40 % (4.000 €) compra el primer día SPY (3.200 €) y TQQQ (800 €) y vuelve a los pesos cada año; además, 1 regla «si… entonces…».' && l2.resto.length === 1 && Pa.hayParteEstrategia(y), `mixto 60/40: «${l2.partes[0].texto}» · «${l2.partes[1].texto}»`)
   }
@@ -155,7 +155,7 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
     const path = require('path'), React = require(path.join(R, 'node_modules', 'react')), RDC = require(path.join(R, 'node_modules', 'react-dom', 'client'))
     const BP = require(R + '/components/BuilderPlan.js').default
     const props = { estrategias: [est], estrategiaId: 7, datosLista: { watchlist: [], wlLists: [], rankingData: {} }, deps: { ctx: null, calcula: async () => { throw new Error('sin motor en la prueba') } },
-      inicial: { planes: [], pestana: 'n1', eligeTipo: 'n1', simbolos: ['AAPL', 'SPY'], pruebas: [], resultadoPrueba: null, ajustes: { ...Pa.AJUSTES_PLAN, activo: 'AAPL' } } }
+      inicial: { planes: [], pestana: 'n1', eligeTipo: 'n1', simbolos: ['AAPL', 'SPY'], pruebas: [], resultadoPrueba: null, ajustes: { ...Pa.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300, activo: 'AAPL' } } }
     const m = D.monta(React.createElement(BP, props), RDC); await D.espera(60)
     ok(m.raiz.conAtributo('data-pregunta-parte').length === 1, 'plan nuevo: la pregunta')
     D.pulsa(m.raiz.conAtributo('data-empieza', 'pesos')[0]); await D.espera(30)
@@ -167,7 +167,7 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
   {
     const Nm = require(R + '/lib/builder/normasPesos.js')
     const fila = { quien: 'SPY', si: { c: 'precioVsMedia', p: { tipo: 'EMA', periodo: 200, lado: 'encima' } }, velas: 'semanales' }
-    const viejo = { ...Pa.planDe({ ...Pa.AJUSTES_PLAN, activo: 'AAPL', sinBloque1: true, bloques: [{ ...Pa.bloquePesosNuevo('b2', 100), pesos: [{ simbolo: 'SPY', peso: 78 }, { simbolo: 'TQQQ', peso: 22 }] }] }, est) }
+    const viejo = { ...Pa.planDe({ ...Pa.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300, activo: 'AAPL', sinBloque1: true, bloques: [{ ...Pa.bloquePesosNuevo('b2', 100), pesos: [{ simbolo: 'SPY', peso: 78 }, { simbolo: 'TQQQ', peso: 22 }] }] }, est) }
     viejo.piezas = viejo.piezas.map(x => { const { normas: _n, ...y } = x; return { ...y, volver: { cada: 'condicion', filas: [fila] } } })   // como se guardaba antes de §318
     const b2 = Pa.ajustesDe(viejo).bloques[0]
     ok(!b2.volver && b2.normas.length === 1 && b2.normas[0].arma.conds[0].filas[0].quien === 'SPY' && b2.normas[0].arma.conds[0].filas[0].velas === 'semanales' && b2.normas[0].hace.tipo === 'partida' && b2.normas[0].acaba.tipo === 'momento',
@@ -186,7 +186,7 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
   }
   // ── §285 · «Usar en un plan ▾» → «Añadir como parte a «X»» (anadeParteEstrategia) y el menú del botón ──
   {
-    const e1 = { a: { ...Pa.AJUSTES_PLAN, activo: 'AAPL' }, estId: '7', version: 'guardada' }
+    const e1 = { a: { ...Pa.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300, activo: 'AAPL' }, estId: '7', version: 'guardada' }
     const r1 = Pa.anadeParteEstrategia(e1, 9)
     ok(r1 && r1.estId === '7' && r1.a.peso === 50 && r1.a.bloques.length === 1 && r1.a.bloques[0].estId === '9' && r1.a.bloques[0].peso === 50 && !Pa.esBloquePesos(r1.a.bloques[0]), 'plan de una parte con otra estrategia: parte 2 «Con una estrategia» con la nueva, 50 % y 50 %')
     ok(Pa.anadeParteEstrategia(e1, 7) === null && Pa.anadeParteEstrategia(r1, 9) === null, 'si el plan ya la usa (en la parte 1 o en otra), no añade nada (solo se abre)')

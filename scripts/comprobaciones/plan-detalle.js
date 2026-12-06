@@ -300,7 +300,7 @@ const sum = (xs, f) => xs.reduce((s, x) => s + f(x), 0)
   { const orig = globalThis.fetch; globalThis.fetch = async (url, o) => { const m = String(url).match(/\/rest\/v1\/strategies\?id=eq\.([^&]+)/); if (m) { const s = E.ESTRATEGIAS.get(m[1]); const filas = s ? [{ code_js: s.code_js, params: s.params, name: s.name, definition: s.definition ?? null }] : []; return { ok: true, status: 200, json: async () => filas, text: async () => JSON.stringify(filas) } } return orig(url, o) } }
   const est = E.FILAS.find(s => s.name === 'Prueba editor EMA20'); if (!est) throw new Error('falta «Prueba editor EMA20»')
   const SIMB = ['AAPL', 'AMZN', 'ASML', 'GOOGL', 'META', 'MSFT', 'NFLX', 'NVDA', 'TSLA', 'UNH', 'V']   // sin MA: sus velas hacen de oro
-  const ajustes = (modo, extra = {}) => ({ ...Pa.AJUSTES_PLAN, comisionTipo: 'fija', comisionFija: 0.185, donde: 'lista', periodo: 'todo', capital: 10000, aportacion: 300, impuestos: 'ES-ahorro', ocioso: 'GLD',
+  const ajustes = (modo, extra = {}) => ({ ...Pa.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300, comisionTipo: 'fija', comisionFija: 0.185, donde: 'lista', periodo: 'todo', capital: 10000, aportacion: 300, impuestos: 'ES-ahorro', ocioso: 'GLD',
     lista: Li.mergeLista({ simbolos: SIMB, modo, maxPosiciones: 4 }), ...extra })
   for (const modo of ['compartido', 'concentrado']) {
     const a = ajustes(modo), cuerpo = PD.peticionPorDentro({ a, estrategia: est })
@@ -513,7 +513,7 @@ const sum = (xs, f) => xs.reduce((s, x) => s + f(x), 0)
     b3.quita()
     // §161: con UN valor (AAPL, oro, 300 €/mes, impuestos): pestañas «Tu dinero» y «Detalle» (sin «La cartera por dentro»); en «Detalle»,
     // la suma = «Tienes al final», sus velas a la vista (sin «Volver»), «Cómo crece» solo con «El plan» y sin tabla por valor ni «Vista de gráficos».
-    const aUno = { ...Pa.AJUSTES_PLAN, comisionTipo: 'fija', comisionFija: 0.185, periodo: 'todo', capital: 10000, aportacion: 300, impuestos: 'ES-ahorro', ocioso: 'GLD', activo: 'AAPL' }
+    const aUno = { ...Pa.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300, comisionTipo: 'fija', comisionFija: 0.185, periodo: 'todo', capital: 10000, aportacion: 300, impuestos: 'ES-ahorro', ocioso: 'GLD', activo: 'AAPL' }
     const b4 = monta({ vistaDer: 'detalle', ajustes: aUno })
     for (let k = 0; k < 120 && !(b4.raiz.conAtributo('data-vista-detalle').length && b4.raiz.conAtributo('data-velas-valor').length); k++) await D.espera(250)
     const p4 = (id) => b4.raiz.busca(n => n.nodeName === 'BUTTON' && n.getAttribute?.('data-vista-der') === id), L4 = ultima?.evaluacion.plan.ejecucion.libro, m4 = ultima?.evaluacion.plan.medidas

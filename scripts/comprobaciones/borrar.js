@@ -18,7 +18,7 @@ const AVISO = 'puedes estar quedándote con una que pasó por suerte'
   const est = (id, name) => ({ id, name, definition: EMA, params: { ema: 2 } })
   const ests = [est('e1', 'Con prueba y plan'), est('e2', 'Sin nada')]
   const prueba = (id, e = 'e1') => ({ id, creada_en: '2026-10-30T10:00:00Z', estrategia_id: e, estrategia_nombre: 'Con prueba y plan', estrategia_foto: PA.fotoDe(ests[0]), valor: 'AAPL', velas: 'diarias', res: { id: 1, creado_en: '2026-10-30T10:00:00Z', veredicto: 'noPasa', texto: 'No pasa' } })
-  const planFila = (id, nombre, e) => ({ id, nombre, huella: 'h', created_at: '2026-10-01T10:00:00Z', updated_at: '2026-10-02T10:00:00Z', plan: Pa.planDe({ ...Pa.AJUSTES_PLAN, ocioso: 'GLD' }, e, nombre) })
+  const planFila = (id, nombre, e) => ({ id, nombre, huella: 'h', created_at: '2026-10-01T10:00:00Z', updated_at: '2026-10-02T10:00:00Z', plan: Pa.planDe({ ...Pa.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300, ocioso: 'GLD' }, e, nombre) })
   const J = (x, status = 200) => ({ ok: true, status, json: async () => x, text: async () => JSON.stringify(x) })
   const base = (o = {}) => {
     const b = { pruebas: o.pruebas || [prueba(1)], planes: o.planes || [planFila(5, 'Mi plan', ests[0])], borrados: [], escritos: [] }
