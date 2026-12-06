@@ -11,6 +11,8 @@ import { ctxConSesion, getSupaUrl, getSupaH, hayConfigSupabase } from '../lib/su
 import { listarPlanes, listarPruebasUsuario } from '../lib/builder/planesGuardados'
 import { fotoDelPlan } from '../lib/builder/planesGuardados'
 import { ajustesDe } from '../lib/builder/planPantalla'
+import { esPlanCartera } from '../lib/planes/cartera'
+import { resumenCarteraGuardada, carteraConLista } from '../lib/builder/carteraPantalla'   // §335
 import { CLAVE_COMPARAR, MAX_COMPARAR, cifrasComparacion, elegidosIniciales, pieza as piezaPlan, pct, euros as eurosPlan, puntosFrente, textoDinero, textoPeriodo } from '../lib/builder/comparaPlanes'
 import { B, C, S, varsBuilder } from '../lib/builder/estilo'
 import BuilderAzar from './BuilderAzar'
@@ -300,7 +302,7 @@ function PanelDelBuilder({ estrategias = [], salida = null, onAbrirEstrategia, o
   // §141: las cifras de cada plan en la portada de Planes: el plan tal como está guardado, por /api/plan (el mismo cálculo de su pantalla y de «Comparar planes»), uno detrás de otro y solo
   // con la portada a la vista; se recuerdan mientras el plan no cambie. Con una lista de valores no se calculan aquí (su petición es la de «La cartera por dentro»): al abrirlo o al comparar.
   // §190: si algún bloque del plan lleva una lista de valores (con varios bloques, cualquiera, no solo el primero).
-  const conListaPlan = (pl) => (pl?.piezas || []).some(x => x.tipo === 'estrategia' && x.donde === 'lista')
+  const conListaPlan = (pl) => esPlanCartera(pl) ? carteraConLista(pl) : (pl?.piezas || []).some(x => x.tipo === 'estrategia' && x.donde === 'lista')   // §335
   const [cifrasP, setCifrasP] = useState({})   // { [id]: { clave, estado: 'ok' | 'error', v?, qqq?, error? } }
   const cacheCifras = useRef(new Map())
   useEffect(() => {
@@ -389,7 +391,8 @@ function PanelDelBuilder({ estrategias = [], salida = null, onAbrirEstrategia, o
     cargaSimbolos={cargaSimbolosCache} datosLista={datosLista} onIrAValor={onIrAValor} tema={tema} onVolver={alVolver(() => setPlan(null), 'planes')} onPaso1={f => { setPlan(null); if (f) abreEditor(f); else recarga() }} onPaso2={id => { setPlan(null); abreAzar(id) }} enlaceTesis={enlaceTesis}/></ProteccionPanel>
   // §140: la portada de PLANES: los planes guardados, con su cartera y su dinero. Las cifras se ven al abrirlo o en «Comparar planes» (se calculan allí).
   // §190: con varios bloques, «2 bloques · «Cruce de medias 50/200» (60 %) + «Sigue la tendencia» (40 %)».
-  const carteraDe = (p) => { try { const bs = (p.plan?.piezas || []).filter(x => x.tipo === 'estrategia' || x.tipo === 'pesos'); if (bs.length === 1 && bs[0].tipo === 'pesos') { const x = bs[0]; return '100 % · «Buy&Hold · ' + (x.pesos || []).map(q => q.simbolo === 'LIQUIDEZ' ? 'liquidez' : q.simbolo).join('/') + ((x.normas || x.reglas)?.length ? ' · ' + ((x.normas || x.reglas).length === 1 ? '1 regla' : (x.normas || x.reglas).length + ' reglas') : '') + '»' }   // §279; §318: o sus reglas únicas
+  const carteraDe = (p) => { try { if (esPlanCartera(p.plan)) return resumenCarteraGuardada(p.plan)   // §335
+    const bs = (p.plan?.piezas || []).filter(x => x.tipo === 'estrategia' || x.tipo === 'pesos'); if (bs.length === 1 && bs[0].tipo === 'pesos') { const x = bs[0]; return '100 % · «Buy&Hold · ' + (x.pesos || []).map(q => q.simbolo === 'LIQUIDEZ' ? 'liquidez' : q.simbolo).join('/') + ((x.normas || x.reglas)?.length ? ' · ' + ((x.normas || x.reglas).length === 1 ? '1 regla' : (x.normas || x.reglas).length + ' reglas') : '') + '»' }   // §279; §318: o sus reglas únicas
     if (bs.length > 1) return `${bs.length} partes · ${bs.map(x => `${x.tipo === 'pesos' ? `«Buy&Hold · ${(x.pesos || []).map(q => q.simbolo === 'LIQUIDEZ' ? 'liquidez' : q.simbolo).join('/')}${(x.normas || x.reglas)?.length ? ` · ${(x.normas || x.reglas).length === 1 ? '1 regla' : `${(x.normas || x.reglas).length} reglas`}` : ''}»` : `«${x.estrategia?.name || 'Estrategia'}»`} (${Math.round((Number(x.peso) || 0) * 1000) / 10} %)`.replace('.', ',')).join(' + ')}`
     const a = ajustesDe(p.plan), n = fotoDelPlan(p.plan)?.name || 'Estrategia'; return `100 % · «${n}» en ${a.donde === 'lista' ? (a.lista?.universo && a.lista.universo !== 'manual' ? 'el Nasdaq-100' : `una lista de ${(a.lista?.simbolos || []).length} valores`) : a.activo}` } catch (_) { return '—' } }
   const planesVis = (datos.planes || []).filter(p => coincide(buscarP, p.nombre, carteraDe(p))), nPlanes = (datos.planes || []).length

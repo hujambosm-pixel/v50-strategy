@@ -81,39 +81,32 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
   const rs = Ev.referenciasDe(conReglas)
   ok(rs.map(x => x.id).join() === 'QQQ,SPY,LIQUIDEZ,SINREGLAS_b2' && !rs.find(x => x.id === 'SINREGLAS_b2').plan.piezas[0].reglas, `con reglas: también «Sin sus reglas» (${rs.map(x => x.id).join()})`)
 
-  // ── 4 · La pantalla: «🗑 Quitar» en el bloque 1 → plan solo «Con pesos» (renumerado) y vuelta con «Con una estrategia» ──
+  // ── 4 · La pantalla (§335: la CARTERA ÚNICA): quitar la estrategia deja un plan solo de activos, que se calcula; y se puede volver a añadir ──
   {
     const D = require('./domFalso'); D.pon()
     const path = require('path'), React = require(path.join(R, 'node_modules', 'react')), RDC = require(path.join(R, 'node_modules', 'react-dom', 'client'))
-    const BP = require(R + '/components/BuilderPlan.js').default
+    const BP = require(R + '/components/BuilderPlan.js').default, Pc = require(R + '/lib/planes/cartera.js')
     const pedidos = []
     const ini = { ...Pa.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300, activo: 'AAPL', ocioso: 'LIQUIDEZ', peso: 50, dineroLibre: 'tope', bloques: [{ ...Pa.bloquePesosNuevo('b2', 50), pesos: [{ simbolo: 'SPY', peso: 100 }] }] }
     const props = { estrategias: [est], estrategiaId: 7, datosLista: { watchlist: [], wlLists: [], rankingData: {} },
-      deps: { ctx: null, calcula: async (p) => { pedidos.push(p); if (p.piezas.length !== 1) throw new Error('sin motor en la prueba')
+      deps: { ctx: null, calcula: async (p) => { pedidos.push(p); if ((p.cartera?.piezas || []).length !== 1) throw new Error('sin motor en la prueba')
         const F2 = ['2016-01-04', '2020-01-02', '2025-12-31'], pl = (x) => F2.map(() => ({ open: x, close: x }))
-        return { evaluacion: Ev.evaluaPlan(p, { fechas: F2, qqq: pl(100), etf: F2.map(() => null), spy: pl(100) }, { detalle: true }) } } }, inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL', 'SPY'], pruebas: [], resultadoPrueba: null, ajustes: ini } }
+        return { evaluacion: Ev.evaluaPlan(Pc.planParaMotor(p), { fechas: F2, qqq: pl(100), etf: F2.map(() => null), spy: pl(100) }, { detalle: true }) } } }, inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL', 'SPY'], pruebas: [], resultadoPrueba: null, ajustes: ini } }
     const hasta = async (cond, max = 20000) => { const t0 = Date.now(); do { await D.espera(5); try { if (cond()) { await D.espera(5); return true } } catch (_) {} } while (Date.now() - t0 < max); return false }
-    const m = D.monta(React.createElement(BP, props), RDC); await D.espera(60)
+    const m = D.monta(React.createElement(BP, props), RDC)
     const boton = (id) => m.raiz.conAtributo('data-boton', id)[0]
-    const tipoBtn = (n, t) => (m.raiz.conAtributo('data-cabecera-parte', String(n))[0]?.conAtributo('aria-pressed') || []).find(z => z.textContent.includes(t === 'pesos' ? 'Buy&Hold' : 'Con una estrategia'))
-    await hasta(() => !!boton('quitar-bloque-1'))
-    ok(!!boton('quitar-bloque-1') && m.raiz.conAtributo('data-bloque', '1').length === 1, 'con dos bloques, el bloque 1 tiene «🗑 Quitar»')
-    D.pulsa(boton('quitar-bloque-1')); await hasta(() => !m.raiz.conAtributo('data-bloque', '1').some(z => !z.hasAttribute('data-tipo-bloque')))
-    const bq = m.raiz.conAtributo('data-tipo-bloque', 'pesos')[0]
-    ok(!!bq && bq.getAttribute('data-bloque') === '1' && m.raiz.conAtributo('data-parte').map(z => z.getAttribute('data-parte')).join('|') === '100 %', `sin el bloque 1: «Con pesos» pasa a ser el bloque 1, al 100 % (${m.raiz.conAtributo('data-parte').map(z => z.getAttribute('data-parte')).join('|')})`)
-    ok(!boton('quitar-bloque') && !m.raiz.conAtributo('data-reparto-bloques').length && !/Parte de tu dinero/.test(bq.textContent), 'con un solo bloque: sin «Quitar», sin «Parte de tu dinero» ni «Reparto entre bloques»')
-    await hasta(() => pedidos.some(p => p?.piezas?.length === 1))
+    await hasta(() => m.raiz.conAtributo('data-pieza').length === 2)
+    ok(m.raiz.conAtributo('data-tipo-pieza', 'estrategia').length === 1 && m.raiz.conAtributo('data-tipo-pieza', 'activo').length === 1, 'la estrategia y SPY, cada una con su pieza')
+    D.pulsa(m.raiz.conAtributo('data-tipo-pieza', 'estrategia')[0].conAtributo('data-boton', 'quitar-pieza')[0]); await hasta(() => m.raiz.conAtributo('data-pieza').length === 1)
+    D.pulsa(boton('repartir-resto')); await hasta(() => m.raiz.conAtributo('data-suma-cartera', '100').length === 1)
+    ok(m.raiz.conAtributo('data-pieza').length === 1 && m.raiz.conAtributo('data-tipo-pieza', 'activo').length === 1 && m.raiz.conAtributo('data-suma-cartera', '100').length === 1, 'sin la estrategia (🗑) y con «Repartir el resto»: SPY al 100 %')
+    await hasta(() => pedidos.some(p => p?.cartera?.piezas?.length === 1))
     const ult = pedidos[pedidos.length - 1]
-    ok(ult && ult.piezas.length === 1 && ult.piezas[0].tipo === 'pesos' && ult.piezas[0].peso === 1, `y se calcula el plan de un solo bloque «Con pesos» (${JSON.stringify(ult && ult.piezas.map(p => [p.tipo, p.peso]))})`)
+    ok(ult && ult.cartera.piezas.length === 1 && ult.cartera.piezas[0].tipo === 'activo' && ult.cartera.piezas[0].simbolo === 'SPY' && ult.cartera.piezas[0].peso === 1, `y se calcula la cartera solo con SPY (${JSON.stringify(ult && ult.cartera.piezas.map(p => [p.tipo, p.peso]))})`)
     await hasta(() => m.raiz.conAtributo('data-fila', 'PLAN').length > 0)
-    ok(m.raiz.conAtributo('data-fila', 'PLAN').length === 1 && m.raiz.conAtributo('data-fila', 'SPY').length === 1 && !m.raiz.conAtributo('data-sin-resultado').length, 'y sus cifras se ven a la derecha (no se queda en «Calculando tu plan…»)')
-    // §283: la parte 1 pasa a «Con una estrategia» (vuelve el bloque 1, al 100 %) y, de vuelta a «Buy&Hold», recupera SPY 100 %
-    D.pulsa(tipoBtn(1, 'estrategia')); await hasta(() => !m.raiz.conAtributo('data-tipo-bloque', 'pesos').length)
-    ok(!m.raiz.conAtributo('data-tipo-bloque', 'pesos').length && m.raiz.conAtributo('data-bloque', '1').length === 1 && m.raiz.conAtributo('data-parte').map(z => z.getAttribute('data-parte')).join('|') === '100 %' && tipoBtn(1, 'estrategia')?.getAttribute('aria-pressed') === 'true', '§283: «⚙ Con una estrategia» en la parte 1: vuelve el bloque 1 de estrategia, al 100 %')
-    D.pulsa(tipoBtn(1, 'pesos')); await hasta(() => m.raiz.conAtributo('data-tipo-bloque', 'pesos').length === 1)
-    ok(/100 % SPY/.test(m.raiz.conAtributo('data-tipo-bloque', 'pesos')[0]?.textContent || ''), '§283: y de vuelta a «📦 Buy&Hold» recupera lo que tenía (SPY 100 %)')
-    D.pulsa(boton('anadir-bloque')); await hasta(() => m.raiz.conAtributo('data-tipo-bloque', 'pesos').length === 2)
-    ok(m.raiz.conAtributo('data-parte').map(z => z.getAttribute('data-parte')).join('|') === '50 %|50 %' && m.raiz.conAtributo('data-tipo-bloque', 'pesos').length === 2 && /Suman 100 % ✓/.test(m.raiz.conAtributo('data-suma-partes')[0]?.textContent || ''), '§283: «+ Añadir otra parte» añade un Buy&Hold con la mitad (50 % y 50 %)')
+    ok(m.raiz.conAtributo('data-fila', 'PLAN').length === 1 && !m.raiz.conAtributo('data-sin-resultado').length, 'y sus cifras se ven a la derecha (no se queda en «Calculando tu plan…»)')
+    D.pulsa(boton('anadir-pieza')); await D.espera(10); D.pulsa(m.raiz.conAtributo('data-anadir', 'estrategia')[0]); await hasta(() => m.raiz.conAtributo('data-pieza').length === 2)
+    ok(m.raiz.conAtributo('data-pieza').length === 2 && m.raiz.conAtributo('data-suma-cartera', '100').length === 1, '«＋ Añadir › Una estrategia»: vuelve una pieza con estrategia y siguen sumando 100 %')
     m.quita(); await D.espera(5)
   }
 
@@ -149,17 +142,17 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
     const l2 = Pa.lineasPlan(y, { nombreEst: 'Cruce de medias 50/200' })
     ok(l2.partes[0].texto === 'El 60 % (6.000 €) opera «Cruce de medias 50/200» en AAPL: compra y vende con sus señales; mientras no hay señal, el dinero espera en oro (GLD).' && l2.partes[1].texto === 'El 40 % (4.000 €) compra el primer día SPY (3.200 €) y TQQQ (800 €) y vuelve a los pesos cada año; además, 1 regla «si… entonces…».' && l2.resto.length === 1 && Pa.hayParteEstrategia(y), `mixto 60/40: «${l2.partes[0].texto}» · «${l2.partes[1].texto}»`)
   }
-  // ── §284 · la pregunta del plan nuevo: «📦 Buy&Hold» deja una parte Buy&Hold al 100 % ──
+  // ── §335 · el plan nuevo es una cartera vacía (ya no pregunta): «＋ Añadir › Un activo» deja un activo al 100 %, sin dinero ocioso ──
   {
     const D = require('./domFalso'); D.pon()
     const path = require('path'), React = require(path.join(R, 'node_modules', 'react')), RDC = require(path.join(R, 'node_modules', 'react-dom', 'client'))
-    const BP = require(R + '/components/BuilderPlan.js').default
+    const BP = require(R + '/components/BuilderPlan.js').default, CP = require(R + '/lib/builder/carteraPantalla.js')
     const props = { estrategias: [est], estrategiaId: 7, datosLista: { watchlist: [], wlLists: [], rankingData: {} }, deps: { ctx: null, calcula: async () => { throw new Error('sin motor en la prueba') } },
-      inicial: { planes: [], pestana: 'n1', eligeTipo: 'n1', simbolos: ['AAPL', 'SPY'], pruebas: [], resultadoPrueba: null, ajustes: { ...Pa.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300, activo: 'AAPL' } } }
+      inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL', 'SPY'], pruebas: [], resultadoPrueba: null, ajustes: { ...Pa.AJUSTES_PLAN, cartera: CP.carteraVacia() } } }
     const m = D.monta(React.createElement(BP, props), RDC); await D.espera(60)
-    ok(m.raiz.conAtributo('data-pregunta-parte').length === 1, 'plan nuevo: la pregunta')
-    D.pulsa(m.raiz.conAtributo('data-empieza', 'pesos')[0]); await D.espera(30)
-    ok(!m.raiz.conAtributo('data-pregunta-parte').length && m.raiz.conAtributo('data-tipo-bloque', 'pesos').length === 1 && !m.raiz.conAtributo('data-bloque', '1').some(z => !z.hasAttribute('data-tipo-bloque')) && !m.raiz.conAtributo('data-ocioso-de').length, '«📦 Buy&Hold»: una parte Buy&Hold al 100 % y sin dinero ocioso')
+    ok(!m.raiz.conAtributo('data-pregunta-parte').length && m.raiz.conAtributo('data-cartera-vacia').length === 1, 'plan nuevo: la cartera vacía, sin preguntar')
+    D.pulsa(m.raiz.conAtributo('data-boton', 'anadir-pieza')[0]); await D.espera(10); D.pulsa(m.raiz.conAtributo('data-anadir', 'activo')[0]); await D.espera(30)
+    ok(m.raiz.conAtributo('data-tipo-pieza', 'activo').length === 1 && m.raiz.conAtributo('data-suma-cartera', '100').length === 1 && !m.raiz.conAtributo('data-ocioso-de').length && !m.raiz.conAtributo('data-espera-pieza').length, '«＋ Añadir › Un activo»: un activo al 100 % y sin dinero ocioso')
     m.quita(); await D.espera(5)
   }
 

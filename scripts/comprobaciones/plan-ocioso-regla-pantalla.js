@@ -53,17 +53,18 @@ const FOTO = { id: 'x', name: 'Cruce de medias 50/200', definition: EMA, params:
     const props = (ini) => ({ estrategias: [FOTO], estrategiaId: 'x', datosLista: { watchlist: [{ symbol: 'AAPL', name: 'Apple', list_ids: [] }], wlLists: [], rankingData: {} },
       deps: { ctx: null, calcula: async (...xs) => { pedidos.push(xs); throw new Error('sin motor en la prueba') } }, inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL', 'SPY', 'QQQ', 'GLD', 'SHV'], pruebas: [], resultadoPrueba: null, ...ini } })
     const hasta = async (cond, max = 20000) => { const t0 = Date.now(); do { await D.espera(5); try { if (cond()) { await D.espera(5); return true } } catch (_) {} } while (Date.now() - t0 < max); return false }
-    const pieza = () => pedidos[pedidos.length - 1]?.[0]?.piezas?.find(z => z.tipo === 'estrategia')
+    const pieza = () => pedidos[pedidos.length - 1]?.[0]?.cartera?.piezas?.find(z => z.tipo === 'estrategia')   // §335: formato 2 (la cartera)
+    const abre = async (m) => { await hasta(() => m.raiz.conAtributo('data-fila-pieza').length === 1); D.pulsa(m.raiz.conAtributo('data-fila-pieza')[0]); await hasta(() => m.raiz.conAtributo('data-cuerpo-pieza').length === 1) }
     const grupo = (m, nombre) => m.raiz.conAtributo('aria-label', nombre)[0]
     const pulsaSeg = (m, nombre, k) => D.pulsa(grupo(m, nombre).conAtributo('type', 'button')[k])
     {
-      const m = D.monta(React.createElement(BP, props({ ajustes: { activo: 'AAPL', ocioso: 'LIQUIDEZ' } })), RDC); await D.espera(60)
-      ok(!m.raiz.conAtributo('data-cuando-ocioso').length, 'con el ocioso en liquidez no sale «Cuándo está dentro»')
-      pulsaSeg(m, 'Dinero ocioso', 2); await hasta(() => m.raiz.conAtributo('data-cuando-ocioso', 'siempre').length === 1)
-      ok(m.raiz.conAtributo('data-cuando-ocioso', 'siempre').length === 1 && !m.raiz.conAtributo('data-ocioso-regla').length, 'con oro: «Cuándo está dentro» en «Siempre», sin regla')
+      const m = D.monta(React.createElement(BP, props({ ajustes: { activo: 'AAPL', ocioso: 'LIQUIDEZ' } })), RDC); await abre(m)
+      ok(!m.raiz.conAtributo('data-cuando-espera').length, 'con el ocioso en liquidez no sale «Cuándo está dentro»')
+      pulsaSeg(m, 'Dónde espera el dinero de la pieza 1', 2); await hasta(() => m.raiz.conAtributo('data-cuando-espera', 'siempre').length === 1)
+      ok(m.raiz.conAtributo('data-cuando-espera', 'siempre').length === 1 && !m.raiz.conAtributo('data-ocioso-regla').length, 'con oro: «Cuándo está dentro» en «Siempre», sin regla')
       await hasta(() => pieza()?.ocioso === 'GLD')
       ok(pieza()?.ocioso === 'GLD' && !('ociosoRegla' in (pieza() || {})), 'lo que se calcula: oro, sin regla')
-      pulsaSeg(m, 'Cuándo está dentro el dinero ocioso', 1); await hasta(() => m.raiz.conAtributo('data-ocioso-regla', '1').length === 1 && !!pieza()?.ociosoRegla)
+      pulsaSeg(m, 'Cuándo está dentro lo que espera de la pieza 1', 1); await hasta(() => m.raiz.conAtributo('data-ocioso-regla', '1').length === 1 && !!pieza()?.ociosoRegla)
       const caja = () => m.raiz.conAtributo('data-ocioso-regla')[0]
       ok(caja().conAtributo('data-fila', 'precioVsMedia').length === 1 && /Está en oro \(GLD\) mientras se cumpla todo esto/.test(caja().textContent), '«Solo cuando lo diga una regla»: sale la fila de entrada')
       ok(J(pieza()?.ociosoRegla) === J(O.reglaOciosoNueva('GLD')), 'lo que se calcula lleva la regla por defecto')
@@ -80,19 +81,19 @@ const FOTO = { id: 'x', name: 'Cruce de medias 50/200', definition: EMA, params:
       ok(caja().conAtributo('data-sino-otro').length === 1 && pieza()?.ociosoRegla?.siNo === 'LIQUIDEZ', '«En otro símbolo…» abre el buscador (y aún no cambia nada)')
       pulsaSeg(m, 'Si no se cumple', 0); await hasta(() => !caja().conAtributo('data-sino-otro').length)
       ok(!caja().conAtributo('data-sino-otro').length && pieza()?.ociosoRegla?.siNo === 'LIQUIDEZ', '«Espera en liquidez» lo cierra')
-      pulsaSeg(m, 'Cuándo está dentro el dinero ocioso', 0); await hasta(() => !m.raiz.conAtributo('data-ocioso-regla').length && pieza() && !('ociosoRegla' in pieza()))
+      pulsaSeg(m, 'Cuándo está dentro lo que espera de la pieza 1', 0); await hasta(() => !m.raiz.conAtributo('data-ocioso-regla').length && pieza() && !('ociosoRegla' in pieza()))
       ok(!m.raiz.conAtributo('data-ocioso-regla').length && !('ociosoRegla' in (pieza() || { ociosoRegla: 1 })), '«Siempre»: fuera la regla (el plan de siempre)')
       m.quita(); await D.espera(5)
     }
     {
       // Un plan con la regla y «si no se cumple» en SHV: se abre con ella, con el buscador puesto.
       const a = { activo: 'AAPL', ocioso: 'GLD', ociosoRegla: { ...O.reglaOciosoNueva('GLD'), siNo: 'SHV' } }
-      const m = D.monta(React.createElement(BP, props({ ajustes: a })), RDC); await D.espera(60)
+      const m = D.monta(React.createElement(BP, props({ ajustes: a })), RDC); await abre(m)
       await hasta(() => pieza()?.ociosoRegla?.siNo === 'SHV')
-      ok(m.raiz.conAtributo('data-cuando-ocioso', 'regla').length === 1 && m.raiz.conAtributo('data-sino-otro').length === 1 && pieza()?.ociosoRegla?.siNo === 'SHV', 'con «si no se cumple» en SHV: se ve y se calcula con SHV')
+      ok(m.raiz.conAtributo('data-cuando-espera', 'regla').length === 1 && m.raiz.conAtributo('data-sino-otro').length === 1 && pieza()?.ociosoRegla?.siNo === 'SHV', 'con «si no se cumple» en SHV: se ve y se calcula con SHV')
       ok(/va a SHV/.test(m.raiz.conAtributo('data-asi-se-lee-ocioso')[0]?.textContent || ''), '«Así se lee» dice SHV')
-      pulsaSeg(m, 'Dinero ocioso', 0); await hasta(() => !m.raiz.conAtributo('data-cuando-ocioso').length && pieza()?.ocioso === 'LIQUIDEZ')
-      ok(!m.raiz.conAtributo('data-cuando-ocioso').length && pieza()?.ocioso === 'LIQUIDEZ' && !('ociosoRegla' in pieza()), 'al pasar el ocioso a liquidez, la regla no se ve ni se calcula')
+      pulsaSeg(m, 'Dónde espera el dinero de la pieza 1', 0); await hasta(() => !m.raiz.conAtributo('data-cuando-espera').length && pieza()?.ocioso === 'LIQUIDEZ')
+      ok(!m.raiz.conAtributo('data-cuando-espera').length && pieza()?.ocioso === 'LIQUIDEZ' && !('ociosoRegla' in pieza()), 'al pasar el ocioso a liquidez, la regla no se ve ni se calcula')
       m.quita(); await D.espera(5)
     }
   }

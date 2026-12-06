@@ -322,7 +322,7 @@ const cerca = (x, y, tol = 1e-9) => Math.abs(x - y) < tol
     inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL'], pruebas: [], resultadoPrueba: { periodos: [] }, ajustes: aPant } }), RDC)
   for (let k = 0; k < 120 && !b.raiz.conAtributo('data-cifras').length; k++) await D.espera(250)
   const txt = b.raiz.textContent
-  ok(llamadas.length === 1 && JSON.stringify(llamadas[0].c) === JSON.stringify(PD.peticionPorDentro({ a: aPant, estrategia: est, wlData: {} })) && llamadas[0].p.impuestos.regimen === 'ES-ahorro' && llamadas[0].p.piezas[0].apalancamiento === 1 && llamadas[0].p.piezas[0].ocioso === 'GLD' && llamadas[0].p.dinero.aportaciones.frecuencia === 'mensual' && llamadas[0].p.dinero.aportaciones.importe === 300,
+  ok(llamadas.length === 1 && JSON.stringify(llamadas[0].c) === JSON.stringify(PD.peticionPorDentro({ a: aPant, estrategia: est, wlData: {} })) && llamadas[0].p.impuestos.regimen === 'ES-ahorro' && llamadas[0].p.cartera.piezas[0].apalancamiento === 1 && llamadas[0].p.cartera.piezas[0].ocioso === 'GLD' && llamadas[0].p.dinero.aportaciones.frecuencia === 'mensual' && llamadas[0].p.dinero.aportaciones.importe === 300,
     'con «Tu dinero» abierta: una petición, con la misma petición de «La cartera por dentro» y el plan con 300 €/mes, el ocioso en oro e impuestos, sin apalancar')
   ok(b.raiz.conAtributo('data-cifras').length === 1 && !b.raiz.conAtributo('data-oro').length, 'pinta el resultado; sin la línea «Comprobación» (con aportaciones no tiene que coincidir con «La cartera por dentro»)')
   ok(!txt.includes('Si llega una aportación con la operación abierta'), 'con lista no sale «Si llega una aportación con la operación abierta» (siempre espera en el ocioso)')
@@ -352,7 +352,7 @@ const cerca = (x, y, tol = 1e-9) => Math.abs(x - y) < tol
   }
   // §94: «El mismo plan con el ocioso en liquidez»: fila, línea y «El ocioso añadió»; su final, el del plan con liquidez en /api/plan.
   {
-    const pLiq = { ...llamadas[0].p, piezas: llamadas[0].p.piezas.map(x => ({ ...x, ocioso: 'LIQUIDEZ' })) }
+    const p0 = llamadas[0].p, pLiq = { ...p0, cartera: { ...p0.cartera, piezas: p0.cartera.piezas.map(x => ({ ...x, ocioso: 'LIQUIDEZ' })) } }   // §335: formato 2
     const rl = await E.llama(HP, { plan: pLiq, curvas: true, cuerpoLista: llamadas[0].c }), finLiq = JSON.parse(rl.cuerpo).evaluacion.plan.medidas.valorNeto
     const ref = m7Ref.find(x => x.id === 'OCIOSO_LIQUIDEZ')
     const fila = b.raiz.conAtributo('data-fila', 'OCIOSO_LIQUIDEZ')[0]?.textContent || ''

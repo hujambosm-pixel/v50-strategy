@@ -59,7 +59,9 @@ function monta(elemento, reactDomClient) {
   return { raiz, pinta: (e) => r.render(e), quita: () => r.unmount() }
 }
 const espera = (ms = 20) => new Promise(ok => setTimeout(ok, ms))
+// §335: espera a que se cumpla algo (como mucho max ms; con el equipo cargado, los cálculos tardan más): true si se cumplió.
+async function hasta(cond, max = 20000, paso = 20) { const t0 = Date.now(); while (Date.now() - t0 < max) { try { if (cond()) return true } catch (_) {} await espera(paso) } return false }
 const propsDe = (n) => { const k = Object.keys(n).find(x => x.startsWith('__reactProps$')); return k ? n[k] : {} }
 const pulsa = (n) => { const e = { preventDefault() {}, stopPropagation() {}, target: n, currentTarget: n }; propsDe(n).onClick?.(e) }
 const escribe = (n, valor) => { n.value = valor; propsDe(n).onChange?.({ target: n, currentTarget: n, preventDefault() {}, stopPropagation() {} }) }
-module.exports = { pon, monta, espera, pulsa, escribe, propsDe }
+module.exports = { pon, monta, espera, pulsa, escribe, propsDe, hasta }

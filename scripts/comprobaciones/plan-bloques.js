@@ -201,22 +201,23 @@ const FOTO = { id: 'x', name: 'Cruce de medias 50/200', definition: EMA, params:
     const props = (ini) => ({ estrategias: [FOTO, estS], estrategiaId: 'x', datosLista: { watchlist: [{ symbol: 'AAPL', name: 'Apple', list_ids: [] }, { symbol: 'MSFT', name: 'Microsoft', list_ids: [] }], wlLists: [], rankingData: {} },
       deps: { ctx: null, calcula: async (...xs) => { pedidos.push(xs); throw new Error('sin motor en la prueba') } }, inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL', 'MSFT', 'GLD'], pruebas: [], resultadoPrueba: null, ...ini } })
     const hasta = async (cond, max = 20000) => { const t0 = Date.now(); do { await D.espera(5); try { if (cond()) { await D.espera(5); return true } } catch (_) {} } while (Date.now() - t0 < max); return false }
-    const m = D.monta(React.createElement(BP, props({ ajustes: a2 })), RDC); await hasta(() => m.raiz.conAtributo('data-bloque', '2').length === 1 && m.raiz.conAtributo('data-parte').length === 2)   // §332: espera a lo que busca (con el equipo cargado, 60 ms fijos no bastaban)
-    const tarjeta = (id) => m.raiz.conAtributo('data-tarjeta', id)[0], boton = (id) => m.raiz.conAtributo('data-boton', id)[0]
-    const tipoBtn = (n, t) => (m.raiz.conAtributo('data-cabecera-parte', String(n))[0]?.conAtributo('aria-pressed') || []).find(z => z.textContent.includes(t === 'pesos' ? 'Buy&Hold' : 'Con una estrategia'))
-    ok(m.raiz.conAtributo('data-bloque', '1').length === 1 && m.raiz.conAtributo('data-bloque', '2').length === 1 && m.raiz.conAtributo('data-barra-cartera', 'bloques').length === 1, 'dos bloques en filas y la barra con los dos')
-    ok(m.raiz.conAtributo('data-parte').map(x => x.getAttribute('data-parte')).join('|') === '60 %|40 %', `cada fila con su % (${m.raiz.conAtributo('data-parte').map(x => x.getAttribute('data-parte')).join('|')})`)
-    ok(/Sigue la tendencia/.test(m.raiz.conAtributo('data-bloque', '2')[0].textContent) && /en MSFT/.test(m.raiz.conAtributo('data-bloque', '2')[0].textContent), 'el bloque 2 con su estrategia y su valor')
-    ok(m.raiz.conAtributo('data-reparto-bloques').length === 1 && /Con varias partes/.test(m.raiz.conAtributo('data-reparto-bloques')[0].textContent) && /Cada parte, como mucho hasta su %/.test(m.raiz.conAtributo('data-reparto-bloques')[0].textContent), '§283: «Con varias partes», con «Cada parte, como mucho hasta su %»')
-    ok(tarjeta('tu-dinero').conAtributo('data-ocioso-de', 'cuenta').length === 1 && !m.raiz.conAtributo('data-bloque', '1')[0].conAtributo('data-ocioso-de').length, 'el dinero ocioso, de la cuenta: en «Tu dinero» y no en el bloque')
-    ok(!/Apalancamiento/.test(m.raiz.conAtributo('data-bloque', '1')[0].textContent) && m.raiz.conAtributo('data-aviso', 'todavia-bloques').length === 1, 'sin apalancamiento ni «Compra más acción» con varios bloques (y lo dice)')
+    // §335: la pantalla con la CARTERA ÚNICA: un plan de dos partes se abre como una cartera de dos piezas con estrategia (60 % y 40 %).
+    const m = D.monta(React.createElement(BP, props({ ajustes: a2 })), RDC); await hasta(() => m.raiz.conAtributo('data-pieza').length === 2)
+    const tarjeta = (id) => m.raiz.conAtributo('data-tarjeta', id)[0], pieza = (id) => m.raiz.conAtributo('data-pieza', id)[0]
+    const pcts = () => m.raiz.conAtributo('data-pieza').map(x => x.conAtributo('aria-label').find(z => /^% de la pieza/.test(z.getAttribute('aria-label')))?.value).join('|')
+    ok(m.raiz.conAtributo('data-tipo-pieza', 'estrategia').length === 2 && m.raiz.conAtributo('data-barra-cartera').length === 1, '§335: dos piezas con estrategia y la barra de la cartera')
+    ok(pcts() === '60|40', `cada pieza con su % (${pcts()})`)
+    ok(/Sigue la tendencia/.test(pieza('b2').textContent) && /en MSFT/.test(pieza('b2').textContent), 'la pieza 2 con su estrategia y su valor')
+    ok(!m.raiz.conAtributo('data-reparto-bloques').length && !tarjeta('tu-dinero').conAtributo('data-ocioso-de').length, '§335: sin «Con varias partes» y sin dinero ocioso en «Tu dinero» (cada estrategia espera en su fila)')
+    ok(!m.raiz.conAtributo('data-apalancamiento-pieza').length, 'sin apalancamiento con varias piezas')
     await hasta(() => pedidos.length > 0)
-    const pp = pedidos[pedidos.length - 1]?.[0]
-    ok(pp?.piezas?.length === 2 && pp.piezas[1].activo === 'MSFT' && pp.piezas[1].peso === 0.4 && !pedidos[pedidos.length - 1][2], `lo que se calcula: el plan de dos bloques (sin listas, sin peticiones de candidatos)`)
-    D.pulsa(m.raiz.conAtributo('data-bloque', '2')[0].conAtributo('data-boton', 'quitar-bloque')[0]); await hasta(() => !m.raiz.conAtributo('data-bloque', '2').length)
-    ok(!m.raiz.conAtributo('data-bloque', '2').length && m.raiz.conAtributo('data-parte')[0]?.getAttribute('data-parte') === '100 %' && !m.raiz.conAtributo('data-reparto-bloques').length && tarjeta('tu-dinero').conAtributo('data-ocioso-de', 'plan').length === 1 && !m.raiz.conAtributo('data-bloque', '1')[0].conAtributo('data-ocioso-de').length, '«Quitar»: vuelve a una parte al 100 %, con el ocioso en «Tu dinero» (§284)')
-    D.pulsa(boton('anadir-bloque')); await hasta(() => m.raiz.conAtributo('data-bloque', '2').length === 1); D.pulsa(tipoBtn(2, 'estrategia')); await hasta(() => m.raiz.conAtributo('data-bloque', '2').length === 1 && !m.raiz.conAtributo('data-tipo-bloque', 'pesos').length)
-    ok(m.raiz.conAtributo('data-parte').map(x => x.getAttribute('data-parte')).join('|') === '50 %|50 %', '«+ Añadir otra parte» y «⚙ Con una estrategia»: 50 % y 50 %')
+    const pp = pedidos[pedidos.length - 1]?.[0], pz = pp?.cartera?.piezas || []
+    ok(pp?.formato === 2 && pz.length === 2 && pz[1].activo === 'MSFT' && pz[1].peso === 0.4 && !pedidos[pedidos.length - 1][2], '§335: lo que se calcula: la cartera de dos piezas (formato 2, sin listas, sin peticiones de candidatos)')
+    D.pulsa(pieza('b2').conAtributo('data-boton', 'quitar-pieza')[0]); await hasta(() => m.raiz.conAtributo('data-pieza').length === 1)
+    ok(m.raiz.conAtributo('data-pieza').length === 1 && m.raiz.conAtributo('data-suma-cartera', '60').length === 1, '§335: quitar la pieza 2: queda una al 60 % (y dice que no suman 100 %)')
+    D.pulsa(m.raiz.conAtributo('data-boton', 'repartir-resto')[0]); await hasta(() => pcts() === '100')
+    D.pulsa(m.raiz.conAtributo('data-boton', 'anadir-pieza')[0]); await D.espera(10); D.pulsa(m.raiz.conAtributo('data-anadir', 'estrategia')[0]); await hasta(() => m.raiz.conAtributo('data-pieza').length === 2)
+    ok(pcts() === '50|50', `«Repartir el resto» y «＋ Añadir › Una estrategia»: 50 % y 50 % (${pcts()})`)
     m.quita(); await D.espera(5)
     // Con lista en el bloque 2: se pide una petición de candidatos para él (cuerposLista), con su parte del dinero inicial.
     pedidos = []
@@ -229,13 +230,13 @@ const FOTO = { id: 'x', name: 'Cruce de medias 50/200', definition: EMA, params:
     // §190: «Comparar planes» con un plan GUARDADO de dos bloques con lista en el 2: pide su cálculo con una petición de candidatos para
     // ese bloque (cuerposLista, con su 40 % del dinero inicial) en lugar de decir «de momento se ve en su pestaña».
     pedidos = []
-    const pGuardado = Pa.planDe({ ...conLista, periodo: 'todo' }, FOTO, null, deId), pUno = Pa.planDe({ ...Pa.ajustesDe(pGuardado), bloques: undefined, peso: undefined }, FOTO)
+    const pGuardado = Pa.planDe({ ...Pa.AJUSTES_PLAN, ...conLista, periodo: 'todo' }, FOTO, null, deId), pUno = Pa.planDe({ ...Pa.ajustesDe(pGuardado), bloques: undefined, peso: undefined }, FOTO)
     const filasC = [{ id: 1, nombre: 'Dos bloques', huella: 'h', created_at: '2026-10-01T10:00:00Z', updated_at: '2026-10-01T10:00:00Z', plan: pGuardado },
       { id: 2, nombre: 'Uno', huella: 'h2', created_at: '2026-10-01T10:00:00Z', updated_at: '2026-10-01T10:00:00Z', plan: pUno }]
     const m3 = D.monta(React.createElement(BP, { ...props({}), inicial: { planes: filasC, orden: ['g1', 'g2'], pestana: 'g1', simbolos: ['AAPL', 'MSFT', 'GLD'], pruebas: [], anchoPestanas: 1400, comparando: true, compararElegidos: [1, 2] } }), RDC)
     await hasta(() => pedidos.some(x => x[2]))
     const pc = pedidos.find(x => x[2])
-    ok(pc && pc[0].piezas.length === 2 && pc[2].b2 && pc[2].b2.cfg.capitalIni === 10000 * 0.4 && JSON.stringify(pc[2].b2.symbols) === '["AAPL","MSFT"]' && !pc[2].e, `«Comparar planes» calcula el plan de dos bloques con lista: petición del bloque 2 con 4.000 € (${pc ? Object.keys(pc[2]) : 'nada'})`)
+    ok(pc && pc[0].cartera?.piezas?.length === 2 && pc[2].b2 && pc[2].b2.cfg.capitalIni === 10000 * 0.4 && JSON.stringify(pc[2].b2.symbols) === '["AAPL","MSFT"]' && !pc[2].e, `«Comparar planes» calcula el plan de dos bloques con lista: petición del bloque 2 con 4.000 € (${pc ? Object.keys(pc[2]) : 'nada'})`)
     ok(!/de momento se ve en su pestaña/.test(m3.raiz.textContent) && m3.raiz.textContent.includes('2 bloques: Cruce de medias 50/200 (60 %) + Sigue la tendencia (40 %)'), 'y ya no dice «de momento se ve en su pestaña»; su tarjeta dice «2 bloques: … (60 %) + … (40 %)»')
     m3.quita(); await D.espera(5)
   }

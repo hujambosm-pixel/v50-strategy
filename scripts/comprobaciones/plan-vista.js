@@ -107,24 +107,24 @@ const txt = (x) => JSON.stringify(x)
   const aV = { ...Pa.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300, activo: 'AAPL', ocioso: 'LIQUIDEZ', donde: 'lista', lista: Li.mergeLista({ universo: 'vista:5', modo: 'concentrado' }) }
   const props = (ini = {}) => ({ estrategias: [est], estrategiaId: est.id, datosLista: { watchlist: [], wlLists: [], rankingData: {} },
     deps: { ctx: null, calcula: async (p, cuerpoLista) => { cuerpos.push(cuerpoLista); throw new Error('no calcula') }, semanasVista: async (v) => { pedidas.push(v); return datosSem } },
-    inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL'], pruebas: [], resultadoPrueba: { periodos: [] }, valoresAbiertos: true, ajustes: aV, vistasScreener: vistas, ...ini } })
+    inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL'], pruebas: [], resultadoPrueba: { periodos: [] }, cartera: { abiertas: ['e'], valores: ['e'] }, ajustes: aV, vistasScreener: vistas, ...ini } })
   const h = renderToString(React.createElement(BP, props())).split('<!-- -->').join('')
-  ok(h.includes('Vista del screener «Poca deuda»') && h.includes('data-elige-vista') && h.includes('>Poca deuda</option>') && h.includes('>Crecer barato</option>') && h.includes('Leyendo la vista del screener…') && !h.includes('seleccionados'),
+  ok(h.includes('la vista «Poca deuda»') && h.includes('data-elige-vista') && h.includes('>Poca deuda</option>') && h.includes('>Crecer barato</option>') && h.includes('Leyendo la vista del screener…') && !h.includes('seleccionados'),
     'con una vista: el resumen la nombra, el desplegable lista tus vistas, se está leyendo y no sale el selector de valores')
   const m = D.monta(React.createElement(BP, props()), RDC)
   const tx = () => m.raiz.textContent
   await hasta(() => tx().includes('Filtros: ROCE') && cuerpos.length > 0)
-  ok(!!m.raiz.busca(n => n.hasAttribute && n.hasAttribute('data-resumen-donde') && n.textContent.startsWith('en la vista «Poca deuda»')), '§276: el resumen del bloque dice «en la vista «Poca deuda»» (no «el Nasdaq-100»)')
+  ok(!!m.raiz.busca(n => n.hasAttribute && n.hasAttribute('data-resumen-pieza') && n.textContent.startsWith('en la vista «Poca deuda»')), '§276: el resumen del bloque dice «en la vista «Poca deuda»» (no «el Nasdaq-100»)')
   ok(pedidas.length === 1 && JSON.stringify(pedidas[0]) === JSON.stringify(vistaR), 'pide la lista de cada lunes con la vista tal como está en el screener (una vez)')
   ok(tx().includes('Filtros: ROCE ≥ 25') && tx().includes('Cada lunes, entre 2 y 2 valores') && tx().includes('PEG esperado: solo desde el 17/06/2024'), 'enseña los filtros, cuántos valores y el aviso del PEG')
   const cu = cuerpos[cuerpos.length - 1]
   ok(!!cu && cu.universo?.regla === 'vista' && cu.universo.n === 5 && cu.modoAsig === 'concentrado' && cu.symbols.length === 6, `y calcula con la petición de la vista (${cu && JSON.stringify(cu.universo && { regla: cu.universo.regla, n: cu.universo.n })}, ${cu && cu.symbols.length} valores)`)
   ok(m.raiz.textContent.includes('La estrategia, tal como la usa este plan') ? tx().includes('en la vista «Poca deuda»') : true, 'la línea de arriba dice «en la vista «Poca deuda»»')
   const sel = () => m.raiz.busca(n => n.hasAttribute && n.hasAttribute('data-elige-vista'))
-  D.escribe(sel(), ''); await hasta(() => !tx().includes('Vista del screener «'))
-  ok(!tx().includes('Vista del screener «') && !m.raiz.busca(n => n.hasAttribute && n.hasAttribute('data-info-vista')), '«Ninguna»: vuelve a los valores de siempre')
-  D.escribe(sel(), 'vista:6'); await hasta(() => tx().includes('Vista del screener «Crecer barato»') && pedidas.length === 2)
-  ok(tx().includes('Vista del screener «Crecer barato»') && pedidas.length === 2 && JSON.stringify(pedidas[1]) === JSON.stringify(vistas[1].vista), 'elegir otra vista: la nombra y pide su lista')
+  D.escribe(sel(), ''); await hasta(() => !tx().includes('la vista «'))
+  ok(!tx().includes('la vista «') && !m.raiz.busca(n => n.hasAttribute && n.hasAttribute('data-info-vista')), '«Ninguna»: vuelve a los valores de siempre')
+  D.escribe(sel(), 'vista:6'); await hasta(() => tx().includes('la vista «Crecer barato»') && pedidas.length === 2)
+  ok(tx().includes('la vista «Crecer barato»') && pedidas.length === 2 && JSON.stringify(pedidas[1]) === JSON.stringify(vistas[1].vista), 'elegir otra vista: la nombra y pide su lista')
   m.quita(); await D.espera(5)
   const m2 = D.monta(React.createElement(BP, props({ ajustes: { ...aV, lista: Li.mergeLista({ universo: 'vista:99', modo: 'concentrado' }) } })), RDC)
   await hasta(() => m2.raiz.textContent.includes('ya no existe'))
@@ -149,7 +149,7 @@ const txt = (x) => JSON.stringify(x)
     let revesDe = datosRev
     const props2 = () => ({ estrategias: [est], estrategiaId: est.id, datosLista: { watchlist: [], wlLists: [], rankingData: {} },
       deps: { ctx: null, calcula: async (p, cu) => { cuerpos2.push(cu); return { evaluacion: Ev.evaluaPlan(p, datosDe(p, cu), { detalle: true }) } }, semanasVista: async (v, f) => { pedidas2.push(f || null); return f ? revesDe : datosNorm } },
-      inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL'], pruebas: [], resultadoPrueba: { periodos: [] }, valoresAbiertos: true, ajustes: { ...aV, aportacion: 0 }, vistasScreener: vistas2 } })
+      inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL'], pruebas: [], resultadoPrueba: { periodos: [] }, cartera: { abiertas: ['e'], valores: ['e'] }, ajustes: { ...aV, aportacion: 0 }, vistasScreener: vistas2 } })
     const m3 = D.monta(React.createElement(BP, props2()), RDC)
     const t3 = () => m3.raiz.textContent, selR = () => m3.raiz.busca(n => n.hasAttribute && n.hasAttribute('data-select-reves'))
     await hasta(() => !!selR())

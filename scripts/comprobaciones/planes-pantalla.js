@@ -84,7 +84,9 @@ const planMano = (fs, extra = {}) => ({ tipo: 'plan', formato: 1, calculo: 1, di
   const { C: Cv } = require(R + '/lib/builder/estilo.js'), esperado = (v) => v > 0 ? Cv.verde : v < 0 ? Cv.rojo : null   // §178: variables
   ok(colorCifra(h, 'final') === esperado(c.seis.ganancia) && colorCifra(h, 'twr') === esperado(c.seis.twr) && colorCifra(h, 'caida') === esperado(c.seis.caidaPct) && ![Cv.verde, Cv.rojo].includes(colorCifra(h, 'aportado')),
     `§90: colores por signo (final ${colorCifra(h, 'final')}, CAGR ${colorCifra(h, 'twr')}, caída ${colorCifra(h, 'caida')}; «Has aportado», el de siempre)`)
-  ok(h.includes('[data-lista]') && h.includes('data-resumen-valores') && !h.includes('data-lista="valores"') && pinta({ valoresAbiertos: true }).includes('data-lista="valores"'), '§144 y §154: con un valor, el selector plegado en una línea; abierto, con su letra más grande (§90)')
+  // §335: el selector de valores está dentro de la pieza de la estrategia (id «e», la del plan de antes), abierta.
+  const hAb = pinta({ cartera: { abiertas: ['e'] } })
+  ok(!h.includes('data-resumen-valores') && hAb.includes('[data-lista]') && hAb.includes('data-resumen-valores') && !hAb.includes('data-lista="valores"') && pinta({ cartera: { abiertas: ['e'], valores: ['e'] } }).includes('data-lista="valores"'), '§144 y §154: con un valor, la pieza plegada; abierta, el selector plegado en una línea; abierto, con su letra más grande (§90)')
 
 
   // ── 1b · «Año a año» y el tiempo en el ocioso, a mano (§57) ──
@@ -226,8 +228,10 @@ const planMano = (fs, extra = {}) => ({ tipo: 'plan', formato: 1, calculo: 1, di
   ok(!v.includes('Estrategia: prueba del paso 2') && !v.includes('Ver la prueba'), '§273: no pasa: tampoco la línea de la prueba (queda el «no pasa» del desplegable)')
 
   // §97: un resultado de OTROS ajustes (aún no ha llegado el cálculo de los de ahora) se ve atenuado; el de los ajustes de ahora, no.
-  const planAhora = Pa.planDe({ ...Pa.AJUSTES_PLAN, activo: 'TEST', ocioso: 'OCI' }, est)
-  const hAhora = pinta({ resultado: { respuesta: resp, plan: planAhora } })
+  // §335: el plan de los ajustes de ahora es la cartera (formato 2), como lo arma la pantalla, y la clave, la de su petición.
+  const CP = require(R + '/lib/builder/carteraPantalla.js')
+  const planAhora = CP.planDeCartera(CP.ajustesDeCartera(Pa.planDe({ ...Pa.AJUSTES_PLAN, activo: 'TEST', ocioso: 'OCI' }, est)).a, null, () => est)
+  const hAhora = pinta({ resultado: { respuesta: resp, plan: planAhora, clave: JSON.stringify({ plan: planAhora }) } })
   ok(!hAhora.includes('data-cifras-viejas') && hAhora.includes('data-vista-dinero') && !hAhora.includes('opacity:0.4'), 'el resultado de los ajustes de ahora, sin atenuar')
   const viejo = pinta({ resultado: { respuesta: resp, plan: { ...planAhora, dinero: { ...planAhora.dinero, capitalInicial: 5000 } } } })
   ok(viejo.includes('data-cifras-viejas="si"') && viejo.includes('opacity:0.4') && viejo.includes('data-cifra="final"'), 'un resultado de otros ajustes (p. ej., tras «Descartar cambios»): se ve, pero atenuado, hasta que llega el nuevo')

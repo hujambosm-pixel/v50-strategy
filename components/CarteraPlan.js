@@ -11,6 +11,9 @@
 //   ({ id: 'pasa' | 'noPasa' | … }), valores ([{ simbolo, nombre }] con precios guardados), datosLista, vistaLista, ponVista(k)(v),
 //   watchlistDe(lista), nombreVista(universo), estrategiaDe(id) y los componentes de la pantalla del plan Segmentos, CampoNumero, Etiqueta.
 //   inicial (para las pruebas de montaje): { abiertas: [id…], valores: [id…], menu, otroEspera: [id…], pideEjemplo }.
+//   §335 (ya en la pantalla del plan): vistas ([{ id, nombre }] del screener: «Vista del screener» como valores, §275), periodo ({ desde,
+//   hasta }: cuántos valores pasan la vista en él), onAbrirEstrategia(pieza) («Abrir la estrategia ›»), pieEstrategias (al pie del selector
+//   de estrategias) y asiSeLee (false: «Así se lee» va en la columna derecha del plan). El apalancamiento, con una sola pieza de un valor.
 import { useState } from 'react'
 import { B, C, S } from '../lib/builder/estilo'
 import Ayuda from './BuilderAyuda'
@@ -26,6 +29,8 @@ import SelectorValores from './backtesting/SelectorValores'
 import { COLORES_BLOQUE } from './PlanDetalle'
 import { AYUDA_PLAN, ETIQUETA_PRUEBA, OCIOSOS_FIJOS, esSemanal, velasDeEstrategia, velasDelPlan, estrategiaBloque, euros } from '../lib/builder/planPantalla'
 import { ETIQUETA_BORRADA } from '../lib/builder/planesGuardados'
+import { esUniversoVista, universoDeVista } from '../lib/planes/vistaUniverso'
+import { AYUDA_VISTA, avisoVista, cuentaVista, lineaFiltros, textoCuenta } from '../lib/builder/vistaPlan'
 import { reglaOciosoNueva, AYUDA_OCIOSO_REGLA } from '../lib/builder/ociosoReglaPantalla'
 import { EJEMPLOS_NORMAS } from '../lib/builder/normasPesos'
 import { MAX_PIEZAS_CARTERA, LIQUIDEZ, esLiquidez, hayLiquidez, anadePieza, quitaPieza, cambiaPieza, repartirRestoCartera, sumaCartera, redondeaPct, pesosParaReglas,
@@ -40,9 +45,12 @@ const listaDeAccion = (p) => ({ ...(p.lista || {}), universo: 'manual', simbolos
 const colorDe = (k) => COLORES_BLOQUE[k % COLORES_BLOQUE.length]
 
 export default function CarteraPlan({ c, onCambia, capital = 0, conAportaciones = false, estrategias = [], estadosLista = {}, valores = [], datosLista = null, vistaLista = {}, ponVista = () => () => {},
-  watchlistDe = () => [], nombreVista = null, estrategiaDe = null, Segmentos, CampoNumero, Etiqueta, inicial = null }) {
+  watchlistDe = () => [], nombreVista = null, estrategiaDe = null, Segmentos, CampoNumero, Etiqueta, inicial = null, vistas = null, periodo = null, onAbrirEstrategia = null,
+  pieEstrategias = null, asiSeLee = true }) {
   const [abiertas, setAbiertas] = useState(() => new Set(inicial?.abiertas || []))
   const [valoresAb, setValoresAb] = useState(() => new Set(inicial?.valores || []))
+  // §154: los valores marcados al abrir el selector de una pieza salen arriba y se quedan ahí (la lista no salta al marcar o desmarcar).
+  const [primeros, setPrimeros] = useState({})
   const [menu, setMenu] = useState(!!inicial?.menu)
   const [otroEspera, setOtroEspera] = useState(() => new Set(inicial?.otroEspera || []))
   const [pideEjemplo, setPideEjemplo] = useState(inicial?.pideEjemplo ? EJEMPLOS_NORMAS.find(e => e.id === inicial.pideEjemplo) || null : null)
@@ -92,6 +100,14 @@ export default function CarteraPlan({ c, onCambia, capital = 0, conAportaciones 
       return uno ? { ...x, lista: l, donde: 'accion', activo: l.simbolos[0] } : { ...x, lista: l, donde: 'lista', activo: '' }
     })
     const ponLista = (key) => (v) => pon(p.id, x => ({ ...x, lista: { ...x.lista, [key]: typeof v === 'function' ? v(x.lista[key]) : v } }))
+    // §275: una vista del screener como valores (solo con «Capital concentrado», como el Nasdaq-100); «Ninguna» vuelve a los marcados. En un solo cambio.
+    const esVista = esUniversoVista(Lp.universo), datosVista = esVista ? vistaLista.universoDatos?.[Lp.universo] : null
+    const cuentaV = datosVista && !datosVista.error ? cuentaVista(datosVista.semanas, periodo?.desde || '', periodo?.hasta || '9999-12-31') : null, pegVista = avisoVista(datosVista)
+    const eligeVista = (u) => pon(p.id, x => {
+      const l0 = x.donde === 'lista' ? x.lista : listaDeAccion(x), l = { ...l0, universo: u || 'manual', ...(u ? { modo: 'concentrado' } : {}) }
+      const uno = l.universo === 'manual' && (l.simbolos || []).length === 1
+      return uno ? { ...x, lista: l, donde: 'accion', activo: l.simbolos[0] } : { ...x, lista: l, donde: 'lista', activo: '' }
+    })
     const ocioso = p.ocioso || LIQUIDEZ, otro = otroEspera.has(p.id) || !OCIOSOS_FIJOS.some(([v]) => v === ocioso)
     const espera = ocioso === LIQUIDEZ ? 'espera en liquidez' : `espera en ${ocioso}${p.ociosoRegla ? ' (con su regla)' : ''}`
     return (
@@ -111,7 +127,9 @@ export default function CarteraPlan({ c, onCambia, capital = 0, conAportaciones 
             <SelectorEstrategia valor={p.estId} onElige={id => pon(p.id, { estId: String(id), foto: null })} estiloBoton={{ ...campo, maxWidth: '100%' }}
               extra={p.foto && String(p.foto.id) === String(p.estId) && !estrategias.some(s => String(s.id) === String(p.estId)) ? { id: p.estId, name: p.foto.name, etiqueta: ETIQUETA_BORRADA, colorEtiqueta: AMARILLO } : null}
               estrategias={estrategias.map(s => { const ep = estadosLista[s.id], xs = [ETIQUETA_PRUEBA[ep], esSemanal(s) ? 'semanal' : null].filter(Boolean)
-                return { id: s.id, name: s.name, etiqueta: xs.join(' · ') || null, colorEtiqueta: ep === 'pasa' ? VERDE : ep === 'noPasa' ? ROJO : undefined } })}/>
+                return { id: s.id, name: s.name, etiqueta: xs.join(' · ') || null, colorEtiqueta: ep === 'pasa' ? VERDE : ep === 'noPasa' ? ROJO : undefined } })} pie={pieEstrategias}/>
+            {onAbrirEstrategia && est && estrategias.some(s => String(s.id) === String(p.estId)) && <div style={{ marginTop: 6 }}><button data-boton="abrir-estrategia" type="button" style={{ ...S.enlace, fontSize: 13 }} onClick={() => onAbrirEstrategia(p)}
+              title="Abre esta estrategia para verla o cambiarla; si el plan tiene cambios sin guardar, pregunta antes">Abrir la estrategia ›</button></div>}
           </div>
           <div data-velas-pieza={vPlan}>
             <Etiqueta texto="Velas" ayuda={AYUDA_PLAN.velas}/>
@@ -123,14 +141,31 @@ export default function CarteraPlan({ c, onCambia, capital = 0, conAportaciones 
             <div data-resumen-valores data-abierto={abiertoV ? 'si' : 'no'} style={{ display: 'flex', alignItems: 'center', gap: 10, border: `1px solid ${B.borde}`, borderRadius: B.radioBoton, padding: '6px 10px' }}>
               <span data-marcados style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 600, color: uni || marc.length ? B.titulo : AMARILLO }}>
                 {uni ? dondePieza(p, nombreVista) : !marc.length ? 'Ningún valor marcado' : marc.length === 1 ? marc[0] : `${marc.length} valores · ${marc.slice(0, 4).join(', ')}${marc.length > 4 ? '…' : ''}`}</span>
-              <button type="button" data-boton="cambiar-valores" aria-expanded={abiertoV} style={{ ...S.boton, padding: '4px 10px', fontSize: 13, flex: 'none' }} onClick={() => alterna(setValoresAb, p.id)}>{abiertoV ? 'Hecho ▴' : 'Cambiar ▾'}</button>
+              <button type="button" data-boton="cambiar-valores" aria-expanded={abiertoV} style={{ ...S.boton, padding: '4px 10px', fontSize: 13, flex: 'none' }} onClick={() => { if (!valoresAb.has(p.id)) setPrimeros(x => ({ ...x, [p.id]: marc })); alterna(setValoresAb, p.id) }}>{abiertoV ? 'Hecho ▴' : 'Cambiar ▾'}</button>
             </div>
+            {esVista && <div data-info-vista style={{ marginTop: 6, fontSize: 13, display: 'flex', flexDirection: 'column', gap: 3 }}>
+              {!datosVista ? <div style={S.secundario}>Leyendo la vista del screener…</div> : datosVista.error ? <div data-aviso-vista style={{ color: AMARILLO }}>{datosVista.error}</div> : <>
+                <div data-filtros-vista title={lineaFiltros(datosVista.vista)} style={{ ...S.secundario, display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 }}><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>Filtros: {lineaFiltros(datosVista.vista)}</span><Ayuda texto={AYUDA_VISTA} etiqueta="Una vista del screener como valores"/></div>
+                {cuentaV?.semanas ? <div data-cuenta-vista style={S.secundario}>{textoCuenta(cuentaV)}</div> : null}
+                {pegVista && <div data-aviso-vista style={{ color: AMARILLO }}>{pegVista}</div>}
+              </>}
+            </div>}
             {abiertoV && <div data-lista="valores" className="bp-mc" style={{ marginTop: 6 }}>
+              {vistas && <div data-vista-plan style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 8px', borderBottom: `1px solid ${B.borde}` }}>
+                <span style={{ ...S.secundario, fontSize: 13, flex: 'none' }}>Vista del screener</span>
+                <select data-elige-vista aria-label="Vista del screener" value={esVista ? Lp.universo : ''} onChange={e => eligeVista(e.target.value)} style={{ ...campo, flex: '1 1 auto', minWidth: 0, padding: '4px 6px' }}>
+                  <option value="">Ninguna · los valores o el Nasdaq-100 de abajo</option>
+                  {vistas.map(v => <option key={v.id} value={universoDeVista(v.id)}>{v.nombre}</option>)}
+                  {esVista && !vistas.some(v => universoDeVista(v.id) === Lp.universo) && <option value={Lp.universo}>{nombreVista ? nombreVista(Lp.universo) : Lp.universo}</option>}
+                </select>
+              </div>}
+              {!esVista && <>
               <PanelUniverso mcUniverso={Lp.universo} mcUniversoDatos={vistaLista.universoDatos} setMcUniverso={ponValores('universo')} setMcUniversoDatos={ponVista('universoDatos')}/>
               <div style={{ display: 'flex', flexDirection: 'column', maxHeight: 330 }}>
                 <SelectorValores mcListFilter={vistaLista.lista} mcOnlyFavs={vistaLista.favs} mcSearch={vistaLista.busca} mcSelected={marc} mcUniverso={Lp.universo} rankingData={datosLista?.rankingData || {}}
-                  setMcListFilter={ponVista('lista')} setMcOnlyFavs={ponVista('favs')} setMcSearch={ponVista('busca')} setMcSelected={ponValores('simbolos')} watchlist={watchlistDe(Lp)} wlLists={datosLista?.wlLists || []} primero={marc}/>
+                  setMcListFilter={ponVista('lista')} setMcOnlyFavs={ponVista('favs')} setMcSearch={ponVista('busca')} setMcSelected={ponValores('simbolos')} watchlist={watchlistDe(Lp)} wlLists={datosLista?.wlLists || []} primero={primeros[p.id] || marc}/>
               </div>
+              </>}
             </div>}
           </div>
           {varios && <div>
@@ -162,6 +197,10 @@ export default function CarteraPlan({ c, onCambia, capital = 0, conAportaciones 
             <Etiqueta texto="Si llega una aportación con la operación abierta" ayuda={AYUDA_PLAN.dentro}/>
             <Segmentos etiquetaGrupo={`Si llega una aportación con la operación abierta (pieza ${k + 1})`} valor={p.aportacionDentro || 'espera'} onCambia={v => pon(p.id, { aportacionDentro: v })}
               opciones={[['espera', 'Espera hasta la siguiente compra'], ['compra', 'Compra más acción']]}/>
+          </div>}
+          {ps.length === 1 && p.donde !== 'lista' && <div data-apalancamiento-pieza>
+            <Etiqueta texto="Apalancamiento" ayuda={AYUDA_PLAN.apalancamiento}/>
+            <Segmentos etiquetaGrupo="Apalancamiento" valor={p.apalancamiento || 1} onCambia={v => pon(p.id, { apalancamiento: v })} opciones={[[1, 'No'], [2, '×2'], [3, '×3']]}/>
           </div>}
         </div>}
       </div>
@@ -210,10 +249,10 @@ export default function CarteraPlan({ c, onCambia, capital = 0, conAportaciones 
           <button type="button" data-boton="si-ejemplo" onClick={() => cargaEjemplo(pideEjemplo)} style={{ ...S.boton, padding: '3px 9px', fontSize: 13 }}>Sí, cargarlo</button>
           <button type="button" data-boton="no-ejemplo" onClick={() => setPideEjemplo(null)} style={{ ...S.boton, padding: '3px 9px', fontSize: 13 }}>Cancelar</button></div>}
       </div>
-      <div data-asi-se-lee-cartera style={{ border: `1px dashed ${B.borde}`, borderRadius: B.radioBoton, padding: '8px 10px', background: B.fondo }}>
+      {asiSeLee && <div data-asi-se-lee-cartera style={{ border: `1px dashed ${B.borde}`, borderRadius: B.radioBoton, padding: '8px 10px', background: B.fondo }}>
         <div style={{ fontWeight: 700, color: B.titulo, marginBottom: 4 }}>Así se lee</div>
         {lineasCartera(c, estrategias, { conAportaciones, nombreVista }).map((t, j) => <div key={j} data-frase-cartera={j} style={{ color: j ? B.texto : B.titulo, marginTop: j ? 4 : 0, lineHeight: 1.45 }}>{t}</div>)}
-      </div>
+      </div>}
     </div>
   )
 }

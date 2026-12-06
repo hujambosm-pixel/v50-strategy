@@ -75,11 +75,11 @@ const EMA = { tipo: 'editor', motor: 1, formato: 1, nombre: 'EMA2', stops: [{ id
   const BP = require(R + '/components/BuilderPlan.js').default, PA = require(R + '/lib/pruebaAzar.js')
   const datosLista = { watchlist: [{ symbol: 'AAPL', name: 'Apple', list_ids: [1] }, { symbol: 'MSFT', name: 'Microsoft', list_ids: [1] }, { symbol: 'NVDA', name: 'Nvidia', list_ids: [2] }], wlLists: [{ id: 1, name: 'Tecnológicas' }, { id: 2, name: 'Chips' }], rankingData: {} }
   const prueba = (veredicto) => [{ id: 1, estrategia_id: 'x', estrategia_foto: PA.fotoDe(est), valor: 'AAPL', velas: 'diarias', creada_en: '2026-10-30T10:00:00Z', resultado: { veredicto } }]
-  let calculos = 0
-  const props = (o = {}, ini = {}) => ({ estrategias: [est], estrategiaId: 'x', datosLista, deps: { ctx: null, calcula: async () => { calculos++; throw new Error('no debe calcular') } }, inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL'], pruebas: prueba('pasa'), resultadoPrueba: { periodos: [] }, valoresAbiertos: true, ...ini }, ...o })
+  let calculos = 0, ultimoPlan = null
+  const props = (o = {}, ini = {}) => ({ estrategias: [est], estrategiaId: 'x', datosLista, deps: { ctx: null, calcula: async (p) => { calculos++; ultimoPlan = p; throw new Error('no debe calcular') } }, inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL'], pruebas: prueba('pasa'), resultadoPrueba: { periodos: [] }, cartera: { abiertas: ['e'], valores: ['e'] }, ...ini }, ...o })
   const html = (ini) => renderToString(React.createElement(BP, props({}, ini))).split('<!-- -->').join('')
   const hA = html({ ajustes: { activo: 'AAPL' } })
-  ok(hA.includes('data-lista="valores"') && hA.includes('data-donde="accion"') && hA.includes('1 seleccionados') && !hA.includes('prueba del paso 2') && !hA.includes('MODO DE ASIGNACIÓN') && !hA.includes('data-lista="reparto"'), '§144: con un valor: el selector con «1 seleccionados», sin reparto, y (§273) sin la línea de la prueba del paso 2')
+  ok(hA.includes('data-lista="valores"') && hA.includes('1 seleccionados') && !hA.includes('prueba del paso 2') && !hA.includes('MODO DE ASIGNACIÓN') && !hA.includes('data-lista="reparto"'), '§144: con un valor: el selector con «1 seleccionados», sin reparto, y (§273) sin la línea de la prueba del paso 2')
   ok(!hA.includes('data-aviso="a-mano"') && !hA.includes('Acción elegida a mano') && !hA.includes('Volver al paso 2'), '§273: con un valor, sin «⚠ Acción elegida a mano» ni «Volver al paso 2»')
   ok(!hA.includes('>Una lista<') && !hA.includes('>Una acción<') && hA.includes('data-filtros-plan') && !hA.includes('FILTROS DE MERCADO') && !hA.includes('FILTROS DEL ACTIVO'), '§144 y §153: sin «Una acción / Una lista»; los filtros del plan (catálogo), también con un valor, y sin el panel antiguo')
   const hOtro = html({ ajustes: { activo: 'ZZZZ' }, simbolos: ['AAPL', 'ZZZZ'] })
@@ -91,18 +91,17 @@ const EMA = { tipo: 'editor', motor: 1, formato: 1, nombre: 'EMA2', stops: [{ id
   ok(!hL.includes('data-aviso="a-mano"') && !hL.includes('Acción elegida a mano'), '§85: con lista, sin «⚠ Acción elegida a mano» (es de «Una acción»)')
   ok(!hL.includes('SELECCIÓN MÚLTIPLE'), 'el reparto, un solo modo (sin «compara modos»)')
   ok(!hL.includes('+ Añadir filtro ▾') && !hL.includes('>+ ▾<') && (hL.match(/data-boton="anadir-filtro"/g) || []).length === 1, '§153: un solo «+ Añadir filtro», el de los filtros del plan')
-  ok(!hL.includes('data-aviso="filtros-antiguos"') && html({ ajustes: { ...aL, lista: { ...aL.lista, filtros: [{ tipo: 'indiceEma', ambito: 'mercado', activo: true, params: { periodo: 200 } }] } } }).includes('data-aviso="filtros-antiguos"'), '§153: un plan con un filtro del panel antiguo encendido lo dice (y deja quitarlo); sin ellos, nada')
   ok(!html({ ajustes: aL, pruebas: prueba('noPasa') }).includes('prueba del paso 2'), '§273: no pasa: sin la línea de la prueba del paso 2')
   ok(!html({ ajustes: aL, pruebas: [] }).includes('sin prueba del paso 2'), '§273: sin prueba: tampoco la línea')
   // §154: el selector de valores, plegado en una línea; «Cambiar ▾» lo abre con los marcados arriba.
-  { const hP = html({ ajustes: { activo: 'AAPL' }, valoresAbiertos: null }), hPL = html({ ajustes: aL, valoresAbiertos: null })
+  { const hP = html({ ajustes: { activo: 'AAPL' }, cartera: { abiertas: ['e'] } }), hPL = html({ ajustes: aL, cartera: { abiertas: ['e'] } })
     ok(hP.includes('data-resumen-valores') && hP.includes('data-abierto="no"') && !hP.includes('data-lista="valores"') && !hP.includes('seleccionados') && />AAPL<\/span>/.test(hP) && hP.includes('Cambiar ▾'), '§154: con un valor, el selector plegado: «AAPL» y «Cambiar ▾», sin la lista')
     ok(hPL.includes('data-abierto="no"') && !hPL.includes('data-lista="valores"') && hPL.includes(`${aL.lista.simbolos.length} valores · ${aL.lista.simbolos.slice(0, 4).join(', ')}`) && hPL.includes('data-lista="reparto"'), `§154: con varios, «${aL.lista.simbolos.length} valores · ${aL.lista.simbolos.join(', ')}» y el reparto a la vista`)
-    const hU = html({ ajustes: { ...aL, lista: { ...aL.lista, universo: 'ndx_vol_10', simbolos: [], modo: 'concentrado' } }, valoresAbiertos: null })
+    const hU = html({ ajustes: { ...aL, lista: { ...aL.lista, universo: 'ndx_vol_10', simbolos: [], modo: 'concentrado' } }, cartera: { abiertas: ['e'] } })
     ok(hU.includes('data-abierto="no"') && hU.includes('Nasdaq-100 · 10 más volátiles') && !hU.includes('data-lista="valores"'), '§154: con el Nasdaq-100, plegado con su nombre')
-    const hN = html({ ajustes: { ...aL, lista: { ...aL.lista, simbolos: [] } }, valoresAbiertos: null })
+    const hN = html({ ajustes: { ...aL, lista: { ...aL.lista, simbolos: [] } }, cartera: { abiertas: ['e'] } })
     ok(hN.includes('data-abierto="si"') && hN.includes('data-lista="valores"') && hN.includes('Ningún valor marcado') && hN.includes('Hecho ▴'), '§154: sin ningún valor marcado, la lista sale abierta')
-    const mP = D.monta(React.createElement(BP, props({}, { ajustes: { ...aL, lista: { ...aL.lista, simbolos: ['NVDA'] } }, valoresAbiertos: null })), RDC); await D.espera(60)
+    const mP = D.monta(React.createElement(BP, props({}, { ajustes: { ...aL, lista: { ...aL.lista, simbolos: ['NVDA'] } }, cartera: { abiertas: ['e'] } })), RDC); await D.espera(60)
     const btn = () => mP.raiz.busca(n => n.getAttribute('data-boton') === 'cambiar-valores'), lista = () => mP.raiz.conAtributo('data-lista', 'valores')[0]
     const simbolosVistos = () => lista().todos(n => n.nodeName === 'DIV' && typeof D.propsDe(n)?.onMouseOver === 'function').map(n => n.childNodes[1].childNodes[0].textContent)
     ok(!lista() && btn().textContent === 'Cambiar ▾', '§154: montado con un valor: plegado')
@@ -116,8 +115,9 @@ const EMA = { tipo: 'editor', motor: 1, formato: 1, nombre: 'EMA2', stops: [{ id
     mP.quita(); await D.espera(5) }
   // §144: montada, con estado: de un valor a varios, cambiar el reparto, volver a uno, encender un filtro.
   const m = D.monta(React.createElement(BP, props({}, { ajustes: { activo: 'AAPL' } })), RDC); await D.espera(60)
-  const donde = () => m.raiz.conAtributo('data-lista', 'valores')[0]?.getAttribute('data-donde')
+  const donde = () => { const p = ultimoPlan?.cartera?.piezas?.[0]; return p ? (p.donde === 'lista' ? 'lista' : 'accion') : null }   // §335: lo que se calcula
   const fila = (sim) => m.raiz.busca(n => n.nodeName === 'DIV' && typeof D.propsDe(n)?.onMouseOver === 'function' && n.todos(c => c.textContent === sim && c.childNodes.length === 1 && c.childNodes[0].nodeType === 3).length > 0)
+  await hasta(() => donde() !== null)
   ok(donde() === 'accion' && m.raiz.textContent.includes('1 seleccionados'), 'al abrir con un valor: «1 seleccionados», plan de una acción')
   D.pulsa(fila('MSFT')); await hasta(() => m.raiz.textContent.includes('2 seleccionados') && donde() === 'lista')
   ok(m.raiz.textContent.includes('2 seleccionados') && donde() === 'lista' && m.raiz.conAtributo('data-lista', 'reparto').length === 1, 'marcar un segundo valor: 2 seleccionados, plan de lista y sale el reparto')
@@ -131,8 +131,10 @@ const EMA = { tipo: 'editor', motor: 1, formato: 1, nombre: 'EMA2', stops: [{ id
   ok(donde() === 'accion' && m.raiz.textContent.includes('1 seleccionados') && !m.raiz.conAtributo('data-lista', 'reparto').length, 'desmarcar hasta dejar uno (MSFT): plan de una acción, sin reparto')
   ok(!m.raiz.conAtributo('data-aviso', 'a-mano').length, '§273: y con un valor tampoco vuelve «⚠ Acción elegida a mano»')
   ok(calculos > antes, 'y vuelve a calcular el plan de siempre')
-  D.pulsa(fila('MSFT')); await hasta(() => m.raiz.textContent.includes('0 seleccionados') && donde() === 'lista')
-  ok(m.raiz.textContent.includes('0 seleccionados') && donde() === 'lista' && m.raiz.textContent.includes('marca al menos un valor'), 'sin ningún valor: lo dice y no calcula')
+  const antes0 = calculos, errs = () => m.raiz.conAtributo('data-errores-plan')[0]?.textContent || ''
+  D.pulsa(fila('MSFT')); await hasta(() => m.raiz.textContent.includes('0 seleccionados') && errs().length > 0)
+  await D.espera(100)
+  ok(m.raiz.textContent.includes('0 seleccionados') && /al menos un valor/.test(errs()) && calculos === antes0, `sin ningún valor: lo dice y no calcula («${errs()}»)`)
   D.pulsa(fila('NVDA')); await hasta(() => donde() === 'accion' && m.raiz.textContent.includes('1 seleccionados'))
   ok(donde() === 'accion', 'y con uno otra vez (NVDA), plan de una acción')
   m.quita()

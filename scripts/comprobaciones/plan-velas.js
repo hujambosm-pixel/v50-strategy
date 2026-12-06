@@ -105,18 +105,24 @@ const EMA = { tipo: 'editor', motor: 1, formato: 1, nombre: 'EMA2', stops: [{ id
   let calculos = 0, ultimo = null
   const props = (ests, id, ini = {}) => ({ estrategias: ests, estrategiaId: id, datosLista: { watchlist: [{ symbol: 'AAPL', name: 'Apple', list_ids: [] }, { symbol: 'MSFT', name: 'Microsoft', list_ids: [] }], wlLists: [], rankingData: {} },
     deps: { ctx: null, calcula: async (x) => { calculos++; ultimo = x; throw new Error('sin motor en la prueba') } }, inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL'], pruebas: [], resultadoPrueba: null, ajustes: { activo: 'AAPL' }, ...ini } })
-  const hD = renderToString(React.createElement(BP, props([estD, estS], 'x'))).split('<!-- -->').join('')
-  ok(hD.includes('data-velas-plan="diarias"') && hD.includes('Diarias · las de la estrategia') && hD.includes('>Semanales<') && !hD.includes('data-aviso="otras-velas"'), 'con una estrategia diaria: «Diarias · las de la estrategia» / «Semanales», sin aviso')
+  // §335: «Velas» está en la pieza de la estrategia (id «e», la del plan de antes), abierta; lo que cambia el plan lo dice en azul la línea
+  // «La estrategia, tal como la usa este plan» (ya no hay aviso aparte).
+  const abierta = { cartera: { abiertas: ['e'] } }
+  const hD = renderToString(React.createElement(BP, props([estD, estS], 'x', abierta))).split('<!-- -->').join('')
+  ok(hD.includes('data-velas-pieza="diarias"') && hD.includes('Diarias · las de la estrategia') && hD.includes('>Semanales<'), 'con una estrategia diaria: «Diarias · las de la estrategia» / «Semanales»')
   ok(!hD.includes('llegará más adelante'), 'las estrategias semanales ya se pueden elegir')
-  const hS = renderToString(React.createElement(BP, props([estD, estS], 'y'))).split('<!-- -->').join('')
-  ok(hS.includes('data-velas-plan="semanales"') && hS.includes('Semanales · las de la estrategia') && hS.includes('>Diarias<'), 'con una estrategia semanal: «Diarias» / «Semanales · las de la estrategia»')
+  const hS = renderToString(React.createElement(BP, props([estD, estS], 'y', abierta))).split('<!-- -->').join('')
+  ok(hS.includes('data-velas-pieza="semanales"') && hS.includes('Semanales · las de la estrategia') && hS.includes('>Diarias<'), 'con una estrategia semanal: «Diarias» / «Semanales · las de la estrategia»')
   const hasta = async (cond, max = 20000) => { const t0 = Date.now(); do { await D.espera(5); try { if (cond()) { await D.espera(5); return true } } catch (_) {} } while (Date.now() - t0 < max); return false }
-  const m = D.monta(React.createElement(BP, props([estD, estS], 'x')), RDC); await D.espera(60)
+  const m = D.monta(React.createElement(BP, props([estD, estS], 'x', abierta)), RDC); await hasta(() => m.raiz.conAtributo('data-velas-pieza').length === 1)
   const boton = (t) => m.raiz.busca(n => n.nodeName === 'BUTTON' && n.textContent === t)
-  D.pulsa(boton('Semanales')); await hasta(() => m.raiz.conAtributo('data-aviso', 'otras-velas').length === 1)
-  ok(m.raiz.conAtributo('data-velas-plan', 'semanales').length === 1 && m.raiz.conAtributo('data-aviso', 'otras-velas')[0]?.textContent.includes('velas semanales, no con las diarias'), 'al pulsar «Semanales»: una línea dice que este plan la calcula con velas semanales')
-  D.pulsa(boton('Diarias · las de la estrategia')); await hasta(() => !m.raiz.conAtributo('data-aviso', 'otras-velas').length)
-  ok(m.raiz.conAtributo('data-velas-plan', 'diarias').length === 1 && !m.raiz.conAtributo('data-aviso', 'otras-velas').length, 'y al volver a las de la estrategia, se va')
+  const uso = () => m.raiz.conAtributo('data-uso-estrategia')[0], azul = () => (uso()?.conAtributo('data-cambia', 'si') || []).map(n => n.textContent).join('|')
+  ok(!!uso() && !/semanales/.test(azul()), `de entrada, la línea de arriba sin velas en azul («${uso()?.textContent}»)`)
+  D.pulsa(boton('Semanales')); await hasta(() => m.raiz.conAtributo('data-velas-pieza', 'semanales').length === 1)
+  await hasta(() => /semanales/.test(azul()) && ultimo?.cartera?.piezas?.[0]?.velas === 'semanales')
+  ok(m.raiz.conAtributo('data-velas-pieza', 'semanales').length === 1 && /semanales/.test(azul()) && ultimo?.cartera?.piezas?.[0]?.velas === 'semanales', `al pulsar «Semanales»: se calcula con semanales y la línea de arriba lo dice en azul («${azul()}»)`)
+  D.pulsa(boton('Diarias · las de la estrategia')); await hasta(() => m.raiz.conAtributo('data-velas-pieza', 'diarias').length === 1 && !/semanales/.test(azul()))
+  ok(m.raiz.conAtributo('data-velas-pieza', 'diarias').length === 1 && !/semanales/.test(azul()), 'y al volver a las de la estrategia, se va')
   m.quita()
 
   // ── 4 · Semanales con VARIOS valores (§146), a mano ──

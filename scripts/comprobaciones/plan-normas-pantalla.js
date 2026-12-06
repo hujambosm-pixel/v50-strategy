@@ -90,15 +90,16 @@ const FOTO = { id: 'x', name: 'Cruce de medias 50/200', definition: EMA, params:
     const props = (ini) => ({ estrategias: [FOTO], estrategiaId: 'x', datosLista: { watchlist: [{ symbol: 'AAPL', name: 'Apple', list_ids: [] }], wlLists: [], rankingData: {} },
       deps: { ctx: null, calcula: async (...xs) => { pedidos.push(xs); throw new Error('sin motor en la prueba') } }, inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL', 'SPY', 'TQQQ', 'QQQ', 'GLD'], pruebas: [], resultadoPrueba: null, ...ini } })
     const hasta = async (cond, max = 20000) => { const t0 = Date.now(); do { await D.espera(5); try { if (cond()) { await D.espera(5); return true } } catch (_) {} } while (Date.now() - t0 < max); return false }
-    const pieza = () => pedidos[pedidos.length - 1]?.[0]?.piezas?.find(z => z.tipo === 'pesos')
+    const pieza = () => pedidos[pedidos.length - 1]?.[0]?.cartera   // §335: las reglas son de la cartera (formato 2)
     const regla = () => pieza()?.normas?.[0]
-    const ini = { activo: 'AAPL', ocioso: 'LIQUIDEZ', peso: 60, dineroLibre: 'tope', bloques: [{ ...Pa.bloquePesosNuevo('b2', 40), pesos: [{ simbolo: 'SPY', peso: 90 }, { simbolo: 'TQQQ', peso: 10 }] }] }
+    const CP = require(R + '/lib/builder/carteraPantalla.js')
+    const ini = { ...Pa.AJUSTES_PLAN, cartera: { piezas: [CP.piezaActivoNueva('a1', 90, 'SPY'), CP.piezaActivoNueva('a2', 10, 'TQQQ')], aportaciones: 'ahora', normas: [] } }
     const m = D.monta(React.createElement(BP, props({ ajustes: ini })), RDC); await D.espera(60)
-    const bq = () => m.raiz.conAtributo('data-tipo-bloque', 'pesos')[0], s3 = () => bq().conAtributo('data-seccion-pesos', '2')[0]
+    const bq = () => m.raiz.conAtributo('data-reglas-cartera')[0], s3 = bq
     const boton = (id, z = bq()) => z.conAtributo('data-boton', id)[0]
     const tarjeta = (k) => bq().conAtributo('data-norma', String(k))[0]
     const porEtiqueta = (z, re) => z.todos(n => re.test(n.getAttribute('aria-label') || ''))[0]
-    ok(!!s3() && /2 · Reglas/.test(s3().textContent) && /Sin reglas/.test(s3().textContent) && s3().conAtributo('data-ejemplo-normas').length === 1, 'sección «2 · Reglas»: sin reglas, con «+ Añadir regla» y «Cargar un ejemplo…»')
+    ok(!!s3() && /Reglas de la cartera/.test(s3().textContent) && /Sin reglas/.test(s3().textContent) && s3().conAtributo('data-ejemplo-normas').length === 1, '§335: «Reglas de la cartera»: sin reglas, con «+ Añadir regla» y «Cargar un ejemplo…»')
     D.pulsa(boton('anadir-norma')); await hasta(() => pieza()?.normas?.length === 1)
     ok(bq().conAtributo('data-norma').length === 1 && tarjeta(0).conAtributo('data-cuerpo-norma').length === 1 && ['1', '2', '3'].every(s => tarjeta(0).conAtributo('data-pieza-norma', s).length === 1) && !tarjeta(0).conAtributo('data-pieza-norma', '4').length,
       '«+ Añadir regla»: una tarjeta abierta con sus 3 piezas')
@@ -154,7 +155,7 @@ const FOTO = { id: 'x', name: 'Cruce de medias 50/200', definition: EMA, params:
     D.escribe(s3().conAtributo('data-ejemplo-normas')[0], 'tqqqBtal'); await hasta(() => m.raiz.conAtributo('data-boton', 'si-ejemplo').length === 1)
     ok(m.raiz.conAtributo('data-boton', 'si-ejemplo').length === 1, '«Cargar un ejemplo…» con reglas: pregunta antes')
     D.pulsa(m.raiz.conAtributo('data-boton', 'si-ejemplo')[0]); await hasta(() => pieza()?.normas?.length === 2 && pieza().pesos.length === 1)
-    ok(pesos(pieza()) === 'LIQUIDEZ:100' && pieza().normas.every(x => x.soloLibre) && /100 % TQQQ|TQQQ/.test(bq().conAtributo('data-asi-se-lee')[0]?.textContent || ''), '«Sí, cargarlo»: TQQQ o BTAL, el primero que cruce su media')
+    ok(pieza().piezas.map(p => `${p.simbolo || p.activo}:${Math.round(p.peso * 100)}`).join(',') === 'LIQUIDEZ:100' && pieza().normas.every(x => x.soloLibre) && /TQQQ/.test(m.raiz.conAtributo('data-tarjeta', 'asi-se-lee')[0]?.textContent || ''), '«Sí, cargarlo»: TQQQ o BTAL, el primero que cruce su media')
     m.quita(); await D.espera(5)
   }
 

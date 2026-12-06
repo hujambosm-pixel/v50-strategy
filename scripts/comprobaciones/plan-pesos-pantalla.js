@@ -77,7 +77,7 @@ const FOTO = { id: 'x', name: 'Cruce de medias 50/200', definition: EMA, params:
     ok(cerca(bP?.aporto, 0) && cerca(bX?.aporto, 1000) && cerca(bP?.enEl, 0.5), `por bloque: X +1.000 €, P 0 €, con el 50 % del dinero de media (${bX?.aporto}, ${bP?.aporto}, ${bP?.enEl})`)
   }
 
-  // ── 3 · La pantalla: «+ Añadir bloque ▾» y las secciones 1–3 ──
+  // ── 3 · La pantalla (§335: la CARTERA ÚNICA): los activos de la antigua parte Buy&Hold son piezas «activo» de la cartera ──
   {
     const path = require('path'), React = require(path.join(R, 'node_modules', 'react')), RDC = require(path.join(R, 'node_modules', 'react-dom', 'client'))
     const BP = require(R + '/components/BuilderPlan.js').default
@@ -85,49 +85,41 @@ const FOTO = { id: 'x', name: 'Cruce de medias 50/200', definition: EMA, params:
     const props = (ini) => ({ estrategias: [FOTO], estrategiaId: 'x', datosLista: { watchlist: [{ symbol: 'AAPL', name: 'Apple', list_ids: [] }], wlLists: [], rankingData: {} },
       deps: { ctx: null, calcula: async (...xs) => { pedidos.push(xs); throw new Error('sin motor en la prueba') } }, inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL', 'SPY', 'TQQQ', 'GLD'], pruebas: [], resultadoPrueba: null, ...ini, ...(ini?.ajustes ? { ajustes: { activo: 'AAPL', aportacion: 300, ...ini.ajustes } } : {}) } })
     const hasta = async (cond, max = 20000) => { const t0 = Date.now(); do { await D.espera(5); try { if (cond()) { await D.espera(5); return true } } catch (_) {} } while (Date.now() - t0 < max); return false }
+    const cartera = () => pedidos[pedidos.length - 1]?.[0]?.cartera
+    const resumen = (c) => (c?.piezas || []).map(z => `${z.tipo === 'activo' ? z.simbolo : 'E'}:${Math.round(z.peso * 1000) / 10}`).join(',')
     {
-      const m = D.monta(React.createElement(BP, props({ ajustes: { activo: 'AAPL', ocioso: 'LIQUIDEZ' } })), RDC); await D.espera(60)
+      // Una estrategia al 60 % y una parte Buy&Hold al 40 % (80 SPY / 20 TQQQ): se abre como tres piezas (60 / 32 / 8).
+      const ini = { activo: 'AAPL', ocioso: 'LIQUIDEZ', peso: 60, dineroLibre: 'tope', bloques: [{ ...Pa.bloquePesosNuevo('b2', 40), pesos: [{ simbolo: 'SPY', peso: 80 }, { simbolo: 'TQQQ', peso: 20 }] }] }
+      const m = D.monta(React.createElement(BP, props({ ajustes: ini })), RDC)
+      await hasta(() => pedidos.length > 0)
       const boton = (id) => m.raiz.conAtributo('data-boton', id)[0]
-      ok(/Añadir otra parte/.test(boton('anadir-bloque')?.textContent || '') && !m.raiz.conAtributo('data-menu', 'anadir-bloque').length, '§283: «+ Añadir otra parte», sin desplegable')
-      D.pulsa(boton('anadir-bloque')); await hasta(() => m.raiz.conAtributo('data-tipo-bloque', 'pesos').length === 1)
-      const bq = m.raiz.conAtributo('data-tipo-bloque', 'pesos')[0]
-      ok(!!bq && bq.getAttribute('data-bloque') === '2' && !m.raiz.conAtributo('data-menu', 'anadir-bloque').length && m.raiz.conAtributo('data-parte').map(z => z.getAttribute('data-parte')).join('|') === '50 %|50 %', 'añade la parte 2 «Buy&Hold» al 50 %')
-      ok(['1', '2'].every(s => bq.conAtributo('data-seccion-pesos', s).length === 1) && !bq.conAtributo('data-seccion-pesos', '3').length && /1 · Pesos de partida/.test(bq.textContent) && /2 · Reglas/.test(bq.textContent) && !/El dinero que le llega|Volver a los pesos|Escalones de caída/.test(bq.textContent) && bq.conAtributo('data-normas', '0').length === 1, 'con sus dos secciones (§321: «El dinero que le llega» va en «Tu dinero»)')
-      ok(/Buy&Hold · 100 % ¿\?/.test(bq.textContent) && bq.conAtributo('data-suma-pesos', '100').length === 1, 'en blanco: «Buy&Hold · 100 % ¿?» y «Suman 100 % ✓»')
+      ok(m.raiz.conAtributo('data-pieza').length === 3 && m.raiz.conAtributo('data-tipo-pieza', 'activo').length === 2 && m.raiz.conAtributo('data-tipo-pieza', 'estrategia').length === 1 && m.raiz.conAtributo('data-suma-cartera', '100').length === 1,
+        '§335: la parte Buy&Hold se abre como dos piezas «activo» junto a la estrategia; suman 100 %')
+      ok(resumen(cartera()) === 'E:60,SPY:32,TQQQ:8' && pedidos[pedidos.length - 1][0].formato === 2, `lo que se calcula: la cartera 60 / 32 / 8 (${resumen(cartera())})`)
+      // «＋ Añadir › Un activo»: una pieza en blanco con la mitad de la más grande; sin activo no se calcula y lo dice en palabras.
+      D.pulsa(boton('anadir-pieza')); await D.espera(10); D.pulsa(m.raiz.conAtributo('data-anadir', 'activo')[0]); await hasta(() => m.raiz.conAtributo('data-pieza').length === 4)
+      ok(m.raiz.conAtributo('data-pieza').length === 4, '«＋ Añadir › Un activo»: una pieza más')
       await hasta(() => m.raiz.conAtributo('data-errores-plan').length > 0)
       { const tx = m.raiz.conAtributo('data-errores-plan')[0]?.textContent || ''
-        ok(/Parte 2: Falta elegir el activo en «1 · Pesos de partida»/.test(tx) && !/Pieza|no es un símbolo válido/.test(tx), `sin activo elegido no se calcula y lo dice en palabras («${tx}»)`) }
+        ok(/Pieza 4: falta elegir el activo\./.test(tx) && !/no es un símbolo válido/.test(tx), `sin activo elegido no se calcula y lo dice en palabras («${tx}»)`) }
       { const sr = m.raiz.conAtributo('data-sin-resultado').map(z => z.textContent).join('|')
-        ok(sr === 'Tu plan se calculará cuando arregles lo que sale en rojo arriba.', `§202: a la derecha, que se calculará al arreglarlo (no «Calculando tu plan…» sin fin): «${sr}»`) }
-      m.quita(); await D.espera(5)
-    }
-    {
-      pedidos = []
-      const ini = { activo: 'AAPL', ocioso: 'LIQUIDEZ', peso: 60, dineroLibre: 'tope', bloques: [{ ...Pa.bloquePesosNuevo('b2', 40), pesos: [{ simbolo: 'SPY', peso: 80 }, { simbolo: 'TQQQ', peso: 20 }] }] }
-      const m = D.monta(React.createElement(BP, props({ ajustes: ini })), RDC); await D.espera(60)
-      const bq = () => m.raiz.conAtributo('data-tipo-bloque', 'pesos')[0]
-      const pieza = () => pedidos[pedidos.length - 1]?.[0]?.piezas?.find(z => z.tipo === 'pesos')
-      await hasta(() => pedidos.length > 0)
-      ok(/Buy&Hold · 80 % SPY \+ 20 % TQQQ/.test(bq().textContent) && /sin reglas: compra y mantiene · el dinero que llega: según los pesos de ahora/.test(bq().textContent), 'la fila resume el bloque')
-      ok(pieza()?.pesos?.map(q => `${q.simbolo}:${q.peso}`).join() === 'SPY:0.8,TQQQ:0.2' && pieza().peso === 0.4, 'lo que se calcula: la pieza «pesos» al 40 % con 80/20')
-      const seg = (texto) => m.raiz.conAtributo('data-llega-tu-dinero')[0].conAtributo('aria-pressed').find(z => z.textContent === texto)
-      // §318: «+ Añadir regla» (en «3 · Reglas») se calcula con la regla; la papelera la quita.
-      D.pulsa(bq().conAtributo('data-boton', 'anadir-norma')[0]); await hasta(() => pieza()?.normas?.length === 1)
-      ok(pieza()?.normas?.length === 1 && pieza().normas[0].arma.conds?.[0]?.caida?.quien === 'SPY' && !('volver' in pieza()) && /1 regla · el dinero que llega/.test(bq().textContent) && /Regla 1: Cuando SPY ha caído un 10 %/.test(bq().conAtributo('data-asi-se-lee')[0]?.textContent || ''),
-        '§318: «+ Añadir regla»: se calcula con ella (SPY cae un 10 %…) y el resumen y «Así se lee» la cuentan')
-      D.pulsa(bq().conAtributo('data-boton', 'borrar-norma')[0]); await hasta(() => pieza()?.normas?.length === 0)
-      ok(pieza()?.normas?.length === 0 && /sin reglas: compra y mantiene/.test(bq().textContent), 'la papelera la quita (sin preguntar)')
-      D.pulsa(seg('Al que más se ha quedado atrás')); await hasta(() => pieza()?.aportaciones === 'atras')
-      ok(pieza()?.aportaciones === 'atras' && /el dinero que llega: al que más se ha quedado atrás/.test(bq().textContent), '«Tu dinero» → en la parte Buy&Hold, la aportación va al que más se ha quedado atrás')
-      D.pulsa(bq().conAtributo('data-boton', 'anadir-activo')[0]); await hasta(() => bq().conAtributo('data-fila-peso').length === 3)
-      ok(bq().conAtributo('data-fila-peso').length === 3 && bq().conAtributo('data-suma-pesos', '100').length === 1, '«+ Añadir activo»: una fila más (con lo que falta para el 100 %: 0 %)')
-      D.pulsa(bq().conAtributo('data-fila-peso', '2')[0].conAtributo('data-boton', 'quitar-activo')[0]); await hasta(() => bq().conAtributo('data-fila-peso').length === 2)
-      ok(bq().conAtributo('data-fila-peso').length === 2, 'la papelera quita esa fila')
-      const quitar0 = bq().conAtributo('data-boton', 'quitar-activo')[0]
-      D.pulsa(quitar0); await hasta(() => bq().conAtributo('data-fila-peso').length === 1)
-      ok(bq().conAtributo('data-suma-pesos', '20').length === 1 && /Suman 20 %/.test(bq().textContent) && bq().conAtributo('data-boton', 'quitar-activo')[0].getAttribute('disabled') != null, 'quitando SPY quedan 20 %: lo dice en rojo; con un solo activo, la papelera se apaga')
-      D.pulsa(m.raiz.conAtributo('data-boton', 'quitar-bloque')[0]); await hasta(() => !m.raiz.conAtributo('data-tipo-bloque', 'pesos').length)
-      ok(!m.raiz.conAtributo('data-tipo-bloque', 'pesos').length && m.raiz.conAtributo('data-parte')[0]?.getAttribute('data-parte') === '100 %', '«Quitar»: vuelve a un bloque al 100 %')
+        ok(sr === 'Tu plan se calculará cuando arregles lo que sale en rojo arriba.', `§202: a la derecha, que se calculará al arreglarlo: «${sr}»`) }
+      // La papelera quita la pieza; los % ya no suman 100 y «Repartir el resto» lo arregla.
+      D.pulsa(m.raiz.conAtributo('data-pieza')[3].conAtributo('data-boton', 'quitar-pieza')[0]); await hasta(() => m.raiz.conAtributo('data-pieza').length === 3)
+      ok(m.raiz.conAtributo('data-pieza').length === 3 && !m.raiz.conAtributo('data-suma-cartera', '100').length && !!boton('repartir-resto'), 'la papelera quita la pieza; no suman 100 % y sale «Repartir el resto»')
+      D.pulsa(boton('repartir-resto')); await hasta(() => m.raiz.conAtributo('data-suma-cartera', '100').length === 1)
+      await hasta(() => /^E:\d/.test(resumen(cartera())) && Math.abs(cartera().piezas.reduce((s, z) => s + z.peso, 0) - 1) < 1e-9)
+      ok(m.raiz.conAtributo('data-suma-cartera', '100').length === 1, `«Repartir el resto»: suman 100 % (${resumen(cartera())})`)
+      // §318: «+ Añadir regla» (las reglas son de la cartera) se calcula con la regla; la papelera la quita.
+      const rg = () => m.raiz.conAtributo('data-reglas-cartera')[0]
+      D.pulsa(rg().conAtributo('data-boton', 'anadir-norma')[0]); await hasta(() => cartera()?.normas?.length === 1)
+      ok(cartera()?.normas?.length === 1 && rg().conAtributo('data-norma').length === 1, `§318: «+ Añadir regla»: se calcula con ella (${cartera()?.normas?.length} · ${m.raiz.conAtributo('data-errores-plan')[0]?.textContent || 'sin errores'})`)
+      D.pulsa(rg().conAtributo('data-boton', 'borrar-norma')[0]); await hasta(() => cartera()?.normas?.length === 0)
+      ok(cartera()?.normas?.length === 0 && !rg().conAtributo('data-norma').length, 'la papelera la quita (sin preguntar)')
+      // Con aportaciones, a dónde van: «A la que más se ha quedado atrás».
+      const seg = (texto) => m.raiz.conAtributo('data-aportaciones-cartera')[0].conAtributo('aria-pressed').find(z => z.textContent === texto)
+      D.pulsa(seg('A la que más se ha quedado atrás')); await hasta(() => cartera()?.aportaciones === 'atras')
+      ok(cartera()?.aportaciones === 'atras', '«Tus aportaciones van» a la que más se ha quedado atrás')
       m.quita(); await D.espera(5)
     }
   }

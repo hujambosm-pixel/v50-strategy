@@ -172,6 +172,7 @@ const EMA = { tipo: 'editor', motor: 1, formato: 1, nombre: 'EMA', stops: [{ id:
     ok(celdaAzar(m, 'e1')?.getAttribute('data-azar') === azar, `Mi trabajo montado, ${t}: ${celdaAzar(m, 'e1')?.textContent}`); m.quita(); await D.espera(5)
     b = base([conResultado('noPasa')]); globalThis.fetch = planesVacios(globalThis.fetch)
     m = D.monta(h(BP, { estrategias: [s], visible: true, apiFetch: async () => ({ ok: false, status: 500, json: async () => ({}) }), vistaInicial: { plan: { estrategiaId: 'e1' } } }), RDC); await D.espera(LARGO)
+    D.pulsa(m.raiz.conAtributo('data-fila-pieza')[0]); await D.espera(30)   // §335: el selector, dentro de la pieza de la estrategia (abierta)
     const av = q(m, 'data-boton', 'elige-estrategia') // §273: el plan ya no lleva la línea de la prueba; lo dice el desplegable
     ok(av?.textContent.includes(aviso), `paso 3 montado, ${t}: ${av?.textContent}`); m.quita(); await D.espera(5)
   }

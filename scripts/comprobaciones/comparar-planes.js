@@ -109,12 +109,15 @@ const planMano = (fs, extra = {}) => ({ tipo: 'plan', formato: 1, calculo: 1, di
   const filas = [{ id: 1, nombre: 'Plan A', huella: 'h', created_at: '2026-10-01T10:00:00Z', updated_at: '2026-10-02T10:00:00Z', plan: pA },
     { id: 2, nombre: 'Plan B', huella: 'h', created_at: '2026-10-01T10:00:00Z', updated_at: '2026-10-03T10:00:00Z', plan: pB },
     { id: 3, nombre: 'Plan C', huella: 'h', created_at: '2026-10-01T10:00:00Z', updated_at: '2026-10-04T10:00:00Z', plan: pC }]
-  const resp = new Map([[JSON.stringify(pA), rA], [JSON.stringify(pB), rB], [JSON.stringify(pC), conResp(pC, datosMano(fs2))]])
+  // §335: la pantalla pide cada plan abierto como CARTERA (formato 2): se reconoce por su dinero y su periodo (A, B y C son distintos en eso).
+  const kp = (p) => JSON.stringify([p.dinero, p.periodo])
+  const resp = new Map([[kp(pA), rA], [kp(pB), rB], [kp(pC), conResp(pC, datosMano(fs2))]])
   const pedidos = []
-  const calcula = async (p) => { pedidos.push(JSON.stringify(p)); await D.espera(5); const r = resp.get(JSON.stringify(p)); if (!r) throw new Error('plan desconocido'); return r }
+  const calcula = async (p) => { pedidos.push(JSON.stringify(p)); await D.espera(5); const r = resp.get(kp(p)); if (!r) throw new Error('plan desconocido'); return r }
   globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => [], text: async () => '[]' })
   const monta = (o = {}) => D.monta(h(BPlan, { estrategias: [ESTR], deps: { ctx: null, calcula }, tema: o.tema || 'oscuro', inicial: { planes: filas, orden: ['g1', 'g2'], pestana: 'g1', simbolos: ['TEST'], pruebas: [], anchoPestanas: 1400, comparando: true, compararElegidos: [1, 2], ...o.inicial } }), RDC)
-  let m = monta(); await D.espera(80)
+  const listo = async (ms) => { await D.espera(ms); await D.hasta(() => !m.raiz.textContent.includes('Calculando')) }   // §335
+  let m = monta(); await listo(80)
   const q = (k, val) => m.raiz.conAtributo(k, val)
   ok(q('data-comparar').length === 1 && q('data-columna', 'izquierda').length === 0, 'al comparar, se ve la comparación en lugar del plan')
   ok(q('data-tarjeta-plan').map(n => n.getAttribute('data-tarjeta-plan')).join() === '1,2', 'una tarjeta por plan elegido (A y B)')
@@ -143,7 +146,7 @@ const planMano = (fs, extra = {}) => ({ tipo: 'plan', formato: 1, calculo: 1, di
   ok(q('data-ref-fila', 'SPY').length === 0 && q('data-linea').length === 3, 'quitar SPY: fuera de las tarjetas y del gráfico')
   D.pulsa(q('data-modo', 'eur')[0]); await D.espera(10)
   ok(q('data-linea').length === 2 && q('data-nota-grafico')[0].textContent.startsWith('⚠'), '«Tu dinero en €» con dinero distinto: sin QQQ y con el aviso')
-  D.pulsa(q('data-elige-plan', '3')[0]); await D.espera(80)
+  D.pulsa(q('data-elige-plan', '3')[0]); await listo(80)
   ok(q('data-tarjeta-plan').length === 3 && (q('data-valor', 'twr')[0].getAttribute('title') || '').startsWith('⚠ No tienen el mismo periodo') && q('data-valor', 'twr').every(n => n.getAttribute('data-comparable') === 'no'), 'añadir C (otro periodo): 3 tarjetas, aviso del periodo y el CAGR ya no se compara')
   const nPedidos = pedidos.length
   D.pulsa(q('data-elige-plan', '3')[0]); await D.espera(20); D.pulsa(q('data-elige-plan', '3')[0]); await D.espera(40)
@@ -155,15 +158,15 @@ const planMano = (fs, extra = {}) => ({ tipo: 'plan', formato: 1, calculo: 1, di
   ok(q('data-ruta').length > 0 && q('data-planes').length === 1, '§135: al volver, la cabecera de pasos y las pestañas de planes vuelven')
   const b = q('data-boton', 'comparar')[0]
   ok(b && !b.hasAttribute('disabled'), 'el botón «Comparar planes», activo (3 planes guardados)')
-  D.pulsa(b); await D.espera(40)
+  D.pulsa(b); await listo(40)
   ok(q('data-comparar').length === 1 && q('data-tarjeta-plan').map(n => n.getAttribute('data-tarjeta-plan')).join() === '3', 'y vuelve a la comparación con lo elegido')
   D.pulsa(q('data-abrir-plan', '3')[0]); await D.espera(60)
-  // El plan abierto (A, hecho a mano y no con planDe) cuenta como cambiado: antes de abrir otro, pregunta, como siempre.
-  ok(m.raiz.textContent.includes('Tienes cambios sin guardar'), '«Abrir» con cambios sin guardar en la pestaña abierta: pregunta antes')
-  D.pulsa(q('data-salida', 'salir')[0]); await D.espera(60)
+  // §335: el plan abierto (A, hecho a mano) se abre como cartera y comparado con lo guardado también abierto como cartera: NO cuenta como
+  // cambiado, así que «Abrir» abre sin preguntar (antes preguntaba).
+  ok(!m.raiz.textContent.includes('Tienes cambios sin guardar'), '§335: «Abrir» sin cambios en la pestaña abierta: no pregunta')
   ok(q('data-comparar').length === 0 && q('data-pestana', 'g3').length === 1 && q('data-pestana', 'g3')[0].getAttribute('aria-selected') === 'true', '«Abrir»: el plan en su pestaña')
   m.quita(); await D.espera(5)
-  m = monta({ tema: 'claro' }); await D.espera(60)
+  m = monta({ tema: 'claro' }); await listo(60)
   const raiz = q('data-comparar')[0]
   ok(raiz.getAttribute('data-tema') === 'claro' && String(raiz.getAttribute('style') || '').includes('--sc-fondo') || raiz.getAttribute('data-tema') === 'claro', 'el tono claro llega a la comparación (data-tema="claro")')
   m.quita(); await D.espera(5)
@@ -179,9 +182,9 @@ const planMano = (fs, extra = {}) => ({ tipo: 'plan', formato: 1, calculo: 1, di
     ok(K.copiasDe(aA, ['y', 'zz'], [ESTR, ESTR2], 'Plan A').map(x => x.id).join() === 'v-y', '§169: una estrategia que ya no existe no da copia') }
   // Montada: el plan A abierto, comparado con dos copias suyas: con su MISMA estrategia (EMA2) y con EMA3. A mano: la copia con EMA2
   // es el plan A tal cual → 10.694,29 € (compra a 105, vende a 114, 19 % de impuestos sobre 857,14 €).
-  const calcula2 = async (p) => { pedidos.push(JSON.stringify(p)); await D.espera(5); return resp.get(JSON.stringify(p)) || conResp(p, datosMano(fs)) }
+  const calcula2 = async (p) => { pedidos.push(JSON.stringify(p)); await D.espera(5); return conResp(p, datosMano(fs)) }   // §335: cada uno, con su estrategia
   m = D.monta(h(BPlan, { estrategias: [ESTR, ESTR2], deps: { ctx: null, calcula: calcula2 }, tema: 'oscuro', inicial: { planes: filas, orden: ['g1', 'g2'], pestana: 'g1', simbolos: ['TEST'], pruebas: [], anchoPestanas: 1400, comparando: true, compararElegidos: [1, 'v-x', 'v-y'], compararCopias: ['x', 'y'] } }), RDC)
-  await D.espera(120)
+  await listo(120)
   ok(q('data-tarjeta-plan').map(n => n.getAttribute('data-tarjeta-plan')).join() === '1,v-x,v-y', '§169: tarjetas del plan A guardado y de sus dos copias')
   ok(q('data-elige-plan').map(n => n.getAttribute('data-elige-plan')).join() === '1,2,3,v-x,v-y' && q('data-elige-plan', 'v-y')[0].textContent.includes('Plan A · con EMA3'), '§169: las copias, detrás de los planes guardados en las fichas, con su nombre')
   ok(q('data-copia-sin-guardar').length === 2 && q('data-abrir-plan').map(n => n.getAttribute('data-abrir-plan')).join() === '1' && q('data-duplicar-plan').length === 1, '§169: en las copias, «sin guardar» en lugar de «Abrir» y «⧉»')
@@ -227,18 +230,18 @@ const planMano = (fs, extra = {}) => ({ tipo: 'plan', formato: 1, calculo: 1, di
     D.escribe(q('data-buscar', 'estrategias')[0], 'éma5'); await D.espera(10)
     ok(opciones() === 'u', `§175: el buscador no distingue mayúsculas ni acentos (${opciones()})`)
     D.escribe(q('data-buscar', 'estrategias')[0], ''); await D.espera(10); await marca('t')
-    D.pulsa(q('data-boton', 'comparar-marcadas')[0]); await D.espera(120)
+    D.pulsa(q('data-boton', 'comparar-marcadas')[0]); await listo(120)
     // §172: se entra en la vista «Tabla»; aquí se miran las tarjetas.
-    ok(q('data-vista', 'tabla')[0]?.getAttribute('aria-pressed') === 'true' && q('data-fila-tabla').map(n => n.getAttribute('data-fila-tabla')).join() === 'v-ahora,v-y,bh', `§172: desde el plan, se entra en la vista «Tabla» (filas ${q('data-fila-tabla').map(n => n.getAttribute('data-fila-tabla')).join()})`)
+    ok(q('data-vista', 'tabla')[0]?.getAttribute('aria-pressed') === 'true' && q('data-fila-tabla').map(n => n.getAttribute('data-fila-tabla')).join() === '1,v-y,bh', `§172: desde el plan, se entra en la vista «Tabla» (filas ${q('data-fila-tabla').map(n => n.getAttribute('data-fila-tabla')).join()})`)
     D.pulsa(q('data-vista', 'tarjetas')[0]); await D.espera(20)
-    // El plan A abierto está hecho a mano (no con planDe): cuenta como cambiado → la base es «Plan A · tal como está».
-    ok(q('data-comparar').length === 1 && q('data-tarjeta-plan').map(n => n.getAttribute('data-tarjeta-plan')).join() === 'v-ahora,v-y', `§170: «Comparar (1)»: a comparar, la base «tal como está» + la copia con EMA3 (${q('data-tarjeta-plan').map(n => n.getAttribute('data-tarjeta-plan')).join()})`)
+    // §335: el plan A abierto, como cartera, ya no cuenta como cambiado → la base es el plan A guardado (1).
+    ok(q('data-comparar').length === 1 && q('data-tarjeta-plan').map(n => n.getAttribute('data-tarjeta-plan')).join() === '1,v-y', `§170: «Comparar (1)»: a comparar, la base (el plan guardado, sin cambios) + la copia con EMA3 (${q('data-tarjeta-plan').map(n => n.getAttribute('data-tarjeta-plan')).join()})`)
     const fin = (id) => q('data-tarjeta-plan', id)[0]?.conAtributo('data-valor', 'final')[0]?.textContent || ''
-    ok(q('data-elige-plan', 'v-ahora')[0]?.textContent.includes('Plan A · tal como está') && fin('v-ahora').includes('10.694'), `§170: «Plan A · tal como está» acaba como el plan A, 10.694,29 € (${fin('v-ahora')})`)
-    ok(q('data-copia-sin-guardar').length === 2, '§170: las dos, «sin guardar»')
+    ok(fin('1').includes('10.694'), `§170: el plan A acaba en 10.694,29 € (${fin('1')})`)
+    ok(q('data-copia-sin-guardar').length === 1, '§170: la copia, «sin guardar»')
     D.pulsa(q('data-boton', 'volver-plan')[0]); await D.espera(30)
     ok(q('data-comparar').length === 0 && q('data-columna', 'izquierda').length === 1, '§170: «← Volver al plan»')
-    D.pulsa(q('data-boton', 'comparar')[0]); await D.espera(60)
+    D.pulsa(q('data-boton', 'comparar')[0]); await listo(60)
     ok(q('data-elige-plan').map(n => n.getAttribute('data-elige-plan')).join() === '1,2,3' && q('data-copia-sin-guardar').length === 0, '§170: al volver a «Comparar planes», las copias ya no están (solo los guardados)')
     ok(!(localStorage.getItem(K.CLAVE_COMPARAR) || '').includes('v-'), '§170: en el navegador no se recuerda ninguna copia')
     m.quita(); await D.espera(5) }
@@ -261,7 +264,7 @@ const planMano = (fs, extra = {}) => ({ tipo: 'plan', formato: 1, calculo: 1, di
     ok(K.bhTabla([{ plan: pA, respuesta: rA, aportado: 10000 }, { plan: pB, respuesta: rB, aportado: 10000 }]) === null, '§172: con dinero distinto en los planes, sin fila Buy&Hold (cada uno tendría el suyo)')
     ok(JSON.stringify(K.mejoresTabla([{ cagr: 0.1, ganancia: 5 }, { cagr: 0.2, ganancia: 9 }], { dinero: false, periodo: true })) === JSON.stringify({ cagr: 0.2 }), '§172: la ★ solo en lo que se compara (dinero distinto: sin ★ en la ganancia)') }
   m = D.monta(h(BPlan, { estrategias: [ESTR, ESTR2], deps: { ctx: null, calcula: calcula2 }, tema: 'oscuro', inicial: { planes: filas, orden: ['g1', 'g2'], pestana: 'g1', simbolos: ['TEST'], pruebas: [], anchoPestanas: 1400, comparando: true, compararElegidos: [1, 2], compararVista: 'tabla' } }), RDC)
-  await D.espera(120)
+  await listo(120)
   ok(q('data-fila-tabla').map(n => n.getAttribute('data-fila-tabla')).join() === '1,2' && q('data-tarjeta-plan').length === 0, '§172: «Tabla»: una fila por plan; sin fila Buy&Hold (A y B no meten el mismo dinero)')
   ok(q('data-columna-tabla').map(n => n.textContent).join('|') === 'Operaciones|CAGR|Ganancia|Ganadoras|Profit Factor|Peor caída|Peor caída €|Dinero en valores|Tiempo invertido', '§172: las columnas del boceto')
   { const celdaDe = (id, k) => q('data-fila-tabla', String(id))[0]?.conAtributo('data-celda-tabla', k)[0]
@@ -286,14 +289,16 @@ const planMano = (fs, extra = {}) => ({ tipo: 'plan', formato: 1, calculo: 1, di
       return { ok: true, status: 200, json: async () => [], text: async () => '[]' } }
     const ctxF = { url: 'https://falso.invalid', headers: {}, fetch: fetchFalso }
     m = D.monta(h(BPlan, { estrategias: [ESTR, ESTR2], deps: { ctx: ctxF, calcula: calcula2 }, tema: 'oscuro', inicial: { planes: filas, orden: ['g1', 'g2'], pestana: 'g1', simbolos: ['TEST'], pruebas: [], anchoPestanas: 1400, comparando: true, compararElegidos: [1, 'v-y'], compararCopias: ['y'], compararVista: 'tarjetas' } }), RDC)
-    await D.espera(150)
+    await listo(150)
     ok(q('data-guardar-copia', 'v-y').length === 1 && q('data-guardar-copia', '1').length === 0, '§173: «Guardar como plan» solo en la copia')
     D.pulsa(q('data-guardar-copia', 'v-y')[0]); await D.espera(20)
     const caja = q('data-pregunta', 'nombre-plan')[0] || m.raiz
     const entrada = caja.conAtributo('aria-label', 'Nombre del plan')[0]
     ok(m.raiz.textContent.includes('Guardar «Plan A · con EMA3» como plan nuevo') && entrada?.value === 'Plan A · EMA3', `§173: pide el nombre, con «Plan A · EMA3» propuesto (${entrada?.value})`)
-    D.pulsa(q('data-boton', 'confirmar-nombre')[0]); await D.espera(150)
-    const copiaPlan = K.copiaConEstrategia(Pa.ajustesDe(pA), ESTR2, 'Plan A').plan
+    D.pulsa(q('data-boton', 'confirmar-nombre')[0]); await listo(150)
+    // §335: la copia = el plan A abierto como cartera, con EMA3 en su pieza de estrategia.
+    const Cp = require(R + '/lib/builder/carteraPantalla.js'), aC = Cp.ajustesDeCartera(pA).a, p1c = aC.cartera.piezas.find(x => x.tipo === 'estrategia')
+    const copiaPlan = Cp.planDeCartera({ ...aC, cartera: { ...aC.cartera, piezas: aC.cartera.piezas.map(x => x.id === p1c.id ? { ...x, estId: 'y', foto: null } : x) } }, null, (id) => [ESTR, ESTR2].find(e => e.id === id) || null)
     ok(posts.length === 1 && posts[0].nombre === 'Plan A · EMA3' && JSON.stringify({ ...posts[0].plan, nombre: undefined }) === JSON.stringify({ ...copiaPlan, nombre: undefined }), '§173: se guarda UN plan nuevo, con ese nombre y el plan de la copia tal cual')
     ok(q('data-comparar').length === 1 && q('data-tarjeta-plan').map(n => n.getAttribute('data-tarjeta-plan')).join() === '1,99' && q('data-copia-sin-guardar').length === 0, '§173: se sigue comparando; en el sitio de la copia, el plan guardado (99), sin «sin guardar»')
     ok(q('data-abrir-plan', '99').length === 1 && q('data-elige-plan', '99')[0]?.textContent.includes('Plan A · EMA3'), '§173: el plan guardado, con «Abrir» y en las fichas con su nombre')
@@ -306,7 +311,7 @@ const planMano = (fs, extra = {}) => ({ tipo: 'plan', formato: 1, calculo: 1, di
     const COD = { id: 'c1', name: 'Una de código', code: 'x', definition: null }
     const ESTRS = [ESTR, otra('w', 4), otra('s', 6, { intervalo: 'semanal' }), COD]
     m = D.monta(h(BPlan, { estrategias: ESTRS, deps: { ctx: null, calcula: calcula2 }, tema: 'oscuro', inicial: { planes: filas, orden: ['g1'], pestana: 'g1', simbolos: ['TEST'], pruebas: [], anchoPestanas: 1400 } }), RDC)
-    await D.espera(80)
+    await D.espera(80); D.pulsa(q('data-fila-pieza')[0]); await D.espera(20)   // §335: la pieza de la estrategia, abierta
     const bS = q('data-boton', 'elige-estrategia')[0]
     ok(bS && bS.getAttribute('aria-label') === 'Estrategia' && bS.textContent.startsWith('EMA2') && q('data-menu', 'elige-estrategia').length === 0, `§175: el bloque enseña la elegida en un botón (${bS?.textContent})`)
     D.pulsa(bS); await D.espera(10)
@@ -315,7 +320,7 @@ const planMano = (fs, extra = {}) => ({ tipo: 'plan', formato: 1, calculo: 1, di
     ok(!q('data-elige-estrategia', 's')[0].hasAttribute('disabled') && q('data-elige-estrategia', 's')[0].textContent.includes('semanal'), '§175: la semanal se puede elegir y lo dice')
     ok(q('data-menu', 'elige-estrategia')[0].conAtributo('data-codigo').length === 1, '§175: al final, en gris, cuántas de código hay')
     D.pulsa(q('data-elige-estrategia', 'w')[0]); await D.espera(40)
-    ok(q('data-menu', 'elige-estrategia').length === 0 && q('data-boton', 'elige-estrategia')[0].textContent.startsWith('EMA4') && (q('data-resumen-bloque')[0]?.textContent || '').includes('EMA4'), `§175: al elegir otra, se cierra y el bloque pasa a EMA4 (${q('data-resumen-bloque')[0]?.textContent})`)
+    ok(q('data-menu', 'elige-estrategia').length === 0 && q('data-boton', 'elige-estrategia')[0].textContent.startsWith('EMA4') && (q('data-nombre-pieza')[0]?.textContent || '').includes('EMA4'), `§175: al elegir otra, se cierra y la pieza pasa a EMA4 (${q('data-nombre-pieza')[0]?.textContent})`)
     m.quita(); await D.espera(5) }
 
   // ── 11 · §316: cambiar el nombre de un plan (✎ y doble clic en su pestaña) ──
@@ -325,7 +330,7 @@ const planMano = (fs, extra = {}) => ({ tipo: 'plan', formato: 1, calculo: 1, di
       return { ok: true, status: 200, json: async () => [], text: async () => '[]' } }
     const ctxF = { url: 'https://falso.invalid', headers: {}, fetch: fetchFalso }
     m = D.monta(h(BPlan, { estrategias: [ESTR, ESTR2], deps: { ctx: ctxF, calcula: calcula2 }, tema: 'oscuro', inicial: { planes: filas, orden: ['g1', 'g2'], pestana: 'g1', simbolos: ['TEST'], pruebas: [], anchoPestanas: 1400 } }), RDC)
-    await D.espera(120)
+    await listo(120)
     const nB = filas.find(x => x.id === 2)?.nombre, nA = filas.find(x => x.id === 1)?.nombre
     ok(q('data-renombrar', 'g1').length === 1 && q('data-renombrar', 'g2').length === 1, '§316: cada pestaña lleva su ✎')
     D.pulsa(q('data-renombrar', 'g2')[0]); await D.espera(20)

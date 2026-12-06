@@ -51,13 +51,19 @@ import PanelPesos from './backtesting/PanelPesos'
 import PanelUniverso from './backtesting/PanelUniverso'
 import SelectorValores from './backtesting/SelectorValores'
 // §168: del Backtesting solo queda la petición de los candidatos (la de «Tu dinero» con varios valores); la pestaña «La cartera por dentro» ya no está.
-import { peticionPorDentro, motivoSinPeticion } from './backtesting/PlanPorDentro'
+import { motivoSinPeticion, peticionesCartera } from './backtesting/PlanPorDentro'
+// §335: la CARTERA ÚNICA en la pantalla del plan (boceto bocetos/plan-parte-unica.html, aceptado por Sergi el 06/12): el editor
+// (components/CarteraPlan.js) sustituye a las partes; se guarda en formato 2 (lib/planes/cartera.js).
+import CarteraPlan from './CarteraPlan'
+import { ajustesDeCartera, planDeCartera, carteraVacia, piezaEstrategiaNueva, anadePieza, lineasCartera, dondePieza } from '../lib/builder/carteraPantalla'
+import { comoMotor } from '../lib/builder/planPantalla'
+import { planParaMotor } from '../lib/planes/cartera'
 // §156: la pestaña «Detalle» (un solo cálculo, parte 2): el mismo cálculo de «Tu dinero», por dentro.
 import PlanDetalle, { Ampliable, AmpliadoCtx, COLORES_BLOQUE } from './PlanDetalle'
 import { AYUDA_DETALLE, detallePlan } from '../lib/builder/detallePlan'
 // §128: «Comparar planes» (opción A: cada plan tal como está guardado).
 import ComparaPlanes from './ComparaPlanes'
-import { CLAVE_COMPARAR, REFS_COMPARAR, TEXTO_SIN_PLANES, alterna, copiaDeAhora, copiasDe, eleccionCopias, elegidosIniciales, mismoId, nombreParaGuardar, paraRecordar, pieza as piezaDe, trasGuardarCopia } from '../lib/builder/comparaPlanes'
+import { CLAVE_COMPARAR, REFS_COMPARAR, TEXTO_SIN_PLANES, alterna, copiaDeAhora, idCopia, eleccionCopias, elegidosIniciales, mismoId, nombreParaGuardar, paraRecordar, pieza as piezaDe, trasGuardarCopia } from '../lib/builder/comparaPlanes'
 import MenuCompararEstrategias from './MenuCompararEstrategias'
 import { SelectorEstrategia } from './ListaEstrategias'
 import { cargaUniversoMc, nDeUniverso, nombreUniverso, reglaDeUniverso } from '../lib/universoMc'
@@ -83,6 +89,7 @@ import { reglaOciosoNueva, AYUDA_OCIOSO_REGLA, AYUDA_OCIOSO_SIEMPRE } from '../l
 // §187: los colores de los bloques (el 1, azul, como siempre): COLORES_BLOQUE de PlanDetalle (§188: los mismos en «Detalle»).
 
 const CLAVE_PANEL = 'builder_plan_panel_oculto'   // §165
+const CARTERA_VACIA = Object.freeze({ piezas: [], aportaciones: 'ahora', normas: [] })   // §335
 // §189: cada bloque, con un marco de su color (más grueso a la izquierda) y la cabecera teñida de su color, para distinguirlos de un vistazo.
 const marcoBloque = (color) => ({ borderTop: `1px solid color-mix(in srgb, ${color} 55%, ${B.borde})`, borderRight: `1px solid color-mix(in srgb, ${color} 55%, ${B.borde})`, borderBottom: `1px solid color-mix(in srgb, ${color} 55%, ${B.borde})`, borderLeft: `5px solid ${color}`, borderRadius: B.radioBoton, background: `color-mix(in srgb, ${color} 4%, ${B.tarjeta})` })
 const fondoCabeceraBloque = (color) => `color-mix(in srgb, ${color} 16%, transparent)`
@@ -314,8 +321,24 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
   // un plan nuevo al que se deja de mirar espera en `edic` (un guardado no: con cambios, antes de irse se pregunta).
   const [planes, setPlanes] = useState(inicial?.planes || null)
   const [falloPlanes, setFalloPlanes] = useState(null)
-  const deFila = (r) => ({ a: ajustesDe(r.plan), estId: String(fotoDelPlan(r.plan)?.id ?? ''), version: 'guardada' })
-  const borrador = () => ({ a: { ...AJUSTES_PLAN, ...(inicial?.ajustes || {}) }, estId: String((diarias.find(s => String(s.id) === String(estrategiaId)) || diarias[0])?.id ?? ''), version: 'actual' })
+  // §335: la estrategia de ahora de una pieza (por su id). Va aquí arriba: la usan los ajustes de entrada.
+  const estrategiaDe = useCallback((id) => diarias.find(s => String(s.id) === String(id)) || null, [diarias])
+  // §335: todo plan se abre como CARTERA ÚNICA (a.cartera): uno guardado en formato 1 (con partes), convertido (ajustesDeCartera); unos
+  // ajustes con partes (de las pruebas), pasando por su plan. estId ya no dice nada (la estrategia va en cada pieza): queda vacío.
+  const aCartera = (x, estIdViejo) => {
+    if (x?.cartera) return { ...AJUSTES_PLAN, ...x }
+    try { const p = planDe({ ...AJUSTES_PLAN, ...x }, estrategiaDe(estIdViejo), null, estrategiaDe), r = p && ajustesDeCartera(p).a; if (r) return r } catch (_) {}
+    return { ...AJUSTES_PLAN, ...x, cartera: carteraVacia() }
+  }
+  const deFila = (r) => ({ a: ajustesDeCartera(r.plan).a || { ...AJUSTES_PLAN, cartera: carteraVacia() }, estId: '', version: 'guardada' })
+  // Un plan nuevo: con la estrategia pedida («Usar en un plan»), una pieza con ella al 100 %; si no (§335: «+ Nuevo plan»), la cartera vacía.
+  const borrador = () => {
+    if (inicial?.ajustes) return { a: aCartera(inicial.ajustes, (diarias.find(s => String(s.id) === String(estrategiaId)) || diarias[0])?.id), estId: '', version: 'actual' }
+    const est = !nuevo ? diarias.find(s => String(s.id) === String(estrategiaId)) : null
+    return { a: { ...AJUSTES_PLAN, cartera: est ? { ...carteraVacia(), piezas: [piezaEstrategiaNueva('e1', 100, String(est.id))] } : carteraVacia() }, estId: '', version: 'actual' }
+  }
+  // §335: «Añadir como parte a «X»»: la estrategia como pieza nueva de su cartera (null si ya la tiene: solo se abre).
+  const conPieza = (d, id) => { const cc = d.a.cartera || carteraVacia(); return cc.piezas.some(p => p.tipo === 'estrategia' && String(p.estId) === String(id)) ? null : { ...d, a: { ...d.a, cartera: anadePieza(cc, 'estrategia', { estId: String(id) }) } } }
   const base = baseNueva   // lo que tenía un plan nuevo al crearlo (para saber si tiene cambios)
   const inicio = useMemo(() => {
     const r = inicial?.pestana && (inicial.planes || []).find(p => claveDe(p.id) === inicial.pestana)
@@ -338,10 +361,13 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
   const edic = useRef({}), cuentaNuevas = useRef(1), ultimasIds = useRef(null)
   const fila = actual?.startsWith('g') ?(planes || []).find(p => `g${p.id}` === actual) || null : null
   const fotoG = fila ? fotoDelPlan(fila.plan) : null
-  const estrategiaActual = diarias.find(s => String(s.id) === estId) || null
-  const usaGuardada = !!fotoG && String(fotoG.id) === estId && (cualVersion === 'guardada' || !estrategiaActual)
-  const estrategia = usaGuardada ? fotoG : estrategiaActual
-  const estBorrada = !!fotoG && String(fotoG.id) === estId && !estrategias.some(s => String(s.id) === estId)   // §60: se borró; el plan sigue con su copia
+  // §335: lo que antes era la estrategia del bloque 1 es la de la PRIMERA pieza con estrategia de la cartera (p1).
+  const c = a.cartera || CARTERA_VACIA, ests = (c.piezas || []).filter(p => p.tipo === 'estrategia'), p1 = ests[0] || null
+  const estIdP1 = String(p1?.estId ?? '')
+  const estrategiaActual = p1 ? estrategiaDe(p1.estId) : null
+  const usaGuardada = !!p1?.foto && String(p1.foto.id) === estIdP1
+  const estrategia = p1 ? estrategiaBloque(p1, estrategiaDe) : null
+  const estBorrada = !!fotoG && String(fotoG.id) === estIdP1 && !estrategias.some(s => String(s.id) === estIdP1)   // §60: se borró; el plan sigue con su copia
   const cambia = (k, v) => setA(x => ({ ...x, [k]: v }))
   const [otroForzado, setOtroForzado] = useState(false)
   // §187: los bloques extra: { id: plegado (false) / abierto } (de entrada, abierto) y { id: su lista de valores abierta }.
@@ -440,38 +466,31 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
   const nombre = estrategia?.name || 'tu estrategia'
 
   // El plan de los ajustes de ahora; sus errores (los del motor) y, sin errores, la clave que dispara el cálculo.
-  // §187: varios bloques. extra: los bloques 2, 3… (a.bloques); multi: hay más de uno. estrategiaDe: la estrategia de ahora de un bloque extra.
-  const extra = bloquesDe(a), multi = extra.length > 0
-  // §279: sin el bloque 1 de estrategia (solo bloques «Con pesos» u otros): sin1; cuántos bloques hay y el número del primero de «extra».
-  const sin1 = sinBloque1(a), nBloques = cuantosBloques(a), primerN = sin1 ? 1 : 2
-  const estrategiaDe = useCallback((id) => diarias.find(s => String(s.id) === String(id)) || null, [diarias])
-  const plan = useMemo(() => estrategia || sin1 ? planDe(a, estrategia, null, estrategiaDe) : null, [a, estrategia, estrategiaDe, sin1])
-  // §294: los indicadores de la estrategia en las velas de «Detalle»: con UNA sola parte de estrategia y velas diarias (con varias, no se sabe
+  // §335: el plan es la CARTERA (formato 2): planG se guarda; pet = lo que se pide a /api/plan (peticionesCartera: con listas, la petición
+  // de candidatos de cada pieza con su parte del dinero). unaEst: una sola estrategia al 100 % (la pantalla de «una acción» o «una lista»).
+  const unaEst = (c.piezas || []).length === 1 && !!p1, multi = !unaEst, sin1 = !p1
+  const a1 = p1 ? { ...a, activo: p1.activo, donde: p1.donde, lista: p1.lista, velas: p1.velas, filtros: p1.filtros, ocioso: p1.ocioso, ociosoRegla: p1.ociosoRegla, aportacionDentro: p1.aportacionDentro, apalancamiento: p1.apalancamiento } : a
+  const planG = useMemo(() => planDeCartera(a, null, estrategiaDe), [a, estrategiaDe])
+  const plan = planG
+  const planMotor = useMemo(() => comoMotor(planG), [planG])
+  // §294: los indicadores de la estrategia en las velas de «Detalle»: con UNA sola pieza de estrategia y velas diarias (con varias, no se sabe
   // de cuál es cada valor; con semanales, las velas del gráfico son diarias).
-  const soloUnaEst = extra.every(esBloquePesos), velasPlanD = velasDelPlan(a, estrategia)
+  const soloUnaEst = ests.length === 1, velasPlanD = p1 ? velasDelPlan(p1, estrategia) : 'diarias'
   const estrategiaVelas = useMemo(() => {
     const def = estrategia?.definition
     if (sin1 || !def || def.tipo !== 'editor' || !soloUnaEst || velasPlanD === 'semanales') return null
     let p = {}; try { p = estrategia.params ? (typeof estrategia.params === 'string' ? JSON.parse(estrategia.params) : estrategia.params) : {} } catch (_) {}
     try { return { def, valores: valoresDeDef(def, p) } } catch (_) { return null }
   }, [estrategia, sin1, soloUnaEst, velasPlanD])
-  const errores = useMemo(() => plan ? validaPlan(plan) : [], [plan])
-  const enLista = !sin1 && a.donde === 'lista'
-  // §84: el motor del Backtesting calcula con la estrategia de AHORA (por su id). Con la versión guardada de un plan, solo si su regla
-  // sigue igual que la de ahora; si no, se dice por qué no se calcula.
-  const estPorDentro = !estrategia ? null : !usaGuardada ? estrategia : (estrategiaActual && cambio && !cambio.cambiada && !cambio.borrada ? estrategiaActual : null)
-  const motivoEstPorDentro = !estrategia || estPorDentro ? null : estBorrada ? 'La estrategia de este plan está borrada: con varios valores, el plan solo sabe calcular con una estrategia que siga entre las tuyas.'
-    : !cambio ? 'Comprobando la estrategia…' : 'La estrategia ha cambiado desde que guardaste este plan y, con varios valores, el plan solo sabe calcular con la de ahora: pulsa «Usar la versión actual» para verlo.'
-  // §89 (fase 6): con «Una lista», «Tu dinero» se calcula con el plan que ya se sabe calcular (sin aportaciones, sin impuestos, ocioso en
-  // liquidez, sin apalancar: planListaCalculable) y con la MISMA petición de «La cartera por dentro» (cuerpoLista), que /api/plan pasa a
-  // /api/multibacktest para sacar los candidatos de cada valor.
-  const calcLista = useMemo(() => enLista && plan ? planListaCalculable(plan) : null, [enLista, plan])
+  // §335: una pieza con estrategia sin elegir: «falta elegir la estrategia» (no el texto técnico del motor sobre su foto).
+  const errores = useMemo(() => validaPlan(planG).map(t => String(t).replace(/la estrategia tiene que ser una de tarjetas \(su foto: [^)]*\)\./,'falta elegir la estrategia.')), [planG])
+  const enLista = unaEst && p1.donde === 'lista'
   // §111: con el Nasdaq-100, lo que hay en la base (universo_screener y universo_miembros), leído al elegirlo, como en el Backtesting (una
-  // vez por universo; si falló, o tras «Regenerar universo», que lo vacía, se vuelve a leer).
-  const universoLista = enLista ? (a.lista?.universo || 'manual') : 'manual'
+  // vez por universo; si falló, o tras «Regenerar universo», que lo vacía, se vuelve a leer). §335: el de cada pieza con lista.
+  const universoLista = enLista ? (p1.lista?.universo || 'manual') : 'manual'
   const universoDatos = vistaLista.universoDatos
-  // §187: también los universos de los bloques extra (uno a uno, el primero que falte).
-  const universoPendiente = [universoLista, ...extra.filter(b => b.donde === 'lista').map(b => b.lista?.universo || 'manual')].find(u => nDeUniverso(u) && (u === universoLista ? !(universoDatos[u] && !universoDatos[u].error) : !universoDatos[u])) || null
+  const universosEst = ests.filter(p => p.donde === 'lista').map(p => p.lista?.universo || 'manual')
+  const universoPendiente = universosEst.find(u => nDeUniverso(u) && !(universoDatos[u] && !universoDatos[u].error)) || null
   useEffect(() => {
     const u = universoPendiente, n = u ? nDeUniverso(u) : null
     if (!n || !ctx) return
@@ -505,28 +524,14 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
     cargandoVistas.current.add(u)
     pideSemanasVista.current(fila.vista).then(j => pon({ ...j, nombre: fila.nombre, vista: fila.vista })).catch(e => pon({ error: `No se pudo leer la vista «${fila.nombre}» (${e.message}).`, nombre: fila.nombre }))
   }
-  const vistasPendientes = [universoLista, ...extra.filter(b => b.donde === 'lista').map(b => b.lista?.universo)].filter(u => esUniversoVista(u) && !universoDatos[u]).join(',')
+  const vistasPendientes = universosEst.filter(u => esUniversoVista(u) && !universoDatos[u]).join(',')
   useEffect(() => { if (vistasPendientes) vistasPendientes.split(',').forEach(cargaVista) }, [vistasPendientes, vistasScr])
   const nombreVistaDe = (u) => universoDatos[u]?.nombre || vistasScr?.find(x => String(x.id) === String(idDeVista(u)))?.nombre || '…'
-  const cuerpoLista = useMemo(() => enLista && estPorDentro ? peticionPorDentro({ a, estrategia: estPorDentro, wlData: datosLista?.wlData || {}, universoDatos }) : null, [enLista, a, estPorDentro, datosLista?.wlData, universoDatos])
-  const motivoLista = !enLista ? null : (motivoEstPorDentro || (calcLista && motivoListaNoCalculable(calcLista.plan, cuerpoLista?.symbols || null)) || (!cuerpoLista ? motivoSinPeticion({ a, estrategia: estPorDentro, universoDatos }) : null))
-  // §187: con varios bloques, una petición de candidatos por cada bloque con lista (la de ese bloque solo: su parte del dinero inicial), en
-  // cuerposLista; si alguno no se puede pedir, el motivo (motivoMulti).
-  const bloquesConLista = useMemo(() => !multi || !plan ? [] : [...(sin1 ? [] : [{ id: 'e', b: a, est: estPorDentro }]), ...extra.map(b => ({ id: b.id, b, est: estrategiaBloque(b, estrategiaDe) }))]
-    .filter(x => x.b.donde === 'lista').map(x => ({ ...x, ab: { ...a, activo: x.b.activo, donde: 'lista', lista: x.b.lista, velas: x.b.velas, filtros: x.b.filtros, capital: plan.dinero.capitalInicial * (plan.piezas.find(p => p.id === x.id)?.peso || 0) } })), [multi, plan, a, extra, estPorDentro, estrategiaDe])
-  const cuerposLista = useMemo(() => !multi ? null : Object.fromEntries(bloquesConLista.map(x => [x.id, x.est ? peticionPorDentro({ a: x.ab, estrategia: x.est, wlData: datosLista?.wlData || {}, universoDatos }) : null])), [multi, bloquesConLista, datosLista?.wlData, universoDatos])
-  const motivoMulti = !multi ? null : (() => {
-    for (const x of bloquesConLista) {
-      const nombreB = x.id === 'e' ? 'la parte 1' : `la parte ${extra.findIndex(b => b.id === x.id) + primerN}`
-      if (!x.est) return x.id === 'e' && motivoEstPorDentro ? motivoEstPorDentro : `Elige la estrategia de ${nombreB}.`
-      if (!cuerposLista[x.id]) return `En ${nombreB}: ${motivoSinPeticion({ a: x.ab, estrategia: x.est, universoDatos }) || 'falta algo para pedir sus valores.'}`
-      const m = motivoListaNoCalculable(plan, cuerposLista[x.id].symbols || null, plan.piezas.find(p => p.id === x.id)); if (m) return `En ${nombreB}: ${m}`
-    }
-    return null
-  })()
-  const eligiendo = !!eligeTipo && eligeTipo === actual   // §284
-  const clave = eligiendo || !actual || !plan || errores.length ? null : multi ? (motivoMulti ? null : bloquesConLista.length ? JSON.stringify({ plan, cuerposLista }) : JSON.stringify(plan))
-    : !enLista ? JSON.stringify(plan) : motivoLista || !cuerpoLista ? null : JSON.stringify({ plan: calcLista.plan, cuerpoLista })
+  // §335: lo que se pide (con listas, la petición de candidatos de cada pieza; motivo: por qué todavía no se puede pedir).
+  const pet = useMemo(() => peticionesCartera({ a, estrategiaDe, wlData: datosLista?.wlData || {}, universoDatos }), [a, estrategiaDe, datosLista?.wlData, universoDatos])
+  const motivoCalc = pet.motivo
+  const eligiendo = false   // §335: ya no se pregunta «¿Cómo quieres invertir?» (la cartera nueva empieza vacía, con «＋ Añadir»)
+  const clave = !actual || errores.length || motivoCalc ? null : JSON.stringify({ plan: pet.plan, ...(pet.cuerpoLista ? { cuerpoLista: pet.cuerpoLista } : {}), ...(pet.cuerposLista ? { cuerposLista: pet.cuerposLista } : {}) })
   const api = useRef(apiFetch); api.current = apiFetch
   // Un plan ya calculado (p. ej., al volver a una pestaña) se enseña sin repetir el cálculo.
   const hechos = useRef(new Map())
@@ -542,8 +547,7 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
   if (!calculador.current) {
     const pide = pideApi.current
     // §89: con lista, lo que se pide es { plan, cuerpoLista }; el resultado guarda el plan calculado y su clave.
-    calculador.current = creaCalculador({ calcula: async (p) => p?.cuerposLista ? ({ respuesta: await pide(p.plan, null, p.cuerposLista), plan: p.plan, clave: JSON.stringify(p) })   // §187
-      : p?.cuerpoLista ? ({ respuesta: await pide(p.plan, p.cuerpoLista), plan: p.plan, clave: JSON.stringify(p) }) : ({ respuesta: await pide(p), plan: p }),
+    calculador.current = creaCalculador({ calcula: async (p) => ({ respuesta: await pide(p.plan, p.cuerpoLista || null, p.cuerposLista || null), plan: comoMotor(p.plan), clave: JSON.stringify(p) }),   // §335
       alEstado: (e) => {
         if (e.resultado) { hechos.current.set(e.resultado.clave || JSON.stringify(e.resultado.plan), e.resultado); if (hechos.current.size > 20) hechos.current.delete(hechos.current.keys().next().value) }
         if (vivo.current) setCalc(c => ({ calculando: e.calculando, resultado: e.resultado || c.resultado, error: e.resultado ? null : e.error ?? c.error }))
@@ -563,7 +567,7 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
   const [revesDatos, setRevesDatos] = useState({})
   const [revesRes, setRevesRes] = useState({ clave: null })
   const revesHechos = useRef(new Map())
-  const datosVistaPlan = !multi && esUniversoVista(universoLista) ? universoDatos[universoLista] : null
+  const datosVistaPlan = enLista && esUniversoVista(universoLista) ? universoDatos[universoLista] : null
   const opcionesReves = useMemo(() => datosVistaPlan && !datosVistaPlan.error && datosVistaPlan.vista ? filtrosParaReves(datosVistaPlan.vista, datosVistaPlan) : [], [datosVistaPlan])
   const revesOk = opcionesReves.some(o => o.id === reves) ? reves : ''
   const claveRevesDatos = revesOk ? universoLista + '|' + revesOk : null
@@ -575,12 +579,12 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
   }, [claveRevesDatos])
   const datosRev = claveRevesDatos ? revesDatos[claveRevesDatos] : null
   const udRev = useMemo(() => datosRev && !datosRev.error ? { ...universoDatos, [universoLista]: datosRev } : null, [datosRev, universoDatos, universoLista])
-  const cuerpoReves = useMemo(() => udRev && estPorDentro && calcLista ? peticionPorDentro({ a, estrategia: estPorDentro, wlData: datosLista?.wlData || {}, universoDatos: udRev }) : null, [udRev, estPorDentro, calcLista, a, datosLista?.wlData])
+  const petRev = useMemo(() => udRev && enLista ? peticionesCartera({ a, estrategiaDe, wlData: datosLista?.wlData || {}, universoDatos: udRev }) : null, [udRev, enLista, a, estrategiaDe, datosLista?.wlData])   // §335
   const distintosRev = datosRev && !datosRev.error && plan?.periodo ? cuentaVista(datosRev.semanas, plan.periodo.desde, plan.periodo.hasta).distintos : 0
   const motivoReves = !revesOk ? null : !datosRev ? 'Leyendo la vista con el filtro al revés…' : datosRev.error
     || (distintosRev > MAX_VALORES_PLAN_VISTA ? 'No se calcula: con ese filtro al revés pasan ' + distintosRev + ' valores distintos en el periodo y como mucho caben ' + MAX_VALORES_PLAN_VISTA + '.' : null)
-    || (!cuerpoReves ? String(motivoSinPeticion({ a, estrategia: estPorDentro, universoDatos: udRev || universoDatos }) || 'No se puede calcular.').replace('Con la vista del screener no se calcula: ', 'No se calcula: ') : motivoListaNoCalculable(calcLista.plan, cuerpoReves.symbols))
-  const claveReves = revesOk && cuerpoReves && !motivoReves && clave && !calc.calculando ? JSON.stringify({ plan: calcLista.plan, cuerpoLista: cuerpoReves }) : null
+    || (petRev?.motivo ? String(petRev.motivo).replace('Con la vista del screener no se calcula: ', 'No se calcula: ') : !petRev?.cuerpoLista ? 'No se puede calcular.' : null)
+  const claveReves = revesOk && petRev?.cuerpoLista && !motivoReves && clave && !calc.calculando ? JSON.stringify({ plan: petRev.plan, cuerpoLista: petRev.cuerpoLista }) : null
   const pideReves = useRef(null)
   if (!pideReves.current) pideReves.current = deps?.calcula || (async (p, cuerpoLista) => {
     const r = await api.current('/api/plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plan: p, cuerpoLista }) })
@@ -616,8 +620,8 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
     listarPruebasUsuario(ctx).then(xs => { if (vivo.current) setTodasPruebas(xs) }).catch(() => { if (vivo.current) setTodasPruebas([]) })
   }, [ctx])
   const estadosLista = useMemo(() => estadosPrueba(tarjetas, todasPruebas), [tarjetas, todasPruebas])
-  const pruebas = useMemo(() => todasPruebas && todasPruebas.filter(p => String(p.estrategia_id) === String(estrategia?.id ?? estId)), [todasPruebas, estrategia, estId])
-  useEffect(() => { setResPrueba(inicial?.resultadoPrueba || null) }, [estId])
+  const pruebas = useMemo(() => todasPruebas && todasPruebas.filter(p => String(p.estrategia_id) === String(estrategia?.id ?? estIdP1)), [todasPruebas, estrategia, estIdP1])
+  useEffect(() => { setResPrueba(inicial?.resultadoPrueba || null) }, [estIdP1])
   const estado = useMemo(() => estadoPrueba(pruebas, estrategia ? reglaDe(estrategia) : null), [pruebas, estrategia])
   useEffect(() => {
     if (inicial?.resultadoPrueba || !ctx || !estado?.fila) return
@@ -638,7 +642,7 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
     if (e.nuevo) { const b = borrador(); setNuevas([{ clave: 'n1', nombre: 'Plan nuevo', base: base(b) }]); setOrden([...o, 'n1']); aplica(b); setActual('n1'); if (nuevo) setEligeTipo('n1'); return }   // §284: solo «+ Nuevo plan» pregunta («Usar en un plan» ya trae su estrategia)
     const r = e.clave && xs.find(p => claveDe(p.id) === e.clave)
     setOrden(r ? conPestana(o, e.clave) : o)
-    if (r) { const d = deFila(r), cp = anadirParte && estrategiaId != null && String(r.id) === String(planId) ? anadeParteEstrategia(d, estrategiaId) : null; aplica(cp || d); setActual(e.clave) }   // §285
+    if (r) { const d = deFila(r), cp = anadirParte && estrategiaId != null && String(r.id) === String(planId) ? conPieza(d, estrategiaId) : null; aplica(cp || d); setActual(e.clave) }   // §285 (§335: pieza nueva)
   }
   useEffect(() => {
     if (inicial?.planes) return
@@ -665,9 +669,18 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
     comparaEstrategia(fila.plan, estrategias).then(c => { if (v) setCambio(c) }).catch(() => {})
     return () => { v = false }
   }, [fila?.id, fila?.updated_at, estrategias])
+  // §335: «Usar la versión guardada / actual»: cada pieza con estrategia, con su foto guardada o sin foto (la estrategia de ahora).
+  const ponVersion = (v) => {
+    const g = fila ? (deFila(fila).a.cartera?.piezas || []) : []
+    setA(x => ({ ...x, cartera: { ...x.cartera, piezas: (x.cartera?.piezas || []).map(p => p.tipo !== 'estrategia' ? p : v === 'actual' ? { ...p, foto: null }
+      : { ...p, foto: g.find(q => q.id === p.id && String(q.estId) === String(p.estId))?.foto || p.foto }) } }))
+    setCualVersion(v)
+  }
   const limpiaDialogos = () => { setVentana(null); setBorrando(null); setFalloGuardar(null); setNombreNuevo('') }
   const nuevaActual = nuevas.find(x => x.clave === actual) || null
-  const hayCambios = !!fila && !!plan && jsonCanonico(paraHuellaPlan(plan)) !== jsonCanonico(paraHuellaPlan(planConNormas(fila.plan)))   // §318: abrir lo de antes convertido en reglas únicas no es un cambio
+  // §335: lo guardado, abierto como cartera (abrir un plan de formato 1 convertido no es un cambio; §318: ni sus reglas de antes).
+  const planFila = useMemo(() => { try { return fila ? planDeCartera(deFila(fila).a, null, estrategiaDe) : null } catch (_) { return null } }, [fila, estrategiaDe])
+  const hayCambios = !!fila && !!planFila && jsonCanonico(paraHuellaPlan(planG)) !== jsonCanonico(paraHuellaPlan(planFila))
   const sinGuardar = hayCambios || conCambios(nuevaActual, { a, estId })
   const pestanas = (orden || []).map(c => {
     const id = idDe(c)
@@ -685,7 +698,7 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
   }
   // Un plan nuevo, con los ajustes de ahora (o sin ninguno abierto, los de siempre): «Plan nuevo», «Plan nuevo 2»… (el primer número libre). junto: la pestaña a cuyo lado se abre.
   const creaNuevo = (desde = null, junto = null) => {
-    const clave = `n${++cuentaNuevas.current}`, e = desde || (actual ? { a: { ...a }, estId: String(estrategiaActual?.id ?? estId), version: 'actual' } : borrador())
+    const clave = `n${++cuentaNuevas.current}`, e = desde || (actual ? { a: { ...a }, estId: '', version: 'actual' } : borrador())
     if (actual?.startsWith('n')) edic.current[actual] = { a, estId, version: cualVersion }
     edic.current[clave] = e
     setNuevas(xs => [...xs, { clave, nombre: nombreNueva(xs), base: base(e) }])
@@ -709,7 +722,7 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
     else if (d.tipo === 'crear') creaNuevo()
     else if (d.tipo === 'cerrar') cierra(d.clave)
     else if (d.tipo === 'duplicar') duplica(d.clave)
-    else if (d.tipo === 'paso1') onPaso1?.(estrategiaActual)
+    else if (d.tipo === 'paso1') onPaso1?.(d.est || estrategiaActual)   // §335: la de la pieza pulsada
     else if (d.tipo === 'volver') onVolver?.(d.donde)
     else if (d.tipo === 'fuera') d.seguir?.()
   }
@@ -826,13 +839,17 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
   const cifrasViejas = !!clave && !!claveDelResultado && clave !== claveDelResultado
   // Lo que se enseña en «+ Añadir plan»: el final de los planes guardados ya calculados.
   useEffect(() => { if (fila && cifras && !hayCambios && clave === (calc.resultado?.clave || JSON.stringify(calc.resultado?.plan))) setFinales(x => ({ ...x, [fila.id]: cifras.seis.final })) }, [cifras, fila?.id, hayCambios])
-  const texto = () => textoParaClaudePlan({ ajustes: a, estrategia, plan, cifras: enLista || multi ? null : cifras, estado, resultadoPrueba: resPrueba, version, nombre: fila?.nombre || null })
+  const texto = () => textoParaClaudePlan({ ajustes: a1, estrategia, plan: planMotor, cifras: enLista || multi ? null : cifras, estado, resultadoPrueba: resPrueba, version, nombre: fila?.nombre || null })
 
   // ── §128: «Comparar planes» (los planes GUARDADOS, tal como están guardados; mismo motor y misma respuesta que su pestaña) ──
-  const compLeido = useRef(false), enCurso = useRef(new Set())
+  const compLeido = useRef(false), enCurso = useRef(new Map())   // §335: { clave en cálculo: los ids que la esperan }
   // §169: las copias sin guardar del plan abierto (sus ajustes de AHORA con otra estrategia) van detrás de los planes guardados.
   //   §170: conAhora: delante, el plan tal como está (si tiene cambios sin guardar o es nuevo), la base de «Comparar con otras estrategias».
-  const copiasComp = useMemo(() => comparando && actual ? [...(comp.conAhora ? [copiaDeAhora(plan, nombreDe(actual))].filter(Boolean) : []), ...copiasDe(a, comp.copias, tarjetas, nombreDe(actual))] : [], [comparando, actual, a, plan, comp.copias, comp.conAhora, tarjetas, pestanas])
+  // §335: una copia = la cartera de ahora con OTRA estrategia en su primera pieza con estrategia.
+  const copiasCartera = (ids) => !p1 ? [] : (ids || []).map(id => tarjetas.find(s => mismoId(s.id, id))).filter(Boolean)
+    .map(est => ({ id: idCopia(est.id), nombre: `${nombreDe(actual) || 'Plan'} · con ${est.name}`, copia: true,
+      plan: planDeCartera({ ...a, cartera: { ...c, piezas: c.piezas.map(p => p.id === p1.id ? { ...p, estId: String(est.id), foto: null } : p) } }, null, estrategiaDe) }))
+  const copiasComp = useMemo(() => comparando && actual ? [...(comp.conAhora ? [copiaDeAhora(plan, nombreDe(actual))].filter(Boolean) : []), ...copiasCartera(comp.copias)] : [], [comparando, actual, a, plan, comp.copias, comp.conAhora, tarjetas, pestanas])
   // §170: al salir de la comparación, las copias se olvidan (la próxima vez, «Comparar planes» enseña solo los guardados).
   useEffect(() => { if (!comparando) setComp(c => c.copias.length || c.conAhora ? { ...c, copias: [], conAhora: false, vista: null, elegidos: c.elegidos && paraRecordar(c.elegidos) } : c) }, [comparando])
   const comparaEstrategias = (ids) => { setComp(c => ({ ...c, ...eleccionCopias({ idGuardado: fila?.id ?? null, hayCambios, ids }) })); setComparando(true) }
@@ -849,39 +866,16 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
   useEffect(() => { if (!comp.elegidos || inicial?.compararElegidos) return; try { window.localStorage.setItem(CLAVE_COMPARAR, JSON.stringify({ elegidos: paraRecordar(comp.elegidos), refs: comp.refs, log: comp.log, plegado: comp.plegado })) } catch (_) {} }, [comp.elegidos, comp.refs, comp.log, comp.plegado])
   // Lo que se pide de cada plan: el plan guardado; con una lista, como su pestaña (planListaCalculable y la petición de «La cartera por
   // dentro», que solo sabe calcular con la estrategia de AHORA: si su regla ha cambiado, se dice por qué no se calcula).
+  // §335: cada plan, abierto como cartera (como en su pestaña): lo mismo que pide su pantalla. Una estrategia con lista solo se calcula
+  // con la de AHORA (si su regla ha cambiado, se dice por qué no).
   const peticionComparar = (f) => {
-    const p0 = f.plan
-    // §187: un plan de varios bloques: sin listas, tal cual. §190: con listas, una petición de candidatos por bloque con lista (cuerposLista),
-    // la misma que arma su pantalla (con su parte del dinero inicial y la estrategia de ahora, que tiene que tener la misma regla que la guardada).
-    // §197: un bloque «Con pesos» también cuenta como bloque (no pide candidatos: no tiene lista).
-    const todosB = (p0.piezas || []).filter(x => x.tipo === 'estrategia' || x.tipo === 'pesos'), ests = todosB.filter(x => x.tipo === 'estrategia')
-    if (todosB.length > 1) {
-      if (!ests.some(x => x.donde === 'lista')) return { clave: JSON.stringify(p0), plan: p0 }
-      const a2 = ajustesDe(p0), cuerpos = {}
-      for (const [k, x] of ests.entries()) {
-        if (x.donde !== 'lista') continue
-        const nombreB = `la parte ${todosB.indexOf(x) + 1}`, actualB = estrategias.find(s => String(s.id) === String(x.estrategia?.id)) || null
-        if (!actualB) return { motivo: `La estrategia de ${nombreB} ya no está entre las tuyas: con una lista, solo se calcula con una estrategia que siga entre las tuyas.` }
-        const rgB = reglaDe(x.estrategia), raB = reglaDe(actualB)
-        if (rgB == null || raB == null || rgB !== raB) return { motivo: `La estrategia de ${nombreB} ha cambiado desde que guardaste este plan: con una lista, solo se calcula con la de ahora. Ábrelo para verlo.` }
-        const b = k === 0 ? a2 : (a2.bloques || []).find(y => y.id === x.id) || {}
-        const ab = { ...a2, activo: b.activo, donde: 'lista', lista: b.lista, velas: b.velas, filtros: b.filtros, capital: (p0.dinero?.capitalInicial || 0) * (Number(x.peso) || 0) }
-        const cuerpo = peticionPorDentro({ a: ab, estrategia: actualB, wlData: datosLista?.wlData || {}, universoDatos })
-        if (!cuerpo) return { motivo: `En ${nombreB}: ${motivoSinPeticion({ a: ab, estrategia: actualB, universoDatos }) || 'no se puede calcular.'}` }
-        const m = motivoListaNoCalculable(p0, cuerpo.symbols || null, x); if (m) return { motivo: `En ${nombreB}: ${m}` }
-        cuerpos[x.id] = cuerpo
-      }
-      return { clave: JSON.stringify({ plan: p0, cuerposLista: cuerpos }), plan: p0, cuerposLista: cuerpos }
-    }
-    if (piezaDe(p0)?.donde !== 'lista') return { clave: JSON.stringify(p0), plan: p0 }
-    const foto = fotoDelPlan(p0), actualE = estrategias.find(s => String(s.id) === String(foto?.id)) || null
-    if (!actualE) return { motivo: 'La estrategia de este plan ya no está entre las tuyas: con una lista, solo se calcula con una estrategia que siga entre las tuyas.' }
-    const rg = foto ? reglaDe(foto) : null, ra = reglaDe(actualE)
-    if (rg == null || ra == null || rg !== ra) return { motivo: 'La estrategia ha cambiado desde que guardaste este plan: con una lista, solo se calcula con la de ahora. Ábrelo y pulsa «Usar la versión actual».' }
-    const a2 = ajustesDe(p0), cuerpo = peticionPorDentro({ a: a2, estrategia: actualE, wlData: datosLista?.wlData || {}, universoDatos })
-    if (!cuerpo) return { motivo: motivoSinPeticion({ a: a2, estrategia: actualE, universoDatos }) || 'Este plan no se puede calcular.' }
-    const cl = planListaCalculable(p0), m = motivoListaNoCalculable(cl.plan, cuerpo.symbols)
-    return m ? { motivo: m } : { clave: JSON.stringify({ plan: cl.plan, cuerpoLista: cuerpo }), plan: cl.plan, cuerpoLista: cuerpo }
+    const r = ajustesDeCartera(f.plan)
+    if (!r.a) return { motivo: r.avisos[0] || 'Este plan no se puede calcular.' }
+    const pc = peticionesCartera({ a: r.a, estrategiaDe, wlData: datosLista?.wlData || {}, universoDatos })
+    if (pc.motivo) return { motivo: pc.motivo }
+    const e = validaPlan(pc.plan); if (e.length) return { motivo: e.join(' ') }
+    const cu = { plan: pc.plan, ...(pc.cuerpoLista ? { cuerpoLista: pc.cuerpoLista } : {}), ...(pc.cuerposLista ? { cuerposLista: pc.cuerposLista } : {}) }
+    return { clave: JSON.stringify(cu), ...cu }
   }
   const filasComp = useMemo(() => comparando && comp.elegidos && planes ? comp.elegidos.map(id => todosComp.find(p => mismoId(p.id, id))).filter(Boolean) : [], [comparando, comp.elegidos, planes, todosComp])
   // Con el Nasdaq-100, su universo se lee de la base, como en la pestaña (una vez por universo).
@@ -903,13 +897,15 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
       if (p.motivo) { setResComp(r => ({ ...r, [p.id]: { estado: 'motivo', texto: p.motivo } })); return }
       const ya = hechos.current.get(p.clave)
       if (ya) { setResComp(r => r[p.id]?.estado === 'ok' && r[p.id].clave === p.clave ? r : { ...r, [p.id]: { estado: 'ok', clave: p.clave, respuesta: ya.respuesta, plan: ya.plan } }); return }
-      if (enCurso.current.has(p.clave)) return
-      enCurso.current.add(p.clave)
+      // §335: dos filas con la MISMA petición (p. ej., una copia con la misma estrategia que el plan) esperan el mismo cálculo: al acabar, las dos.
       setResComp(r => ({ ...r, [p.id]: { estado: 'calculando', clave: p.clave } }))
+      if (enCurso.current.has(p.clave)) { enCurso.current.get(p.clave).add(p.id); return }
+      const ids = new Set([p.id]); enCurso.current.set(p.clave, ids)
+      const pon = (x) => { if (vivo.current) setResComp(r => ({ ...r, ...Object.fromEntries([...ids].map(id => [id, x])) })) }
       Promise.resolve(p.cuerposLista ? pideApi.current(p.plan, null, p.cuerposLista) : p.cuerpoLista ? pideApi.current(p.plan, p.cuerpoLista) : pideApi.current(p.plan)).then(respuesta => {   // §190: varios bloques con listas
-        hechos.current.set(p.clave, p.cuerpoLista || p.cuerposLista ? { respuesta, plan: p.plan, clave: p.clave } : { respuesta, plan: p.plan }); if (hechos.current.size > 20) hechos.current.delete(hechos.current.keys().next().value)
-        if (vivo.current) setResComp(r => ({ ...r, [p.id]: { estado: 'ok', clave: p.clave, respuesta, plan: p.plan } }))
-      }).catch(e => { if (vivo.current) setResComp(r => ({ ...r, [p.id]: { estado: 'error', clave: p.clave, texto: e.message || 'error' } })) })
+        hechos.current.set(p.clave, { respuesta, plan: comoMotor(p.plan), clave: p.clave }); if (hechos.current.size > 20) hechos.current.delete(hechos.current.keys().next().value)   // §335
+        pon({ estado: 'ok', clave: p.clave, respuesta, plan: p.plan })
+      }).catch(e => pon({ estado: 'error', clave: p.clave, texto: e.message || 'error' }))
         .finally(() => enCurso.current.delete(p.clave))
     })
   }, [clavesComp])
@@ -968,10 +964,10 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
       {falloPestanas && <div data-fallo-pestanas style={{ color: AMARILLO, marginTop: 6 }}>⚠ No se han podido guardar tus pestañas: al recargar puede salir otro orden. <span style={{ opacity: 0.75 }}>({String(falloPestanas)})</span></div>}
       {falloPlanes && <div data-fallo-planes style={{ color: ROJO, marginTop: 6 }}>✕ {falloPlanes}</div>}
       {falloGuardar && !pregunta && !ventana && !borrando && <div data-fallo-guardar style={{ color: ROJO, marginTop: 6 }}>✕ {falloGuardar}</div>}
-      {fila && cambio?.cambiada && fotoG && String(fotoG.id) === estId && (
+      {fila && cambio?.cambiada && fotoG && String(fotoG.id) === estIdP1 && (
         <div data-aviso="cambiada" style={{ color: AMARILLO, marginTop: 8, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>⚠ {AVISO_CAMBIADA}<Ayuda texto={AYUDA_CAMBIADA} etiqueta={AVISO_CAMBIADA}/></span>
-          <Segmentos etiquetaGrupo="Qué versión de la estrategia" valor={cualVersion} onCambia={setCualVersion} opciones={[['guardada', 'Usar la versión guardada'], ['actual', 'Usar la versión actual']]}/>
+          <Segmentos etiquetaGrupo="Qué versión de la estrategia" valor={usaGuardada ? 'guardada' : 'actual'} onCambia={ponVersion} opciones={[['guardada', 'Usar la versión guardada'], ['actual', 'Usar la versión actual']]}/>
         </div>
       )}
       {fila && cambio?.borrada && !sin1 && <div data-aviso="borrada" style={{ color: AMARILLO, marginTop: 8 }}>⚠ {AVISO_BORRADA}</div>}
@@ -979,15 +975,14 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
   )
 
   // ── Columna izquierda ──
-  const L = enLista ? (a.lista || {}) : listaDeAccion(a)
-  const velasEst = velasDeEstrategia(estrategia), velasPlan = velasDelPlan(a, estrategia)
-  const variosValores = enLista && ((L.universo && L.universo !== 'manual') || (L.simbolos || []).length >= 2)
-  // §152: «La estrategia, tal como la usa este plan», siempre a la vista: en azul, lo que el plan cambia respecto a la estrategia guardada.
-  const dondeUso = enLista ? (esUniversoVista(L.universo) ? `en la vista «${nombreVistaDe(L.universo)}»` : L.universo && L.universo !== 'manual' ? 'en el Nasdaq-100' : (L.simbolos || []).length === 1 ? `en ${L.simbolos[0]}` : `en ${(L.simbolos || []).length} valores`) : `en ${a.activo || '¿?'}`
-  const uso = estrategia && actual && !multi && !eligiendo ? (
+  // §335: la CARTERA ÚNICA: el editor (components/CarteraPlan.js) en lugar de las partes. Lo que antes colgaba del bloque 1 (la línea «La
+  // estrategia, tal como la usa este plan») es de la primera pieza con estrategia, y solo con una (con varias, cada una dice lo suyo en su fila).
+  const velasEst = velasDeEstrategia(estrategia), velasPlan = p1 ? velasDelPlan(p1, estrategia) : 'diarias'
+  const dondeUso = p1 ? `en ${dondePieza(p1, nombreVistaDe)}` : ''
+  const uso = estrategia && actual && soloUnaEst ? (
     <div data-uso-estrategia title="En azul, lo que este plan cambia respecto a la estrategia guardada (la estrategia no se toca)" style={{ ...S.secundario, fontSize: 13 }}>
       La estrategia, tal como la usa este plan:{' '}
-      {usoDeLaEstrategia({ nombre: estrategia.name, velasEst, velasPlan, donde: dondeUso, propios: filtrosPropios(estrategia), respeta: respetaPropios(a.filtros), nPlan: (a.filtros?.filas || []).length })
+      {usoDeLaEstrategia({ nombre: estrategia.name, velasEst, velasPlan, donde: dondeUso, propios: filtrosPropios(estrategia), respeta: respetaPropios(p1.filtros), nPlan: (p1.filtros?.filas || []).length })
         .map((p, k) => <span key={k}>{k ? ' · ' : ''}<span data-cambia={p.azul ? 'si' : undefined} style={{ color: p.azul ? AZUL : B.texto, fontWeight: k ? 400 : 600 }}>{p.t}</span></span>)}
     </div>
   ) : null
@@ -1000,291 +995,15 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
     if (q) for (const v of valoresLista) if (sinTildes(v.simbolo).includes(q) || sinTildes(v.nombre || '').includes(q)) pon(v.simbolo, v.nombre)
     return mas.length ? [...wl, ...mas] : wl
   }
-  const watchlistPlan = watchlistDe(L)
-  const resumenDe = (Lx) => { const u = !!Lx.universo && Lx.universo !== 'manual', m = Lx.simbolos || []
-    return esUniversoVista(Lx.universo) ? `Vista del screener «${nombreVistaDe(Lx.universo)}»` : u ? nombreUniverso(nDeUniverso(Lx.universo), reglaDeUniverso(Lx.universo)) : !m.length ? 'Ningún valor marcado' : m.length === 1 ? m[0] : `${m.length} valores · ${m.slice(0, 4).join(', ')}${m.length > 4 ? '…' : ''}` }
-  const esUniverso = !!L.universo && L.universo !== 'manual', marcados = L.simbolos || []
-  // §275: elegir una vista del screener como valores (solo con «Capital concentrado», como el Nasdaq-100); «Ninguna» vuelve a los marcados.
-  const esVista = esUniversoVista(L.universo)
-  const eligeVista = (u) => { if (!u) { ponValores('universo')('manual'); return } ponValores('universo')(u); ponLista('modo')('concentrado') }
-  const datosVista = esVista ? universoDatos[L.universo] : null
-  const perVista = esVista ? fechasDe(a) : null, cuentaV = datosVista && !datosVista.error ? cuentaVista(datosVista.semanas, perVista?.desde || '', perVista?.hasta || '9999-12-31') : null, pegVista = avisoVista(datosVista)
-  const abiertoValores = valoresAbiertos ?? (!esUniverso && marcados.length === 0)
-  const resumenValores = resumenDe(L)
-  // §187: los bloques 2, 3… Cada uno, en una fila plegable con lo mismo que el bloque 1 (estrategia, velas, valores, reparto entre sus
-  // valores y filtros) más su % y «Quitar»; sin ocioso propio (es de la cuenta), sin «Compra más acción» ni apalancamiento.
-  const ponBloque = (id, f) => setA(x => ({ ...x, bloques: bloquesDe(x).map(b => b.id === id ? f(b) : b) }))
-  const ponValoresB = (id, k) => (v) => ponBloque(id, b => {
-    const l0 = b.donde === 'lista' ? b.lista : listaDeAccion(b), l = { ...l0, [k]: typeof v === 'function' ? v(l0[k]) : v }
-    const uno = (l.universo || 'manual') === 'manual' && (l.simbolos || []).length === 1
-    return uno ? { ...b, lista: l, donde: 'accion', activo: l.simbolos[0] } : { ...b, lista: l, donde: 'lista' }
-  })
-  const ponListaB = (id, k) => (v) => ponBloque(id, b => ({ ...b, lista: { ...b.lista, [k]: typeof v === 'function' ? v(b.lista[k]) : v } }))
-  const sumaPct = multi ? sumaPesos(a) : 100
-  // §283: cambiar cómo se invierte una parte (boceto bocetos/plan-una-tarjeta.html). La parte 1 se recuerda como «e» (con estrategia es el
-  // bloque 1, cuyos ajustes no se pierden); al volver al otro tipo se recupera lo que tenía. La parte queda abierta.
-  const cambiaTipo = (id, tipo) => {
-    const ps = partesDe(a), k = ps.findIndex(p => p.id === id)
-    if (k < 0 || ps[k].tipo === tipo) return
-    const clave = k === 0 ? 'e' : id
-    if (ps[k].id !== 'e') previosParte.current[`${clave}:${ps[k].tipo}`] = ps[k].b
-    const nuevo = cambiaTipoParte(a, id, tipo, estId, previosParte.current[`${clave}:${tipo}`] || null)
-    setA(nuevo)
-    const p0 = partesDe(nuevo)[k]
-    if (p0?.id === 'e') setBloqueAbierto(true); else if (p0) setExtraAbiertos(x => ({ ...x, [p0.id]: true }))
-  }
-  // §283: la cabecera de una parte: «Parte N», su % (editable con varias), los € que le tocan del dinero inicial, «📦 Buy&Hold / ⚙ Con
-  // una estrategia», 🗑 (con varias) y, debajo, el resumen, que se pulsa para plegarla o abrirla.
-  const cabeceraParte = ({ n, color, id, tipo, pct, onPct, abierto, onPliega, resumen, tituloResumen, detalle, quitarId, onQuitar, ayudaQuitar }) => {
-    const pctV = nBloques > 1 ? pct : 100, eur = (Number(a.capital) || 0) * (Number(pctV) || 0) / 100
-    return (
-      <div data-cabecera-parte={n} style={{ background: fondoCabeceraBloque(color) }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: '8px 12px 2px' }}>
-          <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: '50%', background: color, flex: 'none' }}/>
-          <span data-nombre-parte style={{ fontWeight: 700, color: B.titulo }}>Parte {n}</span>
-          {nBloques > 1 ? <span data-parte={`${textoCampo(pct)} %`} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><CampoNumero etiqueta={`Parte ${n}: % de tu dinero`} valor={pct} onCambia={onPct} ancho={58}/> %<Ayuda texto={AYUDA_BLOQUES.parte} etiqueta="% de tu dinero"/></span>
-            : <span data-parte="100 %" title="Con una sola parte, todo tu dinero: de 10.000 €, los 10.000 €." style={{ fontWeight: 700, color: B.titulo }}>100 %</span>}
-          <span data-euros-parte style={S.apagado}>{euros(eur, 0)}</span>
-          <span data-tipo-parte={tipo} style={{ display: 'inline-flex', alignItems: 'center' }}><Segmentos etiquetaGrupo={`Cómo se invierte la parte ${n}`} valor={tipo} onCambia={v => cambiaTipo(id, v)} opciones={[['pesos', '📦 Buy&Hold'], ['estrategia', '⚙ Con una estrategia']]}/><Ayuda texto={AYUDA_PARTE.tipo} etiqueta="Buy&Hold o con una estrategia"/></span>
-          {nBloques > 1 && <button type="button" data-boton={quitarId} title={ayudaQuitar} aria-label={`Quitar la parte ${n}`} onClick={onQuitar} style={{ ...S.boton, padding: '3px 9px', fontSize: 13, color: ROJO, borderColor: ROJO, marginLeft: 'auto' }}>🗑</button>}
-        </div>
-        <button type="button" data-fila-bloque aria-expanded={abierto} onClick={onPliega} title={abierto ? 'Plegar la parte' : 'Abrir la parte'} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '2px 12px 8px 30px', background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: B.letra, fontSize: B.base, color: B.texto, textAlign: 'left' }}>
-          <span style={{ minWidth: 0, flex: '1 1 auto' }}>
-            <span data-resumen-bloque title={tituloResumen} style={{ display: 'block', color: B.titulo, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{resumen}</span>
-            <span data-resumen-donde style={{ display: 'block', ...S.apagado, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{detalle}</span>
-          </span>
-          <span aria-hidden="true" style={{ color: B.secundario, flex: 'none' }}>{abierto ? '▾' : '▸'}</span>
-        </button>
-      </div>
-    )
-  }
-  // §197: un bloque «Con pesos» (boceto bocetos/bloque-con-pesos.html, pestaña 1): su %, los pesos de partida (símbolos con precios guardados
-  // y «Liquidez») y el dinero que le llega. §318: sus REGLAS ÚNICAS (components/NormasPesos.js; sustituyen a «Volver a los pesos», a las reglas
-  // «si… entonces…» y a los escalones), «Así se lee» y «Cargar un ejemplo» (si la parte ya tiene algo, pregunta antes de cambiarlo).
-  const valoresPesos = useMemo(() => [{ simbolo: 'LIQUIDEZ', nombre: 'Liquidez de la parte · efectivo que no rinde' }, ...valoresLista], [valoresLista])
-  // §321 (03/12, acordado con Sergi): «El dinero que le llega» de las partes Buy&Hold va en «Tu dinero», junto a la aportación, y solo
-  // si hay aportaciones (sin ellas, a una parte Buy&Hold solo le llega dinero de las ventas de otras partes: se reparte igual). Una sola
-  // elección para todas las partes Buy&Hold.
-  const partesPesos = bloquesDe(a).filter(esBloquePesos), conAportaciones = Number(a.aportacion) > 0
-  const bloquePesos = (b, k) => {
-    const n = k + primerN, color = COLORES_BLOQUE[(n - 1) % COLORES_BLOQUE.length], abierto = extraAbiertos[b.id] !== false
-    const ps = b.pesos || [], suma = sumaPesosBloque(b), nNormas = (b.normas || []).length
-    const ponPesos = (f) => ponBloque(b.id, x => ({ ...x, pesos: f(x.pesos || []) }))
-    const textoLlega = LLEGA_OPCIONES.find(([v]) => v === b.aportaciones)?.[1] || ''
-    const seccion = (num, titulo, ayuda, hijos) => <div data-seccion-pesos={num} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}><Etiqueta texto={`${num} · ${titulo}`} ayuda={ayuda}/>{hijos}</div>
-    return (
-      <div key={b.id} data-bloque={n} data-tipo-bloque="pesos" style={marcoBloque(color)}>
-        {cabeceraParte({ n, color, id: b.id, tipo: 'pesos', pct: b.peso, onPct: v => ponBloque(b.id, x => ({ ...x, peso: v })), abierto, onPliega: () => setExtraAbiertos(x => ({ ...x, [b.id]: !abierto })),
-          resumen: `Buy&Hold · ${resumenPesos(b)}`, tituloResumen: resumenPesos(b), quitarId: 'quitar-bloque', onQuitar: () => setA(x => quitaBloque(x, b.id)), ayudaQuitar: AYUDA_BLOQUES.quitar,
-          detalle: <>{nNormas ? (nNormas === 1 ? '1 regla' : `${nNormas} reglas`) : 'sin reglas: compra y mantiene'}{conAportaciones ? <> · el dinero que llega: {textoLlega.toLowerCase()}</> : null}</> })}
-        {abierto && <div data-cuerpo-bloque style={{ borderTop: `1px solid ${B.borde}`, padding: 12, display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {seccion(1, 'Pesos de partida', AYUDA_PESOS.partida, <>
-            {ps.map((p, j) => (
-              <div key={j} data-fila-peso={j} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <div style={{ flex: '1 1 220px', minWidth: 220 }}><BuscadorValor valores={valoresPesos} valor={p.simbolo || ''} onCambia={s => ponPesos(xs => xs.map((y, q) => q === j ? { ...y, simbolo: s } : y))} etiqueta={`Activo ${j + 1} de la parte ${n}`} anchoNombre={90} anchoCampo="17ch"/></div>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><CampoNumero etiqueta={`Peso del activo ${j + 1} de la parte ${n}`} valor={p.peso} onCambia={v => ponPesos(xs => xs.map((y, q) => q === j ? { ...y, peso: v } : y))} ancho={62}/> %</span>
-                <div aria-hidden="true" style={{ width: 70, height: 6, borderRadius: 3, background: B.borde, overflow: 'hidden', flex: 'none' }}><div style={{ width: `${Math.min(100, Math.max(0, Number(p.peso) || 0))}%`, height: '100%', background: COLORES_BLOQUE[j % COLORES_BLOQUE.length] }}/></div>
-                <button type="button" data-boton="quitar-activo" disabled={ps.length <= 1} title={ps.length <= 1 ? 'La parte necesita al menos un activo' : 'Quitar este activo de la parte'} onClick={() => ponPesos(xs => xs.filter((_, q) => q !== j))} style={{ ...S.boton, padding: '3px 8px', fontSize: 13, color: ps.length <= 1 ? B.apagado : ROJO, borderColor: ps.length <= 1 ? B.borde : ROJO }}>🗑</button>
-              </div>))}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-              <button type="button" data-boton="anadir-activo" disabled={ps.length >= MAX_SIMBOLOS_PESOS} title={ps.length >= MAX_SIMBOLOS_PESOS ? `Como mucho ${MAX_SIMBOLOS_PESOS} activos por parte` : 'Otro símbolo en esta parte (con lo que falte para el 100 %)'} onClick={() => ponPesos(xs => [...xs, { simbolo: '', peso: Math.max(0, Math.round((100 - sumaPesosBloque({ pesos: xs })) * 100) / 100) }])} style={{ ...S.boton, padding: '4px 10px', fontSize: 13 }}>+ Añadir activo</button>
-              <span data-suma-pesos={suma} style={{ color: Math.abs(suma - 100) < 1e-6 ? VERDE : ROJO }}>{Math.abs(suma - 100) < 1e-6 ? 'Suman 100 % ✓' : `✕ Suman ${textoCampo(suma)} %: tienen que sumar 100 %`}</span>
-            </div>
-          </>)}
-          {seccion(2, 'Reglas', AYUDA_NORMAS.reglas, <NormasPesos b={b} n={n} valores={valoresPesos} estrategias={tarjetas} onCambia={ns => ponBloque(b.id, x => ({ ...x, normas: ns }))}
-            onEjemplo={e => { const vacio = !(b.pesos || []).some(p => p.simbolo) && !(b.normas || []).length; if (vacio) ponBloque(b.id, x => ({ ...x, ...e.bloque(tarjetas) })); else setEjemploPesos({ id: b.id, n, e }) }}/>)}
-          <div data-asi-se-lee style={{ border: `1px dashed ${B.borde}`, borderRadius: B.radioBoton, padding: '8px 10px', background: B.fondo }}>
-            <div style={{ fontWeight: 700, color: B.titulo, marginBottom: 4 }}>Así se lee</div>
-            {lineasNormas(b).map((t, j) => <div key={j} data-frase-pesos={j} style={{ color: j ? B.texto : B.titulo, marginTop: j ? 4 : 0, lineHeight: 1.45 }}>{t}</div>)}
-          </div>
-        </div>}
-      </div>
-    )
-  }
-  const bloqueExtra = (b, k) => {
-    const n = k + primerN, color = COLORES_BLOQUE[(n - 1) % COLORES_BLOQUE.length], est = estrategiaBloque(b, estrategiaDe), abierto = extraAbiertos[b.id] !== false
-    const Lb = b.donde === 'lista' ? (b.lista || {}) : listaDeAccion(b), uni = !!Lb.universo && Lb.universo !== 'manual', marc = Lb.simbolos || [], varios = b.donde === 'lista' && (uni || marc.length >= 2)
-    const abiertoV = valoresExtra[b.id] ?? (!uni && marc.length === 0)
-    const vEst = velasDeEstrategia(est), vPlan = velasDelPlan(b, est)
-    return (
-      <div key={b.id} data-bloque={n} style={marcoBloque(color)}>
-        {cabeceraParte({ n, color, id: b.id, tipo: 'estrategia', pct: b.peso, onPct: v => ponBloque(b.id, x => ({ ...x, peso: v })), abierto, onPliega: () => setExtraAbiertos(x => ({ ...x, [b.id]: !abierto })),
-          resumen: `Estrategia · ${est?.name || 'sin elegir'}`, quitarId: 'quitar-bloque', onQuitar: () => setA(x => quitaBloque(x, b.id)), ayudaQuitar: AYUDA_BLOQUES.quitar,
-          detalle: <>en {esUniversoVista(Lb.universo) ? `la vista «${nombreVistaDe(Lb.universo)}»` : uni ? 'el Nasdaq-100' : marc.length === 1 ? marc[0] : `${marc.length} valores`} · velas {vPlan}</> })}
-        {abierto && <div data-cuerpo-bloque style={{ borderTop: `1px solid ${B.borde}`, padding: 12, display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div>
-            <Etiqueta texto="Estrategia" ayuda={AYUDA_PLAN.estrategia}/>
-            <SelectorEstrategia valor={b.estId} onElige={id => ponBloque(b.id, x => ({ ...x, estId: String(id), foto: null }))} estiloBoton={{ ...campo, maxWidth: '100%' }}
-              extra={b.foto && String(b.foto.id) === String(b.estId) && !tarjetas.some(s => String(s.id) === String(b.estId)) ? { id: b.estId, name: b.foto.name, etiqueta: ETIQUETA_BORRADA, colorEtiqueta: AMARILLO } : null}
-              estrategias={tarjetas.map(s => { const ep = estadosLista[s.id], ps = [ETIQUETA_PRUEBA[ep], esSemanal(s) ? 'semanal' : null].filter(Boolean)
-                return { id: s.id, name: s.name, etiqueta: ps.join(' · ') || null, colorEtiqueta: ep === 'pasa' ? VERDE : ep === 'noPasa' ? ROJO : undefined } })}/>
-          </div>
-          <div data-velas-plan={vPlan}>
-            <Etiqueta texto="Velas en esta parte" ayuda={AYUDA_PLAN.velas}/>
-            <Segmentos etiquetaGrupo={`Velas de la parte ${n}`} valor={vPlan} onCambia={v => ponBloque(b.id, x => ({ ...x, velas: v === vEst ? null : v }))} opciones={[['diarias', vEst === 'diarias' ? 'Diarias · las de la estrategia' : 'Diarias'], ['semanales', vEst === 'semanales' ? 'Semanales · las de la estrategia' : 'Semanales']]}/>
-          </div>
-          <div>
-            <Etiqueta texto="Valores · dónde se aplica" ayuda={AYUDA_PLAN.dondeSeAplica}/>
-            <div data-resumen-valores data-abierto={abiertoV ? 'si' : 'no'} style={{ display: 'flex', alignItems: 'center', gap: 10, border: `1px solid ${B.borde}`, borderRadius: B.radioBoton, padding: '6px 10px', background: B.fondo }}>
-              <span data-marcados style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 600, color: uni || marc.length ? B.titulo : AMARILLO }}>{resumenDe(Lb)}</span>
-              <button type="button" data-boton="cambiar-valores" aria-expanded={abiertoV} style={{ ...S.boton, padding: '4px 10px', fontSize: 13, flex: 'none' }} onClick={() => setValoresExtra(x => ({ ...x, [b.id]: !abiertoV }))}>{abiertoV ? 'Hecho ▴' : 'Cambiar ▾'}</button>
-            </div>
-            {abiertoV && <div data-lista="valores" className="bp-mc" style={{ marginTop: 6 }}>
-              <PanelUniverso mcUniverso={Lb.universo} mcUniversoDatos={vistaLista.universoDatos} setMcUniverso={ponValoresB(b.id, 'universo')} setMcUniversoDatos={ponVista('universoDatos')}/>
-              <div style={{ display: 'flex', flexDirection: 'column', maxHeight: 330 }}>
-                <SelectorValores mcListFilter={vistaLista.lista} mcOnlyFavs={vistaLista.favs} mcSearch={vistaLista.busca} mcSelected={Lb.simbolos} mcUniverso={Lb.universo} rankingData={datosLista?.rankingData || {}}
-                  setMcListFilter={ponVista('lista')} setMcOnlyFavs={ponVista('favs')} setMcSearch={ponVista('busca')} setMcSelected={ponValoresB(b.id, 'simbolos')} watchlist={watchlistDe(Lb)} wlLists={datosLista?.wlLists || []} primero={marc}/>
-              </div>
-            </div>}
-          </div>
-          {varios && <div>
-            <Etiqueta texto="Reparto entre los valores de esta parte" ayuda={AYUDA_PLAN.reparto}/>
-            <div data-lista="reparto" className="bp-mc">
-              <PanelAsignacion unSoloModo mcStratSelected={[b.estId]} mcUniverso={Lb.universo} selectedModos={[Lb.modo]} setSelectedModos={() => {}} mcMode={Lb.modo} setMcMode={ponListaB(b.id, 'modo')} mcSectionOpen={vistaLista.seccion} setMcSectionOpen={ponVista('seccion')}
-                mcAssumedStopPct={Lb.assumedStopPct} setMcAssumedStopPct={ponListaB(b.id, 'assumedStopPct')} mcCalculoPrioridad={Lb.calculoPrioridad} setMcCalculoPrioridad={ponListaB(b.id, 'calculoPrioridad')} mcCriterioUso={Lb.criterioUso} setMcCriterioUso={ponListaB(b.id, 'criterioUso')}
-                mcMaxAccumRisk={Lb.maxAccumRisk} setMcMaxAccumRisk={ponListaB(b.id, 'maxAccumRisk')} mcMaxPortfolioPct={Lb.maxPortfolioPct} setMcMaxPortfolioPct={ponListaB(b.id, 'maxPortfolioPct')} mcMaxPosiciones={Lb.maxPosiciones} setMcMaxPosiciones={ponListaB(b.id, 'maxPosiciones')}
-                mcMomGateThr={Lb.momGateThr} setMcMomGateThr={ponListaB(b.id, 'momGateThr')} mcMomentumN={Lb.momentumN} setMcMomentumN={ponListaB(b.id, 'momentumN')} mcPrioridad={Lb.prioridad} setMcPrioridad={ponListaB(b.id, 'prioridad')} mcProxGateThr={Lb.proxGateThr} setMcProxGateThr={ponListaB(b.id, 'proxGateThr')}
-                mcRiskPerTrade={Lb.riskPerTrade} setMcRiskPerTrade={ponListaB(b.id, 'riskPerTrade')} mcRsGateThr={Lb.rsGateThr} setMcRsGateThr={ponListaB(b.id, 'rsGateThr')} mcRsWindow={Lb.rsWindow} setMcRsWindow={ponListaB(b.id, 'rsWindow')}/>
-              <PanelPesos mcMode={Lb.modo} mcSelected={Lb.simbolos} mcWeights={Lb.pesos} setMcWeights={ponListaB(b.id, 'pesos')}/>
-            </div>
-          </div>}
-          {est && <FiltrosDelPlan estrategia={est} filtros={b.filtros} onCambia={v => ponBloque(b.id, x => ({ ...x, filtros: v }))} velasPlan={vPlan} valores={valoresLista} inicial={null}/>}
-        </div>}
-      </div>
-    )
-  }
-  // §187: el dinero ocioso. §284: siempre en «Tu dinero» (es de la cuenta), y solo si alguna parte va con una estrategia.
-  const ociosoCampo = (
-    <div data-ocioso-de={multi ? 'cuenta' : 'plan'}>
-      <Etiqueta texto={multi ? 'Dinero ocioso de la cuenta · mientras ninguna parte lo usa, espera en' : 'Dinero ocioso · mientras no hay señal, espera en'} ayuda={multi ? AYUDA_BLOQUES.ocioso : AYUDA_PLAN.ocioso}/>
-      <Segmentos etiquetaGrupo="Dinero ocioso" valor={otroOcioso ? 'OTRO' : a.ocioso} onCambia={v => { if (v === 'OTRO') setOtroOcioso(true); else { setOtroOcioso(false); cambia('ocioso', v) } }} opciones={[...OCIOSOS_FIJOS, ['OTRO', 'Otro símbolo']]}/>
-      {otroOcioso && <div style={{ marginTop: 10 }}><BuscadorValor valores={valoresLista} valor={OCIOSOS_FIJOS.some(([k]) => k === a.ocioso) ? '' : a.ocioso} onCambia={s => cambia('ocioso', s)} etiqueta="Símbolo del ocioso"/></div>}
-      {/* §204: «Cuándo está dentro»: siempre (lo de siempre) o solo cuando lo diga una regla (lib/planes/ociosoRegla.js). Con liquidez, no hace falta. */}
-      {a.ocioso !== 'LIQUIDEZ' && <div data-cuando-ocioso={a.ociosoRegla ? 'regla' : 'siempre'} style={{ marginTop: 12 }}>
-        <Etiqueta texto="Cuándo está dentro" ayuda={AYUDA_OCIOSO_REGLA.cuando}/>
-        <Segmentos etiquetaGrupo="Cuándo está dentro el dinero ocioso" valor={a.ociosoRegla ? 'regla' : 'siempre'} onCambia={v => cambia('ociosoRegla', v === 'regla' ? (a.ociosoRegla || reglaOciosoNueva(a.ocioso)) : null)} opciones={[['siempre', 'Siempre'], ['regla', 'Solo cuando lo diga una regla']]}/>
-        {a.ociosoRegla && <OciosoRegla regla={a.ociosoRegla} ocioso={a.ocioso} onCambia={r => cambia('ociosoRegla', r)} valores={valoresLista} estrategia={multi ? null : estrategia?.name || null} multi={multi} Segmentos={Segmentos}/>}
-      </div>}
-    </div>
-  )
   const bloques = (
     <div data-tarjeta="bloques" style={{ ...S.tarjeta, marginTop: 16, overflow: 'visible' }}>
       <div style={{ ...S.cabeceraTarjeta, borderRadius: `${B.radioTarjeta}px ${B.radioTarjeta}px 0 0`, display: 'flex', alignItems: 'center', gap: 2 }}>Cartera<Ayuda texto={AYUDA_PLAN.cartera} etiqueta="Cartera"/><span data-subtitulo style={{ ...S.apagado, fontWeight: 400, marginLeft: 8 }}>en qué se invierte</span></div>
-      <div style={{ ...S.cuerpo, display: 'flex', flexDirection: 'column', gap: 14 }}>
-        {/* §284: un plan nuevo («+ Nuevo plan») pregunta primero cómo se invierte (boceto, pestaña 3). */}
-        {eligiendo ? <div data-pregunta-parte style={{ textAlign: 'center', padding: '6px 0' }}>
-          <div style={{ fontWeight: 700, color: B.titulo, fontSize: 15, marginBottom: 10 }}>¿Cómo quieres invertir tu dinero?</div>
-          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', justifyContent: 'center' }}>
-            {[['pesos', '📦 Buy&Hold', 'Compras uno o varios activos con su % y los mantienes. Ej.: 78 % SPY y 22 % TQQQ.'], ['estrategia', '⚙ Con una estrategia', 'Compras y vendes con las señales de una de tus estrategias, en un valor o en una lista.']].map(([tp, tit, sub]) =>
-              <button key={tp} type="button" data-empieza={tp} onClick={() => { if (tp === 'pesos') setA(x => cambiaTipoParte(x, 'e', 'pesos')); setEligeTipo(null) }}
-                style={{ width: 210, padding: 14, textAlign: 'left', border: `1px solid ${B.borde}`, borderRadius: B.radioBoton, background: B.fondo, color: B.texto, cursor: 'pointer', fontFamily: B.letra, fontSize: B.base }}>
-                <div style={{ fontWeight: 700, fontSize: 14, color: B.titulo, marginBottom: 4 }}>{tit}</div><div style={S.apagado}>{sub}</div></button>)}
-          </div>
-          <div style={{ ...S.apagado, marginTop: 10 }}>Luego podrás añadir otra parte para repartir el dinero de otra forma.</div>
-        </div> : <>
-        {!multi ? <div data-barra-cartera aria-hidden="true" title="Todo el dinero del plan está en esta parte" style={{ height: 8, borderRadius: 4, background: AZUL }}/>
-          : <div data-barra-cartera="bloques" title={`Cómo se reparte tu dinero entre las partes${sumaPct !== 100 ? ` (suman ${textoCampo(sumaPct)} %, no 100 %)` : ''}`} style={{ display: 'flex', height: 8, borderRadius: 4, overflow: 'hidden', background: B.borde }}>
-            {[...(sin1 ? [] : [Number(a.peso) || 0]), ...extra.map(b => Number(b.peso) || 0)].map((p, k) => <div key={k} style={{ width: `${Math.max(0, p) / Math.max(100, sumaPct) * 100}%`, background: COLORES_BLOQUE[k % COLORES_BLOQUE.length] }}/>)}
-          </div>}
-        {multi && sumaPct !== 100 && <div data-aviso="suma-bloques" style={{ color: ROJO, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>✕ Las partes suman {textoCampo(sumaPct)} %: tienen que sumar 100 %.<button type="button" data-boton="repartir-resto" title="Ajusta los % en proporción para que sumen 100 %" onClick={() => setA(repartirResto)} style={{ ...S.boton, padding: '4px 10px', fontSize: 13 }}>Repartir el resto</button></div>}
-        {!sin1 && <div data-bloque="1" style={marcoBloque(AZUL)}>
-          {cabeceraParte({ n: 1, color: AZUL, id: 'e', tipo: 'estrategia', pct: a.peso, onPct: v => cambia('peso', v), abierto: bloqueAbierto, onPliega: () => setBloqueAbierto(x => !x),
-            resumen: `Estrategia · ${estrategia?.name || 'sin elegir'}`, quitarId: 'quitar-bloque-1', onQuitar: () => setA(x => quitaBloque1(x)), ayudaQuitar: AYUDA_BLOQUES.quitar1,
-            detalle: <>en {enLista ? (esVista ? `la vista «${nombreVistaDe(L.universo)}»` : L.universo && L.universo !== 'manual' ? 'el Nasdaq-100' : (L.simbolos || []).length === 1 ? L.simbolos[0] : `${(L.simbolos || []).length} valores`) : (a.activo || '¿?')}{` · velas ${velasPlan}`}</> })}
-          {bloqueAbierto && <div data-cuerpo-bloque style={{ borderTop: `1px solid ${B.borde}`, padding: 12, display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div>
-            <Etiqueta texto="Estrategia" ayuda={AYUDA_PLAN.estrategia}/>
-            {/* §175: como el selector de valores: botón con la elegida y lista con buscador (antes, un <select>). Las semanales ya se
-                pueden elegir (desde §145 el plan las admite; el <select> las dejaba apagadas). Al final, en gris, cuántas de código hay. */}
-            {tarjetas.length ? <SelectorEstrategia valor={estId} onElige={id => { setEstId(id); setCualVersion('actual') }} estiloBoton={{ ...campo, maxWidth: '100%' }}
-              extra={fotoG && String(fotoG.id) === estId && !tarjetas.some(s => String(s.id) === estId) ? { id: estId, name: fotoG.name, etiqueta: ETIQUETA_BORRADA, colorEtiqueta: AMARILLO } : null}
-              estrategias={tarjetas.map(s => { const ep = estadosLista[s.id], ps = [ETIQUETA_PRUEBA[ep], esSemanal(s) ? 'semanal' : null].filter(Boolean)
-                return { id: s.id, name: s.name, etiqueta: ps.join(' · ') || null, colorEtiqueta: ep === 'pasa' ? VERDE : ep === 'noPasa' ? ROJO : undefined } })}
-              pie={deCodigo > 0 ? <div data-codigo={deCodigo} style={{ ...S.apagado, fontSize: 12, borderTop: `1px solid ${B.borde}`, paddingTop: 6 }}>{textoCodigo(deCodigo)}</div> : null}/>
-              : <div style={S.secundario}>No tienes estrategias de tarjetas. Crea una en «Estrategias».</div>}
-            {estrategia && !estBorrada && <div style={{ marginTop: 6 }}><button data-boton="abrir-estrategia" type="button" style={{ ...S.enlace, fontSize: 13 }} onClick={() => pide({ tipo: 'paso1' })} title="Abre esta estrategia para verla o cambiarla; si el plan tiene cambios sin guardar, pregunta antes">Abrir la estrategia ›</button></div>}
-            {/* §148: fuera el aviso de que los planes eran solo de velas diarias: desde §145 las semanales también entran. */}
-          </div>
-          {/* §145: con qué velas calcula este plan la estrategia: las suyas o las que mande el plan. */}
-          <div data-velas-plan={velasPlan}>
-            <Etiqueta texto="Velas en este plan" ayuda={AYUDA_PLAN.velas}/>
-            <Segmentos etiquetaGrupo="Velas en este plan" valor={velasPlan} onCambia={v => cambia('velas', v === velasEst ? null : v)} opciones={[['diarias', velasEst === 'diarias' ? 'Diarias · las de la estrategia' : 'Diarias'], ['semanales', velasEst === 'semanales' ? 'Semanales · las de la estrategia' : 'Semanales']]}/>
-            {velasPlan !== velasEst && <div data-aviso="otras-velas" style={{ color: B.enlace, marginTop: 6 }}>En este plan la estrategia se calcula con velas {velasPlan}, no con las {velasEst} en que se creó: sus medias e indicadores cuentan {velasPlan === 'semanales' ? 'semanas' : 'días'}.</div>}
-          </div>
-          <div>
-            <Etiqueta texto="Valores · dónde se aplica" ayuda={AYUDA_PLAN.dondeSeAplica}/>
-            {/* §80: el universo y el selector de valores del Backtesting (elementos 13 y 14), tal cual. */}
-            {/* §154: plegado, una línea con lo marcado; «Cambiar ▾» abre el selector de siempre ahí mismo y «Hecho ▴» lo cierra. */}
-            <div data-resumen-valores data-abierto={abiertoValores ? 'si' : 'no'} data-donde={enLista ? 'lista' : 'accion'} style={{ display: 'flex', alignItems: 'center', gap: 10, border: `1px solid ${B.borde}`, borderRadius: B.radioBoton, padding: '6px 10px', background: B.fondo }}>
-              <span data-marcados title={esUniverso ? resumenValores : marcados.join(', ') || undefined} style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 600, color: esUniverso || marcados.length ? B.titulo : AMARILLO }}>{resumenValores}</span>
-              <button type="button" data-boton="cambiar-valores" aria-expanded={abiertoValores} title={abiertoValores ? 'Plegar la lista de valores' : 'Abrir la lista para marcar o desmarcar valores'} style={{ ...S.boton, padding: '4px 10px', fontSize: 13, flex: 'none' }} onClick={() => { if (!abiertoValores) setPrimeros([...marcados]); setValoresAbiertos(!abiertoValores) }}>{abiertoValores ? 'Hecho ▴' : 'Cambiar ▾'}</button>
-            </div>
-            {esVista && <div data-info-vista style={{ marginTop: 6, fontSize: 13, display: 'flex', flexDirection: 'column', gap: 3 }}>
-              {!datosVista ? <div style={S.secundario}>Leyendo la vista del screener…</div> : datosVista.error ? <div data-aviso-vista style={{ color: AMARILLO }}>{datosVista.error}</div> : <>
-                <div data-filtros-vista title={lineaFiltros(datosVista.vista)} style={{ ...S.secundario, display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 }}><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>Filtros: {lineaFiltros(datosVista.vista)}</span><Ayuda texto={AYUDA_VISTA} etiqueta="Una vista del screener como valores"/></div>
-                {cuentaV?.semanas ? <div data-cuenta-vista style={S.secundario}>{textoCuenta(cuentaV)}</div> : null}
-                {pegVista && <div data-aviso-vista style={{ color: AMARILLO }}>{pegVista}</div>}
-              </>}
-            </div>}
-            {abiertoValores && <div data-lista="valores" data-donde={enLista ? 'lista' : 'accion'} className="bp-mc" style={{ marginTop: 6 }}>
-              <div data-vista-plan style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 8px', borderBottom: `1px solid ${B.borde}` }}>
-                <span style={{ ...S.secundario, fontSize: 13, flex: 'none' }}>Vista del screener</span>
-                <select data-elige-vista aria-label="Vista del screener" value={esVista ? L.universo : ''} onChange={e => eligeVista(e.target.value)} style={{ ...campo, flex: '1 1 auto', minWidth: 0, padding: '4px 6px' }}>
-                  <option value="">Ninguna · los valores o el Nasdaq-100 de abajo</option>
-                  {(vistasScr || []).map(v => <option key={v.id} value={universoDeVista(v.id)}>{v.nombre}</option>)}
-                  {esVista && !(vistasScr || []).some(v => universoDeVista(v.id) === L.universo) && <option value={L.universo}>{nombreVistaDe(L.universo)}</option>}
-                </select>
-              </div>
-              {!esVista && <>
-              <PanelUniverso mcUniverso={L.universo} mcUniversoDatos={vistaLista.universoDatos} setMcUniverso={ponValores('universo')} setMcUniversoDatos={ponVista('universoDatos')}/>
-              <div style={{ display: 'flex', flexDirection: 'column', maxHeight: 330 }}>
-                <SelectorValores mcListFilter={vistaLista.lista} mcOnlyFavs={vistaLista.favs} mcSearch={vistaLista.busca} mcSelected={L.simbolos} mcUniverso={L.universo} rankingData={datosLista?.rankingData || {}}
-                  setMcListFilter={ponVista('lista')} setMcOnlyFavs={ponVista('favs')} setMcSearch={ponVista('busca')} setMcSelected={ponValores('simbolos')} watchlist={watchlistPlan} wlLists={datosLista?.wlLists || []} primero={primeros}/>
-              </div>
-              </>}
-            </div>}
-          </div>
-          {/* §80: el reparto dentro de la lista (elementos 5–10 y 12), con lo de esta parte. */}
-          {variosValores && <div>
-            <Etiqueta texto="Reparto entre los valores" ayuda={AYUDA_PLAN.reparto}/>
-            <div data-lista="reparto" className="bp-mc">
-              <PanelAsignacion unSoloModo mcStratSelected={[estId]} mcUniverso={L.universo} selectedModos={[L.modo]} setSelectedModos={() => {}} mcMode={L.modo} setMcMode={ponLista('modo')} mcSectionOpen={vistaLista.seccion} setMcSectionOpen={ponVista('seccion')}
-                mcAssumedStopPct={L.assumedStopPct} setMcAssumedStopPct={ponLista('assumedStopPct')} mcCalculoPrioridad={L.calculoPrioridad} setMcCalculoPrioridad={ponLista('calculoPrioridad')} mcCriterioUso={L.criterioUso} setMcCriterioUso={ponLista('criterioUso')}
-                mcMaxAccumRisk={L.maxAccumRisk} setMcMaxAccumRisk={ponLista('maxAccumRisk')} mcMaxPortfolioPct={L.maxPortfolioPct} setMcMaxPortfolioPct={ponLista('maxPortfolioPct')} mcMaxPosiciones={L.maxPosiciones} setMcMaxPosiciones={ponLista('maxPosiciones')}
-                mcMomGateThr={L.momGateThr} setMcMomGateThr={ponLista('momGateThr')} mcMomentumN={L.momentumN} setMcMomentumN={ponLista('momentumN')} mcPrioridad={L.prioridad} setMcPrioridad={ponLista('prioridad')} mcProxGateThr={L.proxGateThr} setMcProxGateThr={ponLista('proxGateThr')}
-                mcRiskPerTrade={L.riskPerTrade} setMcRiskPerTrade={ponLista('riskPerTrade')} mcRsGateThr={L.rsGateThr} setMcRsGateThr={ponLista('rsGateThr')} mcRsWindow={L.rsWindow} setMcRsWindow={ponLista('rsWindow')}/>
-              <PanelPesos mcMode={L.modo} mcSelected={L.simbolos} mcWeights={L.pesos} setMcWeights={ponLista('pesos')}/>
-            </div>
-          </div>}
-          {/* §152: los filtros del plan, con el catálogo de condiciones (los de la estrategia, respetados o no, y los añadidos aquí). */}
-          {estrategia && <FiltrosDelPlan estrategia={estrategia} filtros={a.filtros} onCambia={v => cambia('filtros', v)} velasPlan={velasPlan} valores={valoresLista} inicial={inicial?.filtrosPlan || null}/>}
-          {/* §153: fuera el panel de filtros del Backtesting: los filtros del plan son los de arriba (catálogo). Un plan que aún llevara encendido alguno de los antiguos lo dice y deja quitarlos. */}
-          {hayFiltrosActivos(L.filtros || []) && <div data-aviso="filtros-antiguos" style={{ color: AMARILLO, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>⚠ Este plan lleva {(L.filtros || []).filter(f => f.activo).length === 1 ? 'un filtro' : 'filtros'} del panel antiguo, que ya no se edita aquí: se sigue aplicando.<button type="button" data-boton="quitar-filtros-antiguos" style={{ ...S.boton, padding: '4px 10px', fontSize: 13 }} onClick={() => ponValores('filtros')([])}>Quitarlo</button></div>}
-          {/* §142: «Si llega una aportación…» y el apalancamiento son de CÓMO se invierte esta parte: van aquí. §284: el dinero ocioso, en «Tu dinero». */}
-          {/* §91: con una lista, la aportación siempre espera en el ocioso hasta la siguiente compra (no hay una sola operación abierta). */}
-          {!enLista && !multi && <div>
-            <Etiqueta texto="Si llega una aportación con la operación abierta" ayuda={AYUDA_PLAN.dentro}/>
-            <Segmentos etiquetaGrupo="Si llega una aportación con la operación abierta" valor={a.aportacionDentro} onCambia={v => cambia('aportacionDentro', v)} opciones={[['espera', 'Espera en el ocioso hasta la siguiente compra'], ['compra', 'Compra más acción']]}/>
-          </div>}
-            {!multi && <div><Etiqueta texto="Apalancamiento" ayuda={AYUDA_PLAN.apalancamiento}/><Segmentos etiquetaGrupo="Apalancamiento" valor={a.apalancamiento} onCambia={v => cambia('apalancamiento', v)} opciones={[[1, 'No'], [2, '×2'], [3, '×3']]}/></div>}
-            {multi && <div data-aviso="todavia-bloques" style={{ ...S.apagado, display: 'flex', alignItems: 'center', gap: 2 }}>Con varias partes, de momento sin «Compra más acción» ni apalancamiento.<Ayuda texto={AYUDA_BLOQUES.todavia} etiqueta="Lo que aún no hay con varias partes"/></div>}
-          </div>}
-        </div>}
-        {extra.map((b, k) => esBloquePesos(b) ? bloquePesos(b, k) : bloqueExtra(b, k))}
-        {/* §283: «+ Añadir otra parte» (empieza como Buy&Hold, con la mitad de la parte más grande) y, con varias, cómo se reparte el dinero entre ellas. */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
-          <button type="button" data-boton="anadir-bloque" title="Otra parte de tu dinero, que funciona a la vez que las demás" onClick={() => setA(x => anadeBloque(x, estId, 'pesos'))} style={{ ...S.boton, padding: '6px 12px', fontSize: 13 }}>+ Añadir otra parte</button>
-          <Ayuda texto={AYUDA_BLOQUES.anadir} etiqueta="Añadir otra parte"/>
-          {nBloques > 1 && sumaPct === 100 && <span data-suma-partes style={{ color: VERDE, marginLeft: 10 }}>Suman 100 % ✓</span>}
-        </div>
-        {nBloques > 1 && <div data-reparto-bloques style={{ borderTop: `1px solid ${B.borde}`, paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div style={{ fontWeight: 700, color: B.titulo }}>Con varias partes</div>
-          <div><Etiqueta texto="El dinero nuevo" ayuda={AYUDA_BLOQUES.dineroLibre}/>
-            <Segmentos etiquetaGrupo="El dinero nuevo entre las partes" valor={a.dineroLibre === 'prioridad' ? 'prioridad' : 'tope'} onCambia={v => cambia('dineroLibre', v)} opciones={[['tope', 'Cada parte, como mucho hasta su %'], ['prioridad', 'Primero la que más se ha quedado atrás, sin tope']]}/></div>
-          <div><Etiqueta texto="Volver al reparto" ayuda={AYUDA_BLOQUES.vender}/>
-            <Segmentos etiquetaGrupo="Vender para volver al reparto" valor="nunca" onCambia={() => {}} opciones={[['nunca', 'Nunca (no se vende para volver)'], ['anual', 'Cada año', 'Llegará más adelante'], ['desvio', 'Si se desvía', 'Llegará más adelante']]}/></div>
-        </div>}
-        </>}
+      <div style={S.cuerpo}>
+        <CarteraPlan c={c} onCambia={nc => setA(x => ({ ...x, cartera: nc }))} capital={a.capital} conAportaciones={Number(a.aportacion) > 0} estrategias={tarjetas} estadosLista={estadosLista}
+          valores={valoresLista} datosLista={datosLista} vistaLista={vistaLista} ponVista={ponVista} watchlistDe={watchlistDe} nombreVista={nombreVistaDe} estrategiaDe={estrategiaDe}
+          Segmentos={Segmentos} CampoNumero={CampoNumero} Etiqueta={Etiqueta} vistas={vistasScr || []} periodo={fechasDe(a)} asiSeLee={false} inicial={inicial?.cartera || null}
+          onAbrirEstrategia={p => pide({ tipo: 'paso1', est: estrategiaDe(p.estId) })}
+          pieEstrategias={deCodigo > 0 ? <div data-codigo={deCodigo} style={{ ...S.apagado, fontSize: 12, borderTop: `1px solid ${B.borde}`, paddingTop: 6 }}>{textoCodigo(deCodigo)}</div> : null}/>
       </div>
     </div>
   )
@@ -1294,7 +1013,7 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
       <button type="button" data-pliega-dinero aria-expanded={dineroAbierto} onClick={() => setDineroAb(x => ({ ...x, [actual]: !dineroAbierto }))} title={dineroAbierto ? 'Plegar «Tu dinero» en una línea' : 'Abrir «Tu dinero» para cambiarlo'}
         style={{ ...S.cabeceraTarjeta, borderRadius: dineroAbierto ? `${B.radioTarjeta}px ${B.radioTarjeta}px 0 0` : B.radioTarjeta, display: 'flex', alignItems: 'baseline', gap: 8, width: '100%', boxSizing: 'border-box', cursor: 'pointer', textAlign: 'left', fontFamily: B.letra, ...(dineroAbierto ? {} : { borderBottom: 'none' }) }}>
         Tu dinero<span data-subtitulo style={{ ...S.apagado, fontWeight: 400 }}>cuánto, cuándo y costes</span><span aria-hidden="true" style={{ marginLeft: 'auto', color: B.secundario, fontWeight: 400 }}>{dineroAbierto ? '▾' : '▸'}</span></button>
-      {!dineroAbierto && <button type="button" data-resumen-dinero onClick={() => setDineroAb(x => ({ ...x, [actual]: true }))} title="Pulsa para cambiarlo" style={{ display: 'block', width: '100%', textAlign: 'left', background: 'transparent', border: 'none', cursor: 'pointer', padding: '8px 14px 11px', fontFamily: B.letra, fontSize: 13, color: B.texto, lineHeight: 1.5 }}>{resumenDinero(a, hayParteEstrategia(a) && !eligiendo)}</button>}
+      {!dineroAbierto && <button type="button" data-resumen-dinero onClick={() => setDineroAb(x => ({ ...x, [actual]: true }))} title="Pulsa para cambiarlo" style={{ display: 'block', width: '100%', textAlign: 'left', background: 'transparent', border: 'none', cursor: 'pointer', padding: '8px 14px 11px', fontFamily: B.letra, fontSize: 13, color: B.texto, lineHeight: 1.5 }}>{resumenDinero(a, (ests.length > 0) && !eligiendo)}</button>}
       {dineroAbierto && <div style={{ ...S.cuerpo, display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div>
           <Etiqueta texto="Periodo" ayuda={AYUDA_PLAN.periodo}/>
@@ -1308,10 +1027,6 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
           <div><Etiqueta texto="Dinero inicial" ayuda={AYUDA_PLAN.capital}/><span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><CampoNumero enEuros etiqueta="Dinero inicial" valor={a.capital} onCambia={v => cambia('capital', v)} ancho={120}/> €</span></div>
           <div><Etiqueta texto="Aportación mensual" ayuda={AYUDA_PLAN.aportacion}/><span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><CampoNumero enEuros etiqueta="Aportación mensual" valor={a.aportacion} onCambia={v => cambia('aportacion', v)} ancho={100}/> €</span></div>
         </div>
-        {partesPesos.length > 0 && conAportaciones && <div data-llega-tu-dinero>
-          <Etiqueta texto={partesPesos.length > 1 ? 'En las partes Buy&Hold, la aportación va' : 'En la parte Buy&Hold, la aportación va'} ayuda={AYUDA_PESOS.llega}/>
-          <Segmentos etiquetaGrupo="El dinero que llega a las partes Buy&Hold" valor={partesPesos[0].aportaciones || 'ahora'} onCambia={v => setA(x => ({ ...x, bloques: bloquesDe(x).map(b => esBloquePesos(b) ? { ...b, aportaciones: v } : b) }))} opciones={LLEGA_OPCIONES}/>
-        </div>}
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
           <Segmentos etiquetaGrupo="Cómo es la aportación" valor={a.sube ? 'sube' : 'fija'} onCambia={v => setA(x => ({ ...x, sube: v === 'sube', subePct: v === 'sube' && !(Number(x.subePct) > 0) ? SUBIDA_DEFECTO : x.subePct }))} opciones={[['fija', 'Fija'], ['sube', 'Sube cada año']]}/>
           {a.sube && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><CampoNumero etiqueta="Cuánto sube cada año" valor={a.subePct} onCambia={v => cambia('subePct', v)} ancho={70} minimo={-Infinity}/> % al año</span>}
@@ -1330,15 +1045,17 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
             {a.comisionTipo === 'fija' && <span title="Se cobra al comprar y otra vez al vender. Si tu bróker cobra 0,37 € solo al comprar, pon 0,185 € (0,185 + 0,185 = 0,37 €)." style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><CampoNumero enEuros etiqueta="Euros por orden" valor={a.comisionFija} onCambia={v => cambia('comisionFija', v)} ancho={70}/> € por orden</span>}
           </div>
         </div>
-        {hayParteEstrategia(a) && !eligiendo && ociosoCampo}
       </div>}
     </div>
   )
 
   // ── Columna derecha ──
   // §284: «Así se lee tu plan» (boceto, pestaña 1): una frase por parte, las aportaciones y la venta del último día. Se pliega (se recuerda).
-  const dondeDe = (x) => x === a ? (enLista ? resumenDe(L) : a.activo || '¿?') : x.donde === 'lista' ? resumenDe(x.lista || {}) : x.activo || '¿?'
-  const lectura = lineasPlan(a, { nombreEst: estrategia?.name || null, estrategiaDe, dondeDe })
+  // §335: lo de la cartera (lineasCartera: la partida, a dónde van las aportaciones y las reglas), cuánto llega cada mes y el último día.
+  const apMes = Number(a.aportacion) || 0
+  const lectura = { partes: lineasCartera(c, tarjetas, { conAportaciones: apMes > 0, nombreVista: nombreVistaDe }).map((t, k) => ({ n: k + 1, texto: t })),
+    resto: [...(apMes > 0 ? [`Cada mes llegan ${euros(apMes, 0)}${a.sube ? ` (y suben un ${textoCampo(a.subePct)} % cada año)` : ''}.`] : []),
+      `El último día se vende todo (con su comisión${a.impuestos === 'ES-ahorro' ? ' y los impuestos pendientes' : ''}) para medirlo de forma justa.`] }
   const asiSeLee = (
     <div data-tarjeta="asi-se-lee" data-abierta={asiAbierto ? 'si' : 'no'} style={{ ...S.tarjeta, overflow: 'visible' }}>
       <div style={{ ...S.cabeceraTarjeta, borderRadius: asiAbierto ? `${B.radioTarjeta}px ${B.radioTarjeta}px 0 0` : B.radioTarjeta, display: 'flex', alignItems: 'center', gap: 2, ...(asiAbierto ? {} : { borderBottom: 'none' }) }}>
@@ -1346,12 +1063,12 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
         <button type="button" data-pliega-asi aria-expanded={asiAbierto} onClick={() => ponAsi(!asiAbierto)} title={asiAbierto ? 'Plegarlo' : 'Verlo'} style={{ marginLeft: 'auto', background: 'none', border: 'none', cursor: 'pointer', color: B.secundario, fontFamily: B.letra, fontSize: 13 }}>{asiAbierto ? '▴ Ocultar' : '▾ Ver'}</button>
       </div>
       {asiAbierto && <div style={{ ...S.cuerpo, lineHeight: 1.55 }}>
-        {lectura.partes.map(p => <div key={p.n} data-frase-parte={p.n} style={{ display: 'flex', gap: 8, alignItems: 'baseline', marginBottom: 4 }}><span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: '50%', background: COLORES_BLOQUE[(p.n - 1) % COLORES_BLOQUE.length], flex: 'none', transform: 'translateY(-1px)' }}/><span>{p.texto}</span></div>)}
+        {lectura.partes.map(p => <div key={p.n} data-frase-parte={p.n} style={{ marginBottom: 4, color: p.n === 1 ? B.titulo : B.texto }}>{p.texto}</div>)}
         {lectura.resto.map((x, k) => <div key={k} data-frase-resto={k} style={{ ...S.secundario, marginTop: 4 }}>{x}</div>)}
       </div>}
     </div>
   )
-  const s = cifras?.seis, activoRes = ajustesDelResultado?.activo || a.activo, ociosoRes = ajustesDelResultado?.ocioso || a.ocioso
+  const s = cifras?.seis, activoRes = ajustesDelResultado?.activo || a1.activo, ociosoRes = ajustesDelResultado?.ocioso || a1.ocioso
   // §49: con el ocioso en liquidez, el plan con el ocioso en liquidez es el mismo plan: ni su fila, ni su línea, ni «El ocioso añadió», ni caídas.
   const sinOcioso = ociosoRes === 'LIQUIDEZ'
   // §204: con la regla del ocioso, la línea de debajo de «En el ocioso»: en su símbolo y esperando (en liquidez o en el otro símbolo).
@@ -1364,17 +1081,17 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
   // §187: con varios bloques, como con una lista (la parte del dinero en valores cada día, sin «Buy&Hold» de un valor).
   const resMulti = (calc.resultado?.plan?.piezas || []).filter(p => p.tipo === 'estrategia' || p.tipo === 'pesos').length > 1 || (calc.resultado?.plan?.piezas || []).some(p => p.tipo === 'pesos')   // §197: también los «Con pesos»; §279: y un solo bloque «Con pesos»
   const resLista = multi ? resMulti : ajustesDelResultado?.donde === 'lista' && !resMulti
-  const motivoDer = multi ? motivoMulti : motivoLista
+  const motivoDer = motivoCalc   // §335
   const cifrasLista = (enLista || multi) && resLista && !motivoDer ? cifras : null
   const resultado = enLista || multi ? (<>
     <div data-pestanas-der className="bp-fijo" role="group" aria-label="Qué ver del plan" style={{ display: 'flex', alignItems: 'flex-end', height: ALTO_BARRA_COL, boxSizing: 'border-box', borderBottom: `1px solid ${B.borde}`, background: B.fondo }}>{pestanaDer('dinero', 'Tu dinero')}{pestanaDer('detalle', 'Detalle', AYUDA_DETALLE.pestana)}</div>
     {(motivoDer ? <div data-sin-motor-lista style={{ ...S.tarjeta, ...S.cuerpo, color: B.texto }}>{motivoDer}</div>
       : !cifrasLista ? <div data-sin-resultado style={{ ...S.tarjeta, ...S.cuerpo, ...S.secundario }}>{errores.length ? ESPERA_ERRORES : calc.error ? '' : 'Calculando tu plan…'}</div>
       : <>
-        {!!calcLista?.ignorado.length && <div data-aviso-lista-simple style={{ color: AMARILLO, display: 'flex', alignItems: 'center', gap: 2 }}>{avisoListaSimple(calcLista.ignorado, a.ocioso)}<Ayuda texto={AYUDA_PLAN.listaSimple} etiqueta="Lo que todavía no cuenta con una lista"/></div>}
+        {!!pet.ignorado.length && <div data-aviso-lista-simple style={{ color: AMARILLO, display: 'flex', alignItems: 'center', gap: 2 }}>{avisoListaSimple(pet.ignorado, a1.ocioso)}<Ayuda texto={AYUDA_PLAN.listaSimple} etiqueta="Lo que todavía no cuenta con una lista"/></div>}
         {vistaDer === 'detalle' ? <PlanDetalle estrategiaVelas={estrategiaVelas} detalle={detalle} cifras={cifrasLista} viejas={cifrasViejas} onIrAValor={onIrAValor} inicial={inicial?.detalle || null} nombre={nombreDe(actual) || null} version={version}
-          graficoPlan={<><GraficoPlan curva={sinOcioso ? { ...cifrasLista.curva, ociosoLiquidez: null } : cifrasLista.curva} activo={cifrasLista.vista ? "de la vista" : "de la lista"} finales={finalesDe(cifrasLista)} visibles={lineasVisibles} proporcion conOcioso={hayParteEstrategia(a)}/>
-            <Leyenda curva={sinOcioso ? { ...cifrasLista.curva, ociosoLiquidez: null } : cifrasLista.curva} activo={cifrasLista.vista ? "de la vista" : "de la lista"} visibles={lineasVisibles} onMarca={marcaLinea} proporcion conOcioso={hayParteEstrategia(a)}/></>}/>
+          graficoPlan={<><GraficoPlan curva={sinOcioso ? { ...cifrasLista.curva, ociosoLiquidez: null } : cifrasLista.curva} activo={cifrasLista.vista ? "de la vista" : "de la lista"} finales={finalesDe(cifrasLista)} visibles={lineasVisibles} proporcion conOcioso={(ests.length > 0)}/>
+            <Leyenda curva={sinOcioso ? { ...cifrasLista.curva, ociosoLiquidez: null } : cifrasLista.curva} activo={cifrasLista.vista ? "de la vista" : "de la lista"} visibles={lineasVisibles} onMarca={marcaLinea} proporcion conOcioso={(ests.length > 0)}/></>}/>
           : vistaDinero(cifrasLista, true)}
       </>)}
   </>) : !cifras ? (
@@ -1382,8 +1099,8 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
   ) : (<>   {/* §161: con un solo valor, «Tu dinero» y «Detalle» (sin «La cartera por dentro», que es del Backtesting con lista) */}
     <div data-pestanas-der className="bp-fijo" role="group" aria-label="Qué ver del plan" style={{ display: 'flex', alignItems: 'flex-end', height: ALTO_BARRA_COL, boxSizing: 'border-box', borderBottom: `1px solid ${B.borde}`, background: B.fondo }}>{pestanaDer('dinero', 'Tu dinero')}{pestanaDer('detalle', 'Detalle', AYUDA_DETALLE.pestana)}</div>
     {vistaDer === 'detalle' ? <PlanDetalle estrategiaVelas={estrategiaVelas} detalle={detalle} cifras={cifras} viejas={cifrasViejas} onIrAValor={onIrAValor} inicial={inicial?.detalle || null} nombre={nombreDe(actual) || null} version={version}
-        graficoPlan={<><GraficoPlan curva={sinOcioso ? { ...cifras.curva, ociosoLiquidez: null } : cifras.curva} activo={activoRes} finales={finalesDe(cifras)} visibles={lineasVisibles} conOcioso={hayParteEstrategia(a)}/>
-          <Leyenda curva={sinOcioso ? { ...cifras.curva, ociosoLiquidez: null } : cifras.curva} activo={activoRes} visibles={lineasVisibles} onMarca={marcaLinea} conOcioso={hayParteEstrategia(a)}/></>}/>
+        graficoPlan={<><GraficoPlan curva={sinOcioso ? { ...cifras.curva, ociosoLiquidez: null } : cifras.curva} activo={activoRes} finales={finalesDe(cifras)} visibles={lineasVisibles} conOcioso={(ests.length > 0)}/>
+          <Leyenda curva={sinOcioso ? { ...cifras.curva, ociosoLiquidez: null } : cifras.curva} activo={activoRes} visibles={lineasVisibles} onMarca={marcaLinea} conOcioso={(ests.length > 0)}/></>}/>
       : vistaDinero(cifras, false)}
   </>)
   function vistaDinero(cifras, conLista) {
@@ -1399,14 +1116,14 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
       <Cifra id="caida" color={colorSigno(s.caidaPct)} titulo="Peor caída" ayuda={ayudaCaida(s)} valor={pct(s.caidaPct)} sub={`${fechaCorta(s.caidaPctValle)} · ${euros(s.caidaEuros, 0)}`}/>
       {!conLista && <Cifra id="ocioso" titulo="En el ocioso" ayuda={AYUDA_PLAN.enOcioso} valor={<span style={{ whiteSpace: 'nowrap' }}>{pct(cifras.enOcioso, 1)}<span style={{ fontSize: 13, fontWeight: 400, color: B.secundario }}> del tiempo</span></span>} sub={subOcioso(1)}/>}
       {/* §93: con una lista, la parte del dinero en el ocioso, de media. */}
-      {conLista && hayParteEstrategia(a) && <Cifra id="ocioso" titulo="En el ocioso" ayuda={AYUDA_PLAN.enOciosoLista} valor={<span style={{ whiteSpace: 'nowrap' }}>{pct(cifras.enOcioso, 0)}<span style={{ fontSize: 13, fontWeight: 400, color: B.secundario }}> de media</span></span>} sub={subOcioso(0) || (Number.isFinite(cifras.enOcioso) ? `de tu dinero · en valores, el ${pct(1 - cifras.enOcioso, 0)}` : undefined)}/>}
+      {conLista && (ests.length > 0) && <Cifra id="ocioso" titulo="En el ocioso" ayuda={AYUDA_PLAN.enOciosoLista} valor={<span style={{ whiteSpace: 'nowrap' }}>{pct(cifras.enOcioso, 0)}<span style={{ fontSize: 13, fontWeight: 400, color: B.secundario }}> de media</span></span>} sub={subOcioso(0) || (Number.isFinite(cifras.enOcioso) ? `de tu dinero · en valores, el ${pct(1 - cifras.enOcioso, 0)}` : undefined)}/>}
       {/* §57: en una línea; el detalle de las órdenes, en su tooltip y en su «?». */}
       <Cifra id="costes" titulo="Impuestos y comisiones" ayuda={`${AYUDA_PLAN.costes} En este plan: ${euros(s.impuestos, 0)} de impuestos y ${euros(s.costes, 0)} de comisiones en ${cifras.ordenes} órdenes.`} valor={<span title={`Impuestos ${euros(s.impuestos, 0)} · Comisiones ${euros(s.costes, 0)} (${cifras.ordenes} órdenes)`} style={{ fontSize: 16, whiteSpace: 'nowrap' }}>
         <span data-impuestos>{euros(s.impuestos, 0)}</span> · <span data-comisiones>{euros(s.costes, 0)}</span></span>}/>
     </div>
     <Tarjeta id="grafico" titulo="Cómo crece tu dinero" ayuda={conLista ? `${AYUDA_PLAN.graficoLista} ${AYUDA_PLAN.franjaLista}` : `${AYUDA_PLAN.grafico} ${AYUDA_PLAN.franja}`}>
-      <Ampliable titulo="Cómo crece tu dinero"><GraficoPlan curva={conLista ? { ...cifras.curva, ...(sinOcioso ? { ociosoLiquidez: null } : {}) } : sinOcioso ? { ...cifras.curva, ociosoLiquidez: null } : cifras.curva} activo={conLista ? (cifras.vista ? 'de la vista' : 'de la lista') : activoRes} finales={finalesDe(cifras)} visibles={lineasVisibles} proporcion={conLista} conOcioso={hayParteEstrategia(a)}/></Ampliable>
-      <Leyenda curva={conLista ? { ...cifras.curva, ...(sinOcioso ? { ociosoLiquidez: null } : {}) } : sinOcioso ? { ...cifras.curva, ociosoLiquidez: null } : cifras.curva} activo={conLista ? (cifras.vista ? 'de la vista' : 'de la lista') : activoRes} visibles={lineasVisibles} onMarca={marcaLinea} proporcion={conLista} conOcioso={hayParteEstrategia(a)}/>
+      <Ampliable titulo="Cómo crece tu dinero"><GraficoPlan curva={conLista ? { ...cifras.curva, ...(sinOcioso ? { ociosoLiquidez: null } : {}) } : sinOcioso ? { ...cifras.curva, ociosoLiquidez: null } : cifras.curva} activo={conLista ? (cifras.vista ? 'de la vista' : 'de la lista') : activoRes} finales={finalesDe(cifras)} visibles={lineasVisibles} proporcion={conLista} conOcioso={(ests.length > 0)}/></Ampliable>
+      <Leyenda curva={conLista ? { ...cifras.curva, ...(sinOcioso ? { ociosoLiquidez: null } : {}) } : sinOcioso ? { ...cifras.curva, ociosoLiquidez: null } : cifras.curva} activo={conLista ? (cifras.vista ? 'de la vista' : 'de la lista') : activoRes} visibles={lineasVisibles} onMarca={marcaLinea} proporcion={conLista} conOcioso={(ests.length > 0)}/>
     </Tarjeta>
     <Tarjeta id="anios" titulo="Año a año" ayuda={AYUDA_PLAN.anios}>
       <div style={{ overflowX: 'auto' }}><table data-tabla="anios" style={{ borderCollapse: 'collapse', width: '100%' }}>
@@ -1519,11 +1236,6 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
           extra={<input type="text" autoFocus aria-label="Nombre del plan" placeholder="Nombre del plan" maxLength={200} value={nombreNuevo} onChange={e => setNombreNuevo(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') guardaVentana(); if (e.key === 'Escape') limpiaDialogos() }} style={{ ...campo, width: '100%', boxSizing: 'border-box', marginBottom: 16 }}/>}>
           <button data-boton="confirmar-nombre" disabled={guardando || !nombreLimpio(nombreNuevo)} onClick={guardaVentana} style={!guardando && nombreLimpio(nombreNuevo) ? S.botonVerde : S.botonDesactivado}>{guardando ? 'Guardando…' : 'Guardar'}</button>
           <button onClick={limpiaDialogos} style={S.boton}>Cancelar</button>
-        </Pregunta>)}
-      {ejemploPesos && (
-        <Pregunta id="ejemplo-pesos" texto={`¿Cargar «${ejemploPesos.e.nombre}» en la parte ${ejemploPesos.n}?`} detalle="Cambia sus pesos de partida, el dinero que le llega y sus reglas (no su % del plan). Si no te gusta, «Descartar cambios» vuelve a lo guardado.">
-          <button type="button" data-boton="si-ejemplo" onClick={() => { const { id, e } = ejemploPesos; ponBloque(id, x => ({ ...x, ...e.bloque(tarjetas) })); setEjemploPesos(null) }} style={S.botonVerde}>Sí, cargarlo</button>
-          <button type="button" data-boton="no-ejemplo" onClick={() => setEjemploPesos(null)} style={S.boton}>Cancelar</button>
         </Pregunta>)}
       {borrando && (
         <Pregunta id="borrar-plan" texto={`¿Borrar «${nombreDe(borrando)}»? Se borra de la base y no se puede deshacer.`} detalle="Para quitarlo solo de la vista, usa la ×." aviso={falloGuardar}>

@@ -373,3 +373,5 @@ Bloque «Con pesos» (docs/builder.md §193): pieza `{ id, tipo: 'pesos', peso, 
 - (06/12, docs/builder.md §325) Primer paso de «un plan = una sola cartera»: el formato nuevo (activos y estrategias, cada una con su %, en una cartera con sus reglas) y la conversión de los planes guardados. Todavía no se usa en pantalla ni en el cálculo: ninguna cifra cambia.
 
 §330 (06/12): el impuesto de julio como en la realidad: liquidez → lo que espera (el ocioso de cada estrategia) y los activos Buy&Hold, a prorrata → y solo al final las operaciones abiertas. Los planes guardados no cambian; sí las carteras mezcladas con aportaciones u ocioso que no es liquidez.
+
+§335 (06/12): la pantalla del plan usa siempre la cartera única: cada plan se abre como una cartera de piezas (activos, liquidez y estrategias) y se guarda así (formato 2); un plan nuevo empieza vacío con «＋ Añadir ▾»; el dinero ocioso ya no está en «Tu dinero» (cada estrategia dice dónde espera su dinero). Los 7 planes guardados dan exactamente las mismas cifras.
