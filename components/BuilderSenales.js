@@ -430,8 +430,8 @@ function Casilla({ valor, guardado, etiqueta, onCambia }) {
 }
 
 export default function BuilderSenales({ def, valores, guardado = null, intervalo: intervaloGuardado = 'diario', sueltos = null, error = null, cambios = {}, onCambios = () => {},
-  cargaSimbolos = null, cargaVelas = null, comisiones = null, velasIniciales = null, simbolosIniciales = null, simboloInicial = 'AAPL', fechasInicial = null, aniosInicial = null, cifrasIniciales = null, verZonaInicial = true, verOpsInicial = true, ocultosIniciales = [], entrada = 0 }) {
-  const [simbolos, setSimbolos] = useState(simbolosIniciales || [simboloInicial])
+  cargaSimbolos = null, cargaVelas = null, comisiones = null, velasIniciales = null, simbolosIniciales = null, simboloInicial = '', fechasInicial = null, aniosInicial = null, cifrasIniciales = null, verZonaInicial = true, verOpsInicial = true, ocultosIniciales = [], entrada = 0 }) {
+  const [simbolos, setSimbolos] = useState(simbolosIniciales || (simboloInicial ? [simboloInicial] : []))
   const valoresLista = useMemo(() => simbolos.map(s => typeof s === 'string' ? { simbolo: s, nombre: '' } : s), [simbolos])
   const [simbolo, setSimbolo] = useState(simboloInicial)
   const [velas, setVelas] = useState(velasIniciales || {})
@@ -459,6 +459,7 @@ export default function BuilderSenales({ def, valores, guardado = null, interval
   useEffect(() => {
     if (!cargaVelas) return
     let vivo = true
+    if (!simbolo) return   // §324: sin valor elegido, nada que leer
     const pide = [simbolo, ...(ticker ? [ticker] : []), '^GSPC'].filter((s, k, xs) => !velas[s] && xs.indexOf(s) === k)
     if (!pide.length) return
     setCargando(true); setFallo(null)

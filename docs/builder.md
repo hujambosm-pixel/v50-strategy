@@ -4295,3 +4295,6 @@ Sergi montó «liquidez → 100 % TQQQ cuando TQQQ cruza su EMA 20» y no entrab
 - Sin valor elegido el plan no se calcula y lo dice: «Parte 1: falta elegir el valor en «Valores · dónde se aplica».» (validaPiezaEstrategia en lib/planes/estrategia.js; una pieza con lista ya no exige activo). Donde se resume la parte sale «en ¿?».
 - Los planes guardados no cambian (llevan su valor y su aportación). Las comprobaciones que partían de AJUSTES_PLAN ponen AAPL y 300 €/mes a mano; planes-montaje.js comprueba lo nuevo.
 - DECIDIDO (06/12, Sergi): con la cartera única, el impuesto de julio se paga como en la realidad: primero la liquidez, luego lo que espera y los activos (a prorrata) y solo al final las operaciones abiertas.
+
+## §324 · El creador y «Validar» sin valor por defecto (06/12, pedido por Sergi)
+- «Señales en el gráfico» (components/BuilderSenales.js: simboloInicial '') y la prueba contra el azar (components/BuilderAzar.js: valor '') ya no empiezan en AAPL. Sin valor elegido: «Elige un valor para ver las señales.» (ya existía) y, en Validar, «Elige un valor arriba para comprobar sus precios.»; «Confirmar y probar» apagado hasta elegirlo. No se lee ningún precio hasta entonces.

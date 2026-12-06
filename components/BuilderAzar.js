@@ -52,9 +52,9 @@ export default function BuilderAzar({ estrategias = [], estrategiaId = null, api
   const tarjetas = useMemo(() => estrategias.filter(esDeTarjetas).sort((a, b) => String(a.name).localeCompare(String(b.name), 'es')), [estrategias])
   const [estId, setEstId] = useState(() => String((tarjetas.find(s => String(s.id) === String(estrategiaId)) || tarjetas[0])?.id ?? ''))
   const estrategia = tarjetas.find(s => String(s.id) === estId) || null
-  const [valor, setValor] = useState(inicial?.valor || 'AAPL')
+  const [valor, setValor] = useState(inicial?.valor || '')   // §324: sin valor por defecto
   const [velas, setVelas] = useState(inicial?.velas || (estrategia && fotoDe(estrategia).params.intervalo === 'semanal' ? 'semanales' : 'diarias'))
-  const [simbolos, setSimbolos] = useState(inicial?.simbolos || [valor])
+  const [simbolos, setSimbolos] = useState(inicial?.simbolos || (valor ? [valor] : []))
   const [precios, setPrecios] = useState(inicial?.precios || {})
   const [fallo, setFallo] = useState(null)
   const [pruebas, setPruebas] = useState(inicial?.pruebas || null)
@@ -71,7 +71,7 @@ export default function BuilderAzar({ estrategias = [], estrategiaId = null, api
   const enMarcha = !!curso && !['hecho', 'error'].includes(curso.etapa)
   const nombre = estrategia?.name || 'tu estrategia'
   const tickers = useMemo(() => estrategia ? tickersDe(estrategia.definition) : [], [estrategia])
-  const faltanPorLeer = [valor, ...tickers].filter(s => !precios[s])
+  const faltanPorLeer = valor ? [valor, ...tickers].filter(s => !precios[s]) : []
 
   useEffect(() => { if (!inicial?.simbolos && cargaSimbolos) cargaSimbolos().then(xs => { if (vivo.current && xs?.length) setSimbolos(xs) }).catch(() => {}) }, [])
   const valoresLista = useMemo(() => simbolos.map(s => typeof s === 'string' ? { simbolo: s, nombre: '' } : s), [simbolos])
@@ -96,7 +96,7 @@ export default function BuilderAzar({ estrategias = [], estrategiaId = null, api
   useEffect(() => { if (!inicial?.pruebas) recargaPruebas() }, [estId])
   const regla = useMemo(() => estrategia ? reglaDeFoto(fotoDe(estrategia)) : null, [estrategia])   // §64: una prueba vale mientras no cambie la regla; el nombre y la descripción no cuentan
   const compro = useMemo(() => {
-    if (!estrategia || faltanPorLeer.length) return null
+    if (!estrategia || !valor || faltanPorLeer.length) return null
     try { return comprobarPrecios(fotoDe(estrategia), precios, valor, velas) } catch (e) { return { ok: false, error: e.message, faltan: [], operaciones: [], ceros: [] } }
   }, [estrategia, precios, valor, velas, faltanPorLeer.length])
   const puede = !!estrategia && !!ctx && !!compro && compro.ok && !compro.faltan.length && !enMarcha
@@ -176,7 +176,7 @@ export default function BuilderAzar({ estrategias = [], estrategiaId = null, api
     </div>
   )
 
-  const lineaPrecios = !estrategia ? null : fallo ? <div style={{ color: ROJO }}>{fallo}</div>
+  const lineaPrecios = !estrategia ? null : !valor ? <div data-comprueba="sin-valor" style={S.secundario}>Elige un valor arriba para comprobar sus precios.</div> : fallo ? <div style={{ color: ROJO }}>{fallo}</div>
     : faltanPorLeer.length ? <div style={S.secundario}>Leyendo los precios de {faltanPorLeer.join(', ')}…</div>
     : compro?.error ? <div style={{ color: ROJO }}>{compro.error}</div>
     : compro.faltan.length ? compro.faltan.map(f => <div key={f.quien + f.tramo} data-comprueba="precios-faltan" style={{ color: ROJO }}>✕ Faltan precios de {f.quien} para {f.tramo}. No se puede probar.</div>)
