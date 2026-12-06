@@ -16,7 +16,7 @@
 // la referencia de cada pieza de cartera que la tenga; con una pieza «estrategia», las del valor, del ocioso y de los índices de
 // su regla: docs/builder.md §47).
 import { exigeAuth } from '../../lib/verificaJwt'
-import { validaPlan, huellaPlan, usaEtf, motivoListaNoCalculable, esBloques } from '../../lib/planes/plan'
+import { validaPlan, huellaPlan, usaEtf, motivoListaNoCalculable, esBloques, esSueltas } from '../../lib/planes/plan'
 import { comisionesDePlan, normalizaComisiones } from '../../lib/comisiones'
 import handlerMultibacktest from './multibacktest'
 import { datosDeReferencia, evaluaPlan, iniciosRodantes, referenciasDe } from '../../lib/planes/evalua'
@@ -72,7 +72,7 @@ export default async function handler(req, res) {
   const plan = planParaMotor(planPedido)   // §326: con una cartera, el plan de siempre (validaPlan ya ha dicho si se puede)
   // §185: con varios bloques, una petición por bloque con lista en cuerposLista: { id del bloque: petición }.
   // §328: con una cartera de piezas sueltas (reparto.cuenta 'piezas'), las listas van también una por pieza en cuerposLista.
-  const BL = esBloques(plan) || plan.reparto?.cuenta === 'piezas', conLista = plan.piezas.filter(x => x.tipo === 'estrategia' && x.donde === 'lista')
+  const BL = esBloques(plan) || esSueltas(plan), conLista = plan.piezas.filter(x => x.tipo === 'estrategia' && x.donde === 'lista')
   const pLista = BL ? null : conLista[0] || null
   if (pLista) {   // §89
     const motivo = errorCuerpoLista(plan, pLista, req.body?.cuerpoLista) || motivoListaNoCalculable(plan, req.body.cuerpoLista.symbols)

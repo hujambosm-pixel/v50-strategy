@@ -19,6 +19,10 @@
 // 6 · LISTAS Y VARIAS ESTRATEGIAS (§328): 40 % SPY + 30 % lista [A] + 30 % lista [B, C], cada una con su dinero → 11.675 € (cuentas en el
 //     apartado); cada estrategia con su regla del ocioso (estado por separado); con impuestos al final; y el de JULIO a prorrata de lo que
 //     vale cada pieza, cada una con lo suyo (10.486 €).
+// 7 · REGLAS SOBRE CUALQUIER PIEZA (§329; dentro del apartado 5): la estrategia es «@e» en los pesos y en las reglas. «Vender @e → SPY» no
+//     toca su operación abierta y actúa al salir (11.188,57 €); «mover 10 % de SPY a @e» deja ese dinero en su OCI (10.870,10 €); el dinero
+//     nuevo entra por la cartera («de partida» = lo mismo que sin reglas; «a la liquidez»); validación y «Sin sus reglas». Con precios
+//     reales, la cartera por el camino de las reglas (una regla que nunca actúa) = lo mismo al céntimo.
 process.env.NEXT_PUBLIC_SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://arnes.invalid'; process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'clave-falsa-del-arnes'
 const C0 = require('./cargador'), R = C0.RAIZ
 const { urlSql, cabecerasSql } = require('../sqlDestino')
@@ -114,7 +118,9 @@ const fs = require('fs')
     ok(r && Math.abs(r.valorNeto - 10500) < 1e-6, `500 × 12 + 250 × 18 = 10.500 € (${r ? r.valorNeto : e})`)
     ok(r && JSON.stringify(r) === JSON.stringify(Pl.ejecutaPlan(K.planDesdeCartera(c), datos)), 'la misma ejecución que la parte Buy&Hold de siempre')
     const mixta = { ...c, cartera: { ...c.cartera, piezas: [est('e', 0.5), { id: 'A', tipo: 'activo', simbolo: 'A', peso: 0.5 }], normas: [{ arma: { calendario: 'anio', veces: 'cada' }, espera: null, hace: { tipo: 'ahora' }, acaba: { tipo: 'momento' } }] } }
-    ok(Pl.validaPlan(mixta).join() === K.AVISO_CARTERA_TODAVIA, `cartera mixta CON REGLAS: todavía no se calcula y lo dice (${Pl.validaPlan(mixta).join(' ')})`)
+    ok(Pl.validaPlan(mixta).length === 0 && K.planDesdeCartera(mixta).reparto.cuenta === 'cartera', `cartera mixta CON REGLAS (§329): ya se calcula (${Pl.validaPlan(mixta).join(' ')})`)
+    const cinco = { ...c, cartera: { ...c.cartera, piezas: ['e1', 'e2', 'e3', 'e4', 'e5'].map(id => est(id, 0.2)) } }
+    ok(Pl.validaPlan(cinco).join() === K.AVISO_CARTERA_TODAVIA, `con 5 estrategias todavía no se calcula y lo dice (${Pl.validaPlan(cinco).join(' ')})`)
     ok(Pl.validaPlan({ ...c, cartera: { ...c.cartera, piezas: [c.cartera.piezas[0]] } }).some(m => m.includes('suman 50 %')), 'cartera que suma 50 %: lo dice validaPlan')
 
     // Prueba de oro con precios reales
@@ -174,6 +180,49 @@ const fs = require('fs')
       const rP = Pl.ejecutaPlan(cart(conAbril, 'partida', ap), dm), espP = 8800 / 100 * 110 + 2000 * 114 / 105 + 200
       ok(cerca2(rP.valorNeto, espP), `«según los de partida»: 800 € a SPY y 200 € a la estrategia → ${espP.toFixed(6)} (obtenido ${rP.valorNeto.toFixed(6)})`)
     }
+    // 7 · REGLAS SOBRE CUALQUIER PIEZA (§329): la estrategia se nombra «@e» en los pesos y en las reglas.
+    {
+      const nunca = { arma: { peso: { simbolo: '@e', op: 'menos', pct: 1 }, veces: 'cada' }, espera: null, hace: { tipo: 'ahora' }, acaba: { tipo: 'momento' } }
+      const conReglas = (fp, normas, aport = 'ahora', ap) => { const c = cart(fp, aport, ap); return { ...c, cartera: { ...c.cartera, normas } } }
+      const dm = datosMano(seguidas), vE = (px) => 2000 * px / 105
+      // a) Una regla que quita dinero a la estrategia cuando pesa más del 21 % («vender @e → SPY», cualquier día que se cumpla): mientras
+      //    está DENTRO (del día 2 al 9) no tiene nada esperando y no actúa (nunca se toca una operación abierta). Sale el día 9 a 114 → su
+      //    dinero espera en OCI; al cierre pesa 2.171,43 / 10.171,43 = 21,35 % → el día 10 se vende su OCI y se compra SPY:
+      //    (8.000 + 2.171,43) / 100 = 101,71 SPY × 110 = 11.188,57 €.
+      const quita = { arma: { peso: { simbolo: '@e', op: 'mas', pct: 21 }, veces: 'cada', cuando: 'esta' }, espera: null, hace: { tipo: 'vender', de: '@e', a: 'SPY' }, acaba: { tipo: 'momento' } }
+      const pa = conReglas(seguidas, [quita])
+      ok(Pl.validaPlan(pa).length === 0 && K.planDesdeCartera(pa).reparto.cuenta === 'cartera', `§329 cartera con una regla sobre «@e»: válida (${Pl.validaPlan(pa).join(' ')})`)
+      let ra = null, e = null; try { ra = Pl.ejecutaPlan(pa, dm, { libro: true }) } catch (x) { e = x.message }
+      const espA = (8000 + vE(114)) / 100 * 110
+      ok(ra && cerca2(ra.valorNeto, espA), `§329 a mano: con la estrategia DENTRO la regla no hace nada; al salir, su dinero pasa a SPY → ${espA.toFixed(6)} € (obtenido ${ra ? ra.valorNeto : e})`)
+      const dias = ra ? ra.pesos.cartera.normas.historial.filter(h => h.que === 'vender').map(h => h.actua) : []
+      ok(dias.join() === seguidas[10], `§329 actuó una sola vez, el día después de salir (${dias.join()})`)
+      ok(ra && ra.estrategias.e.operaciones.length === 1 && ra.libro.movimientos.filter(x => x.simbolo === 'TEST' && x.tipo === 'venta').every(x => x.fecha === seguidas[9]), '§329 la operación abierta sigue entera: se vende solo cuando la estrategia vende')
+      // b) «Mover el 10 % de la cartera de SPY a @e» (una vez) el día 5 (pesa > 21 % al cierre del día 4): a la apertura, cartera =
+      //    8.000 + 2.000 × 112 / 105; se vende el 10 % de eso en SPY y el dinero se le da a la estrategia, que está dentro: espera en su OCI.
+      const pon = { arma: { peso: { simbolo: '@e', op: 'mas', pct: 21 }, veces: 'una' }, espera: null, hace: { tipo: 'mover', de: 'SPY', a: '@e', pct: 10, sobre: 'parte' }, acaba: { tipo: 'momento' } }
+      let rb = null; try { rb = Pl.ejecutaPlan(conReglas(seguidas, [pon]), dm, { libro: true }) } catch (x) { e = x.message }
+      const X = 0.1 * (8000 + vE(112)), espB = (8000 - X) / 100 * 110 + vE(114) + X
+      ok(rb && cerca2(rb.valorNeto, espB), `§329 a mano: mueve ${X.toFixed(2)} € de SPY a la estrategia (a su OCI, porque está dentro) → ${espB.toFixed(6)} € (obtenido ${rb ? rb.valorNeto : e})`)
+      const oci = rb ? rb.libro.movimientos.filter(x => x.pieza === 'e' && x.simbolo === 'OCI' && x.tipo === 'compra' && x.fecha === seguidas[5]).reduce((t, x) => t + x.importe, 0) : NaN
+      ok(cerca2(oci, X), `§329 ese dinero espera en el OCI de la estrategia (${oci.toFixed(2)} €)`)
+      // c) Con reglas, el dinero nuevo entra por la cartera: «según los de partida» → 800 € a SPY y 200 € a la estrategia, lo mismo que
+      //    sin reglas (§327); «a la liquidez» → los 1.000 € se quedan en liquidez.
+      const ap = { importe: 1000, frecuencia: 'mensual' }, dA = datosMano(conAbril)
+      const rP = Pl.ejecutaPlan(conReglas(conAbril, [nunca], 'partida', ap), dA), espP = 8800 / 100 * 110 + vE(114) + 200
+      ok(cerca2(rP.valorNeto, espP) && cerca2(rP.valorNeto, Pl.ejecutaPlan(cart(conAbril, 'partida', ap), dA).valorNeto), `§329 aportación con reglas «según los de partida»: ${espP.toFixed(6)} €, lo mismo que sin reglas (obtenido ${rP.valorNeto.toFixed(6)})`)
+      const pl = cart(conAbril, 'liquidez', ap)
+      ok(Pl.validaPlan(pl).length === 0, `§329 «el dinero nuevo, a la liquidez» con estrategias: válido (${Pl.validaPlan(pl).join(' ')})`)
+      const rL = Pl.ejecutaPlan(pl, dA), espL = 8800 + vE(114) + 1000
+      ok(cerca2(rL.valorNeto, espL), `§329 a la liquidez: 8.800 + 2.171,43 + 1.000 = ${espL.toFixed(6)} € (obtenido ${rL.valorNeto.toFixed(6)})`)
+      // d) Validación y referencia «Sin sus reglas».
+      const mala = conReglas(seguidas, [{ ...quita, hace: { tipo: 'vender', de: '@x', a: 'SPY' } }])
+      ok(Pl.validaPlan(mala).some(m => m.includes('«@x»')), `§329 una regla que nombra una estrategia que no está: lo dice (${Pl.validaPlan(mala).join(' ')})`)
+      ok(Pl.validaPlan(conReglas(seguidas, [{ ...quita, arma: { caida: { quien: '@e', desde: 'maxHist', pct: 10 }, veces: 'cada' } }])).length > 0, '§329 la caída se mide en un símbolo, no en una estrategia')
+      const refs = Ev.referenciasDe(pa)
+      const sin = refs.find(x => x.id === 'SINREGLAS_cartera')
+      ok(!!sin && cerca2(Pl.ejecutaPlan(sin.plan, dm).valorNeto, 8800 + vE(114)), `§329 referencia «Sin sus reglas»: la misma cartera sin tocarla = 8.800 + 2.171,43 € (${refs.map(x => x.id).join(', ')})`)
+    }
     // PRUEBA DE ORO con precios reales: sin impuestos y con una comisión de % sin mínimo, las piezas no se tocan entre sí: la cartera
     // 80 % SPY + 20 % de la estrategia de un plan guardado = 0,8 × (todo a SPY) + 0,2 × (todo a la estrategia).
     const env = Object.fromEntries(fs.readFileSync(R + '/.env.local', 'utf8').split(/\r?\n/).filter(l => /^[A-Z_]+=/.test(l)).map(l => { const i = l.indexOf('='); return [l.slice(0, i), l.slice(i + 1).trim()] }))
@@ -192,6 +241,10 @@ const fs = require('fs')
         const v = (p) => Pl.ejecutaPlan(p, cd.datos, { detalle: false }).valorNeto
         const a = v(mezcla), b = 0.8 * v(soloSpy) + 0.2 * v(soloEst)
         ok(Math.abs(a - b) < 1e-6, `precios reales (estrategia del plan ${fila.id} en ${x.activo}): 80 % SPY + 20 % estrategia = 0,8 × solo SPY + 0,2 × solo la estrategia (${a.toFixed(4)} € y ${b.toFixed(4)} €)`)
+        // §329: la misma cartera por el camino de las reglas (con una regla que nunca actúa): el mismo final al céntimo.
+        const conR = { ...mezcla, cartera: { ...mezcla.cartera, normas: [{ arma: { peso: { simbolo: '@' + x.id, op: 'menos', pct: 1 }, veces: 'cada' }, espera: null, hace: { tipo: 'ahora' }, acaba: { tipo: 'momento' } }] } }
+        const c2 = v(conR)
+        ok(K.planDesdeCartera(conR).reparto.cuenta === 'cartera' && Math.abs(c2 - a) < 1e-6, `§329 precios reales: con una regla que nunca actúa, la cartera manda y da lo mismo (${c2.toFixed(4)} €)`)
         ok(Ev.evaluaPlan(mezcla, cd.datos, { detalle: false }).referencias.length > 0, 'y se evalúa con sus referencias')
       }
     }
