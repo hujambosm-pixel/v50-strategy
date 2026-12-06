@@ -123,6 +123,11 @@ const FOTO = { id: 'x', name: 'Cruce de medias 50/200', definition: EMA, params:
       const seg = (texto) => m.raiz.conAtributo('data-aportaciones-cartera')[0].conAtributo('aria-pressed').find(z => z.textContent === texto)
       D.pulsa(seg('A la que más se ha quedado atrás')); await hasta(() => cartera()?.aportaciones === 'atras')
       ok(cartera()?.aportaciones === 'atras', '«Tus aportaciones van» a la que más se ha quedado atrás')
+      // §340: «+ Añadir plan ▾ › Crear nuevo plan» empieza VACÍO (antes copiaba la cartera del plan abierto).
+      D.pulsa(m.raiz.conAtributo('data-boton', 'anadir-plan')[0]); await hasta(() => m.raiz.conAtributo('data-crear-plan').length === 1)
+      D.pulsa(m.raiz.conAtributo('data-crear-plan')[0]); await hasta(() => m.raiz.conAtributo('data-salida', 'salir').length === 1)
+      D.pulsa(m.raiz.conAtributo('data-salida', 'salir')[0]); await hasta(() => m.raiz.conAtributo('data-pieza').length === 0)
+      ok(m.raiz.conAtributo('data-pieza').length === 0 && !m.raiz.conAtributo('data-norma').length, `§340: «Crear nuevo plan» empieza vacío (${m.raiz.conAtributo('data-pieza').length} piezas)`)
       m.quita(); await D.espera(5)
     }
   }

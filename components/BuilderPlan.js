@@ -698,7 +698,8 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
   }
   // Un plan nuevo, con los ajustes de ahora (o sin ninguno abierto, los de siempre): «Plan nuevo», «Plan nuevo 2»… (el primer número libre). junto: la pestaña a cuyo lado se abre.
   const creaNuevo = (desde = null, junto = null) => {
-    const clave = `n${++cuentaNuevas.current}`, e = desde || (actual ? { a: { ...a }, estId: '', version: 'actual' } : borrador())
+    // §340 (Sergi): «Crear nuevo plan» empieza VACÍO (antes copiaba la cartera del plan abierto), como «+ Nuevo plan» de la portada.
+    const clave = `n${++cuentaNuevas.current}`, e = desde || { a: { ...AJUSTES_PLAN, cartera: carteraVacia() }, estId: '', version: 'actual' }
     if (actual?.startsWith('n')) edic.current[actual] = { a, estId, version: cualVersion }
     edic.current[clave] = e
     setNuevas(xs => [...xs, { clave, nombre: nombreNueva(xs), base: base(e) }])
