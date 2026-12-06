@@ -369,3 +369,5 @@ Bloque «Con pesos» (docs/builder.md §193): pieza `{ id, tipo: 'pesos', peso, 
 - (04/12, docs/builder.md §320) Reglas de una parte Buy&Hold: el motor ya entiende listas de condiciones con «Y»/«O», «ha caído en esta caída», «en las últimas N velas», «Condición con pasos», el peso de un símbolo en la parte, la caída del plan, «solo si no hay otra regla en curso» y «según lo que haya caído» (escalones). Ninguna cifra de lo guardado cambia; la pantalla llega en la parte siguiente.
 
 - (04/12, docs/builder.md §321) La pantalla de las reglas, en 3 piezas: cuándo da la señal (lista de condiciones), qué hace (con «según lo que haya caído») y cuándo acaba. «El dinero que le llega» de las partes Buy&Hold está en «Tu dinero», solo con aportación mensual. Los planes guardados se abren convertidos; sin «espera a», con las mismas cifras.
+
+- (06/12, docs/builder.md §325) Primer paso de «un plan = una sola cartera»: el formato nuevo (activos y estrategias, cada una con su %, en una cartera con sus reglas) y la conversión de los planes guardados. Todavía no se usa en pantalla ni en el cálculo: ninguna cifra cambia.
