@@ -4317,3 +4317,11 @@ Sergi montó «liquidez → 100 % TQQQ cuando TQQQ cruza su EMA 20» y no entrab
 - Impuesto de julio, de momento con la regla de siempre (la liquidez de todas las piezas y, si falta, a prorrata de todo lo que hay); la de la realidad (liquidez → lo que espera y activos → operaciones abiertas, decidida por Sergi) irá en un commit aparte con cifras antes/después.
 - Ningún plan guardado cambia (la pantalla no pone cuenta 'piezas'). Comprobación plan-cartera.js apartado 5: a mano 10.971,43 €, aportaciones «ahora» 12.050,38 € y «de partida» 12.051,43 €, y prueba de oro con precios reales (TQQQ con «23 EMA20»: 80 % SPY + 20 % estrategia = 0,8 × solo SPY + 0,2 × solo la estrategia = 58.042,15 €).
 - SIGUIENTE (commit 4): listas y varias estrategias con regla del ocioso; luego las reglas sobre cualquier pieza.
+
+## §328 · Plan con una sola cartera: listas y varias estrategias (paso 1, commit 4; 06/12)
+- Con reparto.cuenta 'piezas' (una cartera), cada estrategia CON LISTA tiene sus candidatos en datos.listas[id] (como con varios bloques: /api/plan pide una petición por pieza en cuerposLista) y su propio dinero; motivoListaNoCalculable ya no da «Con una lista, sin otras partes» en ese caso. «Slots iguales» también vale (cada lista con sus huchas).
+- Cada estrategia con SU regla del dinero ocioso (OCRS, una por pieza; la salida sigue con ociosoRegla = la primera y, si hay varias, ociosoReglas: { id: … }).
+- Impuesto de julio con piezas sueltas (pagaImpuestoPiezas): a prorrata de lo que vale cada pieza a la apertura; cada una paga su parte como si fuera sola (la de una lista, con pagaImpuestoLista; las demás, con su liquidez y, si falta, vendiendo a prorrata de lo suyo). La regla de la realidad, aparte.
+- Referencias: «la lista a partes iguales» / «Buy&Hold de la vista» de la primera estrategia con lista miran sus candidatos (lista: id).
+- Ningún plan guardado cambia. plan-cartera.js apartado 6, a mano: 11.675 €, con impuestos 11.356,75 € y julio 10.486 €.
+- SIGUIENTE (commit 5): las reglas sobre cualquier pieza de la cartera (las claves '@id' de las estrategias en las reglas; «pon X % en la estrategia»; bajar % de una estrategia abierta solo quita lo que espera). Luego el impuesto de julio de la realidad y la pantalla.

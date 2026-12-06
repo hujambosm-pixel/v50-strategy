@@ -71,7 +71,8 @@ export default async function handler(req, res) {
   if (errores.length) return res.status(400).json({ error: errores.join(' '), errores })
   const plan = planParaMotor(planPedido)   // §326: con una cartera, el plan de siempre (validaPlan ya ha dicho si se puede)
   // §185: con varios bloques, una petición por bloque con lista en cuerposLista: { id del bloque: petición }.
-  const BL = esBloques(plan), conLista = plan.piezas.filter(x => x.tipo === 'estrategia' && x.donde === 'lista')
+  // §328: con una cartera de piezas sueltas (reparto.cuenta 'piezas'), las listas van también una por pieza en cuerposLista.
+  const BL = esBloques(plan) || plan.reparto?.cuenta === 'piezas', conLista = plan.piezas.filter(x => x.tipo === 'estrategia' && x.donde === 'lista')
   const pLista = BL ? null : conLista[0] || null
   if (pLista) {   // §89
     const motivo = errorCuerpoLista(plan, pLista, req.body?.cuerpoLista) || motivoListaNoCalculable(plan, req.body.cuerpoLista.symbols)

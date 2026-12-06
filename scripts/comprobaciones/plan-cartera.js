@@ -16,6 +16,9 @@
 //     2.000 × 114 / 105 = 10.971,43 €. Aportación de 1.000 € el 1 de abril: «según lo que vale ahora» (SPY 8.000 €, estrategia 2.000 × 112 /
 //     105) o «según los de partida» (800 / 200). PRUEBA DE ORO con precios reales: sin impuestos y con comisión de % sin mínimo, la cartera
 //     = 0,8 × todo a SPY + 0,2 × todo a la estrategia (la de tu primer plan guardado con estrategia de un valor).
+// 6 · LISTAS Y VARIAS ESTRATEGIAS (§328): 40 % SPY + 30 % lista [A] + 30 % lista [B, C], cada una con su dinero → 11.675 € (cuentas en el
+//     apartado); cada estrategia con su regla del ocioso (estado por separado); con impuestos al final; y el de JULIO a prorrata de lo que
+//     vale cada pieza, cada una con lo suyo (10.486 €).
 process.env.NEXT_PUBLIC_SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://arnes.invalid'; process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'clave-falsa-del-arnes'
 const C0 = require('./cargador'), R = C0.RAIZ
 const { urlSql, cabecerasSql } = require('../sqlDestino')
@@ -192,6 +195,63 @@ const fs = require('fs')
         ok(Ev.evaluaPlan(mezcla, cd.datos, { detalle: false }).referencias.length > 0, 'y se evalúa con sus referencias')
       }
     }
+  }
+
+  // 6 · LISTAS Y VARIAS ESTRATEGIAS (§328), cada una con su dinero.
+  {
+    const Pl = require(R + '/lib/planes/plan.js'), Li = require(R + '/lib/planes/lista.js'), Ev = require(R + '/lib/planes/evalua.js')
+    const dia = (f, n) => new Date(Date.parse(f + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10)
+    const F = Array.from({ length: 6 }, (_, k) => dia('2020-01-06', k))
+    const activo = (symbol, precios, cands) => ({ symbol, fechas: F, abre: precios, cierra: precios, candidatos: cands.map(([e, pe, s, ps]) => ({ symbol, entryDate: F[e], entryPx: pe, exitDate: F[s], exitPx: ps })) })
+    const lista = (n, max, activos) => ({ opciones: { modo: 'concentrado', n, maxPosiciones: max, prioridad: 'alfabetico' }, activos })
+    const OCI = F.map(date => ({ date, open: 50, high: 50, low: 50, close: 50, volume: 1 }))
+    const datos = { fechas: F, qqq: F.map(date => ({ date, open: 100, close: 100 })), spy: F.map((date, k) => ({ date, open: 100, close: k === 5 ? 110 : 100 })), etf: F.map(() => null), velas: { OCI },
+      listas: { x: lista(1, 1, [activo('A', [10, 10, 10, 12, 12, 12], [[0, 10, 3, 12]])]),
+        y: lista(2, 2, [activo('B', [20, 20, 21, 22, 23, 25], [[0, 20, 4, 25]]), activo('C', [5, 5, 5, 5, 5.5, 6], [[3, 5, 5, 6]])]) } }
+    const regla = { filas: [{ quien: 'OCI', si: { c: 'precioVsMedia', p: { lado: 'encima', tipo: 'SMA', periodo: 3 } }, velas: 'diarias' }], siNo: 'LIQUIDEZ' }
+    const ple = (id, peso, simbolos, max, extra = {}) => ({ id, tipo: 'estrategia', estrategia: foto, activo: simbolos[0], peso, ocioso: 'LIQUIDEZ', aportacionDentro: 'espera', apalancamiento: 1, velas: 'diarias',
+      donde: 'lista', lista: Li.mergeLista({ simbolos, modo: 'concentrado', maxPosiciones: max }), ...extra })
+    const c = (x = {}, y = {}) => ({ ...base, formato: 2, periodo: { desde: F[0], hasta: F[5] },
+      cartera: { piezas: [{ id: 'SPY', tipo: 'activo', simbolo: 'SPY', peso: 0.4 }, ple('x', 0.3, ['A'], 1, x), ple('y', 0.3, ['B', 'C'], 2, y)], aportaciones: 'partida', normas: [] } })
+    const p = c()
+    ok(Pl.validaPlan(p).length === 0, `40 % SPY + 30 % lista [A] + 30 % lista [B, C]: válida (${Pl.validaPlan(p).join(' ')})`)
+    const m = K.planDesdeCartera(p)
+    ok(m.reparto.cuenta === 'piezas' && m.piezas.map(x => x.id).join() === 'activos,x,y', 'tres piezas sueltas, cada una con su dinero')
+    let r = null, e = null
+    try { r = Pl.ejecutaPlan(p, datos, { libro: true }) } catch (x) { e = x.message }
+    // X: 3.000 € → 300 A a 10, sale a 12 → 3.600. Y: 3.000 €, máx. 2 → 1.500 € de B a 20 (75); el día 3 C: su reparto (1.500 + 75 × 22) / 2 =
+    // 1.575, pero solo tiene 1.500 libres → 300 C; B sale a 25 (1.875) y C a 6 (1.800) → 3.675. SPY 40 × 110 = 4.400. Total 11.675 €.
+    ok(r && cerca2(r.valorNeto, 11675), `a mano: SPY 4.400 + lista A 3.600 + lista B/C 3.675 = 11.675 € (obtenido ${r ? r.valorNeto : e})`)
+    const uds = (id, s) => r ? r.libro.movimientos.filter(x => x.pieza === id && x.simbolo === s && x.tipo === 'compra').reduce((t, x) => t + x.unidades, 0) : NaN
+    ok(cerca2(uds('x', 'A'), 300) && cerca2(uds('y', 'B'), 75) && cerca2(uds('y', 'C'), 300), `cada lista con SU dinero: 300 A, 75 B y 300 C (${uds('x', 'A')}, ${uds('y', 'B')}, ${uds('y', 'C')})`)
+    // Las dos con ocioso OCI y su regla (OCI sobre su SMA 3: plano, nunca se cumple → esperan en liquidez): lo mismo, y una franja por estrategia.
+    const pr = c({ ocioso: 'OCI', ociosoRegla: regla }, { ocioso: 'OCI', ociosoRegla: regla })
+    ok(Pl.validaPlan(pr).length === 0, `cada estrategia con su regla del dinero ocioso: válida (${Pl.validaPlan(pr).join(' ')})`)
+    let rr = null; try { rr = Pl.ejecutaPlan(pr, datos) } catch (x) { e = x.message }
+    ok(rr && cerca2(rr.valorNeto, 11675) && Object.keys(rr.ociosoReglas || {}).join() === 'x,y' && rr.ociosoReglas.y.estados.every(v => v === 0), `con su regla cada una: 11.675 € y el estado de cada regla por separado (${rr ? Object.keys(rr.ociosoReglas || {}) : e})`)
+    // Impuestos de España: el de julio no llega (todo es de enero de 2020); al final, el 19 % de lo ganado: 1.675 × 0,19 = 318,25 €.
+    const pi = { ...p, impuestos: { regimen: 'ES-ahorro', reglaDosMeses: true } }
+    let ri = null; try { ri = Pl.ejecutaPlan(pi, datos) } catch (x) { e = x.message }
+    ok(ri && cerca2(ri.valorNeto, 11675 - 1675 * 0.19), `con impuestos: 11.675 − 19 % de 1.675 = ${(11675 - 1675 * 0.19).toFixed(2)} € (obtenido ${ri ? ri.valorNeto : e})`)
+    // El impuesto de JULIO con piezas sueltas: a prorrata de lo que vale cada pieza, cada una con lo suyo. SPY 40 % (40 a 100, plano), X 30 %
+    // (300 A a 10, vende el 30/06/2020 a 12 → 3.600 en su liquidez), Y 30 % (150 B a 20, plano). 2020 ganó 600 → 114 € el 01/07/2021. A la
+    // apertura: 4.000 + 3.600 + 3.000 = 10.600 → SPY paga 114 × 4.000 / 10.600 = 43,02 € (vende 0,4302 SPY), X 38,72 € de su liquidez e Y
+    // 32,26 € (vende 1,6132 B). Final 10.600 − 114 = 10.486 €.
+    {
+      const G = ['2020-06-29', '2020-06-30', '2021-06-30', '2021-07-01', '2021-07-02']
+      const act = (symbol, precios, cands) => ({ symbol, fechas: G, abre: precios, cierra: precios, candidatos: cands.map(([e0, pe, s, ps]) => ({ symbol, entryDate: G[e0], entryPx: pe, exitDate: G[s], exitPx: ps })) })
+      const dj = { fechas: G, qqq: G.map(date => ({ date, open: 100, close: 100 })), spy: G.map(date => ({ date, open: 100, close: 100 })), etf: G.map(() => null), velas: {},
+        listas: { x: lista(1, 1, [act('A', [10, 12, 12, 12, 12], [[0, 10, 1, 12]])]), y: lista(1, 1, [act('B', [20, 20, 20, 20, 20], [[0, 20, 4, 20]])]) } }
+      const pj = { ...base, formato: 2, impuestos: { regimen: 'ES-ahorro', reglaDosMeses: true }, periodo: { desde: G[0], hasta: G[4] },
+        cartera: { piezas: [{ id: 'SPY', tipo: 'activo', simbolo: 'SPY', peso: 0.4 }, ple('x', 0.3, ['A'], 1), ple('y', 0.3, ['B'], 1)], aportaciones: 'partida', normas: [] } }
+      let rj = null; try { rj = Pl.ejecutaPlan(pj, dj, { libro: true }) } catch (x) { e = x.message }
+      const vent = (s) => rj ? rj.libro.movimientos.filter(x => x.fecha === G[3] && x.tipo === 'venta' && x.simbolo === s).reduce((t, x) => t + x.unidades, 0) : NaN
+      ok(rj && cerca2(rj.valorNeto, 10486), `julio con piezas sueltas: 10.600 − 114 = 10.486 € (obtenido ${rj ? rj.valorNeto : e})`)
+      ok(cerca2(vent('SPY'), 114 * 4000 / 10600 / 100) && cerca2(vent('B'), 114 * 3000 / 10600 / 20), `cada pieza paga su parte: vende ${vent('SPY').toFixed(4)} SPY y ${vent('B').toFixed(4)} B; X, de su liquidez`)
+      ok(rj && rj.libro.movimientos.filter(x => x.tipo === 'impuesto').length === 1, 'en el libro, un solo apunte del impuesto de julio')
+    }
+    const refs = Ev.referenciasDe(p).map(x => x.id + (x.lista ? `(${x.lista})` : ''))
+    ok(refs.includes('ACTIVO(x)'), `la referencia «la lista a partes iguales» mira los candidatos de su pieza (${refs.join(', ')})`)
   }
 
   console.log(fallos ? `\n${fallos} FALLOS` : '\nTodo bien.')
