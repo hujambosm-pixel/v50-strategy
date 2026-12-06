@@ -371,3 +371,5 @@ Bloque «Con pesos» (docs/builder.md §193): pieza `{ id, tipo: 'pesos', peso, 
 - (04/12, docs/builder.md §321) La pantalla de las reglas, en 3 piezas: cuándo da la señal (lista de condiciones), qué hace (con «según lo que haya caído») y cuándo acaba. «El dinero que le llega» de las partes Buy&Hold está en «Tu dinero», solo con aportación mensual. Los planes guardados se abren convertidos; sin «espera a», con las mismas cifras.
 
 - (06/12, docs/builder.md §325) Primer paso de «un plan = una sola cartera»: el formato nuevo (activos y estrategias, cada una con su %, en una cartera con sus reglas) y la conversión de los planes guardados. Todavía no se usa en pantalla ni en el cálculo: ninguna cifra cambia.
+
+§330 (06/12): el impuesto de julio como en la realidad: liquidez → lo que espera (el ocioso de cada estrategia) y los activos Buy&Hold, a prorrata → y solo al final las operaciones abiertas. Los planes guardados no cambian; sí las carteras mezcladas con aportaciones u ocioso que no es liquidez.

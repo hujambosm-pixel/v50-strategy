@@ -286,10 +286,9 @@ const fs = require('fs')
     const pi = { ...p, impuestos: { regimen: 'ES-ahorro', reglaDosMeses: true } }
     let ri = null; try { ri = Pl.ejecutaPlan(pi, datos) } catch (x) { e = x.message }
     ok(ri && cerca2(ri.valorNeto, 11675 - 1675 * 0.19), `con impuestos: 11.675 − 19 % de 1.675 = ${(11675 - 1675 * 0.19).toFixed(2)} € (obtenido ${ri ? ri.valorNeto : e})`)
-    // El impuesto de JULIO con piezas sueltas: a prorrata de lo que vale cada pieza, cada una con lo suyo. SPY 40 % (40 a 100, plano), X 30 %
-    // (300 A a 10, vende el 30/06/2020 a 12 → 3.600 en su liquidez), Y 30 % (150 B a 20, plano). 2020 ganó 600 → 114 € el 01/07/2021. A la
-    // apertura: 4.000 + 3.600 + 3.000 = 10.600 → SPY paga 114 × 4.000 / 10.600 = 43,02 € (vende 0,4302 SPY), X 38,72 € de su liquidez e Y
-    // 32,26 € (vende 1,6132 B). Final 10.600 − 114 = 10.486 €.
+    // El impuesto de JULIO con piezas sueltas (§330, como en la realidad): primero la liquidez de la cuenta. SPY 40 % (40 a 100, plano), X 30 %
+    // (300 A a 10, vende el 30/06/2020 a 12 → 3.600 en su liquidez), Y 30 % (150 B a 20, plano). 2020 ganó 600 → 114 € el 01/07/2021: salen
+    // de la liquidez de X (3.600 €) y no se vende nada (antes, §328, cada pieza pagaba su parte y se vendían SPY y B). Final 10.600 − 114 = 10.486 €.
     {
       const G = ['2020-06-29', '2020-06-30', '2021-06-30', '2021-07-01', '2021-07-02']
       const act = (symbol, precios, cands) => ({ symbol, fechas: G, abre: precios, cierra: precios, candidatos: cands.map(([e0, pe, s, ps]) => ({ symbol, entryDate: G[e0], entryPx: pe, exitDate: G[s], exitPx: ps })) })
@@ -300,7 +299,7 @@ const fs = require('fs')
       let rj = null; try { rj = Pl.ejecutaPlan(pj, dj, { libro: true }) } catch (x) { e = x.message }
       const vent = (s) => rj ? rj.libro.movimientos.filter(x => x.fecha === G[3] && x.tipo === 'venta' && x.simbolo === s).reduce((t, x) => t + x.unidades, 0) : NaN
       ok(rj && cerca2(rj.valorNeto, 10486), `julio con piezas sueltas: 10.600 − 114 = 10.486 € (obtenido ${rj ? rj.valorNeto : e})`)
-      ok(cerca2(vent('SPY'), 114 * 4000 / 10600 / 100) && cerca2(vent('B'), 114 * 3000 / 10600 / 20), `cada pieza paga su parte: vende ${vent('SPY').toFixed(4)} SPY y ${vent('B').toFixed(4)} B; X, de su liquidez`)
+      ok(vent('SPY') === 0 && vent('B') === 0, `§330 sale de la liquidez de la cuenta: no se vende nada (SPY ${vent('SPY').toFixed(4)}, B ${vent('B').toFixed(4)})`)
       ok(rj && rj.libro.movimientos.filter(x => x.tipo === 'impuesto').length === 1, 'en el libro, un solo apunte del impuesto de julio')
     }
     const refs = Ev.referenciasDe(p).map(x => x.id + (x.lista ? `(${x.lista})` : ''))
