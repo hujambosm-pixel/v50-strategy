@@ -120,7 +120,7 @@ const NOMBRE = 'Cruce de medias 50/200 (en AAPL)'
     m = D.monta(h(Envoltorio, { inicial: { ...conE, normas: [reglaE] } }), RDC); await D.espera(40)
     const frase = m.raiz.conAtributo('data-frase-norma')[0]?.textContent || ''
     ok(frase.includes(`«${NOMBRE}»`) && !frase.includes('@e1') && m.raiz.conAtributo('data-asi-se-lee-cartera')[0].textContent.includes(`60 % «${NOMBRE}»`), `la regla y «Así se lee» dicen el nombre, no «@e1» («${frase}»)`)
-    D.pulsa(m.raiz.conAtributo('data-boton', 'anadir-norma')[0]); await hasta(() => ultima.normas.length === 2)
+    D.escribe(m.raiz.conAtributo('data-anadir-norma')[0], 'caida'); await hasta(() => ultima.normas.length === 2)
     ok(ultima.normas.length === 2, '«+ Añadir regla» en la cartera')
     D.escribe(m.raiz.conAtributo('data-ejemplo-normas')[0], 'todo'); await hasta(() => m.raiz.conAtributo('data-pregunta-ejemplo').length === 1)
     ok(m.raiz.conAtributo('data-pregunta-ejemplo').length === 1 && ultima.normas.length === 2, 'con piezas y reglas, «Cargar un ejemplo» pregunta antes')

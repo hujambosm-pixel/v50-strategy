@@ -223,7 +223,7 @@ export default function NormasPesos({ b, n, onCambia, valores = [], estrategias 
     const ps = h.tipo === 'pesos' ? (h.pesos || []) : [], suma = ps.reduce((t, p) => t + (Number(p.peso) || 0), 0)
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <div style={linea}>{sel(etq, h.tipo || 'pesos', ops, onTipo, { 'data-hace-norma': h.tipo })}</div>
+        <div style={linea}>{sel(etq, h.tipo || '', h.tipo ? ops : [['', 'Elige qué hace ▾'], ...ops], v => { if (v) onTipo(v) }, { 'data-hace-norma': h.tipo || '' })}</div>   {/* §338: en blanco hasta que lo elige */}
         {h.tipo === 'pesos' && <>
           {ps.map((p, j) => (
             <div key={j} data-peso-norma={j} style={linea}>
@@ -363,8 +363,13 @@ export default function NormasPesos({ b, n, onCambia, valores = [], estrategias 
         )
       })}
       <div style={linea}>
-        <button type="button" data-boton="anadir-norma" disabled={ns.length >= MAX_NORMAS} title={ns.length >= MAX_NORMAS ? `Como mucho ${MAX_NORMAS} reglas por parte` : 'Una regla nueva, debajo de las que ya hay'}
-          onClick={() => pon([...ns, normaNueva(b)], ns.length)} style={{ ...S.boton, padding: '4px 10px', fontSize: 13 }}>+ Añadir regla</button>
+        {/* §338: «+ Añadir regla ▾» pregunta primero qué la pone en marcha; la regla nace con esa condición (la del catálogo abre el catálogo). */}
+        <select data-anadir-norma disabled={ns.length >= MAX_NORMAS} aria-label="Añadir una regla: qué la pone en marcha" value="" title={ns.length >= MAX_NORMAS ? `Como mucho ${MAX_NORMAS} reglas` : 'Una regla nueva, debajo de las que ya hay'}
+          onChange={e => { const v = e.target.value; if (!v) return; pon([...ns, normaNueva(b, v, estrategias)], ns.length); if (v === 'filas') setVentana({ k: ns.length, j: null }) }}
+          style={{ ...S.boton, padding: '4px 10px', fontSize: 13, width: 'auto' }}>
+          <option value="">{ns.length >= MAX_NORMAS ? `Como mucho ${MAX_NORMAS} reglas` : '+ Añadir regla ▾'}</option>
+          <optgroup label="¿Qué pone en marcha la regla?">{CLASES_COND.lista.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</optgroup>
+        </select>
         {onEjemplo && <>
           <select data-ejemplo-normas style={{ ...mini, fontSize: 13 }} aria-label="Cargar un ejemplo" value="" onChange={e => { const x = EJEMPLOS_NORMAS.find(z => z.id === e.target.value); if (x) onEjemplo(x) }}>
             <option value="">Cargar un ejemplo…</option>{EJEMPLOS_NORMAS.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}

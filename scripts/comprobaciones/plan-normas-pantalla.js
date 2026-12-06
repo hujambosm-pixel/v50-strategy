@@ -28,10 +28,12 @@ const FOTO = { id: 'x', name: 'Cruce de medias 50/200', definition: EMA, params:
     const b = { pesos: [{ simbolo: 'SPY', peso: 90 }, { simbolo: 'TQQQ', peso: 10 }], aportaciones: 'ahora', normas: [] }
     // §337: la regla nueva nace SIN condición (la elige Sergi), pasa a los pesos de partida y «Se queda así»; hasta elegirla, lo dice en rojo.
     const n0 = X.normaNueva(b), e0 = N.validaNormas({ normas: [n0] })
-    ok(n0.arma.conds.length === 0 && n0.arma.veces === 'cada' && pesos(n0.hace) === 'SPY:90,TQQQ:10' && n0.acaba.tipo === 'queda' && e0.length === 1 && /falta elegir la condición/.test(e0[0]),
-      `§337: regla nueva sin condición → «${e0[0]}»`)
+    ok(n0.arma.conds.length === 0 && n0.arma.veces === 'cada' && !n0.hace.tipo && n0.acaba.tipo === 'queda' && e0.length === 2 && /falta elegir la condición/.test(e0[0]) && /falta elegir qué hace/.test(e0[1]),
+      `§337/§338: regla nueva sin condición ni «qué hace» → «${e0.join(' · ')}»`)
+    const nc = X.normaNueva(b, 'caida'), nf = X.normaNueva(b, 'filas')
+    ok(nc.arma.conds[0]?.caida?.quien === 'SPY' && nc.arma.conds[0].caida.modo === 'ha' && !nc.hace.tipo && nf.arma.conds.length === 0, '§338: la regla nace con la condición elegida («Cae un %» de SPY); la del catálogo, vacía (abre el catálogo)')
     // Una regla con la caída de antes, para lo que sigue.
-    const r0 = { ...n0, arma: { conds: [{ caida: { quien: 'SPY', desde: 'maxHist', pct: 10, modo: 'ha' } }], veces: 'cada' }, acaba: X.acabaNuevo('cond', null, b) }, q0 = r0.arma.conds[0].caida
+    const r0 = { ...n0, hace: { tipo: 'pesos', pesos: [{ simbolo: 'SPY', peso: 0.9 }, { simbolo: 'TQQQ', peso: 0.1 }] }, arma: { conds: [{ caida: { quien: 'SPY', desde: 'maxHist', pct: 10, modo: 'ha' } }], veces: 'cada' }, acaba: X.acabaNuevo('cond', null, b) }, q0 = r0.arma.conds[0].caida
     ok(q0.quien === 'SPY' && r0.acaba.tipo === 'cond' && r0.acaba.cond.filas[0].si.c === 'enMaximoHistorico' && N.validaNormas({ normas: [r0] }).length === 0,
       'con la condición «SPY ha caído un 10 %» y «Cuándo acaba» = cuando el SPY está en su máximo histórico; válida')
     // §322: «Una vez por caída» solo con una caída en la señal; sin ella, pasa sola a «Cada vez que pase».
@@ -51,7 +53,7 @@ const FOTO = { id: 'x', name: 'Cruce de medias 50/200', definition: EMA, params:
     // ↑, ⧉ y 🗑.
     const ns = [r, X.normaNueva(b)]
     const s1 = X.subeNorma(ns, 1), d = X.duplicaNorma(ns, 0), q = X.borraNorma(ns, 0)
-    ok(s1.nueva === 0 && s1.normas[1].hace.tipo === 'escalones' && d.normas.length === 3 && d.nueva === 1 && J(d.normas[1]) === J(r) && q.length === 1 && q[0].hace.tipo === 'pesos', '↑, ⧉ y 🗑')
+    ok(s1.nueva === 0 && s1.normas[1].hace.tipo === 'escalones' && d.normas.length === 3 && d.nueva === 1 && J(d.normas[1]) === J(r) && q.length === 1 && !q[0].hace.tipo, '↑, ⧉ y 🗑')
     // Frases con lista.
     const fl = X.fraseNorma([{ soloLibre: true, arma: { conds: [{ caida: { quien: 'SPY', desde: 'maxHist', pct: 10, modo: 'ha' } }, { union: 'Y', cuando: 'pasa', ultimas: 5, filas: [{ quien: 'TQQQ', si: { c: 'precioVsMedia', p: { tipo: 'EMA', periodo: 20, lado: 'encima' } }, velas: 'diarias' }] }, { union: 'O', peso: { simbolo: 'TQQQ', op: 'menos', pct: 5 } }], veces: 'cada' }, hace: { tipo: 'partida' }, acaba: { tipo: 'momento' } }], 0)
     ok(/^Cuando SPY ha caído un 10 % desde su máximo histórico \(en esta caída.*\) y además TQQQ .*20.* en alguna de las últimas 5 velas o bien TQQQ pesa menos del 5 % de la parte, si no hay otra regla en curso, vuelve a los pesos de partida\.$/.test(fl), `frase de una lista: «${fl}»`)
@@ -105,11 +107,12 @@ const FOTO = { id: 'x', name: 'Cruce de medias 50/200', definition: EMA, params:
     const tarjeta = (k) => bq().conAtributo('data-norma', String(k))[0]
     const porEtiqueta = (z, re) => z.todos(n => re.test(n.getAttribute('aria-label') || ''))[0]
     ok(!!s3() && /Reglas de la cartera/.test(s3().textContent) && /Sin reglas/.test(s3().textContent) && s3().conAtributo('data-ejemplo-normas').length === 1, '§335: «Reglas de la cartera»: sin reglas, con «+ Añadir regla» y «Cargar un ejemplo…»')
-    D.pulsa(boton('anadir-norma')); await hasta(() => m.raiz.conAtributo('data-errores-plan').length > 0)
+    // §338: «+ Añadir regla ▾» pregunta qué la pone en marcha: «Cae un % desde su máximo»; «Qué hace» en blanco, no se calcula y lo dice.
+    D.escribe(bq().conAtributo('data-anadir-norma')[0], 'caida'); await hasta(() => m.raiz.conAtributo('data-errores-plan').length > 0)
     { const tx = m.raiz.conAtributo('data-errores-plan')[0]?.textContent || ''
-      ok(bq().conAtributo('data-norma').length === 1 && /falta elegir la condición/.test(tx) && !pieza()?.normas?.length, `§337: la regla nueva nace sin condición; no se calcula y lo dice («${tx}»)`) }
-    // La elige él: «Cae un % desde su máximo».
-    D.escribe(tarjeta(0).conAtributo('data-anadir-item-norma')[0], 'caida'); await hasta(() => pieza()?.normas?.length === 1)
+      ok(bq().conAtributo('data-norma').length === 1 && /falta elegir qué hace/.test(tx) && !/falta elegir la condición/.test(tx) && !pieza()?.normas?.length, `§338: la regla nace con su condición y «Qué hace» en blanco; no se calcula y lo dice («${tx}»)`) }
+    // «Qué hace»: lo elige él (pasar a unos pesos).
+    D.escribe(tarjeta(0).conAtributo('data-hace-norma')[0], 'pesos'); await hasta(() => pieza()?.normas?.length === 1)
     ok(bq().conAtributo('data-norma').length === 1 && tarjeta(0).conAtributo('data-cuerpo-norma').length === 1 && ['1', '2', '3'].every(s => tarjeta(0).conAtributo('data-pieza-norma', s).length === 1) && !tarjeta(0).conAtributo('data-pieza-norma', '4').length,
       '«+ Añadir regla»: una tarjeta abierta con sus 3 piezas')
     ok(/Cuándo da la señal/.test(tarjeta(0).textContent) && /Cuando SPY ha caído un 10 %/.test(tarjeta(0).conAtributo('data-frase-norma')[0]?.textContent || '') && regla().arma.conds[0].caida.quien === 'SPY', 'la cabecera lleva su frase («ha caído») y se calcula con ella')

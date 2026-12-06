@@ -1082,7 +1082,7 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
   const resMulti = (calc.resultado?.plan?.piezas || []).filter(p => p.tipo === 'estrategia' || p.tipo === 'pesos').length > 1 || (calc.resultado?.plan?.piezas || []).some(p => p.tipo === 'pesos')   // §197: también los «Con pesos»; §279: y un solo bloque «Con pesos»
   const resLista = multi ? resMulti : ajustesDelResultado?.donde === 'lista' && !resMulti
   const motivoDer = motivoCalc   // §335
-  const cifrasLista = (enLista || multi) && resLista && !motivoDer ? cifras : null
+  const cifrasLista = (enLista || multi) && resLista && !motivoDer && !errores.length ? cifras : null   // §338: con algo en rojo, sin las cifras de antes
   const resultado = enLista || multi ? (<>
     <div data-pestanas-der className="bp-fijo" role="group" aria-label="Qué ver del plan" style={{ display: 'flex', alignItems: 'flex-end', height: ALTO_BARRA_COL, boxSizing: 'border-box', borderBottom: `1px solid ${B.borde}`, background: B.fondo }}>{pestanaDer('dinero', 'Tu dinero')}{pestanaDer('detalle', 'Detalle', AYUDA_DETALLE.pestana)}</div>
     {(motivoDer ? <div data-sin-motor-lista style={{ ...S.tarjeta, ...S.cuerpo, color: B.texto }}>{motivoDer}</div>
@@ -1094,7 +1094,7 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
             <Leyenda curva={sinOcioso ? { ...cifrasLista.curva, ociosoLiquidez: null } : cifrasLista.curva} activo={cifrasLista.vista ? "de la vista" : "de la lista"} visibles={lineasVisibles} onMarca={marcaLinea} proporcion conOcioso={(ests.length > 0)}/></>}/>
           : vistaDinero(cifrasLista, true)}
       </>)}
-  </>) : !cifras ? (
+  </>) : !cifras || errores.length ? (
     <div data-sin-resultado style={{ ...S.tarjeta, ...S.cuerpo, ...S.secundario }}>{!estrategia ? 'Elige una estrategia de tarjetas.' : errores.length ? ESPERA_ERRORES : calc.calculando || clave ? 'Calculando tu plan…' : 'Sin resultado todavía.'}</div>
   ) : (<>   {/* §161: con un solo valor, «Tu dinero» y «Detalle» (sin «La cartera por dentro», que es del Backtesting con lista) */}
     <div data-pestanas-der className="bp-fijo" role="group" aria-label="Qué ver del plan" style={{ display: 'flex', alignItems: 'flex-end', height: ALTO_BARRA_COL, boxSizing: 'border-box', borderBottom: `1px solid ${B.borde}`, background: B.fondo }}>{pestanaDer('dinero', 'Tu dinero')}{pestanaDer('detalle', 'Detalle', AYUDA_DETALLE.pestana)}</div>
