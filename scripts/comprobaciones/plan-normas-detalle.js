@@ -1,6 +1,6 @@
 // scripts/comprobaciones/plan-normas-detalle.js — lo que se ve de las REGLAS ÚNICAS de una parte Buy&Hold en «Detalle» y en el gráfico
 // «Cómo crece tu dinero» (docs/builder.md §319): la tarjeta «Parte N · cuándo actuó cada regla» (una fila por regla con su franja, la tabla
-// y las vueltas) y las marcas ▲ de cada regla. La corre comunes.sh. Termina en 0 si todo da lo esperado. Sin comisiones ni impuestos.
+// y las vueltas) y las marcas ▲ de cada regla. §345: el gráfico de lo que mira la regla, encima, y sus indicadores en «Gráficos». La corre comunes.sh. Termina en 0 si todo da lo esperado. Sin comisiones ni impuestos.
 //
 // A MANO (30 sesiones desde el lunes 06/01/2020; 10.000 €; una sola parte Buy&Hold 80 % B + 20 % T; cada vela abre y cierra igual):
 //   B siempre a 10. T: 10 las sesiones 0–2, 5 de la 3 a la 19 y 8 desde la 20 (la 20 es el lunes 03/02, primera de febrero).
@@ -74,6 +74,28 @@ const dia = (f, n) => { const out = []; for (let d = new Date(f + 'T00:00:00Z');
   ok((html.match(/data-norma-fila="/g) || []).length === 2 && (html.match(/data-tramo-norma="1"/g) || []).length === 1 && (html.match(/data-actuo-norma="/g) || []).length === 2, 'dos filas de regla, un tramo y dos rayas')
   ok(/data-tabla="normas-1"/.test(html) && (html.match(/data-fila-norma="/g) || []).length === 3, 'la tabla con sus tres filas')
   ok(/actuaron 2 veces/.test(html) && /en curso el 73 % del tiempo/.test(html), '«actuaron 2 veces» y «en curso el 73 % del tiempo» (22 de 30)')
+
+  ok(/data-grafico-regla="1"[^>]*data-simbolo="T"/.test(html) && /data-modo-regla="todo"/.test(html) && /data-modo-regla="trozo"/.test(html) && !/data-elige-regla=/.test(html),
+    '§345: encima, el gráfico de T (lo que mira la regla 1, su caída) con «Todo el periodo» / «Un trozo»; sin elegir regla (la 2, calendario, no mira ningún símbolo)')
+
+  // ── 4 · §345: lo que mira una regla y sus indicadores en «Gráficos» ──
+  { const media = (n) => ({ c: 'precioVsMedia', p: { lado: 'encima', tipo: 'SMA', periodo: n } })
+    const norma = { arma: { conds: [{ filas: [{ quien: 'QQQ', velas: 'diarias', si: media(3) }] }, { union: 'Y', filas: [{ quien: 'TQQQ', velas: 'semanales', si: media(5) }] }], veces: 'cada' },
+      espera: null, hace: { tipo: 'partida' }, acaba: { tipo: 'cond', cond: { filas: [{ quien: 'QQQ', velas: 'diarias', si: media(4) }, { quien: 'SPY', velas: 'diarias', si: media(6) }] }, a: 'partida' } }
+    const m = Dp.miraDeNorma(norma)
+    ok(m.simbolo === 'QQQ' && m.filas.length === 2 && m.todas.length === 3 && m.semanales === true, `mira QQQ (su primera fila), con sus 2 filas diarias de las piezas 1 y 4; la semanal de TQQQ, aparte (${JSON.stringify([m.simbolo, m.filas.length, m.todas.length, m.semanales])})`)
+    ok(Dp.miraDeNorma(r1).simbolo === 'T' && Dp.miraDeNorma(r1).filas.length === 0 && Dp.miraDeNorma(r2).simbolo === null, 'con una caída, mira su símbolo (sin filas); con el calendario, ninguno')
+    const detF = { normas: [{ reglas: [{ mira: m }] }] }
+    ok(Dp.filasReglasDe(detF, 'QQQ').length === 2 && Dp.filasReglasDe(detF, 'SPY').length === 1 && Dp.filasReglasDe(detF, 'TQQQ').length === 0, 'en «Gráficos»: QQQ con 2 filas, SPY con 1, TQQQ ninguna (semanal)')
+    const Pd = require(R + '/components/PlanDetalle.js'), G = require(R + '/lib/indicadoresGrafico.js')
+    const e1 = Pd.estConReglas(null, Dp.filasReglasDe(detF, 'QQQ')), barras = F.map((f, i) => vela(f, 10 + i))
+    const g = G.graficoIndicadores(e1.def, barras, e1.valores)
+    const nombres = (g?.series || []).map(x => x.nombre), s3 = (g?.series || []).find(x => /3/.test(x.nombre) && !/4/.test(x.nombre))
+    ok(g?.series.length === 2 && !!s3 && cerca(s3.valores[5], (13 + 14 + 15) / 3), `las dos medias de la regla (3 y 4) se dibujan sobre QQQ (${nombres.join(' · ')}; la de 3 en la vela 5 = 14: ${s3?.valores[5]})`)
+    const est = { def: { tipo: 'editor', entrada: { senal: media(9) } }, valores: { x: 1 } }
+    ok(Pd.estConReglas(est, []) === est && Pd.estConReglas(null, []) === null, 'sin reglas que miren el valor, lo de siempre (la estrategia o nada)')
+    const e2 = Pd.estConReglas(est, Dp.filasReglasDe(detF, 'QQQ'))
+    ok(e2.def.entrada.senal.c === 'Y' && e2.def.entrada.senal.de[0] === est.def.entrada.senal && e2.valores === est.valores, 'con estrategia y reglas: se dibujan las dos (la señal de la estrategia y la de las reglas, juntas)') }
 
   console.log(fallos ? `\n${fallos} FALLOS` : '\nTodo bien')
   process.exit(fallos ? 1 : 0)

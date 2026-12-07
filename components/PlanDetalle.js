@@ -12,7 +12,8 @@ import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useSta
 import { B, C, S } from '../lib/builder/estilo'
 import Ayuda from './BuilderAyuda'
 import { separaEtiquetas } from '../lib/builder/escalaGrafico'
-import { AYUDA_DETALLE, textoSenales, filtraMovimientos, historial, nombreOcioso, focoDeOperacion, senalesGrafico, textoDetalle, tradesBacktesting } from '../lib/builder/detallePlan'
+import { AYUDA_DETALLE, textoSenales, filtraMovimientos, historial, nombreOcioso, focoDeOperacion, senalesGrafico, textoDetalle, tradesBacktesting, filasReglasDe } from '../lib/builder/detallePlan'
+import { defDeFilas } from '../lib/indicadoresGrafico'   // §345
 import ConLimpiar from './LimpiarBusqueda'
 import BotonCopiar from './BotonCopiar'
 import GanttChart from './GanttChart'
@@ -295,9 +296,20 @@ export function Historial({ ops, movs = [], desde, hasta, nombre = 'plan', inici
 // la rueda para acercar, arrastrar, las etiquetas y el globo de cada operación), con las operaciones de ESTE plan. Él mismo pide sus velas
 // (/api/chartdata) cuando se ve. foco: { n, from, to } = centrar en esas fechas y resaltar la operación n de ese valor (la del historial).
 const aniosHasta = (desde) => Math.max(1, Math.ceil((Date.now() - Date.parse(desde + 'T00:00:00Z')) / (365.25 * 864e5)) + 1)
+// §345: los indicadores de la estrategia del plan (si los hay) MÁS los de las reglas que miran este símbolo (p. ej. la SMA 225 de una regla
+// «cuando TQQQ cierra sobre su SMA 225…»): una sola definición para dibujar, con las condiciones de las reglas como si fueran de la señal.
+export const ReglasVelasCtx = createContext(null)
+export function estConReglas(est, filas) {
+  const d = filas?.length ? defDeFilas(filas) : null
+  if (!d) return est || null
+  if (!est?.def) return { def: d, valores: {} }
+  const s0 = est.def.entrada?.senal
+  return { ...est, def: { ...est.def, entrada: { ...(est.def.entrada || {}), senal: s0 ? { c: 'Y', de: [s0, d.entrada.senal] } : d.entrada.senal } } }
+}
 export function VelasValor({ sim, ops, desde, hasta, alto: altoNormal = 400, foco = null, etiquetas = true }) {
   const alto = altoAmpliado(useContext(AmpliadoCtx), altoNormal)
-  const estrategia = useContext(EstrategiaGraficoCtx)   // §294: los indicadores de la estrategia del plan (los pone PlanDetalle)
+  const estPlan = useContext(EstrategiaGraficoCtx), reglas = useContext(ReglasVelasCtx)   // §294, §345: los pone PlanDetalle
+  const estrategia = useMemo(() => estConReglas(estPlan, filasReglasDe(reglas, sim)), [estPlan, reglas, sim])
   const senales = useMemo(() => senalesGrafico(ops, sim, nombreSenales), [ops, sim])
   const rango = useMemo(() => foco ? { from: foco.from, to: foco.to } : { from: desde, to: hasta }, [foco?.from, foco?.to, desde, hasta])
   const n = senales[0]?.trades.length || 0
@@ -482,11 +494,56 @@ function TarjetaEscalones({ r }) {
 }
 // §319 · las REGLAS ÚNICAS de una parte Buy&Hold: una fila por regla (su frase y una franja con los días en que estuvo en curso; ▲ = el
 // día en que actuó), los días sin ninguna en curso, la tabla «cuándo actuó» y, si las hay, las operaciones de «Da un % a una estrategia».
+// §345 · El gráfico de encima de «Cuándo actuó cada regla»: el símbolo que mira la regla elegida (velas del Backtesting) con los indicadores de
+// sus condiciones, fondo naranja los días en que la regla estuvo en curso, ▼ el día en que actuó y ▲ el día en que acabó (volvió a los pesos).
+// «Todo el periodo» o «Un trozo» (un año alrededor de la fila de la tabla que pulses).
+const sumaDias = (f, n) => { const d = new Date(f + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
+function GraficoRegla({ r, x, modo, centro }) {
+  const sim = x.mira?.simbolo
+  const acts = useMemo(() => r.filas.filter(f => f.k === x.k && f.tipo !== 'acaba').map(f => f.actua), [r, x.k])
+  const acaba = useMemo(() => r.filas.filter(f => f.k === x.k && f.tipo === 'acaba').map(f => f.actua), [r, x.k])
+  const color = '#f0883e', verde = '#3fb950'   // colores reales: van a lightweight-charts (no admite var(--…))
+  const senales = useMemo(() => [{ id: 'regla', name: `${x.nombre} · mira ${sim}`, color, exitColor: color, entryColor: verde,
+    exits: acts.map(date => ({ date })), entries: acaba.map(date => ({ date })), trades: [], texto: `▼ actúa ${acts.length} · ▲ acaba ${acaba.length}` }], [x.nombre, sim, color, acts, acaba])
+  const zonas = useMemo(() => x.tramos.map(t => ({ from: t.desde, to: t.hasta })), [x.tramos])
+  const est = useMemo(() => x.mira.filas.length ? { def: defDeFilas(x.mira.filas), valores: {} } : null, [x.mira])
+  const c = centro || acts[0] || r.desde
+  const rango = useMemo(() => modo === 'trozo' ? { from: sumaDias(c, -183) < r.desde ? r.desde : sumaDias(c, -183), to: sumaDias(c, 183) > r.hasta ? r.hasta : sumaDias(c, 183) } : { from: r.desde, to: r.hasta }, [modo, c, r.desde, r.hasta])
+  if (!sim) return null
+  return (
+    <div data-grafico-regla={x.k + 1} data-simbolo={sim} style={{ marginBottom: 10 }}>
+      <Ampliable titulo={`${x.nombre} · ${sim}, lo que mira la regla`}>
+        <AssetSignalChart key={`${sim}|${x.k}|${modo}|${c}`} symbol={sim} stratSignals={senales} years={aniosHasta(r.desde)} height={260} rangoVisible={rango} verEtiquetas={false} ruedaTrasClic
+          zonasFiltro={zonas} colorZonas="rgba(240,140,60,0.16)" estrategia={est} hasta={r.hasta}/>
+      </Ampliable>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 14px', fontSize: 12, color: B.secundario, marginTop: 4 }}>
+        <span><b style={{ color: B.texto }}>{sim}</b>: el símbolo que mira la regla{x.mira.filas.length ? ' (con los indicadores de su condición)' : ''}</span>
+        <span><b style={{ color }}>▼</b> actúa · <b style={{ color: verde }}>▲</b> acaba</span>
+        {x.enCurso && <span><span aria-hidden="true" style={{ display: 'inline-block', width: 10, height: 10, background: 'rgba(240,140,60,0.45)', borderRadius: 2, marginRight: 4, verticalAlign: -1 }}/>fondo naranja = regla en curso</span>}
+        {x.mira.semanales && <span>(las filas con velas semanales no se dibujan aquí)</span>}
+      </div>
+    </div>
+  )
+}
 function TarjetaNormas({ r }) {
   const total = r.dias || 1, veces = r.reglas.reduce((t, x) => t + x.veces, 0)
+  const conMira = r.reglas.filter(x => x.mira?.simbolo)
+  const [elegidaK, setElegidaK] = useState(null), [modoG, setModoG] = useState('todo'), [centro, setCentro] = useState(null)
+  const elegida = conMira.find(x => x.k === elegidaK) || conMira[0] || null
+  const ir = (f) => { if (!conMira.some(x => x.k === f.k)) return; setElegidaK(f.k); setCentro(f.actua); setModoG('trozo') }
   return (
     <Tarjeta plano id={`detalle-normas-${r.n}`} titulo={<span style={{ display: 'inline-flex', alignItems: 'center' }}><Punto n={r.n}/>Parte {r.n} · cuándo actuó cada regla</span>} ayuda={AYUDA_DETALLE.normas}
       derecha={<span data-normas-veces style={{ color: B.secundario, fontSize: 13 }}>{veces === 1 ? 'actuó 1 vez' : `actuaron ${numero(veces, 0)} veces`}</span>}>
+      {elegida && <>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 6, fontSize: 13 }}>
+          {conMira.length > 1 && <span role="group" aria-label="De qué regla" style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>{conMira.map(x =>
+            <button key={x.k} type="button" data-elige-regla={x.k + 1} aria-pressed={elegida.k === x.k} onClick={() => { setElegidaK(x.k); setCentro(null) }} style={boton(elegida.k === x.k)}>{x.nombre} · {x.mira.simbolo}</button>)}</span>}
+          <span role="group" aria-label="Qué trozo" style={{ display: 'inline-flex', gap: 6, marginLeft: 'auto' }}>
+            <button type="button" data-modo-regla="todo" aria-pressed={modoG === 'todo'} onClick={() => setModoG('todo')} style={boton(modoG === 'todo')}>Todo el periodo</button>
+            <button type="button" data-modo-regla="trozo" aria-pressed={modoG === 'trozo'} onClick={() => setModoG('trozo')} title="Un año alrededor del día en que actuó (pulsa una fila de la tabla para ir a ese día)" style={boton(modoG === 'trozo')}>Un trozo</button></span>
+        </div>
+        <GraficoRegla r={r} x={elegida} modo={modoG} centro={centro}/>
+      </>}
       <div style={{ display: 'grid', gap: 10 }}>
         {r.reglas.map(x => <div key={x.k} data-norma-fila={x.k + 1}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap', fontSize: 12.5 }}>
@@ -505,7 +562,7 @@ function TarjetaNormas({ r }) {
       <div data-normas-ninguna style={{ fontSize: 12, color: B.secundario, margin: '6px 0 10px' }}>Sin ninguna regla en curso (la parte con los pesos de partida o los que dejó un ajuste): {pct(r.ninguna, 0)} de los días. La raya fina marca el día en que actuó cada regla.</div>
       {r.filas.length ? <div style={{ overflowX: 'auto' }}><table data-tabla={`normas-${r.n}`} style={{ borderCollapse: 'collapse', width: '100%' }}>
         <thead><tr>{['Se cumplió', 'Actuó', 'Regla', 'Qué hizo'].map(h => <th key={h} style={cab}>{h}</th>)}<th style={cabNum}>Movió</th><th style={cab}>Pesos después</th></tr></thead>
-        <tbody>{r.filas.map((f, k) => <tr key={k} data-fila-norma={f.k + 1} data-tipo={f.tipo} style={f.tipo === 'acaba' ? { color: B.secundario } : undefined}>
+        <tbody>{r.filas.map((f, k) => <tr key={k} data-fila-norma={f.k + 1} data-tipo={f.tipo} onClick={() => ir(f)} title={elegida ? 'Ver ese día en el gráfico de arriba' : undefined} style={{ ...(f.tipo === 'acaba' ? { color: B.secundario } : {}), ...(elegida ? { cursor: 'pointer' } : {}) }}>
           <td style={{ ...celda, whiteSpace: 'nowrap' }}>{f.cumple ? fechaCorta(f.cumple) : '—'}</td><td style={{ ...celda, whiteSpace: 'nowrap' }}>{fechaCorta(f.actua)}</td>
           <td style={{ ...celda, whiteSpace: 'nowrap' }}><span aria-hidden="true" style={{ display: 'inline-block', width: 9, height: 9, borderRadius: 2, background: colorRegla(f.k + 1), marginRight: 6 }}/>{f.nombre}</td>
           <td style={celda}>{f.que}</td><td style={num}>{f.movido == null ? '—' : euros(f.movido, 0)}</td><td style={celda}>{f.pesos || '—'}</td></tr>)}</tbody>
@@ -565,7 +622,7 @@ function TablaBloques({ bloques, total, ocioso, s, cifras, senales, abiertos, ab
 
 export default function PlanDetalle(props) {
   // §294: estrategiaVelas = { def, valores } de la estrategia del plan (o null): sus indicadores en las velas de cada valor.
-  return <EstrategiaGraficoCtx.Provider value={props.estrategiaVelas || null}><PlanDetalleDentro {...props}/></EstrategiaGraficoCtx.Provider>
+  return <EstrategiaGraficoCtx.Provider value={props.estrategiaVelas || null}><ReglasVelasCtx.Provider value={props.detalle || null}><PlanDetalleDentro {...props}/></ReglasVelasCtx.Provider></EstrategiaGraficoCtx.Provider>
 }
 function PlanDetalleDentro({ detalle, grafico = null, leyenda = null, extraCifras = null, fechaCaida = null, alternativas = null, anios = null, tramos = null, caidas = null,
   onIrAValor = null, viejas = false, inicial = null, nombre = null, version = null, altoBarra = 40 }) {

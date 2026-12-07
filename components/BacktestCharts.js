@@ -404,7 +404,9 @@ const _MONO='"Roboto Mono",monospace'
 // pages/index.js alrededor de «La cartera por dentro» (solo con «Indicadores» encendido) y la lee el gráfico de ese valor ('__sel__').
 export const EstrategiaGraficoCtx = createContext(null)
 export function AssetSignalChart({symbol,stratSignals,years=5,height=400,syncRef,onReady,rangoVisible=null,
-  indicadores=null,zonasFiltro=null,intervalo='diario',verEtiquetas=true,ruedaTrasClic=false,estrategia=null,hasta=null}) {
+  indicadores=null,zonasFiltro=null,intervalo='diario',verEtiquetas=true,ruedaTrasClic=false,estrategia=null,hasta=null,colorZonas='rgba(255,80,80,0.13)'}) {
+  // §345 (docs/builder.md): colorZonas = el color de las franjas de zonasFiltro (por defecto, el rojo de siempre); en stratSignals, una señal
+  // con `texto` enseña ese texto en la cabecera en lugar de las cuentas de operaciones (las reglas de un plan no tienen operaciones).
   // §344 (docs/builder.md): hasta = 'aaaa-mm-dd' (opcional): sin velas después de ese día (el último del plan). Sin él, como siempre.
   // §294 (docs/builder.md): estrategia = { def, valores } (opcional; el que llama la memoriza). Con ella, los indicadores que usa su regla con la
   // pieza común (lib/indicadoresGrafico.js): sobre las velas (si no llegan ya en `indicadores`) y los osciladores en paneles debajo, alineados
@@ -740,7 +742,7 @@ export function AssetSignalChart({symbol,stratSignals,years=5,height=400,syncRef
             if(right<=left) return
             const rect=document.createElementNS(NSZ,'rect')
             Object.entries({x:String(left),y:'0',width:String(right-left),height:String(h),
-              fill:'rgba(255,80,80,0.13)',class:'filter-zone','pointer-events':'none'})
+              fill:colorZonas,class:'filter-zone','pointer-events':'none'})
               .forEach(([k,v])=>rect.setAttribute(k,v))
             svg.insertBefore(rect,svg.firstChild)
           }catch(_){}
@@ -822,7 +824,7 @@ export function AssetSignalChart({symbol,stratSignals,years=5,height=400,syncRef
               {/* Operaciones POSITIVAS y NEGATIVAS, no marcadores de entrada y salida: dos contadores de
                   flechas que siempre dan lo mismo no informan de nada. El dato sale de las operaciones que
                   el componente ya recibe. Un resultado exactamente cero cuenta como positivo. */}
-              {(()=>{
+              {s.texto?<span data-texto-senal=''>{s.texto}</span>:(()=>{
                 const ops=s.trades||[]
                 const gana=ops.filter(t=>(t?.pnlPct??0)>=0).length
                 return(<>
