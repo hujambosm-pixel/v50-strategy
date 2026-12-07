@@ -347,21 +347,23 @@ const sum = (xs, f) => xs.reduce((s, x) => s + f(x), 0)
     if (!globalThis.IntersectionObserver) globalThis.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} }
     const calcula = async (p, c) => { const r = await E.llama(HP, { plan: p, curvas: true, cuerpoLista: c, ...(conLibro ? { libro: true } : {}) }); const j = JSON.parse(r.cuerpo); if (r.status !== 200) throw new Error(j.error); ultima = j; return j }
     const monta = (inicial) => D.monta(React.createElement(BP, { estrategias: [est], estrategiaId: est.id, datosLista, onIrAValor: (s) => { ido = s }, deps: { ctx: null, calcula, calculaPorDentro: async () => { throw new Error('no') } },
-      inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL'], pruebas: [], resultadoPrueba: { periodos: [] }, ajustes: aPant, ...inicial } }), RDC)
-    const b = monta({ vistaDer: 'detalle' })
+      inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL'], pruebas: [], resultadoPrueba: { periodos: [] }, ajustes: aPant, detalle: { apartados: 'abiertos' }, ...inicial } }), RDC)
+    const b = monta({})
     for (let k = 0; k < 120 && !b.raiz.conAtributo('data-vista-detalle').length; k++) await D.espera(250)
-    const pest = (id) => b.raiz.busca(n => n.nodeName === 'BUTTON' && n.getAttribute?.('data-vista-der') === id)
+    const quitaVelas = async () => { const sel = b.raiz.conAtributo('data-elige-velas')[0]; D.propsDe(sel).onChange({ target: { value: '' } }); await D.espera(30) }
     const De = require(R + '/lib/builder/detallePlan.js'), ej = ultima?.evaluacion.plan.ejecucion, L = ej?.libro, m = ultima?.evaluacion.plan.medidas
-    ok(!!pest('dinero') && !!pest('detalle') && !pest('dentro') && pest('detalle').getAttribute('aria-pressed') === 'true' && b.raiz.conAtributo('data-vista-detalle').length === 1 && !b.raiz.conAtributo('data-cifras').length,
-      'pantalla: dos pestañas («Tu dinero» y «Detalle»; §168: sin «La cartera por dentro») y, con «Detalle» abierta, su contenido y no el de «Tu dinero»')
+    { const aps = b.raiz.conAtributo('data-apartado').map(n => n.getAttribute('data-apartado')), fcs = b.raiz.conAtributo('data-fila-cifras')[0]
+      ok(!b.raiz.conAtributo('data-vista-der').length && !b.raiz.conAtributo('data-pestanas-der').length && b.raiz.conAtributo('data-pagina-unica').length === 1 && aps.join() === 'res,crece,graf,alt,anios,partes,ops'
+        && fcs?.todos(n => n.getAttribute('data-cifra') === 'tir').length === 1 && fcs.todos(n => n.getAttribute('data-cifra') === 'ocioso').length === 1 && !b.raiz.conAtributo('data-cifra', 'final').length && !b.raiz.conAtributo('data-cifra', 'aportado').length,
+        `§343 pantalla: una sola página, sin pestañas; apartados ${aps.join(', ')}; en el Resumen, la TIR y «En el ocioso» junto a las cifras de siempre (y sin las tarjetas repetidas)`) }
     const suma = b.raiz.conAtributo('data-detalle-suma')[0], trozo = (id) => suma?.todos(n => n.getAttribute('data-suma') === id)[0]?.textContent || ''
     ok(!!L && suma?.getAttribute('data-cuadra') === 'si' && trozo('final') === Pa.euros(m.valorNeto, 0) && trozo('aportado').startsWith(Pa.euros(ej.aportado, 0)) && trozo('valores').includes(Pa.euros(Math.abs(L.puente.ganadoValores), 0)) && trozo('ocioso').includes(Pa.euros(Math.abs(L.puente.ganadoOcioso), 0))
-      && trozo('costes').includes(Pa.euros(L.puente.costes, 0)) && trozo('impuestos').includes(Pa.euros(L.puente.impuestos, 0)) && suma.textContent.includes('= «Tienes al final» de «Tu dinero» ✓'),
+      && trozo('costes').includes(Pa.euros(L.puente.costes, 0)) && trozo('impuestos').includes(Pa.euros(L.puente.impuestos, 0)) && suma.textContent.includes('al final') && !suma.todos(n => n.hasAttribute('data-suma-nota')).length,
       `pantalla, la línea que suma: «${['aportado', 'valores', 'ocioso', 'costes', 'impuestos'].map(trozo).join(' ')} = ${trozo('final')}»`)
     // §167: al entrar, los valores plegados (solo el total y el ocioso); se despliegan con «▸ Los N valores».
-    ok(!b.raiz.conAtributo('data-valor').length && b.raiz.conAtributo('data-pliega-valores')[0]?.getAttribute('aria-expanded') === 'false' && b.raiz.conAtributo('data-fila-ocioso').length === 1, 'al entrar, los valores plegados (el total y el ocioso a la vista)')
+    ok(!b.raiz.conAtributo('data-valor').filter(n => n.nodeName === 'TR').length && b.raiz.conAtributo('data-pliega-valores')[0]?.getAttribute('aria-expanded') === 'false' && b.raiz.conAtributo('data-fila-ocioso').length === 1, 'al entrar, los valores plegados (el total y el ocioso a la vista)')
     D.pulsa(b.raiz.conAtributo('data-pliega-valores')[0]); await D.espera(30)
-    const filasV = b.raiz.conAtributo('data-valor'), conOps = Object.values(L.porSimbolo).filter(s => s.rol === 'valor').length
+    const filasV = b.raiz.conAtributo('data-valor').filter(n => n.nodeName === 'TR'), conOps = Object.values(L.porSimbolo).filter(s => s.rol === 'valor').length
     const d0 = De.detallePlan(ultima, Pl.planListaCalculable(Pa.planDe(aPant, est)).plan)
     ok(filasV.length === conOps && conOps > 5 && filasV[0].getAttribute('data-valor') === d0.filas[0].simbolo && filasV[0].textContent.includes(Pa.euros(Math.abs(d0.filas[0].aporto), 0)) && b.raiz.conAtributo('data-fila-total')[0].textContent.includes(`Los ${conOps} valores`)
       && cerca(sum(d0.filas, f => f.aporto), L.puente.ganadoValores, 1e-6) && sum(d0.filas, f => f.operaciones) === L.operaciones.length && d0.filas.every(f => f.dentro > 0 && f.dentro < 1),
@@ -372,31 +374,31 @@ const sum = (xs, f) => xs.reduce((s, x) => s + f(x), 0)
     const cabT = b.raiz.conAtributo('data-detalle-cabecera')[0]?.todos(n => n.nodeName === 'SPAN')[0]?.textContent || ''
     ok(cabT.includes(`${SIMB.length} valores`) && cabT.includes('velas diarias') && cabT.includes(`${Pa.numero(L.operaciones.length, 0)} operaciones`) && cabT.includes(`${Pa.numero(ej.costes.ordenes, 0)} órdenes`) && cabT.includes(Pa.fechaCorta(ej.serie[0].date)), `pantalla, la línea de arriba: «${cabT}»`)
     // «Cómo crece»: «El plan» (el gráfico de «Tu dinero» y los «comprar y mantener» del plan, sin la fila del ocioso en liquidez) y «Valor a valor».
-    const bh = b.raiz.conAtributo('data-fila-bh').map(n => n.getAttribute('data-fila-bh'))
-    ok(b.raiz.conAtributo('data-grafico', 'plan').length === 1 && bh.join() === 'PLAN,ACTIVO,QQQ,SPY' && b.raiz.conAtributo('data-fila-bh', 'PLAN')[0].textContent.includes(Pa.euros(m.valorNeto, 0)) && !b.raiz.conAtributo('data-grafico', 'valores').length,
-      `pantalla, «El plan»: el gráfico del plan y las filas ${bh.join(', ')}`)
+    const bh = b.raiz.conAtributo('data-tabla', 'alternativas')[0]?.todos(n => n.hasAttribute('data-fila')).map(n => n.getAttribute('data-fila')).filter(x => x !== 'OCIOSO_LIQUIDEZ') || []
+    ok(b.raiz.conAtributo('data-grafico', 'plan').length === 1 && bh.slice(0, 4).join() === 'PLAN,ACTIVO,QQQ,SPY' && b.raiz.conAtributo('data-tabla', 'alternativas')[0].todos(n => n.getAttribute('data-fila') === 'PLAN')[0].textContent.includes(Pa.euros(m.valorNeto, 0)) && !b.raiz.conAtributo('data-grafico', 'valores').length && !b.raiz.conAtributo('data-tabla', 'detalle-bh').length && b.raiz.conAtributo('data-tabla', 'alternativas').length === 1,
+      `pantalla, «El plan»: el gráfico del plan y UNA sola tabla de alternativas (${bh.join(', ')}); fuera la de Buy&Hold repetida`)
     const modoB = (id) => b.raiz.busca(n => n.nodeName === 'BUTTON' && n.getAttribute?.('data-modo-crece') === id)
     D.pulsa(modoB('valores')); await D.espera(30)
     const gv = b.raiz.conAtributo('data-grafico', 'valores')[0]
     ok(!!gv && Number(gv.getAttribute('data-series')) === conOps + 1 && b.raiz.conAtributo('data-linea-valor').length === conOps + 1 && b.raiz.conAtributo('data-chip-valor').length === conOps + 1 && !b.raiz.conAtributo('data-grafico', 'plan').length,
       `pantalla, «Valor a valor»: ${gv?.getAttribute('data-series')} líneas (los ${conOps} valores y el ocioso)`)
     D.pulsa(b.raiz.conAtributo('data-chip-valor', d0.filas[1].simbolo)[0]); await D.espera(30)
-    ok(b.raiz.conAtributo('data-elegida')[0]?.getAttribute('data-linea-valor') === d0.filas[1].simbolo && b.raiz.conAtributo('data-valor', d0.filas[1].simbolo)[0].getAttribute('aria-selected') === 'true', `al pulsar ${d0.filas[1].simbolo} en la leyenda, su línea queda resaltada y su fila marcada`)
+    ok(b.raiz.conAtributo('data-elegida')[0]?.getAttribute('data-linea-valor') === d0.filas[1].simbolo && b.raiz.conAtributo('data-valor', d0.filas[1].simbolo).filter(n => n.nodeName === 'TR')[0].getAttribute('aria-selected') === 'true', `al pulsar ${d0.filas[1].simbolo} en la leyenda, su línea queda resaltada y su fila marcada`)
     D.pulsa(modoB('plan')); await D.espera(30)
     D.pulsa(b.raiz.conAtributo('data-elige-valor', d0.filas[0].simbolo)[0]); await D.espera(30)
-    // §160/§164: pulsar un valor de la tabla enseña sus velas (el gráfico del Backtesting) con sus operaciones, en lugar de «Cómo crece».
+    // §160/§164/§343: pulsar un valor de la tabla enseña sus velas (el gráfico del Backtesting) con sus operaciones, en «Gráficos».
     const vv = () => b.raiz.conAtributo('data-velas-valor'), nOpsSym = d0.porOperacion.ops.filter(o => o.simbolo === d0.filas[0].simbolo).length
-    ok(vv().length === 1 && vv()[0].getAttribute('data-velas-valor') === d0.filas[0].simbolo && Number(vv()[0].getAttribute('data-operaciones')) === nOpsSym && !vv()[0].hasAttribute('data-foco') && !b.raiz.conAtributo('data-tarjeta', 'detalle-crece').length,
-      `al pulsar ${d0.filas[0].simbolo} en la tabla: su gráfico de velas del Backtesting con sus ${nOpsSym} operaciones, en lugar de «Cómo crece»`)
-    D.pulsa(b.raiz.conAtributo('data-volver-velas')[0]); await D.espera(30)
-    ok(b.raiz.conAtributo('data-tarjeta', 'detalle-crece').length === 1 && !vv().length, '«← Volver al gráfico del plan»')
+    ok(vv().length === 1 && vv()[0].getAttribute('data-velas-valor') === d0.filas[0].simbolo && Number(vv()[0].getAttribute('data-operaciones')) === nOpsSym && !vv()[0].hasAttribute('data-foco') && b.raiz.conAtributo('data-grafico', 'plan').length === 1 && D.propsDe(b.raiz.conAtributo('data-elige-velas')[0] || {}).value === d0.filas[0].simbolo,
+      `al pulsar ${d0.filas[0].simbolo} en la tabla: su gráfico de velas del Backtesting con sus ${nOpsSym} operaciones, en «Gráficos» (y «Cómo crece» sigue)`)
+    await quitaVelas()
+    ok(b.raiz.conAtributo('data-grafico', 'plan').length === 1 && !vv().length, '«Valor: Elige un valor…» quita las velas')
     // «Vista de gráficos»: cerrada, ningún gráfico; abierta, uno por valor (los del Backtesting); «Ver en grande» lo abre arriba.
     ok(!b.raiz.conAtributo('data-vista-graficos').length && !vv().length, '«Vista de gráficos» cerrada: ningún gráfico')
     D.pulsa(b.raiz.conAtributo('data-abre-vista-graficos')[0]); await D.espera(30)
     ok(b.raiz.conAtributo('data-grafico-pequeno').length === conOps && vv().length === conOps, `«Vista de gráficos»: ${conOps} gráficos de velas, uno por valor`)
     D.pulsa(b.raiz.conAtributo('data-ver-grande', d0.filas[2].simbolo)[0]); await D.espera(30)
-    ok(b.raiz.conAtributo('data-tarjeta', 'detalle-velas')[0]?.textContent.startsWith(`${d0.filas[2].simbolo} · sus velas`), `«Ver en grande» de ${d0.filas[2].simbolo} lo abre arriba`)
-    D.pulsa(b.raiz.conAtributo('data-volver-velas')[0]); D.pulsa(b.raiz.conAtributo('data-abre-vista-graficos')[0]); await D.espera(30)
+    ok(D.propsDe(b.raiz.conAtributo('data-elige-velas')[0] || {}).value === d0.filas[2].simbolo && b.raiz.conAtributo('data-tarjeta', 'detalle-velas').length === 1, `«Ver en grande» de ${d0.filas[2].simbolo} lo abre arriba`)
+    await quitaVelas(); D.pulsa(b.raiz.conAtributo('data-abre-vista-graficos')[0]); await D.espera(30)
     // §166: «⤢ Ampliar»: el gráfico se abre a pantalla completa, más alto; «✕ Cerrar» lo devuelve. Con «Dónde está tu dinero».
     { const gd0 = b.raiz.conAtributo('data-grafico', 'donde-esta')[0], h0 = Number(gd0?.getAttribute('height'))
       D.pulsa(b.raiz.conAtributo('data-amplia', 'Dónde está tu dinero cada día')[0]); await D.espera(30)
@@ -404,7 +406,7 @@ const sum = (xs, f) => xs.reduce((s, x) => s + f(x), 0)
       ok(!!amp && h1 > h0 + 100 && b.raiz.conAtributo('data-grafico', 'donde-esta').length === 1, `«⤢ Ampliar» abre «Dónde está tu dinero» a pantalla completa, más alto (${h0} → ${h1} px)`)
       D.pulsa(b.raiz.conAtributo('data-cierra-ampliado')[0]); await D.espera(30)
       ok(!b.raiz.conAtributo('data-ampliado').length && Number(b.raiz.conAtributo('data-grafico', 'donde-esta')[0]?.getAttribute('height')) === h0, '«✕ Cerrar» lo devuelve a su sitio')
-      ok(['Cómo crece · el plan', 'Ganancias mensuales', 'Dónde está tu dinero cada día', 'Resultados por operación'].every(x => b.raiz.conAtributo('data-amplia', x).length === 1), 'cada gráfico de «Detalle» tiene su «⤢ Ampliar»') }
+      ok(['Cómo crece tu dinero', 'Dónde está tu dinero cada día', 'Resultados por operación'].every(x => b.raiz.conAtributo('data-amplia', x).length === 1), 'cada gráfico tiene su «⤢ Ampliar»') }
     // §165: ocultar el panel de la izquierda: queda una franja «▶ Cartera · Tu dinero» (el panel sigue montado, oculto); pulsándola vuelve.
     { const izq = () => b.raiz.conAtributo('data-columna', 'izquierda')[0]
       D.pulsa(b.raiz.conAtributo('data-oculta-panel')[0]); await D.espera(30)
@@ -422,7 +424,7 @@ const sum = (xs, f) => xs.reduce((s, x) => s + f(x), 0)
       ok(ru()?.getAttribute('data-rueda') === 'activa', 'tras un clic en el gráfico, la rueda acerca y aleja')
       D.propsDe(caja).onMouseLeave?.({}); await D.espera(30)
       ok(ru()?.getAttribute('data-rueda') === 'apagada', 'al salir del gráfico, la rueda se apaga otra vez')
-      D.pulsa(b.raiz.conAtributo('data-volver-velas')[0]); await D.espera(30) }
+      await quitaVelas() }
     // §164: del historial a su gráfico. Pulsar una fila abre las velas de su valor centradas en esa operación (30 días antes y después) y la
     // resalta (n = su número entre las de ese valor, por fecha de compra); «Ver todo el periodo» quita el foco.
     { const o = d0.porOperacion.ops[d0.porOperacion.ops.length - 1], fo = De.focoDeOperacion(d0.porOperacion.ops, o)
@@ -432,12 +434,14 @@ const sum = (xs, f) => xs.reduce((s, x) => s + f(x), 0)
         `pulsar la primera fila del historial (${o.simbolo}, ${o.entryDate} → ${o.exitDate}) abre su gráfico centrado en ella (operación ${fo?.n} de ${o.simbolo}, ${fo?.from} → ${fo?.to})`)
       D.pulsa(b.raiz.conAtributo('data-todo-periodo')[0]); await D.espera(30)
       ok(!vv()[0]?.hasAttribute('data-foco') && !b.raiz.conAtributo('data-foco-linea').length, '«Ver todo el periodo» quita el foco')
-      D.pulsa(b.raiz.conAtributo('data-volver-velas')[0]); await D.espera(30) }
+      await quitaVelas() }
     D.pulsa(b.raiz.conAtributo('data-ir-valor', d0.filas[0].simbolo)[0]); ok(ido === d0.filas[0].simbolo, 'el «↗» de un valor pide ir a ese valor')
     // §157: con precios reales, cada año de «Ganancias mensuales» es el de «Año a año» y todos los años suman la ganancia neta.
     const anios = Pa.cifrasPlan(ultima, Pl.planListaCalculable(Pa.planDe(aPant, est)).plan).anios
     ok(d0.mensuales.length === anios.length && d0.mensuales.every((f, k) => f.anio === anios[k].anio && cerca(f.pct, anios[k].plan, 1e-9)) && cerca(sum(d0.mensuales, f => f.euros), m.valorNeto - ej.aportado, 1e-6),
       `mensuales con precios reales: ${anios.length} años iguales a «Año a año» (2016: ${(d0.mensuales[0].pct * 100).toFixed(2)} %) y suman ${sum(d0.mensuales, f => f.euros).toFixed(2)} € = ganancia neta`)
+    D.pulsa(b.raiz.conAtributo('data-modo-anios', 'mes')[0]); await D.espera(30)
+    ok(!b.raiz.conAtributo('data-tabla', 'anios').length && b.raiz.conAtributo('data-amplia', 'Ganancias mensuales').length === 1, '§343: «Mes a mes» enseña las ganancias mensuales en lugar de «Año a año»')
     const celdas = b.raiz.conAtributo('data-mes').filter(n => n.textContent !== '').length, meses = sum(d0.mensuales, f => f.meses.filter(Boolean).length)
     ok(b.raiz.conAtributo('data-mes-anio').length === anios.length && celdas === meses && b.raiz.conAtributo('data-mes-total', '2016')[0]?.textContent === Pa.pct(d0.mensuales[0].pct, 1),
       `pantalla, «Ganancias mensuales»: ${anios.length} años y ${celdas} meses; 2016 = ${b.raiz.conAtributo('data-mes-total', '2016')[0]?.textContent}`)
@@ -492,39 +496,47 @@ const sum = (xs, f) => xs.reduce((s, x) => s + f(x), 0)
     D.pulsa(b.raiz.conAtributo('data-limpiar-busqueda')[0]); D.pulsa(b.raiz.conAtributo('data-vista-historial', 'tabla')[0]); await D.espera(30)
     ok(filasH().length === 50 && !filasM().length, 'de vuelta a «Operaciones»')
     D.pulsa(b.raiz.conAtributo('data-pliega-valores')[0]); await D.espera(30)
-    ok(!b.raiz.conAtributo('data-valor').length && b.raiz.conAtributo('data-fila-total').length === 1 && b.raiz.conAtributo('data-fila-ocioso').length === 1, 'al plegar, quedan el total y el ocioso')
-    // De vuelta a «Tu dinero»: el mismo cálculo (no se pide otra vez) y la misma cifra.
-    const antes = ultima
-    D.pulsa(pest('dinero')); await D.espera(60)
-    const fin = b.raiz.conAtributo('data-cifra', 'final')[0]?.todos(n => n.hasAttribute('data-valor'))[0]?.textContent
-    ok(ultima === antes && b.raiz.conAtributo('data-cifras').length === 1 && !b.raiz.conAtributo('data-vista-detalle').length && fin === Pa.euros(m.valorNeto, 0), `de vuelta a «Tu dinero»: sin calcular otra vez y con el mismo «Tienes al final» (${fin})`)
+    ok(!b.raiz.conAtributo('data-valor').filter(n => n.nodeName === 'TR').length && b.raiz.conAtributo('data-fila-total').length === 1 && b.raiz.conAtributo('data-fila-ocioso').length === 1, 'al plegar, quedan el total y el ocioso')
+    D.pulsa(b.raiz.conAtributo('data-modo-anios', 'tramos')[0]); await D.espera(30)
+    ok(b.raiz.conAtributo('data-tabla', 'tramos').length === 1 && !b.raiz.conAtributo('data-tabla', 'anios').length, '§343: «Por tramos» enseña la tabla de tramos')
+    D.pulsa(b.raiz.conAtributo('data-modo-anios', 'anio')[0]); await D.espera(30)
+    // §343: plegar un apartado deja su título y una línea con lo importante; «Plegar todo» y «Abrir todo»; sin calcular otra vez.
+    { const antes = ultima, ap = (id) => b.raiz.conAtributo('data-apartado', id)[0]
+      D.pulsa(b.raiz.conAtributo('data-pliega-apartado', 'res')[0]); await D.espera(30)
+      ok(ap('res')?.getAttribute('data-plegado') === 'si' && !b.raiz.conAtributo('data-detalle-suma').length && (ap('res').todos(n => n.hasAttribute('data-resumen-apartado'))[0]?.textContent || '').startsWith(Pa.euros(m.valorNeto, 0)), `plegar «Resumen»: queda «${ap('res').todos(n => n.hasAttribute('data-resumen-apartado'))[0]?.textContent}»`)
+      D.pulsa(b.raiz.conAtributo('data-plegar-todo')[0]); await D.espera(30)
+      ok(b.raiz.conAtributo('data-apartado').every(n => n.getAttribute('data-plegado') === 'si') && !b.raiz.conAtributo('data-grafico', 'plan').length, '«Plegar todo»: todos plegados')
+      D.pulsa(b.raiz.conAtributo('data-abrir-todo')[0]); await D.espera(30)
+      ok(b.raiz.conAtributo('data-apartado').every(n => n.getAttribute('data-plegado') === 'no') && b.raiz.conAtributo('data-grafico', 'plan').length === 1 && ultima === antes, '«Abrir todo»: todos abiertos, sin calcular otra vez') }
+    // §343: «Así se lee tu plan», a la izquierda debajo de todo (no a la derecha).
+    ok(b.raiz.conAtributo('data-columna', 'izquierda')[0]?.todos(n => n.hasAttribute('data-asi-abajo')).length === 1 && !b.raiz.conAtributo('data-columna', 'derecha')[0]?.todos(n => n.hasAttribute('data-asi-abajo')).length, '«Así se lee tu plan», a la izquierda debajo de todo')
     b.quita()
     // Sin libro en la respuesta: lo dice (no se rompe). Y sin ocioso (liquidez), la suma no lleva su trozo.
     conLibro = false
-    const b2 = monta({ vistaDer: 'detalle' })
+    const b2 = monta({})
     for (let k = 0; k < 120 && !b2.raiz.conAtributo('data-sin-detalle').length; k++) await D.espera(250)
-    ok(b2.raiz.conAtributo('data-sin-detalle').length === 1 && !b2.raiz.conAtributo('data-vista-detalle').length, 'sin el libro en la respuesta, «Detalle» lo dice')
+    ok(b2.raiz.conAtributo('data-sin-detalle').length === 1 && b2.raiz.conAtributo('data-grafico', 'plan').length === 1 && b2.raiz.conAtributo('data-tabla', 'alternativas').length === 1, 'sin el libro en la respuesta, el Resumen lo dice y el gráfico y las alternativas siguen')
     b2.quita(); conLibro = true
-    const b3 = monta({ vistaDer: 'detalle', ajustes: { ...aPant, ocioso: 'LIQUIDEZ', aportacion: 0, impuestos: 'ninguno' } })
+    const b3 = monta({ ajustes: { ...aPant, ocioso: 'LIQUIDEZ', aportacion: 0, impuestos: 'ninguno' } })
     for (let k = 0; k < 120 && !b3.raiz.conAtributo('data-vista-detalle').length; k++) await D.espera(250)
     const s3 = b3.raiz.conAtributo('data-detalle-suma')[0], oc3 = b3.raiz.conAtributo('data-fila-ocioso')[0]?.textContent || ''
     ok(s3?.getAttribute('data-cuadra') === 'si' && !s3.todos(n => n.getAttribute('data-suma') === 'ocioso').length && oc3.includes('Dinero ocioso · liquidez') && oc3.includes('sin órdenes') && Math.abs(ultima.evaluacion.plan.medidas.valorNeto - ultima.finalPorDentro) < 0.005 && !b3.raiz.conAtributo('data-oro').length,
       `con el ocioso en liquidez, sin aportaciones ni impuestos: la suma sin el trozo del ocioso, y el final (${ultima.evaluacion.plan.medidas.valorNeto.toFixed(2)} €) es el de «La cartera por dentro» (${ultima.finalPorDentro.toFixed(2)} €)`)
     b3.quita()
-    // §161: con UN valor (AAPL, oro, 300 €/mes, impuestos): pestañas «Tu dinero» y «Detalle» (sin «La cartera por dentro»); en «Detalle»,
-    // la suma = «Tienes al final», sus velas a la vista (sin «Volver»), «Cómo crece» solo con «El plan» y sin tabla por valor ni «Vista de gráficos».
+    // §161/§343: con UN valor (AAPL, oro, 300 €/mes, impuestos): la misma página; la suma = lo que tienes al final, sus velas en «Gráficos»
+    // (sin elegir valor), «Cómo crece» solo con «El plan» y sin tabla por valor ni «Un gráfico por valor».
     const aUno = { ...Pa.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300, comisionTipo: 'fija', comisionFija: 0.185, periodo: 'todo', capital: 10000, aportacion: 300, impuestos: 'ES-ahorro', ocioso: 'GLD', activo: 'AAPL' }
-    const b4 = monta({ vistaDer: 'detalle', ajustes: aUno })
+    const b4 = monta({ ajustes: aUno })
     for (let k = 0; k < 120 && !(b4.raiz.conAtributo('data-vista-detalle').length && b4.raiz.conAtributo('data-velas-valor').length); k++) await D.espera(250)
-    const p4 = (id) => b4.raiz.busca(n => n.nodeName === 'BUTTON' && n.getAttribute?.('data-vista-der') === id), L4 = ultima?.evaluacion.plan.ejecucion.libro, m4 = ultima?.evaluacion.plan.medidas
+    const L4 = ultima?.evaluacion.plan.ejecucion.libro, m4 = ultima?.evaluacion.plan.medidas
     const s4 = b4.raiz.conAtributo('data-detalle-suma')[0], fin4 = s4?.todos(n => n.getAttribute('data-suma') === 'final')[0]?.textContent, g4 = b4.raiz.conAtributo('data-velas-valor')[0]
-    ok(!!p4('dinero') && !!p4('detalle') && !p4('dentro') && !ultima.finalPorDentro && !!L4 && s4?.getAttribute('data-cuadra') === 'si' && fin4 === Pa.euros(m4.valorNeto, 0)
+    ok(!b4.raiz.conAtributo('data-vista-der').length && !b4.raiz.conAtributo('data-apartado', 'partes').length && !ultima.finalPorDentro && !!L4 && s4?.getAttribute('data-cuadra') === 'si' && fin4 === Pa.euros(m4.valorNeto, 0)
       && (b4.raiz.conAtributo('data-detalle-cabecera')[0]?.textContent || '').startsWith('1 valor (AAPL)') && Number(g4?.getAttribute('data-operaciones')) === L4.operaciones.length && g4.getAttribute('data-velas-valor') === 'AAPL'
-      && !b4.raiz.conAtributo('data-volver-velas').length && !b4.raiz.conAtributo('data-tarjeta', 'detalle-valores').length && !b4.raiz.conAtributo('data-modo-crece').length && b4.raiz.conAtributo('data-grafico', 'plan').length === 1 && !b4.raiz.conAtributo('data-tarjeta', 'detalle-vista-graficos').length
-      && b4.raiz.conAtributo('data-tabla', 'detalle-mensual').length === 1 && b4.raiz.conAtributo('data-operacion').length === Math.min(50, L4.operaciones.length),
-      `con UN valor: «Tu dinero» y «Detalle»; la suma ${fin4} = «Tienes al final»; AAPL con sus ${L4?.operaciones.length} operaciones a la vista; «El plan» sin «Valor a valor»; mensuales e historial`)
-    D.pulsa(p4('dinero')); await D.espera(60)
-    ok(b4.raiz.conAtributo('data-cifras').length === 1 && b4.raiz.conAtributo('data-cifra', 'final')[0]?.todos(n => n.hasAttribute('data-valor'))[0]?.textContent === fin4, `y «Tu dinero» con el mismo «Tienes al final» (${fin4})`)
+      && !b4.raiz.conAtributo('data-elige-velas').length && !b4.raiz.conAtributo('data-tarjeta', 'detalle-valores').length && !b4.raiz.conAtributo('data-modo-crece').length && b4.raiz.conAtributo('data-grafico', 'plan').length === 1 && !b4.raiz.conAtributo('data-tarjeta', 'detalle-vista-graficos').length
+      && b4.raiz.conAtributo('data-modo-anios', 'mes').length === 1 && b4.raiz.conAtributo('data-operacion').length === Math.min(50, L4.operaciones.length),
+      `con UN valor: una página; la suma ${fin4} = lo que tienes al final; AAPL con sus ${L4?.operaciones.length} operaciones en «Gráficos»; «El plan» sin «Valor a valor»; «Mes a mes» e historial`)
+    ok(b4.raiz.conAtributo('data-cifra', 'tir').length === 1 && b4.raiz.conAtributo('data-cifra', 'ocioso')[0]?.textContent.includes('del tiempo') && b4.raiz.conAtributo('data-tabla', 'anios').length === 1 && b4.raiz.conAtributo('data-tarjeta', 'caidas').length === 1,
+      'con UN valor: la TIR, «En el ocioso … del tiempo», «Año a año» y las caídas frente al ocioso, en la misma página')
     b4.quita()
   }
   console.log(fallos ? `plan-detalle: ${fallos} fallos` : 'plan-detalle: todas bien')

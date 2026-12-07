@@ -315,22 +315,22 @@ const cerca = (x, y, tol = 1e-9) => Math.abs(x - y) < tol
   const React = require(path.join(R, 'node_modules', 'react')), RDC = require(path.join(R, 'node_modules', 'react-dom', 'client'))
   const BP = require(R + '/components/BuilderPlan.js').default
   const llamadas = []
-  const calcula = async (p, c) => { llamadas.push({ p, c }); const r = await E.llama(HP, { plan: p, curvas: true, cuerpoLista: c }); const j = JSON.parse(r.cuerpo); if (r.status !== 200) throw new Error(j.error); return j }
+  const calcula = async (p, c) => { llamadas.push({ p, c }); const r = await E.llama(HP, { plan: p, curvas: true, cuerpoLista: c, libro: true }); const j = JSON.parse(r.cuerpo); if (r.status !== 200) throw new Error(j.error); return j }   // §343: como la app, siempre con el libro
   const aPant = { ...aP, aportacion: 300, impuestos: 'ES-ahorro', ocioso: 'GLD', apalancamiento: 2 }   // §91: con aportaciones y oro (GLD = las velas de MA, solo para probar)
   const datosLista = { watchlist: SIMB.map(s => ({ symbol: s, name: s, list_ids: [1] })), wlLists: [{ id: 1, name: 'Degiro' }], rankingData: {} }
   const b = D.monta(React.createElement(BP, { estrategias: [est], estrategiaId: est.id, datosLista, deps: { ctx: null, calcula, calculaPorDentro: async () => { throw new Error('no') } },
     inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL'], pruebas: [], resultadoPrueba: { periodos: [] }, ajustes: aPant } }), RDC)
-  for (let k = 0; k < 120 && !b.raiz.conAtributo('data-cifras').length; k++) await D.espera(250)
+  for (let k = 0; k < 120 && !b.raiz.conAtributo('data-fila-cifras').length; k++) await D.espera(250)
   const txt = b.raiz.textContent
   ok(llamadas.length === 1 && JSON.stringify(llamadas[0].c) === JSON.stringify(PD.peticionPorDentro({ a: aPant, estrategia: est, wlData: {} })) && llamadas[0].p.impuestos.regimen === 'ES-ahorro' && llamadas[0].p.cartera.piezas[0].apalancamiento === 1 && llamadas[0].p.cartera.piezas[0].ocioso === 'GLD' && llamadas[0].p.dinero.aportaciones.frecuencia === 'mensual' && llamadas[0].p.dinero.aportaciones.importe === 300,
     'con «Tu dinero» abierta: una petición, con la misma petición de «La cartera por dentro» y el plan con 300 €/mes, el ocioso en oro e impuestos, sin apalancar')
-  ok(b.raiz.conAtributo('data-cifras').length === 1 && !b.raiz.conAtributo('data-oro').length, 'pinta el resultado; sin la línea «Comprobación» (con aportaciones no tiene que coincidir con «La cartera por dentro»)')
+  ok(b.raiz.conAtributo('data-fila-cifras').length === 1 && !b.raiz.conAtributo('data-oro').length, 'pinta el resultado; sin la línea «Comprobación» (con aportaciones no tiene que coincidir con «La cartera por dentro»)')
   ok(!txt.includes('Si llega una aportación con la operación abierta'), 'con lista no sale «Si llega una aportación con la operación abierta» (siempre espera en el ocioso)')
   ok((b.raiz.conAtributo('data-aviso-lista-simple')[0]?.textContent || '').startsWith('De momento, con una lista, se calcula sin apalancar: lo que falta llegará más adelante.'),
     `la línea de lo que todavía no cuenta: «${b.raiz.conAtributo('data-aviso-lista-simple')[0]?.textContent}»`)
   ok(!txt.includes('dentro de la acción') && !txt.includes('del tiempo') && !b.raiz.conAtributo('data-franja').length && !txt.includes('Buy&Hold del valor') && !b.raiz.conAtributo('data-tabla', 'caidas').length && !txt.includes('¿qué hace el ocioso?') && b.raiz.conAtributo('data-tabla', 'alternativas').length === 1,
     'sin lo que no sirve con una lista («del tiempo», la franja de una acción, Buy&Hold del valor, caídas frente al ocioso); con la tabla de comparaciones')
-  const fin = Number((b.raiz.conAtributo('data-cifra', 'final')[0]?.textContent.match(/([\d.]+)\s*€/) || [])[1]?.replace(/\./g, ''))
+  const fin = Number((b.raiz.conAtributo('data-suma', 'final')[0]?.textContent.match(/([\d.]+)\s*€/) || [])[1]?.replace(/\./g, ''))
   const rp7 = await E.llama(HP, { plan: llamadas[0].p, curvas: true, cuerpoLista: llamadas[0].c }), m7 = JSON.parse(rp7.cuerpo).evaluacion.plan, m7Ref = JSON.parse(rp7.cuerpo).evaluacion.referencias
   ok(fin === Math.round(m7.medidas.valorNeto) && m7.ejecucion.aportado > 10000, `«Tienes al final» ${fin} € = el de /api/plan con 300 €/mes, oro e impuestos (${m7.medidas.valorNeto.toFixed(2)} €, aportado ${m7.ejecucion.aportado} €, impuestos ${m7.ejecucion.impuestos.pagados.toFixed(2)} €, ${m7.ejecucion.costes.ordenes} órdenes)`)
   ok(m7.ejecucion.impuestos.pagados > 0 && m7.ejecucion.impuestos.porAnio.length >= 10, `con lista, los impuestos se calculan año a año (${m7.ejecucion.impuestos.porAnio.length} años)`)
@@ -357,6 +357,7 @@ const cerca = (x, y, tol = 1e-9) => Math.abs(x - y) < tol
     const ref = m7Ref.find(x => x.id === 'OCIOSO_LIQUIDEZ')
     const fila = b.raiz.conAtributo('data-fila', 'OCIOSO_LIQUIDEZ')[0]?.textContent || ''
     ok(!!ref && Math.abs(ref.medidas.valorNeto - finLiq) < 1e-6 && fila.includes(Pa.euros(finLiq, 0)), `fila «El mismo plan con el ocioso en liquidez»: ${Pa.euros(finLiq, 0)} (= el plan con liquidez: ${finLiq.toFixed(2)} €)`)
+    D.pulsa(b.raiz.conAtributo('data-modo-anios', 'tramos')[0]); await D.espera(30)   // §343: «Por tramos», un botón de «Año a año, mes a mes y por tramos»
     const tramos = b.raiz.conAtributo('data-tabla', 'tramos')[0]?.textContent || ''
     ok(tramos.includes('El ocioso añadió') && !/—/.test(tramos) && b.raiz.conAtributo('data-linea', 'ociosoLiquidez').length === 1 && b.raiz.conAtributo('data-muestra', 'ociosoLiquidez').length === 1,
       'con oro: la línea «Ocioso en liquidez» en el gráfico y la leyenda, y «El ocioso añadió» con cifras en los dos tramos')
@@ -376,15 +377,15 @@ const cerca = (x, y, tol = 1e-9) => Math.abs(x - y) < tol
       const filas = /universo_screener/.test(u) ? d.filas : /universo_miembros/.test(u) ? d.miembros : []
       return { ok: true, status: 200, json: async () => filas, text: async () => JSON.stringify(filas) } } }
     const llamadasU = []
-    const calculaU = async (p, c) => { llamadasU.push({ p, c }); const r = await E.llama(HP, { plan: p, curvas: true, cuerpoLista: c }); const j = JSON.parse(r.cuerpo); if (r.status !== 200) throw new Error(j.error); return j }
+    const calculaU = async (p, c) => { llamadasU.push({ p, c }); const r = await E.llama(HP, { plan: p, curvas: true, cuerpoLista: c, libro: true }); const j = JSON.parse(r.cuerpo); if (r.status !== 200) throw new Error(j.error); return j }   // §343: como la app, siempre con el libro
     const aU = { ...aP, lista: Li.mergeLista({ universo: 'ndx_vol_10', modo: 'concentrado', maxPosiciones: 4 }) }
     const bU = D.monta(React.createElement(BP, { estrategias: [est], estrategiaId: est.id, datosLista, deps: { ctx: ctxU, calcula: calculaU, calculaPorDentro: async () => { throw new Error('no') } },
       inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL'], pruebas: [], resultadoPrueba: { periodos: [] }, ajustes: aU } }), RDC)
-    for (let k = 0; k < 120 && !bU.raiz.conAtributo('data-cifras').length; k++) await D.espera(250)
+    for (let k = 0; k < 120 && !bU.raiz.conAtributo('data-fila-cifras').length; k++) await D.espera(250)
     const txtU = bU.raiz.textContent
     ok(leidas.filter(x => /universo_screener/.test(x)).length === 1 && llamadasU.length === 1 && JSON.stringify(llamadasU[0].c) === JSON.stringify(PD.peticionPorDentro({ a: aU, estrategia: est, universoDatos: UD })) && !!llamadasU[0].c.universo,
       `con el Nasdaq-100: lee el universo una vez y calcula «Tu dinero» con su petición (${llamadasU.length} cálculo, ${llamadasU[0]?.c.symbols.length} valores)`)
-    ok(bU.raiz.conAtributo('data-cifras').length === 1 && !bU.raiz.conAtributo('data-fila', 'ACTIVO').length && !txtU.includes('Buy&Hold de la lista') && bU.raiz.conAtributo('data-fila', 'QQQ').length === 1 && !txtU.includes('todavía no se calcula'),
+    ok(bU.raiz.conAtributo('data-fila-cifras').length === 1 && !bU.raiz.conAtributo('data-fila', 'ACTIVO').length && !txtU.includes('Buy&Hold de la lista') && bU.raiz.conAtributo('data-fila', 'QQQ').length === 1 && !txtU.includes('todavía no se calcula'),
       'pinta el resultado, con Buy&Hold QQQ y sin «Buy&Hold de la lista (a partes iguales)»')
     bU.quita()
   }

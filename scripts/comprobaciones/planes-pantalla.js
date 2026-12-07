@@ -74,16 +74,17 @@ const planMano = (fs, extra = {}) => ({ tipo: 'plan', formato: 1, calculo: 1, di
   const yDe = (html, k) => { const m = html.match(new RegExp('data-linea="' + k + '" points="([^"]+)"')); return Number(m[1].trim().split(' ').pop().split(',')[1]) }
   const yEt = Number((h.match(/data-etiqueta="Buy&amp;Hold TEST 11\.134 €" x="[^"]+" y="([0-9.]+)"/) || [])[1])
   ok(Math.abs(yDe(h, 'activo') + 4 - yEt) <= 32, 'gráfico: la línea de Buy&Hold acaba a la altura de su etiqueta (como mucho, lo que la separa de las otras)')
-  ok(h.slice(h.indexOf('data-cifra="twr"')).includes(Pa.pct(c.seis.twr)), `la cifra «CAGR del plan», ${Pa.pct(c.seis.twr)}`)
+  { const fp = h.slice(h.indexOf('data-fila="PLAN"')); ok(fp.slice(0, fp.indexOf('</tr>')).includes(Pa.pct(c.seis.twr)), `§343: el «CAGR del plan» (en la fila «Tu plan»), ${Pa.pct(c.seis.twr)}`) }
   // §90: el orden de las cifras (la peor caída, tras la TIR), la TIR solo con aportaciones y los colores por signo.
   const ids = (html) => [...html.matchAll(/data-cifra="([a-z]+)"/g)].map(m => m[1]).join(',')
   const conAp = pinta({ resultado: { respuesta: resp, plan: { ...p, dinero: { ...p.dinero, aportaciones: { importe: 300, frecuencia: 'mensual', crecimientoAnual: 0 } } } } })
-  ok(ids(h) === 'aportado,final,twr,caida,ocioso,costes' && !/<th[^>]*>TIR<\/th>/.test(h), `§90: sin aportaciones, sin TIR (ni cifra ni columna): ${ids(h)}`)
-  ok(ids(conAp) === 'aportado,final,twr,tir,caida,ocioso,costes' && /<th[^>]*>TIR<\/th>/.test(conAp), `§90: con aportaciones, la TIR y la peor caída detrás: ${ids(conAp)}`)
+  ok(ids(h) === 'ocioso' && !/<th[^>]*>TIR<\/th>/.test(h), `§90/§343: sin aportaciones, sin TIR (ni cifra ni columna); de las tarjetas de «Tu dinero» queda «En el ocioso»: ${ids(h)}`)
+  ok(ids(conAp) === 'tir,ocioso' && /<th[^>]*>TIR<\/th>/.test(conAp), `§90/§343: con aportaciones, la TIR (cifra y columna): ${ids(conAp)}`)
   const colorCifra = (html, id) => (html.slice(html.indexOf(`data-cifra="${id}"`)).match(/data-valor="true" style="[^"]*color:(#[0-9a-f]{6}|var\([^)]*\))/) || [])[1] || null   // §176: B.x es var(--bd-x, #…)
   const { C: Cv } = require(R + '/lib/builder/estilo.js'), esperado = (v) => v > 0 ? Cv.verde : v < 0 ? Cv.rojo : null   // §178: variables
-  ok(colorCifra(h, 'final') === esperado(c.seis.ganancia) && colorCifra(h, 'twr') === esperado(c.seis.twr) && colorCifra(h, 'caida') === esperado(c.seis.caidaPct) && ![Cv.verde, Cv.rojo].includes(colorCifra(h, 'aportado')),
-    `§90: colores por signo (final ${colorCifra(h, 'final')}, CAGR ${colorCifra(h, 'twr')}, caída ${colorCifra(h, 'caida')}; «Has aportado», el de siempre)`)
+  { const cAp = Pa.cifrasPlan({ evaluacion: resp.evaluacion }, { ...p, dinero: { ...p.dinero, aportaciones: { importe: 300, frecuencia: 'mensual', crecimientoAnual: 0 } } })
+    ok(colorCifra(conAp, 'tir') === esperado(cAp.seis.tir) && !h.includes('data-cifra="final"') && !h.includes('data-cifra="aportado"') && !h.includes('data-cifra="costes"'),
+    `§90/§343: la TIR con el color de su signo (${colorCifra(conAp, 'tir')}); «Has aportado», «Tienes al final» e «Impuestos y comisiones» ya no son tarjetas (están en la línea que suma)`) }
   // §335: el selector de valores está dentro de la pieza de la estrategia (id «e», la del plan de antes), abierta.
   const hAb = pinta({ cartera: { abiertas: ['e'] } })
   ok(!h.includes('data-resumen-valores') && hAb.includes('[data-lista]') && hAb.includes('data-resumen-valores') && !hAb.includes('data-lista="valores"') && pinta({ cartera: { abiertas: ['e'], valores: ['e'] } }).includes('data-lista="valores"'), '§144 y §154: con un valor, la pieza plegada; abierta, el selector plegado en una línea; abierto, con su letra más grande (§90)')
@@ -112,10 +113,9 @@ const planMano = (fs, extra = {}) => ({ tipo: 'plan', formato: 1, calculo: 1, di
   ok(fin(c2.curva.qqq) === f(c2, 'QQQ').final && fin(c2.curva.spy) === f(c2, 'SPY').final && Pa.finalesDe(c2).qqq === fin(c2.curva.qqq) && Pa.finalesDe(c2).spy === fin(c2.curva.spy), 'SPY y QQQ: el último punto de la línea = su fila de la tabla = su etiqueta')
   const pintaB = (o = {}) => renderToString(React.createElement(BP, { estrategias: [est], estrategiaId: 'x', deps: { ctx: null, calcula: async () => null }, inicial: { planes: [], simbolos: ['TEST'], pruebas: [], huella: 'h', huellas: { x: 'h' }, ajustes: { activo: 'TEST', ocioso: 'OCI' }, resultado: { respuesta: conResp(p2, datosMano(fs2)), plan: p2 }, ...o } })).split('<!-- -->').join('')
   let hB = pintaB()
-  ok(hB.includes('data-tabla="anios"') && hB.includes('data-anio="2021"') && hB.includes('data-anio="2022"') && hB.indexOf('data-tarjeta="grafico"') < hB.indexOf('data-tarjeta="anios"') && hB.indexOf('data-tarjeta="anios"') < hB.indexOf('data-tarjeta="alternativas"'), 'la tabla «Año a año», justo bajo el gráfico')
+  ok(hB.includes('data-tabla="anios"') && hB.includes('data-anio="2021"') && hB.includes('data-anio="2022"') && hB.indexOf('data-tarjeta="grafico"') < hB.indexOf('data-tarjeta="alternativas"') && hB.indexOf('data-tarjeta="alternativas"') < hB.indexOf('data-tarjeta="anios"'), '§343: el gráfico, «Frente a no hacer nada» y «Año a año», en ese orden')
   ok(hB.slice(hB.indexOf('data-cifra="ocioso"')).includes(`${Pa.pct(5 / 12, 1)}<span style="font-size:13px;font-weight:400;color:${require(R + '/lib/builder/estilo.js').B.secundario}"> del tiempo`), `la tarjeta «En el ocioso»: ${Pa.pct(5 / 12, 1)} del tiempo`)
-  const tCostes = hB.slice(hB.indexOf('data-cifra="costes"'), hB.indexOf('</div></div>', hB.indexOf('data-cifra="costes"')))
-  ok(tCostes.includes('white-space:nowrap') && tCostes.includes(' · <span data-comisiones') && !tCostes.includes('flex-direction:column'), '«Impuestos y comisiones», en una línea')
+  ok(!hB.includes('data-cifra="costes"') && hB.includes('data-pagina-unica'), '§343: «Impuestos y comisiones» ya no es tarjeta (va en la línea que suma)')
   ok(/data-grafico="plan" width="[0-9.]+" height="521"/.test(hB) && hB.includes('data-franja-caidas'), 'el gráfico, 1,5 veces más alto (375 px + la franja de caídas de 90 px, §315)')
   ok(hB.includes('data-casilla="activo"') && hB.includes('data-casilla="spy"') && hB.includes('data-casilla="qqq"') && hB.includes('data-casilla="ociosoLiquidez"') && hB.includes('data-casilla="aportado"') && !hB.includes('data-casilla="plan"'), 'las casillas de la leyenda, salvo Tu plan')
   ok(hB.includes('data-linea="plan"') && hB.includes('data-linea="activo"') && !hB.includes('data-linea="spy"') && !hB.includes('data-linea="qqq"') && hB.includes('data-linea="ociosoLiquidez"') && hB.includes('data-linea="aportado"'), 'por defecto: Buy&Hold del valor, ocioso en liquidez y lo aportado sí; SPY y QQQ no')
@@ -232,9 +232,9 @@ const planMano = (fs, extra = {}) => ({ tipo: 'plan', formato: 1, calculo: 1, di
   const CP = require(R + '/lib/builder/carteraPantalla.js')
   const planAhora = CP.planDeCartera(CP.ajustesDeCartera(Pa.planDe({ ...Pa.AJUSTES_PLAN, activo: 'TEST', ocioso: 'OCI' }, est)).a, null, () => est)
   const hAhora = pinta({ resultado: { respuesta: resp, plan: planAhora, clave: JSON.stringify({ plan: planAhora }) } })
-  ok(!hAhora.includes('data-cifras-viejas') && hAhora.includes('data-vista-dinero') && !hAhora.includes('opacity:0.4'), 'el resultado de los ajustes de ahora, sin atenuar')
+  ok(!hAhora.includes('data-cifras-viejas') && hAhora.includes('data-vista-detalle') && !hAhora.includes('opacity:0.4'), 'el resultado de los ajustes de ahora, sin atenuar')
   const viejo = pinta({ resultado: { respuesta: resp, plan: { ...planAhora, dinero: { ...planAhora.dinero, capitalInicial: 5000 } } } })
-  ok(viejo.includes('data-cifras-viejas="si"') && viejo.includes('opacity:0.4') && viejo.includes('data-cifra="final"'), 'un resultado de otros ajustes (p. ej., tras «Descartar cambios»): se ve, pero atenuado, hasta que llega el nuevo')
+  ok(viejo.includes('data-cifras-viejas="si"') && viejo.includes('opacity:0.4') && viejo.includes('data-fila="PLAN"'), 'un resultado de otros ajustes (p. ej., tras «Descartar cambios»): se ve, pero atenuado, hasta que llega el nuevo')
   // El menú «+ Añadir plan»
   const menuP = (o) => renderToString(React.createElement(Pest.default, { pestanas: [], planes: tres, abiertas: ['g1'], finales: { 1: 114340.91 }, ancho: 1000, menuInicial: 'anadir', ...o })).split('<!-- -->').join('')
   v = menuP()

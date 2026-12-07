@@ -37,6 +37,8 @@ class Nodo {
 }
 function pon() {
   if (globalThis.__domFalso) return globalThis.__domFalso
+  // §343: los gráficos de velas del Backtesting esperan a verse (IntersectionObserver) para pedir sus velas; aquí nunca se ven.
+  if (!globalThis.IntersectionObserver) globalThis.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} }
   const doc = new Nodo(9, '#document', null)
   doc.createElement = (t) => new Nodo(1, String(t).toUpperCase(), doc)
   doc.createElementNS = (ns, t) => { const n = new Nodo(1, t, doc); n.namespaceURI = ns; return n }

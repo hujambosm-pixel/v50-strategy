@@ -193,13 +193,12 @@ function universoPrueba(SIMB, regla, n) {
     inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL'], pruebas: [], resultadoPrueba: { periodos: [] }, ajustes: aFoto } }
   const b = D.monta(React.createElement(BP, props), RDC); await D.espera(1300)
   const pest = (id) => b.raiz.busca(n => n.nodeName === 'BUTTON' && n.getAttribute?.('data-vista-der') === id)
-  ok(!!pest('dinero') && !!pest('detalle') && !pest('dentro') && pest('dinero').getAttribute('aria-pressed') === 'true' && !b.raiz.conAtributo('data-cartera-por-dentro').length, '§168: con lista, las pestañas «Tu dinero» (abierta) y «Detalle»; sin «La cartera por dentro»')
+  ok(!pest('dinero') && !pest('detalle') && !pest('dentro') && !b.raiz.conAtributo('data-cartera-por-dentro').length, '§168/§343: con lista, una sola página a la derecha (sin pestañas) y sin «La cartera por dentro»')
   ok(pedidas.length === 0 && dineros === 1, `con «Tu dinero» abierta se calcula «Tu dinero» (${dineros}) y nada aparte (${pedidas.length})`)
-  D.pulsa(pest('detalle')); await D.espera(1300)
   D.pulsa(b.raiz.conAtributo('data-fila-pieza')[0]); await D.espera(30)   // §335: el reparto, dentro de la pieza de la estrategia (abierta)
   const modo = b.raiz.busca(n => n.nodeName === 'DIV' && n.textContent === 'Slots iguales' && typeof D.propsDe(n).onClick === 'function')
   D.pulsa(modo); await D.espera(1300)
-  ok(pedidas.length === 0 && !b.raiz.conAtributo('data-cartera-por-dentro').length, 'en «Detalle», cambiar el reparto tampoco pide el Backtesting aparte')
+  ok(pedidas.length === 0 && !b.raiz.conAtributo('data-cartera-por-dentro').length, 'cambiar el reparto tampoco pide el Backtesting aparte')
   b.quita()
 
   console.log(fallos ? `FALLOS: ${fallos}` : 'plan-por-dentro: todo bien')

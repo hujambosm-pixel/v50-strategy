@@ -1,12 +1,13 @@
-// components/PlanDetalle.js — la pestaña «Detalle» del plan (docs/builder.md §156; boceto bocetos/detalle-plan.html, pestaña 1).
+// components/PlanDetalle.js — la columna derecha del plan: desde §343, UNA página con apartados plegables (antes, la pestaña «Detalle», docs/builder.md §156; boceto bocetos/detalle-plan.html, pestaña 1).
 // Enseña por dentro el MISMO cálculo de «Tu dinero» (un solo cálculo): no pide nada ni calcula nada del plan; pinta lo que prepara
 // lib/builder/detallePlan.js con el libro del motor. Parte 2: la línea de arriba, la línea que suma, «Qué aportó cada valor» (con la fila
 // del dinero ocioso) y «Cómo crece» («El plan», con el mismo gráfico de «Tu dinero» y los «comprar y mantener» del plan, y «Valor a
 // valor»). §157 (parte 3a): ganancias mensuales, dónde está tu dinero cada día y resultados por operación. §158 (parte 3b): el
 // historial (tabla con buscador, Gantt y Excel del Backtesting) y «Copiar para Claude». §159 (parte 4a): «Todos los movimientos». §162 (parte 5a): fila de cifras, columnas por valor como el Backtesting y buscador en toda la fila. §161 (parte 4c): también con un solo valor (sin la tabla por valor; sus velas a la vista). §160 (parte 4b): las velas de cada valor (pulsando un valor de la tabla) y la «Vista de gráficos»; §164 (parte 5c): con el gráfico del Backtesting, y del historial o de una barra a su operación. §166 (parte 5e): «⤢ Ampliar» en cada gráfico.
-// «La cartera por dentro» sigue mientras Sergi no compruebe que «Detalle» lo tiene todo.
-//   detalle: lo de detallePlan · cifras: lo de cifrasPlan (las filas de los «comprar y mantener») · graficoPlan: el gráfico de «Tu dinero»
-//   ya montado (lo pone BuilderPlan) · onIrAValor(símbolo): el «↗» · viejas: el cálculo es el anterior (se atenúa).
+// §343: las piezas que eran de «Tu dinero» las monta BuilderPlan (mismas cuentas) y llegan ya hechas:
+//   detalle: lo de detallePlan · grafico { nodo, ayuda } y leyenda: «Cómo crece tu dinero» · extraCifras: la TIR y «En el ocioso» ·
+//   fechaCaida: fecha de la peor caída · alternativas / anios / tramos { nodo, ayuda, titulo?, resumen? } · caidas { nodo, titulo, ayuda } ·
+//   onIrAValor(símbolo): el «↗» · viejas: el cálculo es el anterior (se atenúa) · altoBarra: alto de la barra de arriba.
 import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { B, C, S } from '../lib/builder/estilo'
 import Ayuda from './BuilderAyuda'
@@ -322,29 +323,66 @@ function VistaGraficos({ filas, ops, desde, hasta, onElegir }) {
 }
 
 // §162 · Las cifras de arriba de «Detalle».
-function FilaCifras({ c }) {
+function FilaCifras({ c, extra = null, fechaCaida = null }) {
   const caja = { background: B.tarjeta, border: `1px solid ${B.borde}`, borderRadius: 8, padding: '7px 10px', minWidth: 0 }
   const peq = { color: B.secundario, fontSize: 12, display: 'flex', alignItems: 'center', gap: 2 }
   const una = (id, titulo, valor, color, sub = null, titulo2 = null) => <div data-cifra-detalle={id} style={caja} title={titulo2 || undefined}><div style={peq}>{titulo}</div><div style={{ fontSize: 17, fontWeight: 700, color: color || B.titulo }}>{valor}</div>{sub && <div style={{ ...S.apagado }}>{sub}</div>}</div>
   return (
     <div data-fila-cifras style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8, marginTop: 10 }}>
-      {una('cagr', <>CAGR del plan<Ayuda texto={AYUDA_DETALLE.cifras} etiqueta="Las cifras de «Detalle»"/></>, pct(c.cagr), signo(c.cagr))}
+      {una('cagr', <>CAGR del plan<Ayuda texto={AYUDA_DETALLE.cifras} etiqueta="Las cifras del plan"/></>, pct(c.cagr), signo(c.cagr))}
       {una('ganancia', 'Ganancia', pctSigno(c.gananciaPct, 0), signo(c.ganancia), conSigno(c.ganancia, 0))}
-      {una('caida', 'Peor caída', pct(c.caidaPct, 1), ROJO, conSigno(c.caidaEur, 0))}
+      {una('caida', 'Peor caída', pct(c.caidaPct, 1), ROJO, fechaCaida ? `${fechaCaida} · ${conSigno(c.caidaEur, 0)}` : conSigno(c.caidaEur, 0))}
       {una('ganadoras', 'Ganadoras', pct(c.ganadoras, 1), null, `${numero(c.ganan, 0)} de ${numero(c.operaciones, 0)}`)}
       {una('pf', 'Profit Factor', c.pf == null ? '—' : numero(c.pf, 2), c.pf == null ? null : c.pf >= 1 ? VERDE : ROJO)}
       {una('en-valores', 'Dinero en valores', pct(c.enValores, 0), null, 'de media', `De media, ${euros(c.enValoresEur, 0)} en valores`)}
       {una('tiempo', 'Tiempo con algo invertido', pct(c.tiempoInvertido, 0), null, `${numero(Math.round(c.tiempoInvertido * c.dias), 0)} de ${numero(c.dias, 0)} días`)}
+      {extra}
     </div>
   )
 }
 
-const Tarjeta = ({ id, titulo, ayuda, derecha = null, children }) => (
+// §343: «plano» = dentro de un apartado de la página única: sin marco de tarjeta; el título (si lo hay) como subtítulo pequeño.
+const Tarjeta = ({ id, titulo, ayuda, derecha = null, plano = false, children }) => plano ? (
+  <div data-tarjeta={id} style={{ marginTop: 12 }}>
+    {(titulo || ayuda || derecha) && <div style={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', marginBottom: 6, color: B.titulo, fontWeight: 600, fontSize: 13 }}>{titulo}{ayuda && <Ayuda texto={ayuda} etiqueta={typeof titulo === 'string' ? titulo : id}/>}{derecha && <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 6, alignItems: 'center', fontWeight: 400 }}>{derecha}</span>}</div>}
+    {children}
+  </div>
+) : (
   <div data-tarjeta={id} style={{ ...S.tarjeta, marginTop: 14 }}>
     <div style={{ ...S.cabeceraTarjeta, display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>{titulo}{ayuda && <Ayuda texto={ayuda} etiqueta={typeof titulo === 'string' ? titulo : id}/>}{derecha && <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 6, alignItems: 'center', fontWeight: 400 }}>{derecha}</span>}</div>
     <div style={S.cuerpo}>{children}</div>
   </div>
 )
+
+// §343 · la página única de la derecha del plan (boceto bocetos/plan-derecha-unica.html, opción A): apartados que se pliegan pulsando su
+// título; se recuerda en este navegador (CLAVE_APARTADOS: { id: true = plegado }). De entrada, solo «Operaciones» plegado.
+export const CLAVE_APARTADOS = 'builder_plan_apartados'
+export const APARTADOS = ['res', 'crece', 'graf', 'alt', 'anios', 'partes', 'reglas', 'ops']
+const PLEGADOS_DEFECTO = { ops: true }
+const AYUDA_PAGINA = {
+  resumen: 'Lo que pusiste, lo que ganaste o perdiste en los valores y en el dinero ocioso, lo que se llevaron comisiones e impuestos, y lo que tienes al final. Debajo, las cifras que más se miran. Ejemplo: 10.000 € que pusiste + 6.200 € ganados en los valores + 1.100 € en el ocioso − 120 € de comisiones − 1.480 € de impuestos = 15.700 € al final.',
+  costes: 'Las comisiones son de todas las órdenes (compras, ventas, mover el ocioso y la venta del último día); los impuestos, los de España pagados cada julio más los pendientes del último día.',
+}
+function leePlegados(inicial) {
+  if (inicial === 'abiertos') return {}
+  if (inicial && typeof inicial === 'object') return { ...inicial }
+  try { const x = JSON.parse(window.localStorage.getItem(CLAVE_APARTADOS) || 'null'); if (x && typeof x === 'object') return x } catch (_) {}
+  return { ...PLEGADOS_DEFECTO }
+}
+function Apartado({ id, titulo, ayuda, resumen = null, plegado, onPliega, derecha = null, refDiv = null, children }) {
+  return (
+    <div ref={refDiv} data-apartado={id} data-plegado={plegado ? 'si' : 'no'} style={{ ...S.tarjeta, marginTop: 12, overflow: 'visible' }}>
+      <div style={{ ...S.cabeceraTarjeta, display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', borderRadius: plegado ? B.radioTarjeta : `${B.radioTarjeta}px ${B.radioTarjeta}px 0 0`, ...(plegado ? { borderBottom: 'none' } : {}) }}>
+        <button type="button" data-pliega-apartado={id} aria-expanded={!plegado} onClick={onPliega} title={plegado ? 'Abrirlo' : 'Plegarlo'}
+          style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: B.titulo, fontFamily: B.letra, fontSize: 'inherit', fontWeight: 'inherit', textAlign: 'left' }}>{plegado ? '▸' : '▾'} {titulo}</button>
+        {ayuda && <Ayuda texto={ayuda} etiqueta={titulo}/>}
+        {plegado && resumen && <span data-resumen-apartado style={{ marginLeft: 'auto', color: B.secundario, fontWeight: 400, fontSize: 13, cursor: 'pointer' }} onClick={onPliega}>{resumen}</span>}
+        {!plegado && derecha && <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 6, alignItems: 'center', fontWeight: 400 }}>{derecha}</span>}
+      </div>
+      {!plegado && <div style={S.cuerpo}>{children}</div>}
+    </div>
+  )
+}
 
 // §188 · «Qué aportó cada bloque»: una fila por bloque (pulsarla despliega sus valores; «Expandir todo» los abre todos), la del dinero ocioso
 // de la cuenta y la de todos los bloques juntos. Mismas columnas que «Qué aportó cada valor».
@@ -364,7 +402,7 @@ function celdasCifras(f, { quien, enElTexto = null, opsExtra = null } = {}) {
 }
 // §191: la fila del dinero ocioso (las dos tablas): lo que aportó, su CAGR, sus órdenes, su peor caída, cuánto dinero tuvo de media y la parte
 // de los días con algo en él. Sin ganadoras ni Profit Factor («—» con el motivo al pasar el ratón).
-const SIN_OPERACIONES_OCIOSO = 'El dinero ocioso no hace operaciones con resultado: entra y sale a trozos cuando las partes sueltan o piden dinero, sin ninguna regla que acierte o falle. Para saber si te ayuda, mira lo que aportó y la fila «El mismo plan con el dinero ocioso en liquidez» de «Tu dinero».'
+const SIN_OPERACIONES_OCIOSO = 'El dinero ocioso no hace operaciones con resultado: entra y sale a trozos cuando las partes sueltan o piden dinero, sin ninguna regla que acierte o falle. Para saber si te ayuda, mira lo que aportó y la fila «El mismo plan con el dinero ocioso en liquidez» de «Frente a no hacer nada».'
 function celdasOcioso(ocioso, s) {
   const sinOc = ocioso.simbolo === 'LIQUIDEZ', gris = { ...num, fontWeight: 400, color: B.secundario }
   return [
@@ -387,7 +425,7 @@ function TarjetaReglas({ r }) {
   const total = r.tramos.reduce((t, x) => t + x.dias, 0) || 1
   let x0 = 0
   return (
-    <Tarjeta id={`detalle-reglas-${r.n}`} titulo={<span style={{ display: 'inline-flex', alignItems: 'center' }}><Punto n={r.n}/>Parte {r.n} · cuándo actuó cada regla</span>} ayuda={AYUDA_DETALLE.reglas}
+    <Tarjeta plano id={`detalle-reglas-${r.n}`} titulo={<span style={{ display: 'inline-flex', alignItems: 'center' }}><Punto n={r.n}/>Parte {r.n} · cuándo actuó cada regla</span>} ayuda={AYUDA_DETALLE.reglas}
       derecha={<span data-reglas-veces style={{ color: B.secundario, fontSize: 13 }}>{r.filas.filter(f => !f.vuelta).length === 1 ? 'actuó 1 vez' : `actuó ${numero(r.filas.filter(f => !f.vuelta).length, 0)} veces`}</span>}>
       <div data-reglas-frases style={{ display: 'grid', gap: 3, fontSize: 12.5, color: B.secundario, marginBottom: 10 }}>{r.reglas.map(x => <div key={x.n}><span aria-hidden="true" style={{ display: 'inline-block', width: 9, height: 9, borderRadius: 2, background: colorRegla(x.n), marginRight: 6 }}/>{x.frase}</div>)}</div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: B.secundario, marginBottom: 4 }}>Estado de la parte cada día<Ayuda texto={AYUDA_DETALLE.franjaReglas} etiqueta="Estado de la parte cada día"/></div>
@@ -414,7 +452,7 @@ function TarjetaEscalones({ r }) {
   const total = r.tramos.reduce((t, x) => t + x.dias, 0) || 1, veces = r.filas.filter(f => f.tipo === 'escalon').length
   let x0 = 0
   return (
-    <Tarjeta id={`detalle-escalones-${r.n}`} titulo={<span style={{ display: 'inline-flex', alignItems: 'center' }}><Punto n={r.n}/>Parte {r.n} · cuándo actuó cada escalón</span>} ayuda={AYUDA_DETALLE.escalones}
+    <Tarjeta plano id={`detalle-escalones-${r.n}`} titulo={<span style={{ display: 'inline-flex', alignItems: 'center' }}><Punto n={r.n}/>Parte {r.n} · cuándo actuó cada escalón</span>} ayuda={AYUDA_DETALLE.escalones}
       derecha={<span data-escalones-veces style={{ color: B.secundario, fontSize: 13 }}>{veces === 1 ? 'actuó 1 vez' : `actuó ${numero(veces, 0)} veces`}</span>}>
       <div data-escalones-frases style={{ display: 'grid', gap: 3, fontSize: 12.5, color: B.secundario, marginBottom: 10 }}>{r.pasos.map(x => <div key={x.n}><span aria-hidden="true" style={{ display: 'inline-block', width: 9, height: 9, borderRadius: 2, background: colorRegla(x.n), marginRight: 6 }}/>{x.frase}</div>)}</div>
       <div style={{ fontSize: 12, color: B.secundario, marginBottom: 4 }}>En qué escalón está la parte cada día</div>
@@ -447,7 +485,7 @@ function TarjetaEscalones({ r }) {
 function TarjetaNormas({ r }) {
   const total = r.dias || 1, veces = r.reglas.reduce((t, x) => t + x.veces, 0)
   return (
-    <Tarjeta id={`detalle-normas-${r.n}`} titulo={<span style={{ display: 'inline-flex', alignItems: 'center' }}><Punto n={r.n}/>Parte {r.n} · cuándo actuó cada regla</span>} ayuda={AYUDA_DETALLE.normas}
+    <Tarjeta plano id={`detalle-normas-${r.n}`} titulo={<span style={{ display: 'inline-flex', alignItems: 'center' }}><Punto n={r.n}/>Parte {r.n} · cuándo actuó cada regla</span>} ayuda={AYUDA_DETALLE.normas}
       derecha={<span data-normas-veces style={{ color: B.secundario, fontSize: 13 }}>{veces === 1 ? 'actuó 1 vez' : `actuaron ${numero(veces, 0)} veces`}</span>}>
       <div style={{ display: 'grid', gap: 10 }}>
         {r.reglas.map(x => <div key={x.k} data-norma-fila={x.k + 1}>
@@ -486,7 +524,7 @@ function TarjetaNormas({ r }) {
 function TablaBloques({ bloques, total, ocioso, s, cifras, senales, abiertos, abiertoTotal, todosAbiertos, onTotal, onAbre, onTodos, onVelas, onIrAValor, elegido }) {
   const nombreOc = nombreOcioso(ocioso.simbolo)
   return (
-    <Tarjeta id="detalle-bloques" titulo="Qué aportó cada parte" ayuda={`${AYUDA_DETALLE.bloques} ${AYUDA_DETALLE.ocioso}`}
+    <Tarjeta plano id="detalle-bloques" ayuda={`${AYUDA_DETALLE.bloques} ${AYUDA_DETALLE.ocioso}`}
       derecha={<button type="button" data-expande-bloques aria-expanded={todosAbiertos} onClick={onTodos} style={boton(false)}>{todosAbiertos ? 'Plegar todo ▴' : 'Expandir todo ▾'}</button>}>
       <div style={{ overflowX: 'auto' }}><table data-tabla="detalle-bloques" style={{ borderCollapse: 'collapse', width: '100%' }}>
         <thead><tr><th style={cab}>Parte / valor</th>{COLUMNAS_DETALLE.map(([h, a]) => <th key={h} data-columna={h} style={cabNum}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>{h}{a && <Ayuda texto={a} etiqueta={h}/>}</span></th>)}</tr></thead>
@@ -529,7 +567,8 @@ export default function PlanDetalle(props) {
   // §294: estrategiaVelas = { def, valores } de la estrategia del plan (o null): sus indicadores en las velas de cada valor.
   return <EstrategiaGraficoCtx.Provider value={props.estrategiaVelas || null}><PlanDetalleDentro {...props}/></EstrategiaGraficoCtx.Provider>
 }
-function PlanDetalleDentro({ detalle, cifras, graficoPlan = null, onIrAValor = null, viejas = false, inicial = null, nombre = null, version = null }) {
+function PlanDetalleDentro({ detalle, grafico = null, leyenda = null, extraCifras = null, fechaCaida = null, alternativas = null, anios = null, tramos = null, caidas = null,
+  onIrAValor = null, viejas = false, inicial = null, nombre = null, version = null, altoBarra = 40 }) {
   const [modo, setModo] = useState(inicial?.modo || 'plan')
   const [elegido, setElegido] = useState(inicial?.elegido || null)
   const [abierta, setAbierta] = useState(inicial?.abierta ?? false)   // §167: los valores, plegados al entrar (pedido por Sergi)
@@ -537,55 +576,126 @@ function PlanDetalleDentro({ detalle, cifras, graficoPlan = null, onIrAValor = n
   const [abiertosB, setAbiertosB] = useState(() => new Set(inicial?.bloquesAbiertos || []))
   const [elegidoB, setElegidoB] = useState(null)
   const [abiertoTotalB, setAbiertoTotalB] = useState(!!inicial?.totalBloquesAbierto)   // §191: «Los N bloques» arriba, plegada al entrar
-  // §160: el valor cuyas velas se ven en «Cómo crece» (null = el gráfico del plan) y si la «Vista de gráficos» está abierta.
+  // §160: el valor cuyas velas se ven (§343: en el apartado «Gráficos») y si la «Vista de gráficos» está abierta.
   const [verValor, setVerValor] = useState(inicial?.verValor || null)
   const [vistaG, setVistaG] = useState(!!inicial?.vistaGraficos)
   // §164: la operación pulsada en el historial o en «Resultados por operación» ({ n, from, to }; null = todo el periodo).
   const [foco, setFoco] = useState(null)
-  const crece = useRef(null)
-  if (!detalle) return <div data-sin-detalle style={{ ...S.tarjeta, ...S.cuerpo, ...S.secundario }}>Este cálculo no trae el detalle. Cambia cualquier ajuste del plan y se calculará de nuevo.</div>
-  const { cabecera: c, suma: s, filas, total, ocioso } = detalle
-  // §161: con un solo valor, sin la tabla por valor, sin «Valor a valor» ni «Vista de gráficos», y sus velas siempre a la vista.
-  const unValor = !!detalle.unValor, simVelas = unValor ? detalle.simbolo : verValor
+  // §343: los apartados plegados y qué se ve en «Año a año, mes a mes y por tramos».
+  const [plegados, setPlegados] = useState(() => leePlegados(inicial?.apartados))
+  const [vistaAnios, setVistaAnios] = useState(inicial?.anios || 'anio')
+  const graf = useRef(null)
+  const ponPlegados = (x) => { setPlegados(x); try { window.localStorage.setItem(CLAVE_APARTADOS, JSON.stringify(x)) } catch (_) {} }
+  const pliega = (id) => () => ponPlegados({ ...plegados, [id]: !plegados[id] })
+  const apartado = (id) => ({ id, plegado: !!plegados[id], onPliega: pliega(id) })
+
+  const c = detalle?.cabecera, s = detalle?.suma, filas = detalle?.filas || [], total = detalle?.total, ocioso = detalle?.ocioso || { simbolo: 'LIQUIDEZ' }
+  // §161: con un solo valor, sin la tabla por valor ni «Valor a valor», y sus velas siempre en «Gráficos».
+  const unValor = !!detalle?.unValor, simVelas = unValor ? detalle.simbolo : verValor
   const nombreOc = nombreOcioso(ocioso.simbolo), sinOcioso = ocioso.simbolo === 'LIQUIDEZ'
-  const parte = (id, color, texto) => <span key={id} data-suma={id} style={{ color, whiteSpace: 'nowrap', ...(detalle.bloques ? { display: 'inline-flex', alignItems: 'center' } : {}) }}>{texto}</span>
-  const bloques = detalle.bloques || null, todosAbiertos = !!bloques && abiertoTotalB && bloques.every(b => abiertosB.has(b.n))
+  const parte = (id, color, texto) => <span key={id} data-suma={id} style={{ color, whiteSpace: 'nowrap', ...(detalle?.bloques ? { display: 'inline-flex', alignItems: 'center' } : {}) }}>{texto}</span>
+  const bloques = detalle?.bloques || null, todosAbiertos = !!bloques && abiertoTotalB && bloques.every(b => abiertosB.has(b.n))
   const ganadoTexto = (v, donde) => `${v < 0 ? '−' : '+'} ${euros(Math.abs(v), 0)} ${v < 0 ? 'perdidos' : 'ganados'} ${donde}`
-  const elige = (sim) => { setElegido(sim); setModo('valores') }
-  const abreOperacion = (o) => { const fo = focoDeOperacion(detalle.porOperacion?.ops || [], o); if (fo) abreVelas(o.simbolo, fo) }
-  const abreVelas = (sim, fo = null) => { setVerValor(sim); setFoco(fo); try { crece.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }) } catch (_) {} }
-  const bh = (cifras?.alternativas || []).filter(x => x.id !== 'OCIOSO_LIQUIDEZ')
+  const abreOperacion = (o) => { const fo = focoDeOperacion(detalle?.porOperacion?.ops || [], o); if (fo) abreVelas(o.simbolo, fo) }
+  // §343: pulsar un valor (tabla, barra, historial) abre «Gráficos» con sus velas y baja hasta él.
+  const abreVelas = (sim, fo = null) => { setVerValor(sim); setFoco(fo); if (plegados.graf) ponPlegados({ ...plegados, graf: false }); setTimeout(() => { try { graf.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }) } catch (_) {} }, 0) }
+  const reglasTarjetas = detalle ? [...(detalle.reglas || []).map(r => <TarjetaReglas key={r.id} r={r}/>), ...(detalle.escalones || []).map(r => <TarjetaEscalones key={`e${r.id}`} r={r}/>), ...(detalle.normas || []).map(r => <TarjetaNormas key={`n${r.id}`} r={r}/>)] : []
+  const hayGraficos = !!detalle && (unValor || filas.length > 0)
+  const hayPartes = !!detalle && (!!bloques || !unValor)
+  const ops = detalle?.porOperacion
+  const botonesTodo = <span role="group" aria-label="Plegar o abrir todos los apartados" style={{ display: 'inline-flex', gap: 6 }}>
+    <button type="button" data-plegar-todo onClick={() => ponPlegados(Object.fromEntries(APARTADOS.map(k => [k, true])))} style={boton(false)}>Plegar todo</button>
+    <button type="button" data-abrir-todo onClick={() => ponPlegados({})} style={boton(false)}>Abrir todo</button></span>
+
   return (
-    <div data-vista-detalle data-cifras-viejas={viejas ? 'si' : undefined} title={viejas ? 'Calculando con tus ajustes de ahora: estas cifras son del cálculo anterior.' : undefined} style={{ display: 'flex', flexDirection: 'column', opacity: viejas ? 0.4 : 1, transition: 'opacity 0.15s' }}>
-      <div data-detalle-cabecera style={{ ...S.secundario, fontSize: 13, display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', marginTop: 10 }}>
-        <span>{c.bloques ? `${numero(c.bloques, 0)} bloques · ` : ''}{unValor ? `1 valor (${detalle.simbolo})` : c.valores === 1 ? '1 valor' : `${numero(c.valores, 0)} valores`}{c.conOperaciones < c.valores ? ` (${numero(c.conOperaciones, 0)} con operaciones)` : ''}{c.bloques ? '' : ` · velas ${c.velas}`} · {fechaCorta(c.desde)} → {fechaCorta(c.hasta)} · {numero(c.operaciones, 0)} operaciones · {numero(c.ordenes, 0)} órdenes</span>
-        <Ayuda etiqueta="Órdenes" texto={`${AYUDA_DETALLE.ordenes} En este plan: ${numero(c.ordenesValores, 0)} de la estrategia${c.ordenesOcioso ? ` + ${numero(c.ordenesOcioso, 0)} del dinero ocioso` : ''}${c.ordenesOtras ? ` + ${numero(c.ordenesOtras, 0)} más` : ''} = ${numero(c.ordenes, 0)} órdenes y ${euros(s.costes, 2)} de comisiones.`}/>
-        <span style={{ marginLeft: 'auto' }}><BotonCopiar obtenerTexto={() => textoDetalle(detalle, { nombre, version })} titulo="Copia el detalle del plan en texto, para pegarlo en una conversación con Claude"/></span>
-      </div>
-      <div data-detalle-suma data-cuadra={s.cuadra ? 'si' : 'no'} style={{ display: 'flex', gap: '4px 9px', alignItems: 'center', flexWrap: 'wrap', background: B.cabecera, border: `1px solid ${B.borde}`, borderRadius: B.radioBoton, padding: '9px 12px', marginTop: 8, fontVariantNumeric: 'tabular-nums' }}>
-        {parte('aportado', B.texto, `${euros(s.aportado, 0)} que pusiste`)}
-        {bloques ? bloques.map(b => parte(`bloque-${b.n}`, signo(b.aporto) || B.texto, <><Punto n={b.n}/>{ganadoTexto(b.aporto, `con la parte ${b.n}`)}</>))
-          : parte('valores', signo(s.valores) || B.texto, `${s.valores < 0 ? '−' : '+'} ${euros(Math.abs(s.valores), 0)} ${s.valores < 0 ? 'perdidos' : 'ganados'} en los valores`)}
-        {!sinOcioso && parte('ocioso', signo(s.ocioso) || B.texto, `${s.ocioso < 0 ? '−' : '+'} ${euros(Math.abs(s.ocioso), 0)} ${s.ocioso < 0 ? 'perdidos' : 'ganados'} en el ocioso`)}
-        {Math.abs(s.otros) >= 0.005 && parte('otros', signo(s.otros) || B.texto, `${s.otros < 0 ? '−' : '+'} ${euros(Math.abs(s.otros), 0)} en lo demás`)}
-        {parte('costes', s.costes > 0 ? ROJO : B.texto, `− ${euros(s.costes, 0)} de comisiones`)}
-        {parte('impuestos', s.impuestos > 0 ? ROJO : B.texto, `− ${euros(s.impuestos, 0)} de impuestos`)}
-        <span style={{ color: B.texto }}>=</span>
-        <b data-suma="final" style={{ color: B.titulo, fontSize: 17, whiteSpace: 'nowrap' }}>{euros(s.final, 0)}</b>
-        <span data-suma-nota style={{ color: s.cuadra ? B.apagado : ROJO, fontSize: 12 }}>{s.cuadra ? '= «Tienes al final» de «Tu dinero» ✓' : '✕ no cuadra con «Tu dinero» (no debería pasar)'}</span>
-        <Ayuda etiqueta="La suma del plan" texto={`${bloques ? AYUDA_DETALLE.sumaBloques : AYUDA_DETALLE.suma} En este plan, al céntimo: ${euros(s.aportado, 2)} ${bloques ? bloques.map(b => `${b.aporto < 0 ? '−' : '+'} ${euros(Math.abs(b.aporto), 2)} (parte ${b.n})`).join(' ') : `${s.valores < 0 ? '−' : '+'} ${euros(Math.abs(s.valores), 2)}`} ${sinOcioso ? '' : `${s.ocioso < 0 ? '−' : '+'} ${euros(Math.abs(s.ocioso), 2)} `}− ${euros(s.costes, 2)} − ${euros(s.impuestos, 2)} = ${euros(s.final, 2)}.`}/>
-      </div>
+    <div data-vista-detalle data-pagina-unica data-cifras-viejas={viejas ? 'si' : undefined} title={viejas ? 'Calculando con tus ajustes de ahora: estas cifras son del cálculo anterior.' : undefined} style={{ display: 'flex', flexDirection: 'column', opacity: viejas ? 0.4 : 1, transition: 'opacity 0.15s' }}>
+      {/* §343: arriba, a la altura de «Ocultar el panel» y fija al bajar (como lo estaban las pestañas «Tu dinero / Detalle»). */}
+      <div data-barra-der className="bp-fijo" style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', height: altoBarra, boxSizing: 'border-box', borderBottom: `1px solid ${B.borde}`, background: B.fondo }}>{botonesTodo}</div>
 
-      {/* §162: la fila de cifras (las de la tabla del Backtesting que más se miran) */}
-      {detalle.cifras && <FilaCifras c={detalle.cifras}/>}
+      <Apartado {...apartado('res')} titulo="Resumen" ayuda={AYUDA_PAGINA.resumen}
+        resumen={detalle?.cifras && s ? `${euros(s.final, 0)} · CAGR ${pct(detalle.cifras.cagr)} · peor caída ${pct(detalle.cifras.caidaPct, 1)}` : null}>
+        {!detalle ? <><div data-sin-detalle style={S.secundario}>Este cálculo no trae el detalle. Cambia cualquier ajuste del plan y se calculará de nuevo.</div>
+          {extraCifras && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8, marginTop: 10 }}>{extraCifras}</div>}</> : <>
+          <div data-detalle-suma data-cuadra={s.cuadra ? 'si' : 'no'} style={{ display: 'flex', gap: '4px 9px', alignItems: 'center', flexWrap: 'wrap', background: B.cabecera, border: `1px solid ${B.borde}`, borderRadius: B.radioBoton, padding: '9px 12px', fontVariantNumeric: 'tabular-nums' }}>
+            {parte('aportado', B.texto, `${euros(s.aportado, 0)} que pusiste`)}
+            {bloques ? bloques.map(b => parte(`bloque-${b.n}`, signo(b.aporto) || B.texto, <><Punto n={b.n}/>{ganadoTexto(b.aporto, `con la parte ${b.n}`)}</>))
+              : parte('valores', signo(s.valores) || B.texto, `${s.valores < 0 ? '−' : '+'} ${euros(Math.abs(s.valores), 0)} ${s.valores < 0 ? 'perdidos' : 'ganados'} en los valores`)}
+            {!sinOcioso && parte('ocioso', signo(s.ocioso) || B.texto, `${s.ocioso < 0 ? '−' : '+'} ${euros(Math.abs(s.ocioso), 0)} ${s.ocioso < 0 ? 'perdidos' : 'ganados'} en el ocioso`)}
+            {Math.abs(s.otros) >= 0.005 && parte('otros', signo(s.otros) || B.texto, `${s.otros < 0 ? '−' : '+'} ${euros(Math.abs(s.otros), 0)} en lo demás`)}
+            {parte('costes', s.costes > 0 ? ROJO : B.texto, `− ${euros(s.costes, 0)} de comisiones`)}
+            {parte('impuestos', s.impuestos > 0 ? ROJO : B.texto, `− ${euros(s.impuestos, 0)} de impuestos`)}
+            <span style={{ color: B.texto }}>=</span>
+            <b data-suma="final" style={{ color: B.titulo, fontSize: 17, whiteSpace: 'nowrap' }}>{euros(s.final, 0)}</b>
+            <span style={{ color: B.secundario, fontSize: 13 }}>al final</span>
+            {!s.cuadra && <span data-suma-nota style={{ color: ROJO, fontSize: 12 }}>✕ no cuadra con lo que tienes al final (no debería pasar)</span>}
+            <Ayuda etiqueta="La suma del plan" texto={`${bloques ? AYUDA_DETALLE.sumaBloques : AYUDA_DETALLE.suma} ${AYUDA_PAGINA.costes} En este plan, al céntimo: ${euros(s.aportado, 2)} ${bloques ? bloques.map(b => `${b.aporto < 0 ? '−' : '+'} ${euros(Math.abs(b.aporto), 2)} (parte ${b.n})`).join(' ') : `${s.valores < 0 ? '−' : '+'} ${euros(Math.abs(s.valores), 2)}`} ${sinOcioso ? '' : `${s.ocioso < 0 ? '−' : '+'} ${euros(Math.abs(s.ocioso), 2)} `}− ${euros(s.costes, 2)} − ${euros(s.impuestos, 2)} = ${euros(s.final, 2)}.`}/>
+          </div>
+          {/* §162: la fila de cifras (las de la tabla del Backtesting que más se miran) + §343: la TIR y «En el ocioso» de «Tu dinero» */}
+          {detalle.cifras && <FilaCifras c={detalle.cifras} extra={extraCifras} fechaCaida={fechaCaida}/>}
+          <div data-detalle-cabecera style={{ ...S.secundario, fontSize: 12, display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', marginTop: 8 }}>
+            <span>{c.bloques ? `${numero(c.bloques, 0)} partes · ` : ''}{unValor ? `1 valor (${detalle.simbolo})` : c.valores === 1 ? '1 valor' : `${numero(c.valores, 0)} valores`}{c.conOperaciones < c.valores ? ` (${numero(c.conOperaciones, 0)} con operaciones)` : ''}{c.bloques ? '' : ` · velas ${c.velas}`} · {fechaCorta(c.desde)} → {fechaCorta(c.hasta)} · {numero(c.operaciones, 0)} operaciones · {numero(c.ordenes, 0)} órdenes</span>
+            <Ayuda etiqueta="Órdenes" texto={`${AYUDA_DETALLE.ordenes} En este plan: ${numero(c.ordenesValores, 0)} de la estrategia${c.ordenesOcioso ? ` + ${numero(c.ordenesOcioso, 0)} del dinero ocioso` : ''}${c.ordenesOtras ? ` + ${numero(c.ordenesOtras, 0)} más` : ''} = ${numero(c.ordenes, 0)} órdenes y ${euros(s.costes, 2)} de comisiones.`}/>
+            <span style={{ marginLeft: 'auto' }}><BotonCopiar obtenerTexto={() => textoDetalle(detalle, { nombre, version })} titulo="Copia el detalle del plan en texto, para pegarlo en una conversación con Claude"/></span>
+          </div>
+        </>}
+      </Apartado>
 
-      {bloques && <TablaBloques bloques={bloques} total={total} ocioso={ocioso} s={s} cifras={detalle.cifras} senales={detalle.senales} abiertos={abiertosB} abiertoTotal={abiertoTotalB} onTotal={() => setAbiertoTotalB(x => !x)} todosAbiertos={todosAbiertos}
-        onAbre={(n) => setAbiertosB(x => { const y = new Set(x); if (y.has(n)) y.delete(n); else y.add(n); return y })} onTodos={() => { setAbiertoTotalB(!todosAbiertos); setAbiertosB(todosAbiertos ? new Set() : new Set(bloques.map(b => b.n))) }} onVelas={abreVelas} onIrAValor={onIrAValor} elegido={verValor}/>}
-      {(detalle.reglas || []).map(r => <TarjetaReglas key={r.id} r={r}/>)}
-      {(detalle.escalones || []).map(r => <TarjetaEscalones key={`e${r.id}`} r={r}/>)}
-      {(detalle.normas || []).map(r => <TarjetaNormas key={`n${r.id}`} r={r}/>)}
-      {!unValor && !bloques && <Tarjeta id="detalle-valores" titulo="Qué aportó cada valor" ayuda={`${AYUDA_DETALLE.tabla} ${AYUDA_DETALLE.ocioso}`}>
-        <div style={{ overflowX: 'auto' }}><table data-tabla="detalle-valores" style={{ borderCollapse: 'collapse', width: '100%' }}>
+      <Apartado {...apartado('crece')} titulo="Cómo crece tu dinero" ayuda={modo === 'valores' && !unValor && detalle ? AYUDA_DETALLE.valorAValor : modo === 'bloques' && bloques ? AYUDA_DETALLE.bloqueABloque : grafico?.ayuda}
+        derecha={!detalle || unValor ? null : <span role="group" aria-label="Qué se dibuja" style={{ display: 'inline-flex', gap: 6 }}>
+          <button type="button" data-modo-crece="plan" aria-pressed={modo === 'plan'} onClick={() => setModo('plan')} style={boton(modo === 'plan')}>El plan</button>
+          {bloques && detalle.curvasBloques && <button type="button" data-modo-crece="bloques" aria-pressed={modo === 'bloques'} onClick={() => setModo('bloques')} style={boton(modo === 'bloques')}>Parte a parte</button>}
+          <button type="button" data-modo-crece="valores" aria-pressed={modo === 'valores'} onClick={() => setModo('valores')} style={boton(modo === 'valores')}>Valor a valor</button></span>}>
+        <div data-tarjeta="grafico">
+          {modo === 'plan' || unValor || !detalle ? <>{grafico && <Ampliable titulo="Cómo crece tu dinero">{grafico.nodo}</Ampliable>}{leyenda}</>
+            : modo === 'bloques' && bloques && detalle.curvasBloques ? <Ampliable titulo="Cómo crece · parte a parte"><GraficoValores curvas={detalle.curvasBloques} elegido={elegidoB} onElegir={setElegidoB} ocioso={ocioso.simbolo}/></Ampliable>
+            : <Ampliable titulo="Cómo crece · valor a valor"><GraficoValores curvas={detalle.curvas} elegido={elegido} onElegir={setElegido} ocioso={ocioso.simbolo}/></Ampliable>}
+        </div>
+        {/* §343: hasta que la franja de debajo del gráfico tenga sus tres botones (siguiente commit), van aquí debajo. */}
+        {detalle?.donde && <Tarjeta plano id="detalle-donde" titulo="Dónde está tu dinero cada día" ayuda={bloques ? `${AYUDA_DETALLE.dondeEsta} ${AYUDA_DETALLE.dondeBloques}` : AYUDA_DETALLE.dondeEsta}><Ampliable titulo="Dónde está tu dinero cada día"><GraficoDondeEsta donde={detalle.donde} ocioso={ocioso.simbolo}/></Ampliable></Tarjeta>}
+        {detalle?.ociosoRegla && <Tarjeta plano id="detalle-ocioso-regla" titulo="El dinero ocioso, día a día" ayuda={AYUDA_DETALLE.ociosoRegla}><Ampliable titulo="El dinero ocioso, día a día"><FranjaOciosoRegla o={detalle.ociosoRegla}/></Ampliable></Tarjeta>}
+      </Apartado>
+
+      {hayGraficos && <Apartado {...apartado('graf')} refDiv={graf} titulo="Gráficos · velas con las operaciones del plan" ayuda={AYUDA_DETALLE.velas} resumen={simVelas || `${numero(filas.length, 0)} valores`}>
+        {!unValor && <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8, fontSize: 13 }}>
+          <span style={{ color: B.secundario }}>Valor:</span>
+          <select data-elige-velas value={verValor || ''} onChange={e => { setVerValor(e.target.value || null); setFoco(null) }} style={{ background: B.tarjeta, color: B.texto, border: '1px solid ' + B.borde, borderRadius: 6, padding: '3px 6px', fontSize: 13, width: 'auto', maxWidth: 260 }}>
+            <option value="">Elige un valor…</option>
+            {filas.map(f => <option key={f.simbolo} value={f.simbolo}>{f.simbolo}</option>)}
+          </select>
+          {!simVelas && <span style={S.apagado}>o pulsa uno en «Qué aportó cada valor».</span>}
+        </div>}
+        {simVelas && <div data-tarjeta="detalle-velas">
+          <Ampliable titulo={`${simVelas} · sus velas con las operaciones del plan`}><VelasValor sim={simVelas} ops={ops?.ops || []} desde={c.desde} hasta={c.hasta} alto={420} foco={foco && foco.sim === simVelas ? foco : null}/></Ampliable>
+          {foco && foco.sim === simVelas && <div data-foco-linea style={{ ...S.secundario, fontSize: 12, marginTop: 4, display: 'flex', gap: 10, alignItems: 'center' }}>Centrado en la operación del {fechaCorta(foco.entryDate)} al {fechaCorta(foco.exitDate)} ({conSigno(foco.resultado, 2)}). Con la rueda del ratón te alejas.<button type="button" data-todo-periodo onClick={() => setFoco(null)} style={boton(false)}>Ver todo el periodo</button></div>}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px', fontSize: 12, color: B.secundario, marginTop: 6 }}><span><span style={{ color: VERDE }}>▲</span> compra</span><span><span style={{ color: VERDE }}>▼</span> / <span style={{ color: ROJO }}>▼</span> venta</span><span><span style={{ color: VERDE }}>━</span> operación que gana</span><span><span style={{ color: ROJO }}>━</span> operación que pierde</span>
+            {(() => { const f = filas.find(x => x.simbolo === simVelas); return f ? <span style={{ marginLeft: 'auto' }}>aportó <b style={{ color: signo(f.aporto) }}>{conSigno(f.aporto)}</b> · {numero(f.operaciones, 0)} operaciones · {pct(f.ganadoras, 1)} ganan</span> : null })()}</div>
+        </div>}
+        {/* §160 (parte 4b) */}
+        {!unValor && <Tarjeta plano id="detalle-vista-graficos" titulo="Un gráfico por valor" ayuda={AYUDA_DETALLE.vistaGraficos}
+          derecha={<button type="button" data-abre-vista-graficos aria-expanded={vistaG} onClick={() => setVistaG(x => !x)} style={boton(vistaG)}>{vistaG ? 'Ocultar ▴' : `Ver un gráfico por valor (${numero(filas.length, 0)}) ▾`}</button>}>
+          {vistaG && <VistaGraficos filas={filas} ops={ops?.ops || []} desde={c.desde} hasta={c.hasta} onElegir={(x) => abreVelas(x)}/>}
+        </Tarjeta>}
+      </Apartado>}
+
+      {alternativas && <Apartado {...apartado('alt')} titulo={alternativas.titulo} ayuda={alternativas.ayuda} resumen={alternativas.resumen}>
+        <div data-tarjeta="alternativas">{alternativas.nodo}</div>
+      </Apartado>}
+
+      {anios && <Apartado {...apartado('anios')} titulo="Año a año, mes a mes y por tramos" ayuda={vistaAnios === 'mes' ? AYUDA_DETALLE.mensuales : vistaAnios === 'tramos' ? tramos?.ayuda : anios.ayuda} resumen={anios.resumen}
+        derecha={<span role="group" aria-label="Qué tabla" style={{ display: 'inline-flex', gap: 6 }}>
+          {[['anio', 'Año a año'], ...(detalle?.mensuales?.length ? [['mes', 'Mes a mes']] : []), ...(tramos ? [['tramos', 'Por tramos']] : [])].map(([k, t]) =>
+            <button key={k} type="button" data-modo-anios={k} aria-pressed={vistaAnios === k} onClick={() => setVistaAnios(k)} style={boton(vistaAnios === k)}>{t}</button>)}</span>}>
+        {vistaAnios === 'mes' && detalle?.mensuales?.length ? <div data-tarjeta="detalle-mensual"><Ampliable titulo="Ganancias mensuales"><TablaMensual anios={detalle.mensuales}/></Ampliable></div>
+          : vistaAnios === 'tramos' && tramos ? <div data-tarjeta="tramos">{tramos.nodo}</div>
+          : <div data-tarjeta="anios">{anios.nodo}</div>}
+        {caidas && <Tarjeta plano id="caidas" titulo={caidas.titulo} ayuda={caidas.ayuda}>{caidas.nodo}</Tarjeta>}
+      </Apartado>}
+
+      {hayPartes && <Apartado {...apartado('partes')} titulo={bloques ? 'Qué aportó cada parte y cada valor' : 'Qué aportó cada valor'} ayuda={`${bloques ? AYUDA_DETALLE.bloques : AYUDA_DETALLE.tabla} ${AYUDA_DETALLE.ocioso}`}
+        resumen={`valores ${conSigno(bloques ? total?.aporto : s.valores)}${sinOcioso ? '' : ` · ocioso ${conSigno(s.ocioso)}`}`}>
+        {bloques ? <TablaBloques bloques={bloques} total={total} ocioso={ocioso} s={s} cifras={detalle.cifras} senales={detalle.senales} abiertos={abiertosB} abiertoTotal={abiertoTotalB} onTotal={() => setAbiertoTotalB(x => !x)} todosAbiertos={todosAbiertos}
+          onAbre={(n) => setAbiertosB(x => { const y = new Set(x); if (y.has(n)) y.delete(n); else y.add(n); return y })} onTodos={() => { setAbiertoTotalB(!todosAbiertos); setAbiertosB(todosAbiertos ? new Set() : new Set(bloques.map(b => b.n))) }} onVelas={abreVelas} onIrAValor={onIrAValor} elegido={verValor}/>
+        : <div data-tarjeta="detalle-valores"><div style={{ overflowX: 'auto' }}><table data-tabla="detalle-valores" style={{ borderCollapse: 'collapse', width: '100%' }}>
           <thead><tr><th style={cab}>Valor</th>{[['Aportó', AYUDA_DETALLE.tabla], ['Aportó %', AYUDA_DETALLE.aportoPct], ['CAGR de su aportación', AYUDA_DETALLE.cagrValor], ['Operaciones'], ['Ganadoras'], ['Profit Factor'], ['Peor caída', AYUDA_DETALLE.caidaValor], ['Dinero en él', AYUDA_DETALLE.enEl], ['Tiempo dentro']].map(([h, a]) => <th key={h} data-columna={h} style={cabNum}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>{h}{a && <Ayuda texto={a} etiqueta={h}/>}</span></th>)}</tr></thead>
           <tbody>
             <tr data-fila-total style={{ fontWeight: 700, color: B.titulo }}>
@@ -609,49 +719,22 @@ function PlanDetalleDentro({ detalle, cifras, graficoPlan = null, onIrAValor = n
               {celdasOcioso(ocioso, s)}
             </tr>
           </tbody>
-        </table></div>
-      </Tarjeta>}
+        </table></div></div>}
+      </Apartado>}
 
-      <div ref={crece}/>
-      {simVelas && <Tarjeta id="detalle-velas" titulo={`${simVelas} · sus velas con las operaciones del plan`} ayuda={AYUDA_DETALLE.velas}
-        derecha={unValor ? null : <button type="button" data-volver-velas onClick={() => { setVerValor(null); setFoco(null) }} style={boton(false)}>← Volver al gráfico del plan</button>}>
-        <Ampliable titulo={`${simVelas} · sus velas con las operaciones del plan`}><VelasValor sim={simVelas} ops={detalle.porOperacion?.ops || []} desde={c.desde} hasta={c.hasta} alto={420} foco={foco && foco.sim === simVelas ? foco : null}/></Ampliable>
-        {foco && foco.sim === simVelas && <div data-foco-linea style={{ ...S.secundario, fontSize: 12, marginTop: 4, display: 'flex', gap: 10, alignItems: 'center' }}>Centrado en la operación del {fechaCorta(foco.entryDate)} al {fechaCorta(foco.exitDate)} ({conSigno(foco.resultado, 2)}). Con la rueda del ratón te alejas.<button type="button" data-todo-periodo onClick={() => setFoco(null)} style={boton(false)}>Ver todo el periodo</button></div>}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px', fontSize: 12, color: B.secundario, marginTop: 6 }}><span><span style={{ color: VERDE }}>▲</span> compra</span><span><span style={{ color: VERDE }}>▼</span> / <span style={{ color: ROJO }}>▼</span> venta</span><span><span style={{ color: VERDE }}>━</span> operación que gana</span><span><span style={{ color: ROJO }}>━</span> operación que pierde</span>
-          {(() => { const f = filas.find(x => x.simbolo === simVelas); return f ? <span style={{ marginLeft: 'auto' }}>aportó <b style={{ color: signo(f.aporto) }}>{conSigno(f.aporto)}</b> · {numero(f.operaciones, 0)} operaciones · {pct(f.ganadoras, 1)} ganan</span> : null })()}</div>
-      </Tarjeta>}
-      {(!verValor || unValor) && <Tarjeta id="detalle-crece" titulo="Cómo crece" ayuda={modo === 'valores' && !unValor ? AYUDA_DETALLE.valorAValor : modo === 'bloques' && bloques ? AYUDA_DETALLE.bloqueABloque : AYUDA_DETALLE.bh}
-        derecha={unValor ? null : <span role="group" aria-label="Qué se dibuja" style={{ display: 'inline-flex', gap: 6 }}>
-          <button type="button" data-modo-crece="plan" aria-pressed={modo === 'plan'} onClick={() => setModo('plan')} style={boton(modo === 'plan')}>El plan</button>
-          {bloques && detalle.curvasBloques && <button type="button" data-modo-crece="bloques" aria-pressed={modo === 'bloques'} onClick={() => setModo('bloques')} style={boton(modo === 'bloques')}>Parte a parte</button>}
-          <button type="button" data-modo-crece="valores" aria-pressed={modo === 'valores'} onClick={() => setModo('valores')} style={boton(modo === 'valores')}>Valor a valor</button></span>}>
-        {modo === 'plan' || unValor ? <>
-          <Ampliable titulo="Cómo crece · el plan">{graficoPlan}</Ampliable>
-          {bh.length > 0 && <div style={{ overflowX: 'auto', marginTop: 10 }}><table data-tabla="detalle-bh" style={{ borderCollapse: 'collapse', width: '100%' }}>
-            <thead><tr><th style={cab}>Los «comprar y mantener», con las reglas de tu plan</th>{['Tienes al final', 'CAGR', 'Peor caída'].map(h => <th key={h} style={cabNum}>{h}</th>)}</tr></thead>
-            <tbody>{bh.map(x => <tr key={x.id} data-fila-bh={x.id} style={x.id === 'PLAN' ? { fontWeight: 700, color: B.titulo } : { color: B.secundario }}>
-              <td style={celda}>{x.nombre}</td><td style={num}>{euros(x.final, 0)}</td><td style={{ ...num, color: signo(x.twr) }}>{pct(x.twr)}</td><td style={{ ...num, color: signo(x.caida) }}>{pct(x.caida)}</td></tr>)}</tbody>
-          </table></div>}
-        </> : modo === 'bloques' && bloques && detalle.curvasBloques ? <Ampliable titulo="Cómo crece · parte a parte"><GraficoValores curvas={detalle.curvasBloques} elegido={elegidoB} onElegir={setElegidoB} ocioso={ocioso.simbolo}/></Ampliable>
-        : <Ampliable titulo="Cómo crece · valor a valor"><GraficoValores curvas={detalle.curvas} elegido={elegido} onElegir={setElegido} ocioso={ocioso.simbolo}/></Ampliable>}
-      </Tarjeta>}
-      {/* §157 (parte 3a) */}
-      {detalle.mensuales?.length > 0 && <Tarjeta id="detalle-mensual" titulo="Ganancias mensuales" ayuda={AYUDA_DETALLE.mensuales}><Ampliable titulo="Ganancias mensuales"><TablaMensual anios={detalle.mensuales}/></Ampliable></Tarjeta>}
-      {detalle.donde && <Tarjeta id="detalle-donde" titulo="Dónde está tu dinero cada día" ayuda={bloques ? `${AYUDA_DETALLE.dondeEsta} ${AYUDA_DETALLE.dondeBloques}` : AYUDA_DETALLE.dondeEsta}><Ampliable titulo="Dónde está tu dinero cada día"><GraficoDondeEsta donde={detalle.donde} ocioso={ocioso.simbolo}/></Ampliable></Tarjeta>}
-      {/* §204 */}
-      {detalle.ociosoRegla && <Tarjeta id="detalle-ocioso-regla" titulo="El dinero ocioso, día a día" ayuda={AYUDA_DETALLE.ociosoRegla}><Ampliable titulo="El dinero ocioso, día a día"><FranjaOciosoRegla o={detalle.ociosoRegla}/></Ampliable></Tarjeta>}
-      {detalle.porOperacion && <Tarjeta id="detalle-por-operacion" titulo="Resultados por operación" ayuda={AYUDA_DETALLE.porOperacion}
-        derecha={<span data-resumen-operaciones style={{ color: B.secundario, fontSize: 13 }}>{numero(detalle.porOperacion.ops.length, 0)} · <span style={{ color: VERDE }}>{numero(detalle.porOperacion.ganan, 0)} ganan</span> · <span style={{ color: ROJO }}>{numero(detalle.porOperacion.pierden, 0)} pierden</span></span>}>
-        <Ampliable titulo="Resultados por operación"><BarrasOperaciones datos={detalle.porOperacion} onPulsa={abreOperacion}/></Ampliable></Tarjeta>}
-      {/* §158 (parte 3b) */}
-      {detalle.porOperacion && <Tarjeta id="detalle-historial" titulo={`Historial · ${numero(detalle.porOperacion.ops.length, 0)} operaciones`} ayuda={`${AYUDA_DETALLE.historial} ${AYUDA_DETALLE.movimientos}`}>
-        <Historial ops={detalle.porOperacion.ops} movs={detalle.movimientos || []} onOperacion={abreOperacion} desde={detalle.cabecera.desde} hasta={detalle.cabecera.hasta} nombre={nombre || 'plan'} inicial={inicial?.historial || null}/></Tarjeta>}
-      {/* §160 (parte 4b) */}
-      {filas.length > 0 && !unValor && <Tarjeta id="detalle-vista-graficos" titulo="Vista de gráficos" ayuda={AYUDA_DETALLE.vistaGraficos}
-        derecha={<button type="button" data-abre-vista-graficos aria-expanded={vistaG} onClick={() => setVistaG(x => !x)} style={boton(vistaG)}>{vistaG ? 'Ocultar ▴' : `Ver un gráfico por valor (${numero(filas.length, 0)}) ▾`}</button>}>
-        {vistaG ? <VistaGraficos filas={filas} ops={detalle.porOperacion?.ops || []} desde={c.desde} hasta={c.hasta} onElegir={(s) => abreVelas(s)}/>
-          : <div style={S.secundario}>Cerrada: al abrirla, cada gráfico pide sus velas cuando llega a la vista.</div>}
-      </Tarjeta>}
+      {reglasTarjetas.length > 0 && <Apartado {...apartado('reglas')} titulo="Cuándo actuó cada regla" ayuda={AYUDA_DETALLE.normas} resumen={`${numero(reglasTarjetas.length, 0)} ${reglasTarjetas.length === 1 ? 'parte' : 'partes'} con reglas`}>
+        {reglasTarjetas}
+      </Apartado>}
+
+      {ops && <Apartado {...apartado('ops')} titulo={`Operaciones · ${numero(ops.ops.length, 0)}`} ayuda={AYUDA_DETALLE.porOperacion}
+        resumen={<span data-resumen-operaciones>{numero(ops.ops.length, 0)} · <span style={{ color: VERDE }}>{numero(ops.ganan, 0)} ganan</span> · <span style={{ color: ROJO }}>{numero(ops.pierden, 0)} pierden</span></span>}>
+        <Tarjeta plano id="detalle-por-operacion" titulo="Resultados por operación" ayuda={AYUDA_DETALLE.porOperacion}
+          derecha={<span data-resumen-operaciones style={{ color: B.secundario, fontSize: 13 }}>{numero(ops.ops.length, 0)} · <span style={{ color: VERDE }}>{numero(ops.ganan, 0)} ganan</span> · <span style={{ color: ROJO }}>{numero(ops.pierden, 0)} pierden</span></span>}>
+          <Ampliable titulo="Resultados por operación"><BarrasOperaciones datos={ops} onPulsa={abreOperacion}/></Ampliable></Tarjeta>
+        {/* §158 (parte 3b) */}
+        <Tarjeta plano id="detalle-historial" titulo={`Historial · ${numero(ops.ops.length, 0)} operaciones`} ayuda={`${AYUDA_DETALLE.historial} ${AYUDA_DETALLE.movimientos}`}>
+          <Historial ops={ops.ops} movs={detalle.movimientos || []} onOperacion={abreOperacion} desde={c.desde} hasta={c.hasta} nombre={nombre || 'plan'} inicial={inicial?.historial || null}/></Tarjeta>
+      </Apartado>}
     </div>
   )
 }
