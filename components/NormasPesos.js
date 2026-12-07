@@ -22,6 +22,7 @@ import { validaNormas, claseCond } from '../lib/planes/normas'
 import { OTRO_REGLA, MAX_FILAS_REGLA, filaDePantallaRegla, filasGuardadasRegla, catalogoRegla, filaNuevaRegla, opcionesQuienRegla, erroresFilaRegla, AYUDA_REGLAS } from '../lib/builder/reglasPesos'
 import { MAX_NORMAS, MAX_CONDS, MAX_PASOS_ESCALONES, CLASES_COND, vecesDe, ajustaVeces, HACE_TEXTO, HACE_ESCALON, ACABA_TEXTO, CALENDARIO_TEXTO, DESDE_TEXTO, CUANDO_TEXTO, MODO_CAIDA, OP_PESO, ARMA_CUANDO,
   EJEMPLOS_NORMAS, AYUDA_NORMAS, condNueva, haceNuevo, acabaNuevo, normaNueva, ajustaEscalones, anadePaso, subeNorma, duplicaNorma, borraNorma, cambiaNorma, nombreNorma, fraseNorma } from '../lib/builder/normasPesos'
+import { FRASE_REGLAS } from '../lib/builder/entraSale'
 
 const ROJO = C.rojo, VERDE = C.verde
 const COLORES = [C.amarillo, C.azul, C.verde, C.naranja, C.morado || C.azul, C.cian || C.verde, C.rojo]
@@ -338,6 +339,7 @@ export default function NormasPesos({ b, n, onCambia, valores = [], estrategias 
   return (
     <div data-normas={ns.length} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       {!ns.length && <div style={S.apagado}>Sin reglas: la parte compra sus pesos el primer día y los mantiene hasta el final.</div>}
+      {ns.length > 0 && <div data-como-actuan style={{ ...S.secundario, fontSize: 12.5 }}>⏱ {FRASE_REGLAS}</div>}
       {ns.map((r, k) => {
         const abierta = abiertas.has(k), color = COLORES[k % COLORES.length], nombre = nombreNorma(ns, k), frase = etiquetas ? conNombres(fraseNorma(ns, k), etiquetas) : fraseNorma(ns, k)
         const toggle = () => setAbiertas(s => { const x = new Set(s); if (x.has(k)) x.delete(k); else x.add(k); return x })

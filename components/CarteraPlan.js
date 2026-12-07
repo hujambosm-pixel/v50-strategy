@@ -33,6 +33,7 @@ import { esUniversoVista, universoDeVista } from '../lib/planes/vistaUniverso'
 import { AYUDA_VISTA, avisoVista, cuentaVista, lineaFiltros, textoCuenta } from '../lib/builder/vistaPlan'
 import { reglaOciosoNueva, AYUDA_OCIOSO_REGLA } from '../lib/builder/ociosoReglaPantalla'
 import { EJEMPLOS_NORMAS } from '../lib/builder/normasPesos'
+import { entraSale } from '../lib/builder/entraSale'
 import { MAX_PIEZAS_CARTERA, LIQUIDEZ, esLiquidez, hayLiquidez, anadePieza, quitaPieza, cambiaPieza, repartirRestoCartera, sumaCartera, redondeaPct, pesosParaReglas,
   nombreEstrategiaPieza, dondePieza, etiquetasCartera, valoresReglasCartera, lineasCartera, carteraDeEjemplo, carteraEnBlanco, AYUDA_CARTERA } from '../lib/builder/carteraPantalla'
 
@@ -132,6 +133,7 @@ export default function CarteraPlan({ c, onCambia, capital = 0, conAportaciones 
                 return { id: s.id, name: s.name, etiqueta: xs.join(' · ') || null, colorEtiqueta: ep === 'pasa' ? VERDE : ep === 'noPasa' ? ROJO : undefined } })} pie={pieEstrategias}/>
             {onAbrirEstrategia && est && estrategias.some(s => String(s.id) === String(p.estId)) && <div style={{ marginTop: 6 }}><button data-boton="abrir-estrategia" type="button" style={{ ...S.enlace, fontSize: 13 }} onClick={() => onAbrirEstrategia(p)}
               title="Abre esta estrategia para verla o cambiarla; si el plan tiene cambios sin guardar, pregunta antes">Abrir la estrategia ›</button></div>}
+            {(() => { const es = est ? entraSale(est) : null; return es && <div data-entra-sale title={es.larga} style={{ ...S.secundario, fontSize: 12.5, marginTop: 6 }}>🔁 {es.corta}</div> })()}
           </div>
           <div data-velas-pieza={vPlan}>
             <Etiqueta texto="Velas" ayuda={AYUDA_PLAN.velas}/>
