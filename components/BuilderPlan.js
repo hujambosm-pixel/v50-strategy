@@ -95,7 +95,7 @@ const marcoBloque = (color) => ({ borderTop: `1px solid color-mix(in srgb, ${col
 const fondoCabeceraBloque = (color) => `color-mix(in srgb, ${color} 16%, transparent)`
 // §189: el ancho del panel de la izquierda, arrastrando su borde (se recuerda en este navegador; doble clic = el de siempre).
 const CLAVE_ANCHO = 'builder_plan_ancho_panel', ANCHO_MIN = 300, ANCHO_MAX = 760
-const CLAVE_ASI = 'builder_plan_asi_se_lee'   // §284: «Así se lee tu plan», plegado ('0') o abierto
+const CLAVE_ASI = 'builder_plan_asi_se_lee_2'   // §284: «Así se lee tu plan», plegado ('0') o abierto; §342: clave nueva, plegado de entrada ('1' = abierto)
 // §178: los colores con significado, como variables (cambian con el tono ☀/☾).
 const AMARILLO = C.amarillo, ROJO = C.rojo, VERDE = C.verde, AZUL = C.azul, GRIS_FRANJA = C.ejeCero
 const campo = { fontFamily: B.letra, fontSize: B.base, background: B.fondo, color: B.texto, border: `1px solid ${B.borde}`, borderRadius: B.radioBoton, padding: '7px 10px' }
@@ -419,7 +419,7 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
   const [panelOculto, setPanelOculto] = useState(!!inicial?.panelOculto)
   // §284: la clave del plan nuevo (de «+ Nuevo plan») que aún no ha elegido «📦 Buy&Hold» o «⚙ Con una estrategia».
   const [eligeTipo, setEligeTipo] = useState(() => inicial?.eligeTipo !== undefined ? inicial.eligeTipo : nuevo && inicio.clave?.startsWith('n') ? inicio.clave : null)
-  const [asiAbierto, setAsiAbierto] = useState(() => { if (inicial?.asiAbierto != null) return inicial.asiAbierto; try { return localStorage.getItem(CLAVE_ASI) !== '0' } catch (_) { return true } })
+  const [asiAbierto, setAsiAbierto] = useState(() => { if (inicial?.asiAbierto != null) return inicial.asiAbierto; try { return localStorage.getItem(CLAVE_ASI) === '1' } catch (_) { return true } })   // §342: plegado de entrada (sin navegador, abierto)
   const ponAsi = (v) => { setAsiAbierto(v); try { localStorage.setItem(CLAVE_ASI, v ? '1' : '0') } catch (_) {} }
   useEffect(() => { if (inicial?.panelOculto != null) return; try { if (window.localStorage.getItem(CLAVE_PANEL) === '1') setPanelOculto(true) } catch (_) {} }, [])
   const ponPanelOculto = (x) => { setPanelOculto(x); try { window.localStorage.setItem(CLAVE_PANEL, x ? '1' : '0') } catch (_) {} }
@@ -1219,7 +1219,7 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
         {!panelOculto && <div data-borde-panel className="bp-borde" role="separator" aria-orientation="vertical" aria-label="Arrastra para cambiar el ancho del panel" onMouseDown={arrastraBorde} onDoubleClick={anchoNormal}
           title="Arrastra para estrechar o ensanchar el panel de la izquierda. Doble clic: el ancho de siempre." style={{ flex: '0 0 8px', alignSelf: 'stretch', cursor: 'col-resize', margin: '0 -12px 0 -8px', position: 'relative', zIndex: 5 }}/>}
         <div data-columna="derecha" className="bp-der" style={{ flex: '2 1 480px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {eligiendo ? <div data-sin-resultado="eligiendo" style={{ ...S.tarjeta, ...S.cuerpo, ...S.secundario }}>Elige a la izquierda cómo quieres invertir tu dinero.</div> : <>{asiSeLee}{resultado}</>}
+          {eligiendo ? <div data-sin-resultado="eligiendo" style={{ ...S.tarjeta, ...S.cuerpo, ...S.secundario }}>Elige a la izquierda cómo quieres invertir tu dinero.</div> : <>{resultado}<div data-asi-abajo style={{ marginTop: 14 }}>{asiSeLee}</div></>}   {/* §342: «Así se lee tu plan», abajo del todo y plegado (boceto plan-derecha-unica.html, opción A) */}
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginTop: 6 }}>
             <BotonCopiar obtenerTexto={texto} titulo="Copia en texto plano todos los ajustes, el plan y sus cifras"/>
           </div>

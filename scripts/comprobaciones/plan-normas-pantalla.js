@@ -167,6 +167,8 @@ const FOTO = { id: 'x', name: 'Cruce de medias 50/200', definition: EMA, params:
     D.escribe(s3().conAtributo('data-ejemplo-normas')[0], 'tqqqBtal'); await hasta(() => m.raiz.conAtributo('data-boton', 'si-ejemplo').length === 1)
     ok(m.raiz.conAtributo('data-boton', 'si-ejemplo').length === 1, '«Cargar un ejemplo…» con reglas: pregunta antes')
     D.pulsa(m.raiz.conAtributo('data-boton', 'si-ejemplo')[0]); await hasta(() => pieza()?.normas?.length === 2 && pieza().pesos.length === 1)
+    // §342: «Así se lee tu plan» va abajo y empieza plegado; se abre con su botón.
+    { const t = m.raiz.conAtributo('data-tarjeta', 'asi-se-lee')[0]; ok(t && t.getAttribute('data-abierta') === 'no' && m.raiz.conAtributo('data-asi-abajo').length === 1, '§342: «Así se lee» abajo y plegado de entrada'); if (t && t.getAttribute('data-abierta') === 'no') { D.pulsa(m.raiz.conAtributo('data-pliega-asi')[0]); await hasta(() => m.raiz.conAtributo('data-tarjeta', 'asi-se-lee')[0]?.getAttribute('data-abierta') === 'si') } }
     ok(pieza().piezas.map(p => `${p.simbolo || p.activo}:${Math.round(p.peso * 100)}`).join(',') === 'LIQUIDEZ:100' && pieza().normas.every(x => x.soloLibre) && /TQQQ/.test(m.raiz.conAtributo('data-tarjeta', 'asi-se-lee')[0]?.textContent || ''), '«Sí, cargarlo»: TQQQ o BTAL, el primero que cruce su media')
     m.quita(); await D.espera(5)
   }
