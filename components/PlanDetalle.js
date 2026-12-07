@@ -303,7 +303,7 @@ export function VelasValor({ sim, ops, desde, hasta, alto: altoNormal = 400, foc
   const n = senales[0]?.trades.length || 0
   return (
     <div data-velas-valor={sim} data-operaciones={n} data-foco={foco ? foco.n : undefined}>
-      <AssetSignalChart key={`${sim}|${foco?.n ?? ''}`} symbol={sim} stratSignals={senales} years={aniosHasta(desde)} height={alto} rangoVisible={rango} verEtiquetas={etiquetas} ruedaTrasClic estrategia={estrategia}
+      <AssetSignalChart key={`${sim}|${foco?.n ?? ''}`} symbol={sim} stratSignals={senales} years={aniosHasta(desde)} height={alto} rangoVisible={rango} verEtiquetas={etiquetas} ruedaTrasClic estrategia={estrategia} hasta={hasta}
         onReady={({ highlightTrade }) => { if (foco?.n) setTimeout(() => highlightTrade?.(foco.n), 150) }}/>
     </div>
   )
@@ -650,9 +650,7 @@ function PlanDetalleDentro({ detalle, grafico = null, leyenda = null, extraCifra
             : modo === 'bloques' && bloques && detalle.curvasBloques ? <Ampliable titulo="Cómo crece · parte a parte"><GraficoValores curvas={detalle.curvasBloques} elegido={elegidoB} onElegir={setElegidoB} ocioso={ocioso.simbolo}/></Ampliable>
             : <Ampliable titulo="Cómo crece · valor a valor"><GraficoValores curvas={detalle.curvas} elegido={elegido} onElegir={setElegido} ocioso={ocioso.simbolo}/></Ampliable>}
         </div>
-        {/* §343: hasta que la franja de debajo del gráfico tenga sus tres botones (siguiente commit), van aquí debajo. */}
-        {detalle?.donde && <Tarjeta plano id="detalle-donde" titulo="Dónde está tu dinero cada día" ayuda={bloques ? `${AYUDA_DETALLE.dondeEsta} ${AYUDA_DETALLE.dondeBloques}` : AYUDA_DETALLE.dondeEsta}><Ampliable titulo="Dónde está tu dinero cada día"><GraficoDondeEsta donde={detalle.donde} ocioso={ocioso.simbolo}/></Ampliable></Tarjeta>}
-        {detalle?.ociosoRegla && <Tarjeta plano id="detalle-ocioso-regla" titulo="El dinero ocioso, día a día" ayuda={AYUDA_DETALLE.ociosoRegla}><Ampliable titulo="El dinero ocioso, día a día"><FranjaOciosoRegla o={detalle.ociosoRegla}/></Ampliable></Tarjeta>}
+        {/* §344: «Dónde está tu dinero cada día» y «El dinero ocioso, día a día», ahora botones de la franja de debajo del gráfico. */}
       </Apartado>
 
       {hayGraficos && <Apartado {...apartado('graf')} refDiv={graf} titulo="Gráficos · velas con las operaciones del plan" ayuda={AYUDA_DETALLE.velas} resumen={simVelas || `${numero(filas.length, 0)} valores`}>

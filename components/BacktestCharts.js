@@ -404,7 +404,8 @@ const _MONO='"Roboto Mono",monospace'
 // pages/index.js alrededor de «La cartera por dentro» (solo con «Indicadores» encendido) y la lee el gráfico de ese valor ('__sel__').
 export const EstrategiaGraficoCtx = createContext(null)
 export function AssetSignalChart({symbol,stratSignals,years=5,height=400,syncRef,onReady,rangoVisible=null,
-  indicadores=null,zonasFiltro=null,intervalo='diario',verEtiquetas=true,ruedaTrasClic=false,estrategia=null}) {
+  indicadores=null,zonasFiltro=null,intervalo='diario',verEtiquetas=true,ruedaTrasClic=false,estrategia=null,hasta=null}) {
+  // §344 (docs/builder.md): hasta = 'aaaa-mm-dd' (opcional): sin velas después de ese día (el último del plan). Sin él, como siempre.
   // §294 (docs/builder.md): estrategia = { def, valores } (opcional; el que llama la memoriza). Con ella, los indicadores que usa su regla con la
   // pieza común (lib/indicadoresGrafico.js): sobre las velas (si no llegan ya en `indicadores`) y los osciladores en paneles debajo, alineados
   // vela a vela con el gráfico. Sin ella, como siempre.
@@ -456,7 +457,7 @@ export function AssetSignalChart({symbol,stratSignals,years=5,height=400,syncRef
   // que llega tarde compara contra el valor VIGENTE y se descarta si ya manda otro símbolo.
   useEffect(()=>{
     if(!inView) return
-    const clave=`${symbol}|${years}|${intervalo}`
+    const clave=`${symbol}|${years}|${intervalo}|${hasta||""}`
     if(pedidoRef.current===clave) return        // ya pedida: en vuelo o ya servida
     pedidoRef.current=clave
     // Vaciar antes de pedir: el efecto del chart depende de `ohlcv`, así que su limpieza tira el gráfico
@@ -467,11 +468,11 @@ export function AssetSignalChart({symbol,stratSignals,years=5,height=400,syncRef
       .then(d=>{
         if(pedidoRef.current!==clave) return     // llegó tarde: ya se pidió otro símbolo
         if(d.error) throw new Error(d.error)
-        setOhlcv(Array.isArray(d)?d:[])
+        setOhlcv(Array.isArray(d)?(hasta?d.filter(v=>v.date<=hasta):d):[])
         setLoading(false)
       })
       .catch(e=>{ if(pedidoRef.current!==clave) return; setErr(e.message); setLoading(false) })
-  },[inView,symbol,years,intervalo])
+  },[inView,symbol,years,intervalo,hasta])
 
   // Build/rebuild chart when data or signals change
   useEffect(()=>{

@@ -59,8 +59,8 @@ import { ajustesDeCartera, planDeCartera, carteraVacia, piezaEstrategiaNueva, an
 import { comoMotor } from '../lib/builder/planPantalla'
 import { planParaMotor } from '../lib/planes/cartera'
 // §156: la pestaña «Detalle» (un solo cálculo, parte 2): el mismo cálculo de «Tu dinero», por dentro.
-import PlanDetalle, { Ampliable, AmpliadoCtx, COLORES_BLOQUE } from './PlanDetalle'
-import { detallePlan } from '../lib/builder/detallePlan'
+import PlanDetalle, { Ampliable, AmpliadoCtx, COLORES_BLOQUE, GraficoDondeEsta, FranjaOciosoRegla } from './PlanDetalle'
+import { AYUDA_DETALLE, detallePlan } from '../lib/builder/detallePlan'
 // §128: «Comparar planes» (opción A: cada plan tal como está guardado).
 import ComparaPlanes from './ComparaPlanes'
 import { CLAVE_COMPARAR, REFS_COMPARAR, TEXTO_SIN_PLANES, alterna, copiaDeAhora, idCopia, eleccionCopias, elegidosIniciales, mismoId, nombreParaGuardar, paraRecordar, pieza as piezaDe, trasGuardarCopia } from '../lib/builder/comparaPlanes'
@@ -174,7 +174,7 @@ const nombreLinea = (l, activo) => l.k === 'activo' && activo ? `${l.t} ${activo
 // §315: qué enseña la franja de debajo, «Caídas» (por defecto) o «Dinero ocioso»: se recuerda en este navegador y cambia a la vez en
 // todos los gráficos del plan (el de «Tu dinero», el de «Detalle» y su leyenda).
 const oyentesFranja = new Set()
-const leeFranja = () => { try { return localStorage.getItem(CLAVE_FRANJA) === 'ocioso' ? 'ocioso' : 'caidas' } catch (_) { return 'caidas' } }
+const leeFranja = () => { try { const x = localStorage.getItem(CLAVE_FRANJA); return x === 'ocioso' || x === 'donde' ? x : 'caidas' } catch (_) { return 'caidas' } }
 function useVistaFranja() {
   const [v, setV] = useState('caidas')
   useEffect(() => { setV(leeFranja()); oyentesFranja.add(setV); return () => { oyentesFranja.delete(setV) } }, [])
@@ -182,14 +182,20 @@ function useVistaFranja() {
   return [v, pon]
 }
 // conOcioso: el plan tiene alguna parte con estrategia (si no, no hay dinero ocioso y la franja solo enseña las caídas).
-const veCaidas = (curva, conOcioso, vista) => !!curva.caidas?.plan?.length && (!conOcioso || vista === 'caidas')
-function GraficoPlan({ curva, activo, finales = {}, visibles = LINEAS_DEFECTO, proporcion = false, conOcioso = true }) {
+// §344: tres botones: «Caídas» (si hay curva), «Dónde está tu dinero» (con el detalle del plan: valores / ocioso / liquidez) y «Dinero ocioso»
+// (si hay alguna parte con estrategia; con la regla del ocioso, «en el ocioso / esperando»). franjas = { donde, ocioso } (lo que haya).
+const opcionesFranja = (curva, conOcioso, franjas) => [...(curva.caidas?.plan?.length ? ['caidas'] : []), ...(franjas?.donde ? ['donde'] : []), ...(conOcioso ? ['ocioso'] : [])]
+const vistaFranja = (curva, conOcioso, vista, franjas) => { const o = opcionesFranja(curva, conOcioso, franjas); return o.includes(vista) ? vista : o[0] || 'ocioso' }
+function GraficoPlan({ curva, activo, finales = {}, visibles = LINEAS_DEFECTO, proporcion = false, conOcioso = true, franjas = null }) {
   const [ref, W] = useAncho()
   const [hov, setHov] = useState(null)
   const [vistaF, setVistaF] = useVistaFranja()
   const amp = useContext(AmpliadoCtx)   // §166: a pantalla completa, más alto
-  const verCaidas = veCaidas(curva, conOcioso, vistaF), conBotones = !!curva.caidas?.plan?.length && conOcioso
-  const IZQ = 76, DER = 200, H1 = amp?.alto ? Math.max(375, amp.alto - 120) : 375, ARR = 22, FR = verCaidas ? 90 : proporcion ? 40 : 14, n = curva.fechas.length
+  const opsF = opcionesFranja(curva, conOcioso, franjas), vista = vistaFranja(curva, conOcioso, vistaF, franjas)
+  const verCaidas = vista === 'caidas', conBotones = opsF.length > 1, filaBotones = conBotones || !!curva.caidas?.plan?.length
+  // §344: «Dónde está tu dinero» y, con la regla del ocioso, «Dinero ocioso», van debajo del gráfico (su propio dibujo), no dentro.
+  const fuera = vista === 'donde' ? franjas?.donde : vista === 'ocioso' && franjas?.ocioso ? franjas.ocioso : null
+  const IZQ = 76, DER = 200, H1 = amp?.alto ? Math.max(375, amp.alto - 120) : 375, ARR = 22, FR = fuera ? 0 : verCaidas ? 90 : proporcion ? 40 : 14, n = curva.fechas.length
   const lineas = LINEAS_PLAN.filter(l => curva[l.k]?.length && (l.k === 'plan' || visibles[l.k])).map(l => ({ ...l, t: `${nombreLinea(l, activo)}${Number.isFinite(finales[l.k]) ? ` ${euros(finales[l.k], 0)}` : ''}`, v: curva[l.k] }))
   const vals = lineas.flatMap(l => l.v).filter(v => Number.isFinite(v) && v > 0)
   if (!vals.length || n < 2) return null
@@ -207,7 +213,7 @@ function GraficoPlan({ curva, activo, finales = {}, visibles = LINEAS_DEFECTO, p
   // La franja: tramos seguidos dentro (1) / en el ocioso (0).
   const tramos = []
   curva.dentro.forEach((d, i) => { const u = tramos[tramos.length - 1]; if (u && u.d === d) u.h = i; else tramos.push({ d, i, h: i }) })
-  const yF = H1 + 8 + (curva.caidas?.plan?.length ? 26 : 0), ancho1 = n > 1 ? (W - IZQ - DER) / (n - 1) : 0
+  const yF = H1 + 8 + (filaBotones ? 26 : 0), ancho1 = n > 1 ? (W - IZQ - DER) / (n - 1) : 0
   // §315: las caídas: tu plan (zona roja) y los Buy&Hold visibles (línea fina de su color); escala de 0 % arriba a un múltiplo redondo abajo.
   const cP = curva.caidas?.plan || []
   const lineasC = verCaidas ? LINEAS_PLAN.filter(l => l.k !== 'plan' && l.k !== 'aportado' && visibles[l.k] && curva[l.k]?.length && curva.caidas[l.k]?.length).map(l => ({ ...l, t: nombreLinea(l, activo), v: curva.caidas[l.k] })) : []
@@ -217,16 +223,18 @@ function GraficoPlan({ curva, activo, finales = {}, visibles = LINEAS_DEFECTO, p
   const iPeor = cP.reduce((m, d, i) => Number.isFinite(d) && d < (cP[m] ?? 0) ? i : m, 0)
   const marcasC = []; for (let t = 0; t >= fondoC - 1e-9; t -= pasoC) marcasC.push(Math.round(t * 100) / 100)
   const pasa = (e) => { const r = e.currentTarget.getBoundingClientRect(); const i = Math.round((e.clientX - r.left) / Math.max(1, r.width) * (n - 1)); setHov(Math.max(0, Math.min(n - 1, i))) }
-  const botonF = (k, t, tit) => <button type="button" data-franja-vista={k} aria-pressed={vistaF === k} title={tit} onClick={() => setVistaF(k)} style={{ ...S.boton, padding: '1px 8px', fontSize: 12, ...(vistaF === k ? { background: C.azul, color: B.titulo, border: `1px solid ${C.azul}` } : { color: B.secundario }) }}>{t}</button>
+  const botonF = (k, t, tit) => <button type="button" data-franja-vista={k} aria-pressed={vista === k} title={tit} onClick={() => setVistaF(k)} style={{ ...S.boton, padding: '1px 8px', fontSize: 12, ...(vista === k ? { background: C.azul, color: B.titulo, border: `1px solid ${C.azul}` } : { color: B.secundario }) }}>{t}</button>
   const resumen = `Cómo crece tu dinero, en escala logarítmica, del ${fechaCorta(curva.fechas[0])} al ${fechaCorta(curva.fechas[n - 1])}: ` + lineas.map(l => `${nombreLinea(LINEAS_PLAN.find(x => x.k === l.k), activo)} termina en ${euros(Number.isFinite(finales[l.k]) ? finales[l.k] : l.v[l.v.length - 1], 0)}`).join('; ') + '.'
   return (
     <div ref={ref} style={{ width: '100%', marginTop: 6, position: 'relative' }}>
-      {curva.caidas?.plan?.length > 0 && <div data-franja-botones style={{ position: 'absolute', left: IZQ, top: H1 + 4, display: 'flex', alignItems: 'center', gap: 4 }}>
-        {conBotones ? <>{botonF('caidas', 'Caídas', 'Cuánto está tu plan por debajo de su máximo, cada día')}{botonF('ocioso', 'Dinero ocioso', 'Qué parte de tu dinero está en valores y cuál en el ocioso, cada día')}</>
+      {filaBotones && <div data-franja-botones style={{ position: 'absolute', left: IZQ, top: H1 + 4, display: 'flex', alignItems: 'center', gap: 4 }}>
+        {conBotones ? <>{opsF.includes('caidas') && botonF('caidas', 'Caídas', 'Cuánto está tu plan por debajo de su máximo, cada día')}
+          {opsF.includes('donde') && botonF('donde', 'Dónde está tu dinero', 'Cada día, qué parte de tu dinero está en valores, en el ocioso y en liquidez')}
+          {opsF.includes('ocioso') && botonF('ocioso', 'Dinero ocioso', franjas?.ocioso ? 'Cada día, si el dinero ocioso estaba dentro (la regla se cumplía) o esperando' : 'Qué parte de tu dinero está en valores y cuál en el ocioso, cada día')}</>
           : <span style={{ fontSize: 12, color: B.secundario }}>Caídas desde el máximo</span>}
-        {verCaidas && <Ayuda texto={AYUDA_PLAN.caidas} etiqueta="Caídas"/>}
+        {verCaidas ? <Ayuda texto={AYUDA_PLAN.caidas} etiqueta="Caídas"/> : fuera ? <Ayuda texto={vista === 'donde' ? franjas.ayudaDonde : franjas.ayudaOcioso} etiqueta={vista === 'donde' ? 'Dónde está tu dinero' : 'Dinero ocioso'}/> : null}
       </div>}
-      <svg data-grafico="plan" width={W} height={yF + FR + (verCaidas || proporcion ? 22 : 4)} role="img" aria-label={resumen} style={{ display: 'block', fontFamily: B.letra }}>
+      <svg data-grafico="plan" width={W} height={yF + FR + (fuera ? 2 : verCaidas || proporcion ? 22 : 4)} role="img" aria-label={resumen} style={{ display: 'block', fontFamily: B.letra }}>
         <text data-escala="log" x={4} y={12} fontSize={12} fill={B.apagado}>escala logarítmica</text>
         {marcasLog(lo, hi).map((t, k) => <g key={k}><line x1={IZQ} x2={W - DER} y1={y(t)} y2={y(t)} stroke={C.rejilla}/><text x={IZQ - 6} y={y(t) + 4} textAnchor="end" fontSize={12} fill={B.apagado}>{euros(t, 0)}</text></g>)}
         {anios.filter((_, k) => k % paso === 0).map(([i, a]) => <text key={a} x={x(i)} y={H1 - 6} fontSize={12} fill={B.apagado}>{a}</text>)}
@@ -234,7 +242,7 @@ function GraficoPlan({ curva, activo, finales = {}, visibles = LINEAS_DEFECTO, p
         {/* §288: los eventos sobre la curva de «Tu plan» (los tipos con su casilla encendida en la leyenda); al pasar el ratón, qué pasó. */}
         {(curva.eventos || []).filter(e => visibles[`ev_${e.tipo}`] && Number.isFinite(curva.plan?.[e.i])).map((e, k) => <MarcaEvento key={k} e={e} cx={x(e.i)} cy={y(curva.plan[e.i])} fecha={curva.fechas[e.i]}/>)}
         {etq.map(e => <text key={e.t} data-etiqueta={e.t} x={W - DER + 8} y={e.y + 4} fontSize={12} fill={e.color} fontWeight={e.color === AZUL ? 700 : 400}>{e.t}</text>)}
-        {verCaidas ? <g data-franja-caidas={n}>
+        {fuera ? null : verCaidas ? <g data-franja-caidas={n}>
           {marcasC.map(t => <g key={t}><line x1={IZQ} x2={W - DER} y1={yC(t)} y2={yC(t)} stroke={C.rejilla}/><text x={IZQ - 6} y={yC(t) + 4} textAnchor="end" fontSize={11} fill={B.apagado}>{t ? pct(t, 0) : '0 %'}</text></g>)}
           <polygon data-caidas-plan points={`${x(0).toFixed(1)},${yF} ${cP.map((d, i) => `${x(i).toFixed(1)},${yC(d).toFixed(1)}`).join(' ')} ${x(n - 1).toFixed(1)},${yF}`} fill={ROJO} fillOpacity={0.35} stroke={ROJO} strokeWidth={1} strokeLinejoin="round"/>
           {lineasC.map(l => <polyline key={l.k} data-caidas-linea={l.k} points={l.v.map((d, i) => `${x(i).toFixed(1)},${yC(d).toFixed(1)}`).join(' ')} fill="none" stroke={l.color} strokeWidth={1} strokeLinejoin="round"/>)}
@@ -255,6 +263,7 @@ function GraficoPlan({ curva, activo, finales = {}, visibles = LINEAS_DEFECTO, p
         </g>
         : <g data-franja={tramos.length}>{tramos.map((t, k) => <rect key={k} data-dentro={t.d} x={x(t.i) - (t.i ? ancho1 / 2 : 0)} width={Math.max(0.5, (t.h - t.i) * ancho1 + (t.i ? ancho1 / 2 : 0) + (t.h < n - 1 ? ancho1 / 2 : 0))} y={yF} height={FR} fill={t.d ? AZUL : GRIS_FRANJA}/>)}</g>}
       </svg>
+      {fuera && <div data-franja-fuera={vista} style={{ marginLeft: IZQ - 40 }}>{fuera}</div>}
     </div>
   )
 }
@@ -269,15 +278,15 @@ function MarcaEvento({ e, cx, cy, fecha }) {
   return <g data-evento={e.tipo} style={{ cursor: 'help' }}><title>{tip}</title><circle cx={cx} cy={cy} r={9} fill="transparent"/>{forma}</g>
 }
 // §57: cada línea que se puede ocultar lleva su casilla; Tu plan, no.
-function Leyenda({ curva, activo = null, visibles = LINEAS_DEFECTO, onMarca = null, proporcion = false, conOcioso = true }) {
-  const [vistaF] = useVistaFranja(), verCaidas = veCaidas(curva, conOcioso, vistaF)   // §315
+function Leyenda({ curva, activo = null, visibles = LINEAS_DEFECTO, onMarca = null, proporcion = false, conOcioso = true, franjas = null }) {
+  const [vistaF] = useVistaFranja(), vistaL = vistaFranja(curva, conOcioso, vistaF, franjas), verCaidas = vistaL === 'caidas', verTira = vistaL === 'ocioso' && !franjas?.ocioso   // §315, §344
   const muestra = (l) => <svg width="30" height="10" aria-hidden="true"><line x1="1" x2="29" y1="5" y2="5" stroke={l.color} strokeWidth={l.ancho}/></svg>
   return (
     <div data-leyenda style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 16px', fontSize: 12, color: B.secundario, marginTop: 6, alignItems: 'center' }}>
       {LINEAS_PLAN.filter(l => curva[l.k]?.length).map(l => l.k === 'plan' ? <span key={l.k} data-muestra={l.k} style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>{muestra(l)}{nombreLinea(l, activo)}</span>
         : <label key={l.k} data-muestra={l.k} style={{ display: 'inline-flex', flexDirection: 'row', gap: 6, alignItems: 'center', cursor: 'pointer', margin: 0, padding: 0, fontFamily: B.letra, fontSize: 12, fontWeight: 400, color: B.secundario, letterSpacing: 'normal', textTransform: 'none' }}><input type="checkbox" data-casilla={l.k} checked={!!visibles[l.k]} onChange={e => onMarca?.(l.k, e.target.checked)} style={{ margin: 0, width: 'auto', padding: 0 }}/>{muestra(l)}{nombreLinea(l, activo)}</label>)}
       {verCaidas && <span data-leyenda-caidas style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}><span style={{ width: 14, height: 10, background: ROJO, opacity: 0.6, display: 'inline-block' }}/>caídas de tu plan desde su máximo</span>}
-      {!verCaidas && curva.dentro?.length > 0 && <><span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}><span style={{ width: 14, height: 10, background: AZUL, display: 'inline-block' }}/>{proporcion ? 'parte en valores' : 'dentro de la acción'}</span>
+      {verTira && curva.dentro?.length > 0 && <><span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}><span style={{ width: 14, height: 10, background: AZUL, display: 'inline-block' }}/>{proporcion ? 'parte en valores' : 'dentro de la acción'}</span>
       <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}><span style={{ width: 14, height: 10, background: GRIS_FRANJA, display: 'inline-block' }}/>{proporcion ? 'parte en el ocioso' : 'en el ocioso'}</span></>}
       {(curva.eventos || []).length > 0 && <span data-leyenda-eventos style={{ display: 'inline-flex', flexWrap: 'wrap', gap: '6px 14px', alignItems: 'center' }}><span style={{ color: B.apagado }}>Ver en el gráfico:</span>
         {TIPOS_EVENTO.filter(([k]) => curva.eventos.some(e => e.tipo === k)).map(([k, n]) => <label key={k} data-muestra-evento={k} title={`Marca en la curva cada «${n.toLowerCase()}»; al pasar el ratón por una marca, qué pasó ese día`} style={{ display: 'inline-flex', flexDirection: 'row', gap: 5, alignItems: 'center', cursor: 'pointer', margin: 0, padding: 0, fontFamily: B.letra, fontSize: 12, fontWeight: 400, color: B.secundario }}>
@@ -1138,6 +1147,9 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
       <thead><tr>{['Tramo', 'CAGR de tu plan', ...(sinOcioso ? [] : ['El ocioso añadió'])].map(h => <th key={h} style={cab}>{h}</th>)}</tr></thead>
       <tbody>{cifras.tramos.map(t => <tr key={t.nombre} data-tramo={t.nombre}><td style={celda}>{t.nombre}</td><td style={{ ...celda, color: colorSigno(t.cagr) || B.texto }}>{pct(t.cagr)}</td>{!sinOcioso && <td style={{ ...celda, color: colorSigno(t.ocioso) || B.texto }}>{t.ocioso == null ? '—' : puntos(t.ocioso)}</td>}</tr>)}</tbody>
     </table></div> }
+  // §344: lo que va debajo del gráfico con los botones «Dónde está tu dinero» y «Dinero ocioso» (antes, tarjetas aparte en «Detalle»).
+  const franjasDe = () => detalle ? { donde: detalle.donde ? <GraficoDondeEsta donde={detalle.donde} ocioso={detalle.ocioso?.simbolo || 'LIQUIDEZ'}/> : null, ocioso: detalle.ociosoRegla ? <FranjaOciosoRegla o={detalle.ociosoRegla}/> : null,
+    ayudaDonde: detalle.bloques ? `${AYUDA_DETALLE.dondeEsta} ${AYUDA_DETALLE.dondeBloques}` : AYUDA_DETALLE.dondeEsta, ayudaOcioso: AYUDA_DETALLE.ociosoRegla } : null
   const caidas = conLista ? null : { titulo: 'Cuando tu estrategia cae, ¿qué hace el ocioso?', ayuda: AYUDA_PLAN.caidas, nodo: <>
     {sinOcioso ? <div data-sin-ocioso style={{ color: B.texto }}>{SIN_OCIOSO}</div> : <div data-frase-caidas style={{ marginBottom: 8, color: B.texto }}>{fraseCaidas(cifras, ociosoRes)}</div>}
     {!sinOcioso && cifras.caidas.length > 0 && <div style={{ overflowX: 'auto' }}><table data-tabla="caidas" style={{ borderCollapse: 'collapse', width: '100%' }}>
@@ -1147,8 +1159,8 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
     </table></div>}
   </> }
   return <PlanDetalle estrategiaVelas={estrategiaVelas} detalle={detalle} viejas={cifrasViejas} onIrAValor={onIrAValor} inicial={inicial?.detalle || null} nombre={nombreDe(actual) || null} version={version} altoBarra={ALTO_BARRA_COL}
-    grafico={{ ayuda: conLista ? `${AYUDA_PLAN.graficoLista} ${AYUDA_PLAN.franjaLista}` : `${AYUDA_PLAN.grafico} ${AYUDA_PLAN.franja}`, nodo: <GraficoPlan curva={curvaG} activo={activoG} finales={finalesDe(cifras)} visibles={lineasVisibles} proporcion={conLista} conOcioso={(ests.length > 0)}/> }}
-    leyenda={<Leyenda curva={curvaG} activo={activoG} visibles={lineasVisibles} onMarca={marcaLinea} proporcion={conLista} conOcioso={(ests.length > 0)}/>}
+    grafico={{ ayuda: conLista ? `${AYUDA_PLAN.graficoLista} ${AYUDA_PLAN.franjaLista}` : `${AYUDA_PLAN.grafico} ${AYUDA_PLAN.franja}`, nodo: <GraficoPlan curva={curvaG} activo={activoG} finales={finalesDe(cifras)} visibles={lineasVisibles} proporcion={conLista} conOcioso={(ests.length > 0)} franjas={franjasDe()}/> }}
+    leyenda={<Leyenda curva={curvaG} activo={activoG} visibles={lineasVisibles} onMarca={marcaLinea} proporcion={conLista} conOcioso={(ests.length > 0)} franjas={franjasDe()}/>}
     extraCifras={extraCifras} fechaCaida={fechaCorta(s.caidaPctValle)} alternativas={alternativas} anios={anios} tramos={tramos} caidas={caidas}/>
   }
 

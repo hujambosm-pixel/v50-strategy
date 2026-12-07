@@ -303,7 +303,8 @@ const FOTO = { id: 'x', name: 'Cruce de medias 50/200', definition: EMA, params:
     ok(t('data-modo-crece', 'bloques').length === 1, 'en «Cómo crece», el botón «Bloque a bloque»')
     D.pulsa(t('data-modo-crece', 'bloques')[0]); await D.espera(10)
     ok(t('data-grafico', 'bloques').length === 1 && t('data-chip-valor', 'Parte 1').length === 1, '«Bloque a bloque» dibuja una línea por bloque')
-    ok(t('data-banda', 'bloque-1').length === 1 && t('data-banda', 'bloque-2').length === 1 && !t('data-banda', 'valores').length, '«Dónde está tu dinero», con una franja por bloque')
+    { const md = D.monta(React.createElement(require(R + '/components/PlanDetalle.js').GraficoDondeEsta, { donde: dt.donde, ocioso: dt.ocioso.simbolo }), RDC); await D.espera(10)   // §344: ahora es un botón de la franja de «Cómo crece» (lo pone BuilderPlan)
+      ok(md.raiz.conAtributo('data-banda', 'bloque-1').length === 1 && md.raiz.conAtributo('data-banda', 'bloque-2').length === 1 && !md.raiz.conAtributo('data-banda', 'valores').length, '«Dónde está tu dinero», con una franja por bloque'); md.quita() }
     ok(t('data-bloque-fila', '2').length === 2 && /Parte/.test(t('data-tabla', 'detalle-historial')[0].textContent), 'el historial con la columna «Parte»')
     m.quita(); await D.espera(5)
   }

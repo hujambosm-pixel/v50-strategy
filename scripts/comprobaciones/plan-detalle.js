@@ -399,14 +399,23 @@ const sum = (xs, f) => xs.reduce((s, x) => s + f(x), 0)
     D.pulsa(b.raiz.conAtributo('data-ver-grande', d0.filas[2].simbolo)[0]); await D.espera(30)
     ok(D.propsDe(b.raiz.conAtributo('data-elige-velas')[0] || {}).value === d0.filas[2].simbolo && b.raiz.conAtributo('data-tarjeta', 'detalle-velas').length === 1, `«Ver en grande» de ${d0.filas[2].simbolo} lo abre arriba`)
     await quitaVelas(); D.pulsa(b.raiz.conAtributo('data-abre-vista-graficos')[0]); await D.espera(30)
-    // §166: «⤢ Ampliar»: el gráfico se abre a pantalla completa, más alto; «✕ Cerrar» lo devuelve. Con «Dónde está tu dinero».
+    // §344: la franja de debajo de «Cómo crece» con tres botones: «Caídas» (de entrada), «Dónde está tu dinero» y «Dinero ocioso».
+    { const bts = b.raiz.conAtributo('data-franja-vista').map(n => n.getAttribute('data-franja-vista'))
+      ok(bts.join() === 'caidas,donde,ocioso' && b.raiz.conAtributo('data-franja-caidas').length === 1 && !b.raiz.conAtributo('data-grafico', 'donde-esta').length && !b.raiz.conAtributo('data-tarjeta', 'detalle-donde').length,
+        `§344: la franja con sus tres botones (${bts.join(', ')}); de entrada «Caídas» y sin la tarjeta aparte «Dónde está tu dinero»`)
+      D.pulsa(b.raiz.conAtributo('data-franja-vista', 'donde')[0]); await D.espera(30)
+      ok(b.raiz.conAtributo('data-franja-fuera', 'donde').length === 1 && b.raiz.conAtributo('data-grafico', 'donde-esta').length === 1 && !b.raiz.conAtributo('data-franja-caidas').length, '«Dónde está tu dinero»: su gráfico, debajo del de «Cómo crece» (en lugar de las caídas)')
+      D.pulsa(b.raiz.conAtributo('data-franja-vista', 'ocioso')[0]); await D.espera(30)
+      ok(b.raiz.conAtributo('data-franja-proporcion').length === 1 && !b.raiz.conAtributo('data-grafico', 'donde-esta').length, '«Dinero ocioso»: la parte en valores / en el ocioso, en la franja')
+      D.pulsa(b.raiz.conAtributo('data-franja-vista', 'donde')[0]); await D.espera(30) }
+    // §166: «⤢ Ampliar»: el gráfico se abre a pantalla completa, más alto; «✕ Cerrar» lo devuelve. Con «Dónde está tu dinero» (§344: dentro de «Cómo crece»).
     { const gd0 = b.raiz.conAtributo('data-grafico', 'donde-esta')[0], h0 = Number(gd0?.getAttribute('height'))
-      D.pulsa(b.raiz.conAtributo('data-amplia', 'Dónde está tu dinero cada día')[0]); await D.espera(30)
-      const amp = b.raiz.conAtributo('data-ampliado', 'Dónde está tu dinero cada día')[0], h1 = Number(amp?.todos(n => n.getAttribute('data-grafico') === 'donde-esta')[0]?.getAttribute('height'))
+      D.pulsa(b.raiz.conAtributo('data-amplia', 'Cómo crece tu dinero')[0]); await D.espera(30)
+      const amp = b.raiz.conAtributo('data-ampliado', 'Cómo crece tu dinero')[0], h1 = Number(amp?.todos(n => n.getAttribute('data-grafico') === 'donde-esta')[0]?.getAttribute('height'))
       ok(!!amp && h1 > h0 + 100 && b.raiz.conAtributo('data-grafico', 'donde-esta').length === 1, `«⤢ Ampliar» abre «Dónde está tu dinero» a pantalla completa, más alto (${h0} → ${h1} px)`)
       D.pulsa(b.raiz.conAtributo('data-cierra-ampliado')[0]); await D.espera(30)
       ok(!b.raiz.conAtributo('data-ampliado').length && Number(b.raiz.conAtributo('data-grafico', 'donde-esta')[0]?.getAttribute('height')) === h0, '«✕ Cerrar» lo devuelve a su sitio')
-      ok(['Cómo crece tu dinero', 'Dónde está tu dinero cada día', 'Resultados por operación'].every(x => b.raiz.conAtributo('data-amplia', x).length === 1), 'cada gráfico tiene su «⤢ Ampliar»') }
+      ok(['Cómo crece tu dinero', 'Resultados por operación'].every(x => b.raiz.conAtributo('data-amplia', x).length === 1), 'cada gráfico tiene su «⤢ Ampliar»') }
     // §165: ocultar el panel de la izquierda: queda una franja «▶ Cartera · Tu dinero» (el panel sigue montado, oculto); pulsándola vuelve.
     { const izq = () => b.raiz.conAtributo('data-columna', 'izquierda')[0]
       D.pulsa(b.raiz.conAtributo('data-oculta-panel')[0]); await D.espera(30)
