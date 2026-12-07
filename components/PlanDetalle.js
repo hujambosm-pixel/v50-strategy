@@ -185,7 +185,7 @@ export function GraficoDondeEsta({ donde, ocioso = 'LIQUIDEZ' }) {
   )
 }
 // §204 · La franja del dinero ocioso con su regla (detalle.ociosoRegla de lib/builder/detallePlan.js): tramos seguidos del mismo estado.
-const COLOR_OCIOSO_REGLA = [GRIS, AMARILLO, C.naranja]
+export const COLOR_OCIOSO_REGLA = [GRIS, AMARILLO, C.naranja]
 export function FranjaOciosoRegla({ o }) {
   const [ref, W] = useAncho()
   const n = o.dias.length, IZQ = 6, DER = 6, H = 26
@@ -648,7 +648,7 @@ function PlanDetalleDentro({ detalle, grafico = null, leyenda = null, extraCifra
 
   const c = detalle?.cabecera, s = detalle?.suma, filas = detalle?.filas || [], total = detalle?.total, ocioso = detalle?.ocioso || { simbolo: 'LIQUIDEZ' }
   // §161: con un solo valor, sin la tabla por valor ni «Valor a valor», y sus velas siempre en «Gráficos».
-  const unValor = !!detalle?.unValor, simVelas = unValor ? detalle.simbolo : verValor
+  const unValor = !!detalle?.unValor, simVelas = unValor ? detalle.simbolo : verValor || (filas.length === 1 ? filas[0].simbolo : null)   // §346: con un solo valor operado, el suyo
   const nombreOc = nombreOcioso(ocioso.simbolo), sinOcioso = ocioso.simbolo === 'LIQUIDEZ'
   const parte = (id, color, texto) => <span key={id} data-suma={id} style={{ color, whiteSpace: 'nowrap', ...(detalle?.bloques ? { display: 'inline-flex', alignItems: 'center' } : {}) }}>{texto}</span>
   const bloques = detalle?.bloques || null, todosAbiertos = !!bloques && abiertoTotalB && bloques.every(b => abiertosB.has(b.n))

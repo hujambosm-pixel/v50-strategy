@@ -404,17 +404,20 @@ const sum = (xs, f) => xs.reduce((s, x) => s + f(x), 0)
       ok(bts.join() === 'caidas,donde,ocioso' && b.raiz.conAtributo('data-franja-caidas').length === 1 && !b.raiz.conAtributo('data-grafico', 'donde-esta').length && !b.raiz.conAtributo('data-tarjeta', 'detalle-donde').length,
         `§344: la franja con sus tres botones (${bts.join(', ')}); de entrada «Caídas» y sin la tarjeta aparte «Dónde está tu dinero»`)
       D.pulsa(b.raiz.conAtributo('data-franja-vista', 'donde')[0]); await D.espera(30)
-      ok(b.raiz.conAtributo('data-franja-fuera', 'donde').length === 1 && b.raiz.conAtributo('data-grafico', 'donde-esta').length === 1 && !b.raiz.conAtributo('data-franja-caidas').length, '«Dónde está tu dinero»: su gráfico, debajo del de «Cómo crece» (en lugar de las caídas)')
+      { const gp = b.raiz.conAtributo('data-grafico', 'plan')[0], dd = gp?.todos(n => n.getAttribute('data-grafico') === 'donde-esta')[0]
+        const bandas = dd ? dd.todos(n => n.hasAttribute('data-banda')).length : 0, yCaida = 0
+        ok(!!dd && bandas === 3 && !b.raiz.conAtributo('data-franja-caidas').length && b.raiz.conAtributo('data-leyenda-donde').length === 1,
+          `§346: «Dónde está tu dinero» se dibuja DENTRO del gráfico de «Cómo crece» (misma línea del tiempo, el alto de «Caídas»), en lugar de las caídas (${bandas} bandas)`) }
       D.pulsa(b.raiz.conAtributo('data-franja-vista', 'ocioso')[0]); await D.espera(30)
       ok(b.raiz.conAtributo('data-franja-proporcion').length === 1 && !b.raiz.conAtributo('data-grafico', 'donde-esta').length, '«Dinero ocioso»: la parte en valores / en el ocioso, en la franja')
       D.pulsa(b.raiz.conAtributo('data-franja-vista', 'donde')[0]); await D.espera(30) }
     // §166: «⤢ Ampliar»: el gráfico se abre a pantalla completa, más alto; «✕ Cerrar» lo devuelve. Con «Dónde está tu dinero» (§344: dentro de «Cómo crece»).
-    { const gd0 = b.raiz.conAtributo('data-grafico', 'donde-esta')[0], h0 = Number(gd0?.getAttribute('height'))
+    { const gd0 = b.raiz.conAtributo('data-grafico', 'plan')[0], h0 = Number(gd0?.getAttribute('height'))
       D.pulsa(b.raiz.conAtributo('data-amplia', 'Cómo crece tu dinero')[0]); await D.espera(30)
-      const amp = b.raiz.conAtributo('data-ampliado', 'Cómo crece tu dinero')[0], h1 = Number(amp?.todos(n => n.getAttribute('data-grafico') === 'donde-esta')[0]?.getAttribute('height'))
-      ok(!!amp && h1 > h0 + 100 && b.raiz.conAtributo('data-grafico', 'donde-esta').length === 1, `«⤢ Ampliar» abre «Dónde está tu dinero» a pantalla completa, más alto (${h0} → ${h1} px)`)
+      const amp = b.raiz.conAtributo('data-ampliado', 'Cómo crece tu dinero')[0], h1 = Number(amp?.todos(n => n.getAttribute('data-grafico') === 'plan')[0]?.getAttribute('height'))
+      ok(!!amp && h1 > h0 + 100 && b.raiz.conAtributo('data-grafico', 'donde-esta').length === 1, `«⤢ Ampliar» abre «Cómo crece tu dinero» (con «Dónde está» dentro) a pantalla completa, más alto (${h0} → ${h1} px)`)
       D.pulsa(b.raiz.conAtributo('data-cierra-ampliado')[0]); await D.espera(30)
-      ok(!b.raiz.conAtributo('data-ampliado').length && Number(b.raiz.conAtributo('data-grafico', 'donde-esta')[0]?.getAttribute('height')) === h0, '«✕ Cerrar» lo devuelve a su sitio')
+      ok(!b.raiz.conAtributo('data-ampliado').length && Number(b.raiz.conAtributo('data-grafico', 'plan')[0]?.getAttribute('height')) === h0, '«✕ Cerrar» lo devuelve a su sitio')
       ok(['Cómo crece tu dinero', 'Resultados por operación'].every(x => b.raiz.conAtributo('data-amplia', x).length === 1), 'cada gráfico tiene su «⤢ Ampliar»') }
     // §165: ocultar el panel de la izquierda: queda una franja «▶ Cartera · Tu dinero» (el panel sigue montado, oculto); pulsándola vuelve.
     { const izq = () => b.raiz.conAtributo('data-columna', 'izquierda')[0]
@@ -455,8 +458,8 @@ const sum = (xs, f) => xs.reduce((s, x) => s + f(x), 0)
     ok(b.raiz.conAtributo('data-mes-anio').length === anios.length && celdas === meses && b.raiz.conAtributo('data-mes-total', '2016')[0]?.textContent === Pa.pct(d0.mensuales[0].pct, 1),
       `pantalla, «Ganancias mensuales»: ${anios.length} años y ${celdas} meses; 2016 = ${b.raiz.conAtributo('data-mes-total', '2016')[0]?.textContent}`)
     const gd = b.raiz.conAtributo('data-grafico', 'donde-esta')[0], ley = b.raiz.conAtributo('data-leyenda-donde')[0]?.textContent || ''
-    ok(Number(gd?.getAttribute('data-dias')) === ej.serie.length && gd.todos(n => n.hasAttribute('data-banda')).length === 3 && ley.includes(`en valores · ${Pa.pct(d0.donde.media.valores, 0)} de media`) && ley.includes(`en el ocioso (oro (GLD)) · ${Pa.pct(d0.donde.media.ocioso, 0)}`) && cerca(d0.donde.media.valores, d0.total.enValores, 1e-9),
-      `pantalla, «Dónde está tu dinero cada día»: ${gd?.getAttribute('data-dias')} días; «${ley}»`)
+    ok(Number(gd?.getAttribute('data-franja-donde')) === ej.serie.length && gd.todos(n => n.hasAttribute('data-banda')).length === 3 && ley.includes(`en valores · ${Pa.pct(d0.donde.media.valores, 0)} de media`) && ley.includes(`en el ocioso (oro (GLD)) · ${Pa.pct(d0.donde.media.ocioso, 0)}`) && cerca(d0.donde.media.valores, d0.total.enValores, 1e-9),
+      `pantalla, «Dónde está tu dinero cada día»: ${gd?.getAttribute('data-franja-donde')} días; «${ley}»`)
     const gb = b.raiz.conAtributo('data-grafico', 'por-operacion')[0], ro = b.raiz.conAtributo('data-resumen-operaciones')[0]?.textContent || ''
     ok(Number(gb?.getAttribute('data-barras')) === L.operaciones.length && d0.porOperacion.ganan + d0.porOperacion.pierden <= L.operaciones.length && ro.includes(`${Pa.numero(d0.porOperacion.ganan, 0)} ganan`) && ro.includes(`${Pa.numero(d0.porOperacion.pierden, 0)} pierden`) && d0.porOperacion.ops.every((o, k, a) => !k || o.exitDate >= a[k - 1].exitDate),
       `pantalla, «Resultados por operación»: ${gb?.getAttribute('data-barras')} barras por fecha de venta; «${ro}»`)

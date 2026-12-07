@@ -164,6 +164,14 @@ const planMano = (fs, extra = {}) => ({ tipo: 'plan', formato: 1, calculo: 1, di
   ok(ll.o.method === 'POST' && ll.u === 'https://x/rest/v1/builder_pestanas?on_conflict=user_id' && ll.o.body === '{"planes":[7,4]}' && ll.o.headers.Prefer === 'resolution=merge-duplicates,return=minimal', 'guardar: upsert solo con planes (el dueño lo pone la base)')
   let fallo = null; try { await G.guardarPestanas(ctxF({ ok: false, status: 403, json: async () => ({ message: 'no' }) }), []) } catch (e) { fallo = e.message }
   ok(/No se pudo guardar tus pestañas \(HTTP 403/.test(fallo || ''), 'si la base dice que no, da el error')
+  // §346: «Año a año» con los Buy&Hold de cada año. A mano: el plan 1 → 1,1 (2020) → 1,32 (2021): +10 % y +20 %; QQQ 1 → 2 → 4 y vende al
+  // final con neto 0,5 (2 €): 2020 +100 %, 2021 4 × 0,5 / 2 − 1 = 0 %.
+  { const aa = Pa.anioAnio({ fechas: ['2020-01-02', '2020-06-01', '2021-01-04', '2021-12-31'], vl: [1, 1.1, 1.2, 1.32], otros: { qqq: { vl: [1, 2, 2, 4], neto: 0.5 }, spy: null } })
+    ok(aa.length === 2 && Math.abs(aa[0].plan - 0.1) < 1e-12 && Math.abs(aa[1].plan - 0.2) < 1e-12 && Math.abs(aa[0].bh.qqq - 1) < 1e-12 && Math.abs(aa[1].bh.qqq) < 1e-12 && !('spy' in aa[0].bh),
+      `§346: Buy&Hold de cada año (QQQ ${aa.map(x => (x.bh.qqq * 100).toFixed(1)).join(' / ')} %; sin SPY, sin columna)`) }
+  // §346: la base contesta «guardado» SIN texto (201 con return=minimal): no es un fallo (antes daba «Unexpected end of JSON input» y el aviso amarillo).
+  { let e5 = null; try { e5 = await G.guardarPestanas(ctxF({ ok: true, status: 201, text: async () => '', json: async () => { throw new SyntaxError('Unexpected end of JSON input') } }), [7]) } catch (e) { e5 = e.message }
+    ok(e5 === true, `§346: «guardado» sin texto = guardado, sin aviso (${e5})`) }
   // §290: reintento. Falla 2 veces y a la 3.ª va bien → sin error; falla 3 → el error de la última; si ya hay otras pestañas que guardar, deja de insistir sin error.
   const falsoN = (malas) => { let n = 0; return { url: 'https://x', headers: {}, fetch: async () => (++n <= malas ? { ok: false, status: 503, json: async () => ({ message: 'ocupada' }) } : { ok: true, status: 201, json: async () => null }), veces: () => n } }
   const esperasR = [], dormir = async (ms) => { esperasR.push(ms) }
