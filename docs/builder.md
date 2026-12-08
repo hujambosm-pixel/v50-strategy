@@ -4469,3 +4469,6 @@ Sergi montó «liquidez → 100 % TQQQ cuando TQQQ cruza su EMA 20» y no entrab
 
 ## §350 · Screener: «Fuerza relativa (percentil)», tercer paso del asesor de entradas (08/12)
 - Filtro nuevo del piso Técnico con la MISMA fórmula de 12 meses ponderados que la condición «Fuerza relativa» del catálogo, comparada con las empresas del screener. Cambio pequeño en la base (sql/screener_tecnico_fr.sql, con REVERSIÓN, OK de Sergi del 08/12). Detalle, cifras y comprobación en docs/screener.md §31. Ninguna cifra de estrategias ni planes cambia.
+
+## §351 · Screener: la pestaña «Oportunidades», parte 1: el cálculo (08/12)
+- lib/screener/oportunidades.js (lo que dan hoy la base ajustada, la taza con asa y el pivote episódico: «A punto» y «Han roto hoy», con entrada, stop y riesgo; riesgo < 3 % marcado como quitado, no borrado) y la ruta pages/api/screener-oportunidades.js (tandas de 10, sin guardar nada). Sin pantalla todavía. Detalle, casos reales y comprobación (oportunidades.js, en comunes.sh) en docs/screener.md §32. Ninguna cifra cambia.

@@ -1,0 +1,95 @@
+// scripts/comprobaciones/oportunidades.js — §351: el cálculo de la pestaña «Oportunidades» del screener (lib/screener/oportunidades.js)
+// y su ruta (pages/api/screener-oportunidades.js). 1) Cuentas a mano con velas inventadas. 2) La ruta con un lector de velas falso.
+// 3) Los casos REALES de los setups (base de datos local), cortando los precios en esa fecha. Termina en 0 si todo va bien.
+//
+// 1a · BASE. 0–69: [90, 91, 89, 90], volumen 1 millón. 70–79: la CAJA [104, 108, 100, 107] (10 velas; ancho 8 ÷ 108 = 7,41 %; con la
+//   vela 69 dentro, 89–108 = 17,6 %: no vale). Máximo de 52 semanas = 108. SMA 50 al cierre de 79: (40 × 90 + 10 × 107) ÷ 50 = 93,4 < 107.
+//   Cortando en la 79: «A punto», orden 108, stop 100, riesgo 7,41 %, caja de 10 velas (desde la 70 hasta la 79).
+//   80: [107,5; 110; 106; 109] → «Han roto hoy»: entrada 108 (abre por debajo), stop 100, riesgo 7,41 %, sin hueco. Ese día ya no
+//   está formada (con la 80 dentro, 100–110 = 9,1 %).
+//   80 abriendo a 109 (hueco): entrada 109, riesgo 9 ÷ 109 = 8,26 % > 8 % → nada.
+// 1b · OPA. 0–69: cierre 40. 70–79: [49,8; 50; 49,6; 49,8]. Riesgo 0,4 ÷ 50 = 0,8 % < 3 % → «A punto», pero quitada por riesgo.
+// 1c · ORDEN. Fuerza relativa 90 / 95 / sin dato y riesgos: 95 primero; con 90, el de menos riesgo; sin dato, al final.
+process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://falso.invalid'; process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'clave-falsa-de-la-prueba'
+const C0 = require('./cargador'), R = C0.RAIZ
+const { urlSql, cabecerasSql } = require('../sqlDestino')
+let fallos = 0
+const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallos++ }
+const r2 = (x) => Math.round(x * 100) / 100
+
+// Casos reales (los de base-ajustada.js y taza-pivote.js): el día de la ruptura sale en «Han roto hoy» y, en la base, el día de antes
+// en «A punto». HTHT 16/11 (segunda ruptura en 6 velas) no sale.
+const CASOS = [
+  { s: 'VCEL', fecha: '2026-11-24', setup: 'base' },
+  { s: 'HTHT', fecha: '2026-11-06', setup: 'base' },
+  { s: 'USFD', fecha: '2026-11-27', setup: 'base' },
+  { s: 'ONC', fecha: '2026-11-27', setup: 'base' },
+  { s: 'HTHT', fecha: '2026-11-05', setup: 'taza' },
+  { s: 'USFD', fecha: '2026-11-04', setup: 'taza' },
+  { s: 'HAS', fecha: '2026-10-20', setup: 'pivote' },
+  { s: 'VCEL', fecha: '2026-11-05', setup: 'pivote' },
+  { s: 'HTHT', fecha: '2026-11-16', setup: 'base', no: true },
+]
+
+;(async () => {
+  await C0.prepara(); C0.registra(R)
+  const O = require(R + '/lib/screener/oportunidades.js'), A = require(R + '/pages/api/screener-oportunidades.js')
+  const vela = (t, o, h, l, c, v = 1e6) => ({ date: new Date(Date.UTC(2024, 0, 1) + t * 864e5).toISOString().slice(0, 10), open: o, high: h, low: l, close: c, volume: v })
+  const base = (dia80) => {
+    const v = []
+    for (let t = 0; t < 70; t++) v.push(vela(t, 90, 91, 89, 90))
+    for (let t = 70; t < 80; t++) v.push(vela(t, 104, 108, 100, 107))
+    if (dia80) v.push(vela(80, ...dia80))
+    return v
+  }
+
+  // ── 1a ──
+  const a = O.oportunidadesDe(base())
+  const f = a.oportunidades.find(x => x.setup === 'base' && x.lista === 'aPunto')
+  ok(a.ultima === base()[79].date && f && f.entrada === 108 && f.stop === 100 && r2(f.riesgo * 100) === 7.41 && f.quitado === null
+    && f.caja.n === 10 && f.caja.desde === base()[70].date && f.caja.hasta === base()[79].date,
+    `cortando en la 79: «A punto», orden 108, stop 100, riesgo 7,41 %, caja de 10 velas (${JSON.stringify(f)})`)
+  ok(!a.oportunidades.some(x => x.lista === 'rompe'), 'en la 79, nada en «Han roto hoy»')
+  const b = O.oportunidadesDe(base([107.5, 110, 106, 109]))
+  const r = b.oportunidades.find(x => x.setup === 'base' && x.lista === 'rompe')
+  ok(r && r.entrada === 108 && r.stop === 100 && r2(r.riesgo * 100) === 7.41 && r.hueco === false && r.volRel === 1 && r.caja.hasta === base()[79].date,
+    `la 80 rompe: entrada 108, stop 100, riesgo 7,41 %, sin hueco, volumen ×1, caja hasta la 79 (${JSON.stringify(r)})`)
+  ok(!b.oportunidades.some(x => x.setup === 'base' && x.lista === 'aPunto'), 'en la 80 la base ya no está formada (100–110 = 9,1 %)')
+  ok(O.oportunidadesDe(base([109, 110, 106, 109])).oportunidades.length === 0, 'abriendo a 109: riesgo 8,26 % > 8 % → nada')
+
+  // ── 1b ──
+  const opa = []
+  for (let t = 0; t < 70; t++) opa.push(vela(t, 40, 40.5, 39.5, 40))
+  for (let t = 70; t < 80; t++) opa.push(vela(t, 49.8, 50, 49.6, 49.8))
+  const q = O.oportunidadesDe(opa).oportunidades.find(x => x.setup === 'base')
+  ok(q && q.lista === 'aPunto' && r2(q.riesgo * 100) === 0.8 && q.quitado === 'riesgo' && O.MOTIVOS.riesgo.includes('3 %'), `OPA: riesgo 0,8 % → quitada por riesgo (${q && q.quitado})`)
+  ok(O.oportunidadesDe([]) === null && O.oportunidadesDe(base().slice(0, 50)).oportunidades.length === 0, 'sin velas: null; con 50 velas (menos de 60): nada')
+
+  // ── 1c ──
+  const ord = O.ordenaOportunidades([{ simbolo: 'A', frPct: 90, riesgo: 0.06 }, { simbolo: 'B', frPct: null, riesgo: 0.01 }, { simbolo: 'C', frPct: 95, riesgo: 0.07 }, { simbolo: 'D', frPct: 90, riesgo: 0.04 }])
+  ok(ord.map(x => x.simbolo).join('') === 'CDAB', `orden: fuerza relativa y luego riesgo (${ord.map(x => x.simbolo).join('')})`)
+
+  // ── 2 · La ruta ──
+  ok(A.simbolosValidos(['AAPL', '^GSPC']) && !A.simbolosValidos([]) && !A.simbolosValidos(new Array(11).fill('A')) && !A.simbolosValidos(['a b']), 'símbolos: de 1 a 10 válidos')
+  const u = await A.unSimbolo('XX', 'jwt', async () => base([107.5, 110, 106, 109]))
+  ok(u.simbolo === 'XX' && u.ultima === base([1, 1, 1, 1])[80].date && u.oportunidades.length === b.oportunidades.length, 'unSimbolo con un lector falso: lo mismo que oportunidadesDe')
+  const vacio = await A.unSimbolo('YY', 'jwt', async () => [])
+  ok(vacio.oportunidades === null && vacio.error === 'sin velas', 'sin velas: error «sin velas»')
+
+  // ── 3 · Casos con precios reales ──
+  const sql = async (qq) => { const x = await fetch(urlSql(''), { method: 'POST', headers: cabecerasSql(''), body: JSON.stringify({ query: qq }) }); if (!x.ok) throw new Error('base: ' + x.status); return x.json() }
+  for (const caso of CASOS) {
+    const filas = await sql(`select fecha::text as date, open::float8 as open, high::float8 as high, low::float8 as low, close::float8 as close, volumen::float8 as volume from precios_diarios where simbolo = '${caso.s}' and fecha >= '2021-01-01' and fecha <= '${caso.fecha}' order by fecha`)
+    if (!filas.length || filas[filas.length - 1].date !== caso.fecha) { ok(false, `${caso.s} ${caso.fecha}: no hay vela de ese día en la base`); continue }
+    const hoy = O.oportunidadesDe(filas).oportunidades.find(x => x.setup === caso.setup && x.lista === 'rompe')
+    if (caso.no) { ok(!hoy, `${caso.s} ${caso.fecha}: ${caso.setup} NO sale en «Han roto hoy» (segunda ruptura en menos de 10 velas)`); continue }
+    ok(!!hoy && hoy.riesgo <= 0.08 + 1e-12 && hoy.stop < hoy.entrada, `${caso.s} ${caso.fecha}: ${O.SETUPS[caso.setup]} en «Han roto hoy» (entrada ${hoy && r2(hoy.entrada)}, stop ${hoy && r2(hoy.stop)}, riesgo ${hoy && r2(hoy.riesgo * 100)} %${hoy?.quitado ? ', quitada' : ''})`)
+    if (caso.setup === 'base') {
+      const ayer = O.oportunidadesDe(filas.slice(0, -1)).oportunidades.find(x => x.setup === 'base' && x.lista === 'aPunto')
+      ok(!!ayer && Math.abs(ayer.entrada - hoy.caja.techo) < 1e-9 && Math.abs(ayer.stop - hoy.stop) < 1e-9, `${caso.s} el día antes (${filas[filas.length - 2].date}): en «A punto» con la misma caja (orden ${ayer && r2(ayer.entrada)}, stop ${ayer && r2(ayer.stop)})`)
+    }
+  }
+
+  console.log(fallos ? `oportunidades: ${fallos} FALLOS` : 'oportunidades: todo bien')
+  process.exit(fallos ? 1 : 0)
+})().catch(e => { console.error(e); process.exit(1) })
