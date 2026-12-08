@@ -30,9 +30,9 @@ const hasta = async (cond, max = 20000) => { const t0 = Date.now(); do { await D
   const caja = (n, techo, suelo) => ({ n, desde: '2026-11-20', hasta: '2026-12-04', techo, suelo })
   const R = {
     AAA: { ultima: '2026-12-07', oportunidades: [
-      { setup: 'base', lista: 'rompe', entrada: 108, stop: 100, riesgo: 8 / 108, hueco: false, volRel: 1.8, caja: caja(10, 108, 100), quitado: null },
+      { setup: 'base', lista: 'rompe', entrada: 108, stop: 100, riesgo: 8 / 108, hueco: false, volRel: 1.2, vol: { ruptura: 1.2, sequia: 0.8, ud: 1.1 }, caja: caja(10, 108, 100), quitado: null },
       { setup: 'taza', lista: 'aPunto', entrada: 98, stop: 92, riesgo: 6 / 98, caja: caja(6, 98, 92), taza: { borde: 100, fondo: 68 }, quitado: null }] },
-    AAB: { ultima: '2026-12-07', oportunidades: [{ setup: 'base', lista: 'aPunto', entrada: 50, stop: 47.5, riesgo: 0.05, caja: caja(12, 50, 47.5), quitado: null }] },
+    AAB: { ultima: '2026-12-07', oportunidades: [{ setup: 'base', lista: 'aPunto', entrada: 50, stop: 47.5, riesgo: 0.05, caja: caja(12, 50, 47.5), vol: { ruptura: null, sequia: 0.7, ud: 1.3 }, quitado: null }] },
     AAC: { ultima: '2026-12-07', oportunidades: [{ setup: 'base', lista: 'aPunto', entrada: 50, stop: 49.6, riesgo: 0.008, caja: caja(20, 50, 49.6), quitado: 'riesgo' }] },
     AAD: { oportunidades: null, error: 'sin velas' },
   }
@@ -40,18 +40,20 @@ const hasta = async (cond, max = 20000) => { const t0 = Date.now(); do { await D
   const falsa = async (simbolos) => { pedidas.push(simbolos); return { resultados: simbolos.map(s => ({ simbolo: s, ...R[s] })) } }
 
   // Textos de la columna «Detalle»
-  ok(textoDetalle(R.AAA.oportunidades[0]) === 'caja de 10 velas · volumen ×1,8' && textoDetalle(R.AAA.oportunidades[1]) === 'asa de 6 velas · taza −32 %'
-    && textoDetalle({ setup: 'pivote', lista: 'rompe', hueco: 0.041, volRel: 3.2 }) === 'hueco +4,1 % · volumen ×3,2', 'textos de «Detalle»: caja, asa y taza, hueco del pivote')
+  ok(textoDetalle(R.AAA.oportunidades[0]) === 'caja de 10 velas' && textoDetalle(R.AAA.oportunidades[1]) === 'asa de 6 velas · taza −32 %'
+    && textoDetalle({ setup: 'pivote', lista: 'rompe', hueco: 0.041, volRel: 3.2 }) === 'hueco +4,1 %', 'textos de «Detalle»: caja, asa y taza, hueco del pivote (el volumen va en su columna)')
   const L = listasDe(E.slice(0, 4), new Map(Object.entries(R)))
   ok(L.rompe.length === 1 && L.aPunto.map(x => x.simbolo).join() === 'AAB,AAA' && L.quitados.map(x => x.simbolo).join() === 'AAC' && L.sinPrecios.length === 1 && L.ultima === '2026-12-07', 'listasDe: 1 rompe, 2 a punto (por riesgo), 1 quitado, 1 sin precios')
 
-  // §353 · Puntuaciones a mano: ROCE 24 (80), ROE 30 (100), sin intereses (100), deuda neta negativa (100) → Calidad 95; ventas 5 años
-  // +50 % (50) y crecimiento esperado 10 % (40) → Crecimiento 45; Momento 90; a un 5 % del máximo (80) y volumen ×1,5 (50) → Ruptura 65;
-  // riesgo 7,4 % → 100 − 9 × 5,4 = 51,4 → 51. Posición (95 + 45 + 90) ÷ 3 = 76,7 → 77; Entrada (65 + 51,4 + 90) ÷ 3 = 68,8 → 69.
+  // §353/§354 · Puntuaciones a mano: ROCE 24 (80), ROE 30 (100), sin intereses (100), deuda neta negativa (100) → Calidad 95; ventas 5 años
+  // +50 % (50) y crecimiento esperado 10 % (40) → Crecimiento 45; Momento 90; a un 5 % del máximo → Ruptura 80; volumen: ruptura ×1,5 (50),
+  // caja ×0,9 (50), U/D 1,15 (50) → Volumen 50; riesgo 7,4 % → 100 − 9 × 5,4 = 51,4 → 51. Posición (95 + 45 + 90) ÷ 3 = 76,7 → 77;
+  // Entrada (80 + 50 + 51,4 + 90) ÷ 4 = 67,85 → 68.
   const eP = { m: { roce: 24, roe: 30, sinIntereses: true, deudaNeta: -5, ventas5: 50, crecEsperado: 10 }, t: { frPct: 90, dist52: 5, rvol: 1.5 } }
-  const pu = puntuaciones(eP, 0.074)
-  ok(pu.calidad === 95 && pu.crecimiento === 45 && pu.momento === 90 && pu.ruptura === 65 && pu.riesgo === 51 && pu.posicion === 77 && pu.entrada === 69, `puntuaciones a mano (${JSON.stringify(pu, (k, v) => k === 'cuentas' ? undefined : v)})`)
-  ok(pu.cuentas.riesgo === 'riesgo 7,4 % → 100 − 9 × (7,4 − 2) = 51' && pu.cuentas.calidad.startsWith('ROCE 24 % → 80'), 'cuentas de las pastillas')
+  const pu = puntuaciones(eP, 0.074, { ruptura: 1.5, sequia: 0.9, ud: 1.15 })
+  ok(pu.calidad === 95 && pu.crecimiento === 45 && pu.momento === 90 && pu.ruptura === 80 && pu.volumen === 50 && pu.riesgo === 51 && pu.posicion === 77 && pu.entrada === 68, `puntuaciones a mano (${JSON.stringify(pu, (k, v) => k === 'cuentas' ? undefined : v)})`)
+  ok(pu.cuentas.riesgo === 'riesgo 7,4 % → 100 − 9 × (7,4 − 2) = 51' && pu.cuentas.calidad.startsWith('ROCE 24 % → 80') && pu.cuentas.volumen === 'el día de la ruptura ×1,5 → 50 · en la caja ×0,9 de lo normal → 50 · días que suben ÷ días que bajan ×1,2 → 50', `cuentas de las pastillas (${pu.cuentas.volumen})`)
+  ok(puntuaciones(eP, 0.074).volumen === null && puntuaciones(eP, 0.074).entrada === 74, 'sin volumen: «—» y la entrada con las otras tres ((80 + 51,4 + 90) ÷ 3 = 73,8 → 74)')
   const pv = puntuaciones({ m: { roce: 24 }, t: {} }, 0.02)
   ok(pv.calidad === null && pv.crecimiento === null && pv.riesgo === 100 && pv.entrada === 100 && puntuaciones({ m: {}, t: {} }, 0.15).riesgo === 0, 'con un solo dato de calidad, «—»; riesgo 2 % = 100, 15 % = 0')
   const an = anotaDe(R.AAA.oportunidades[1])
@@ -89,6 +91,11 @@ const hasta = async (cond, max = 20000) => { const t0 = Date.now(); do { await D
   const rompe = uno('data-lista-opor', 'rompe'), aPunto = uno('data-lista-opor', 'aPunto')
   ok(rompe.conAtributo('data-fila').map(x => x.getAttribute('data-fila')).join() === 'AAA', '«Han roto hoy»: AAA')
   ok(aPunto.conAtributo('data-fila').map(x => x.getAttribute('data-fila')).join() === 'AAB,AAA', '«A punto»: AAB (5 %) y luego AAA (6,12 %)')
+  const vAAA = rompe.conAtributo('data-celda', 'volumen')[0], vAAB = aPunto.conAtributo('data-celda', 'volumen')[0]
+  ok(vAAA.textContent === '×1,2' && vAAA.getAttribute('title').includes('Días que suben ÷ días que bajan (50 sesiones): 1,10') && vAAB.textContent === 'caja ×0,7', `columna «Volumen»: ×1,2 en la ruptura y «caja ×0,7» a punto (${vAAA.textContent}, ${vAAB.textContent})`)
+  D.escribe(uno('data-solo-volumen'), ''); D.propsDe(uno('data-solo-volumen')).onChange({ target: { checked: true } }); await hasta(() => uno('data-ocultos-volumen'))
+  ok(uno('data-lista-opor', 'rompe').conAtributo('data-fila').length === 0 && uno('data-ocultos-volumen').textContent === '(1 con poco volumen, ocultos)' && uno('data-lista-opor', 'aPunto').conAtributo('data-fila').length === 2, '«solo con volumen ≥ ×1,5»: AAA (×1,2) se oculta y lo dice; «A punto» no cambia')
+  D.propsDe(uno('data-solo-volumen')).onChange({ target: { checked: false } }); await hasta(() => !uno('data-ocultos-volumen'))
   ok(rompe.conAtributo('data-celda', 'entrada')[0].textContent === '108,00' && rompe.conAtributo('data-celda', 'stop')[0].textContent === '100,00' && rompe.conAtributo('data-celda', 'riesgo')[0].textContent === '7,4 %', 'AAA: entrada 108,00, stop 100,00, riesgo 7,4 %')
   ok(uno('data-opor-estado').textContent.startsWith('Mirados 3 valores de la vista · última vela del 07/12/2026'), `estado: «${uno('data-opor-estado').textContent}»`)
   ok(!uno('data-quitados'), 'los quitados empiezan plegados')
@@ -102,7 +109,7 @@ const hasta = async (cond, max = 20000) => { const t0 = Date.now(); do { await D
   ok(!uno('data-vista-previa'), 'al salir, se va')
   D.pulsa(filaAAA); await hasta(() => uno('data-ficha-opor', 'AAA'))
   const fi = uno('data-ficha-opor', 'AAA')
-  ok(fi && fi.conAtributo('data-ficha-entrada')[0].textContent === '98,00' && fi.conAtributo('data-ficha-stop')[0].textContent === '92,00' && fi.conAtributo('data-pastilla').length === 7 && fi.conAtributo('data-comprobacion').length === 5 && fi.conAtributo('data-anota-caja').length === 1, 'pulsar: la ficha con orden 98,00, stop 92,00, 7 pastillas, 5 comprobaciones y el gráfico anotado')
+  ok(fi && fi.conAtributo('data-ficha-entrada')[0].textContent === '98,00' && fi.conAtributo('data-ficha-stop')[0].textContent === '92,00' && fi.conAtributo('data-pastilla').length === 8 && fi.conAtributo('data-comprobacion').length === 6 && fi.conAtributo('data-anota-caja').length === 1, 'pulsar: la ficha con orden 98,00, stop 92,00, 8 pastillas (con Volumen), 6 comprobaciones y el gráfico anotado')
   ok(fi.conAtributo('data-por-que')[0].textContent.includes('hace un asa de 6 velas entre 92,00 y 98,00'), '«Por qué sale» de la taza')
   D.pulsa(fi.conAtributo('data-boton-ficha', 'alerta')[0]); await hasta(() => uno('data-hecho-ficha')?.textContent.startsWith('✓'))
   ok(alertas.length === 1 && alertas[0][0].simbolo === 'AAA' && alertas[0][0].entrada === 98 && alertas[0][1] === 100 && uno('data-hecho-ficha').textContent === '✓ Alerta creada: avisa cuando toque 98,00', 'botón de alerta: en la entrada, con el último cierre')

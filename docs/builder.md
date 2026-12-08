@@ -4478,3 +4478,6 @@ Sergi montó «liquidez → 100 % TQQQ cuando TQQQ cruza su EMA 20» y no entrab
 
 ## §353 · Screener: «Oportunidades», parte 3: vista previa y ficha (08/12)
 - Al pasar el ratón por una fila, vista previa con el gráfico anotado; al pulsarla, la ficha (puntuaciones con su cuenta, orden y stop, botones «Abrir en el gráfico», «Alerta en la entrada» y «＋ Watchlist», gráfico con la caja, el asa, la «U» de la taza y las rayas, comprobaciones y «Por qué sale»). Fuera «Sin validar» (decisión de Sergi: la prueba contra el azar es de las estrategias). Archivos: components/ScreenerOportunidades.js, lib/screener/puntuaciones.js, Grafico con `medida` y `anota` (components/ScreenerCharts.js), velasGrafico con `cuantas`, anadirAWatchlist. Detalle y cifras en docs/screener.md §34. Ninguna cifra cambia.
+
+## §354 · Screener: «Oportunidades» con volumen (08/12)
+- Volumen de cada patrón (el día de la ruptura, la sequía dentro de la caja y días que suben ÷ días que bajan), columna «Volumen», casilla «solo con volumen ≥ ×1,5» y pastilla «Volumen» en la ficha; «Ruptura» mide solo la cercanía a máximos. Pedido por Sergi. Detalle en docs/screener.md §35. Ninguna cifra cambia fuera del screener.

@@ -74,6 +74,18 @@ const CASOS = [
   const ot1 = O.oportunidadesDe(tz.slice(0, 142)).oportunidades.filter(x => x.setup === 'taza')
   ok(ot1.length === 1 && ot1[0].lista === 'aPunto' && ot1[0].entrada === 98 && ot1[0].stop === 92, 'taza: el día antes, «A punto» con orden 98 y stop 92')
 
+  // 1a ter · VOLUMEN (§354). Con volumen constante de 1 millón: la caja ×1 de lo normal; el día 80 con 1,8 millones → ruptura ×1,8.
+  //   Caja con 600.000 de media (50 anteriores a 1 millón) → sequía 0,6. U/D: 60 velas que alternan (impares suben con 2 millones, pares
+  //   bajan con 1 millón): en las 50 hasta la 59 hay 25 de cada → 50 ÷ 25 = 2.
+  const b80 = base([107.5, 110, 106, 109]); b80[80].volume = 1.8e6
+  const rv = O.oportunidadesDe(b80).oportunidades.find(x => x.setup === 'base' && x.lista === 'rompe')
+  ok(rv && Math.abs(rv.vol.ruptura - 1.8) < 1e-12 && Math.abs(rv.vol.sequia - 1) < 1e-12 && rv.vol.ud === null && O.pasaVolumen(rv) && !O.pasaVolumen({ ...rv, vol: { ruptura: 1.2 } }), `volumen de la ruptura ×1,8 y caja ×1; sin días que bajan, U/D sin dato; pasa «≥ ×1,5» (${JSON.stringify(rv && rv.vol)})`)
+  const seca = base(); for (let t = 70; t < 80; t++) seca[t].volume = 6e5
+  const sv = O.oportunidadesDe(seca).oportunidades.find(x => x.setup === 'base' && x.lista === 'aPunto')
+  ok(sv && Math.abs(sv.vol.sequia - 0.6) < 1e-12 && sv.vol.ruptura === null && O.pasaVolumen(sv), `caja seca: ×0,6; en «A punto» no hay ruptura y pasa siempre (${JSON.stringify(sv && sv.vol)})`)
+  const alt = Array.from({ length: 60 }, (_, k) => vela(k, 100, 102, 99, k % 2 ? 101 : 100, k % 2 ? 2e6 : 1e6))
+  ok(O.volumenDe(alt, 59).ud === 2 && O.volumenDe(alt, 30).ud === null, 'U/D = 50 millones ÷ 25 millones = 2; con menos de 50 velas detrás, sin dato')
+
   // ── 1b ──
   const opa = []
   for (let t = 0; t < 70; t++) opa.push(vela(t, 40, 40.5, 39.5, 40))

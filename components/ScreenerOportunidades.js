@@ -15,7 +15,7 @@ import { velasGrafico } from '../lib/screener/graficos'
 import { AYUDA_PUNTUACIONES, nivelPuntuacion, puntuaciones } from '../lib/screener/puntuaciones'
 import { B as BA } from '../lib/builder/estilo'
 import Ayuda from './BuilderAyuda'
-import { LISTAS, MOTIVOS, SETUPS, ordenaOportunidades } from '../lib/screener/oportunidades'
+import { LISTAS, MOTIVOS, SETUPS, VOLUMEN_FUERTE, ordenaOportunidades, pasaVolumen } from '../lib/screener/oportunidades'
 
 export const TANDA_OPOR = 10, TANDAS_OPOR_A_LA_VEZ = 2
 export const COLOR_SETUP = { base: AMARILLO, taza: B.enlace, pivote: '#a371f7' }
@@ -29,12 +29,23 @@ export const AYUDA_QUITADOS = ['Quitados por riesgo de menos del 3 %', 'Si el st
 
 // Lo que se ve en la columna «Detalle»: la caja, el asa y la taza, o el hueco y el volumen del pivote.
 export function textoDetalle(o) {
-  const vol = o.volRel != null ? ` · volumen ×${fmt(o.volRel, 1)}` : ''
   const hueco = o.hueco === true ? ' · abrió por encima' : ''
-  if (o.setup === 'base') return `caja de ${o.caja?.n} velas${o.lista === 'rompe' ? hueco + vol : ''}`
+  if (o.setup === 'base') return `caja de ${o.caja?.n} velas${o.lista === 'rompe' ? hueco : ''}`
   if (o.setup === 'taza') return `asa de ${o.caja?.n} velas · taza −${fmt((1 - o.taza.fondo / o.taza.borde) * 100, 0)} %${o.lista === 'rompe' ? hueco : ''}`
-  return `hueco +${fmt(o.hueco * 100, 1)} %${vol}`
+  return `hueco +${fmt(o.hueco * 100, 1)} %`
 }
+// §354: la celda «Volumen»: en «Han roto hoy», el del día (×1,8); en «A punto», el de la caja frente a lo normal («caja ×0,7»). Verde si
+// acompaña (ruptura ≥ ×1,5; caja < ×1, se ha secado), rojo si no (ruptura < ×1; caja > ×1,2). El tooltip, las tres cifras.
+export function celdaVolumen(o) {
+  const v = o.vol || {}
+  const texto = o.lista === 'rompe' ? (v.ruptura == null ? '—' : `×${fmt(v.ruptura, 1)}`) : (v.sequia == null ? '—' : `caja ×${fmt(v.sequia, 1)}`)
+  const bien = o.lista === 'rompe' ? v.ruptura != null && v.ruptura >= VOLUMEN_FUERTE : v.sequia != null && v.sequia < 1
+  const mal = o.lista === 'rompe' ? v.ruptura != null && v.ruptura < 1 : v.sequia != null && v.sequia > 1.2
+  const tip = [v.ruptura != null ? `Hoy: ${fmt(v.ruptura, 1)} veces el volumen medio de 50 sesiones` : null, v.sequia != null ? `En la caja: ${fmt(v.sequia, 1)} veces lo normal (menos de 1 = el volumen se ha secado)` : null,
+    v.ud != null ? `Días que suben ÷ días que bajan (50 sesiones): ${fmt(v.ud, 2)}` : null].filter(Boolean).join('\n')
+  return { texto, color: bien ? VERDE : mal ? ROJO : B.texto, tip }
+}
+export const AYUDA_VOLUMEN = ['Volumen', 'Los profesionales miran el volumen para saber si una ruptura es de verdad. En «Han roto hoy»: cuántas veces el volumen medio de las 50 sesiones anteriores negoció el día de la ruptura (en verde desde ×1,5; en rojo por debajo de ×1). En «A punto»: el volumen medio dentro de la caja (o del asa) frente a lo normal; por debajo de 1, se ha secado mientras el precio se estrechaba, buena señal (en rojo por encima de ×1,2). Al pasar el ratón, también los días que suben frente a los que bajan. La casilla «solo con volumen ≥ ×1,5» deja en «Han roto hoy» solo las rupturas con volumen.', 'Media de 50 sesiones: 1 millón de acciones. El día de la ruptura negocia 1,8 millones → ×1,8 (en verde). Dentro de la caja, 600.000 de media → caja ×0,6.']
 
 // Las filas de las listas a partir de las empresas y lo calculado: { rompe, aPunto, quitados, sinPrecios, pendientes, ultima }.
 export function listasDe(empresas, cache) {
@@ -70,6 +81,9 @@ export default function ScreenerOportunidades({ empresas, cache, pide, visible =
   const [calc, setCalc] = useState(null)   // { hechos, total } mientras se calcula
   const [parado, setParado] = useState(false)
   const [verQuitados, setVerQuitados] = useState(false)
+  const [soloVolumen, setSoloVolumen] = useState(false)   // §354: «solo con volumen ≥ ×1,5» (se recuerda en el navegador)
+  useEffect(() => { try { if (localStorage.getItem('screener.oporVolumen') === '1') setSoloVolumen(true) } catch (_) {} }, [])
+  const ponSoloVolumen = (x) => { setSoloVolumen(x); try { localStorage.setItem('screener.oporVolumen', x ? '1' : '0') } catch (_) {} }
   const paraRef = useRef(false), enCurso = useRef(new Set())
   const faltan = visible && !parado ? empresas.map(e => e.simbolo).filter(s => !cache.has(s) && !enCurso.current.has(s)) : []
   const claveFaltan = faltan.join(',')
@@ -102,6 +116,7 @@ export default function ScreenerOportunidades({ empresas, cache, pide, visible =
   const seguir = () => { paraRef.current = false; setParado(false) }
 
   const L = listasDe(empresas, cache)
+  const rompeVer = soloVolumen ? L.rompe.filter(o => pasaVolumen(o)) : L.rompe
   const cel = { padding: '5px 8px', borderBottom: `1px solid ${B.borde}`, whiteSpace: 'nowrap', textAlign: 'right' }
   const cab = { ...cel, position: 'sticky', top: 0, background: B.cabecera, color: B.titulo, fontWeight: 600, zIndex: 1 }
   const tabla = (filas, tipo) => (
@@ -109,7 +124,7 @@ export default function ScreenerOportunidades({ empresas, cache, pide, visible =
       <thead><tr>
         {[['Valor', 'left'], ['Setup', 'left'], ['Fuerza rel.', 'right', 'Fuerza relativa en percentil (99 = de las que más suben)'],
           [tipo === 'rompe' ? 'Entrada' : 'Orden de compra', 'right', tipo === 'rompe' ? 'El precio al que habrías entrado hoy' : 'Deja una orden de compra en este precio (el techo): entras solo si lo supera'],
-          ['Stop', 'right'], ['Riesgo', 'right', '(entrada − stop) ÷ entrada'], ['Detalle', 'left'], ['Sector', 'left']].map(([t, al, tip]) =>
+          ['Stop', 'right'], ['Riesgo', 'right', '(entrada − stop) ÷ entrada'], ['Volumen', 'right', tipo === 'rompe' ? 'El volumen del día frente a la media de 50 sesiones' : 'El volumen dentro de la caja frente a lo normal (menos de 1 = se ha secado)'], ['Detalle', 'left'], ['Sector', 'left']].map(([t, al, tip]) =>
           <th key={t} title={tip} style={{ ...cab, textAlign: al }}>{t}</th>)}
       </tr></thead>
       <tbody>
@@ -123,10 +138,11 @@ export default function ScreenerOportunidades({ empresas, cache, pide, visible =
             <td data-celda="entrada" style={{ ...cel, color: B.titulo, fontWeight: 600 }}>{fmt(o.entrada)}</td>
             <td data-celda="stop" style={{ ...cel, color: ROJO }}>{fmt(o.stop)}</td>
             <td data-celda="riesgo" style={cel}>{pct(o.riesgo)}</td>
+            {(() => { const cv = celdaVolumen(o); return <td data-celda="volumen" title={cv.tip} style={{ ...cel, color: cv.color }}>{cv.texto}</td> })()}
             <td style={{ ...cel, textAlign: 'left', color: B.secundario }}>{textoDetalle(o)}</td>
             <td style={{ ...cel, textAlign: 'left', color: B.secundario }}>{o.sector || '—'}</td>
           </tr>))}
-        {!filas.length && <tr><td colSpan={8} style={{ ...cel, textAlign: 'center', color: B.secundario, padding: 14 }}>
+        {!filas.length && <tr><td colSpan={9} style={{ ...cel, textAlign: 'center', color: B.secundario, padding: 14 }}>
           {L.pendientes ? 'Calculando…' : tipo === 'rompe' ? 'Ningún valor de esta vista ha roto en su última vela.' : 'Ningún valor de esta vista tiene ahora una base o una taza formada.'}</td></tr>}
       </tbody>
     </table>)
@@ -143,8 +159,12 @@ export default function ScreenerOportunidades({ empresas, cache, pide, visible =
         {L.sinPrecios.length > 0 && <span data-opor-sin-precios title={L.sinPrecios.map(x => `${x.simbolo}: ${x.error}`).join('\n')}>· {L.sinPrecios.length} sin precios</span>}
         <span style={{ flex: 1 }}/>
       </div>
-      {titulo(LISTAS.rompe, L.rompe.length)}
-      {tabla(L.rompe, 'rompe')}
+      {titulo(LISTAS.rompe, rompeVer.length, <>
+        <label style={{ display: 'inline-flex', gap: 5, alignItems: 'center', cursor: 'pointer', color: B.secundario, fontSize: 13, fontWeight: 400, textTransform: 'none', letterSpacing: 0, flexDirection: 'row' }}>
+          <input type="checkbox" data-solo-volumen checked={soloVolumen} onChange={ev => ponSoloVolumen(ev.target.checked)}/>solo con volumen ≥ ×1,5</label>
+        {soloVolumen && L.rompe.length > rompeVer.length && <span data-ocultos-volumen style={{ color: B.apagado, fontSize: 12, fontWeight: 400 }}>({L.rompe.length - rompeVer.length} con poco volumen, ocultos)</span>}
+        <Pregunta a={AYUDA_VOLUMEN}/></>)}
+      {tabla(rompeVer, 'rompe')}
       {titulo('A punto: pon la orden para mañana', L.aPunto.length)}
       {tabla(L.aPunto, 'aPunto')}
       <div style={{ padding: '12px 12px 6px', fontSize: 13, display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -213,7 +233,7 @@ export function FichaOportunidad({ o, e, d, mercado, onCierra, onIrAValor, creaA
     const k = (ev) => { if (ev.key === 'Escape') onCierra() }
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
   }, [])
-  const pu = puntuaciones(e, o.riesgo)
+  const pu = puntuaciones(e, o.riesgo, o.vol)
   const ult = d?.velas?.length ? d.velas[d.velas.length - 1] : null
   const t = e?.t || {}
   const ck = [
@@ -221,7 +241,9 @@ export function FichaOportunidad({ o, e, d, mercado, onCierra, onIrAValor, creaA
     ['Valor líder (fuerza relativa 80 o más)', pu.momento == null ? null : pu.momento >= 80, pu.cuentas.momento],
     ['Cerca de máximos (a menos del 10 %)', t.dist52 == null ? null : t.dist52 <= 10, `A ${fmt(t.dist52, 1)} % del máximo de 52 semanas`],
     ['Mercado a favor (SPY sobre su EMA 200)', mercado == null ? null : mercado > 0, mercado == null ? 'Sin dato del SPY' : `SPY a ${fmt(mercado, 1)} % de su EMA 200`],
-    ['Estructura de bajo riesgo (8 % o menos)', o.riesgo <= 0.08 + 1e-12, `Riesgo ${pct(o.riesgo)}`]]
+    ['Estructura de bajo riesgo (8 % o menos)', o.riesgo <= 0.08 + 1e-12, `Riesgo ${pct(o.riesgo)}`],
+    o.lista === 'rompe' ? ['Rompe con volumen (×1,5 o más)', o.vol?.ruptura == null ? null : o.vol.ruptura >= VOLUMEN_FUERTE - 1e-12, pu.cuentas.volumen]
+      : ['Volumen seco en la caja (menos de lo normal)', o.vol?.sequia == null ? null : o.vol.sequia < 1, pu.cuentas.volumen]]
   const boton = { ...S.boton, padding: '5px 12px', fontSize: 13 }
   const haz = async (fn, ok) => { if (!fn) return; setHecho('…'); try { setHecho(ok(await fn())) } catch (err) { setHecho('⚠ ' + (err?.message || 'No se pudo')) } }
   return (
@@ -243,7 +265,7 @@ export function FichaOportunidad({ o, e, d, mercado, onCierra, onIrAValor, creaA
           <div><div style={{ fontSize: 11, color: B.secundario, letterSpacing: 1 }}>POSICIÓN</div><div style={{ display: 'flex', gap: 4 }}>
             <Pastilla nombre="Total" valor={pu.posicion} total cuenta="Media de Calidad, Crecimiento y Momento"/><Pastilla nombre="Calidad" valor={pu.calidad} cuenta={pu.cuentas.calidad}/><Pastilla nombre="Crecimiento" valor={pu.crecimiento} cuenta={pu.cuentas.crecimiento}/><Pastilla nombre="Momento" valor={pu.momento} cuenta={pu.cuentas.momento}/></div></div>
           <div><div style={{ fontSize: 11, color: B.secundario, letterSpacing: 1 }}>ENTRADA</div><div style={{ display: 'flex', gap: 4 }}>
-            <Pastilla nombre="Total" valor={pu.entrada} total cuenta="Media de Ruptura, Riesgo y Momento"/><Pastilla nombre="Ruptura" valor={pu.ruptura} cuenta={pu.cuentas.ruptura}/><Pastilla nombre="Riesgo" valor={pu.riesgo} cuenta={pu.cuentas.riesgo}/></div></div>
+            <Pastilla nombre="Total" valor={pu.entrada} total cuenta="Media de Ruptura, Volumen, Riesgo y Momento"/><Pastilla nombre="Ruptura" valor={pu.ruptura} cuenta={pu.cuentas.ruptura}/><Pastilla nombre="Volumen" valor={pu.volumen} cuenta={pu.cuentas.volumen}/><Pastilla nombre="Riesgo" valor={pu.riesgo} cuenta={pu.cuentas.riesgo}/></div></div>
           <Pregunta a={AYUDA_PUNTUACIONES}/>
         </div>
         <div style={{ display: 'flex', gap: 22, margin: '4px 0 8px', fontSize: 15 }}>
