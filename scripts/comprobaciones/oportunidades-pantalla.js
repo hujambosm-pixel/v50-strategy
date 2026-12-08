@@ -122,6 +122,18 @@ const hasta = async (cond, max = 20000) => { const t0 = Date.now(); do { await D
   D.pulsa(aPunto.conAtributo('data-fila', 'AAB')[0]); await hasta(() => uno('data-ficha-opor', 'AAB'))
   D.pulsa(uno('data-boton-ficha', 'detalle')); await hasta(() => uno('data-cajon', 'AAB'))
   ok(!!uno('data-cajon', 'AAB') && !uno('data-ficha-opor'), '«Ver sus cifras ›» cierra la ficha y abre el cajón del valor')
+  // §355: «Miniaturas»
+  ok(uno('data-modo', 'lista').getAttribute('data-on') === '1' && !uno('data-rejilla-opor'), 'empieza en «Lista»')
+  D.pulsa(uno('data-modo', 'miniaturas')); await hasta(() => uno('data-rejilla-opor', 'aPunto')?.conAtributo('data-anota-taza').length)
+  const rjR = uno('data-rejilla-opor', 'rompe'), rjA = uno('data-rejilla-opor', 'aPunto')
+  ok(!uno('data-lista-opor') && rjR.conAtributo('data-mini').map(x => x.getAttribute('data-mini')).join() === 'AAA' && rjA.conAtributo('data-mini').map(x => x.getAttribute('data-mini')).join() === 'AAB,AAA', 'Miniaturas: sin tablas; AAA en «Han roto hoy» y AAB, AAA en «A punto», en el mismo orden')
+  const miniAAA = rjA.conAtributo('data-mini', 'AAA')[0]
+  ok(miniAAA.textContent.includes('Taza con asa') && miniAAA.textContent.includes('Orden 98,00') && miniAAA.textContent.includes('Stop 92,00') && miniAAA.conAtributo('data-anota-nivel').length === 2, 'cada miniatura: setup, orden, stop y el patrón dibujado')
+  D.pulsa(miniAAA); await hasta(() => uno('data-ficha-opor', 'AAA'))
+  ok(!!uno('data-ficha-opor', 'AAA'), 'pulsar una miniatura abre su ficha')
+  D.pulsa(uno('data-cierra-ficha')); await hasta(() => !uno('data-ficha-opor'))
+  D.pulsa(uno('data-modo', 'lista')); await hasta(() => uno('data-lista-opor', 'aPunto'))
+  ok(!uno('data-rejilla-opor') && !!uno('data-lista-opor', 'rompe'), 'vuelve a «Lista»')
   D.pulsa(uno('data-resultados', 'filtros')); await D.espera(30)
   D.pulsa(uno('data-resultados', 'oportunidades')); await D.espera(600)
   ok(pedidas.length === 1, 'al volver a la pestaña no se pide otra vez')

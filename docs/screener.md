@@ -403,6 +403,11 @@ Pedido por Sergi el 11/11.
 - Límite (dicho a Sergi): en «A punto» aún no hay volumen de ruptura; con la orden puesta, entras sin saberlo y lo ves al cierre.
 - Comprobación: oportunidades.js (ruptura ×1,8, caja ×0,6, U/D 2 a mano) y oportunidades-pantalla.js (33: puntuaciones a mano con Volumen 50 y Entrada 68, la columna, la casilla, 8 pastillas y 6 comprobaciones).
 
+## 36. Pestaña «Oportunidades»: vista en miniaturas
+- PEDIDO POR SERGI (08/12): además de la lista, ver todas las figuras de golpe, como «Charts» pero con los patrones dibujados. Botones «Lista / Miniaturas» en la línea de estado de la pestaña (se recuerda en el navegador, screener.oporModo).
+- Miniaturas: rejilla de 4 por fila (el tamaño de «Grandes» de «Charts»), una por oportunidad, en las mismas dos listas y el mismo orden (y la casilla del volumen también vale). Cada una: valor, setup, riesgo y volumen arriba; el gráfico diario con la caja, el asa, la «U» de la taza y las rayas de orden y stop; debajo orden (o entrada), stop y fuerza relativa. Pulsar = la ficha. Las velas se piden como mucho 4 a la vez (como «Charts») y se guardan en memoria.
+- Comprobación: oportunidades-pantalla.js (38: empieza en «Lista», las dos rejillas con su orden, el patrón dibujado, la ficha al pulsar y vuelta a «Lista»).
+
 ## 10. Comprobación
 
 `scripts/comprobaciones/screener.js` (en `comunes.sh`) usa empresas inventadas y cuentas hechas a mano. Cubre:

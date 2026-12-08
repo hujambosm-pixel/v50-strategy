@@ -17,7 +17,7 @@ import { B as BA } from '../lib/builder/estilo'
 import Ayuda from './BuilderAyuda'
 import { LISTAS, MOTIVOS, SETUPS, VOLUMEN_FUERTE, ordenaOportunidades, pasaVolumen } from '../lib/screener/oportunidades'
 
-export const TANDA_OPOR = 10, TANDAS_OPOR_A_LA_VEZ = 2
+export const TANDA_OPOR = 10, TANDAS_OPOR_A_LA_VEZ = 2, VELAS_A_LA_VEZ = 4
 export const COLOR_SETUP = { base: AMARILLO, taza: B.enlace, pivote: '#a371f7' }
 const fmt = (x, d = 2) => x == null || !Number.isFinite(x) ? '—' : x.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d })
 const pct = (x, d = 1) => x == null ? '—' : fmt(x * 100, d) + ' %'
@@ -64,19 +64,30 @@ export function listasDe(empresas, cache) {
   return { rompe: ordenaOportunidades(rompe), aPunto: ordenaOportunidades(aPunto), quitados: ordenaOportunidades(quitados), sinPrecios, pendientes, ultima }
 }
 
-export default function ScreenerOportunidades({ empresas, cache, pide, visible = true, detalle = null, onDetalle = () => {}, velasCache = null, leeVelas = null, mercado = null, onIrAValor = null, creaAlerta = null, anadeWatchlist = null, fichaInicial = null }) {
+export default function ScreenerOportunidades({ empresas, cache, pide, visible = true, detalle = null, onDetalle = () => {}, velasCache = null, leeVelas = null, mercado = null, onIrAValor = null, creaAlerta = null, anadeWatchlist = null, fichaInicial = null, inicialModo = null }) {
   const [ficha, setFicha] = useState(fichaInicial)   // la fila abierta en la ficha
   const [previa, setPrevia] = useState(null)   // { o, x, y }: la vista previa al pasar el ratón
   const [, setVelasN] = useState(0)
   // Las velas de un valor (las de «Charts»): se piden la primera vez que hacen falta.
+  const colaVelas = useRef([]), activasVelas = useRef(0)
+  const sigueVelas = () => {
+    while (activasVelas.current < VELAS_A_LA_VEZ && colaVelas.current.length) {
+      const sy = colaVelas.current.shift(); activasVelas.current++
+      Promise.resolve().then(() => leeVelas(sy)).then(v => velasCache.set(sy, { velas: v || [] }), err => velasCache.set(sy, { error: err?.message || 'fallo' }))
+        .then(() => { activasVelas.current--; setVelasN(x => x + 1); sigueVelas() })
+    }
+  }
   const velasDe = (sy) => {
     if (!velasCache || !leeVelas) return null
     const d = velasCache.get(sy)
     if (d) return d
-    velasCache.set(sy, { cargando: true })
-    Promise.resolve().then(() => leeVelas(sy)).then(v => velasCache.set(sy, { velas: v || [] }), err => velasCache.set(sy, { error: err?.message || 'fallo' })).then(() => setVelasN(x => x + 1))
+    velasCache.set(sy, { cargando: true }); colaVelas.current.push(sy); Promise.resolve().then(sigueVelas)
     return velasCache.get(sy)
   }
+  // §355: «Lista» o «Miniaturas» (un gráfico anotado por oportunidad, como «Charts»); se recuerda en el navegador.
+  const [modo, setModo] = useState(inicialModo || 'lista')
+  useEffect(() => { if (inicialModo) return; try { const m = localStorage.getItem('screener.oporModo'); if (m === 'lista' || m === 'miniaturas') setModo(m) } catch (_) {} }, [])
+  const ponModo = (m) => { setModo(m); setPrevia(null); try { localStorage.setItem('screener.oporModo', m) } catch (_) {} }
   const [, setVuelta] = useState(0)
   const [calc, setCalc] = useState(null)   // { hechos, total } mientras se calcula
   const [parado, setParado] = useState(false)
@@ -146,6 +157,27 @@ export default function ScreenerOportunidades({ empresas, cache, pide, visible =
           {L.pendientes ? 'Calculando…' : tipo === 'rompe' ? 'Ningún valor de esta vista ha roto en su última vela.' : 'Ningún valor de esta vista tiene ahora una base o una taza formada.'}</td></tr>}
       </tbody>
     </table>)
+  // §355: la rejilla de miniaturas (4 por fila, como «Grandes» de «Charts»): cabecera con el valor, el setup, el riesgo y el volumen, y su
+  // gráfico anotado. Pulsar abre la ficha.
+  const rejilla = (filas, tipo) => (
+    <div data-rejilla-opor={tipo} style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8, padding: '4px 12px 8px' }}>
+      {filas.map(o => { const cv = celdaVolumen(o)
+        return <div key={o.simbolo + o.setup + o.lista} data-mini={o.simbolo} data-setup={o.setup} onClick={() => setFicha(o)} title="Pulsa para abrir su ficha"
+          style={{ background: B.tarjeta, border: `1px solid ${ficha === o ? B.selBorde : B.borde}`, borderRadius: 7, padding: '5px 7px 4px', cursor: 'pointer', minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, whiteSpace: 'nowrap', overflow: 'hidden', fontSize: 12 }}>
+            <b style={{ color: B.enlace, fontSize: 14 }}>{o.simbolo}</b>
+            <span style={{ color: COLOR_SETUP[o.setup] }}>● {SETUPS[o.setup]}</span>
+            <span style={{ flex: 1 }}/>
+            <span title="Riesgo: (entrada − stop) ÷ entrada">{pct(o.riesgo)}</span>
+            <span title={cv.tip} style={{ color: cv.color }}>{cv.texto}</span>
+          </div>
+          <GraficoAnotado o={o} d={velasDe(o.simbolo)} medida="grande"/>
+          <div style={{ display: 'flex', gap: 10, fontSize: 11, color: B.secundario }}>
+            <span>{tipo === 'rompe' ? 'Entrada' : 'Orden'} <b style={{ color: VERDE }}>{fmt(o.entrada)}</b></span><span>Stop <b style={{ color: ROJO }}>{fmt(o.stop)}</b></span>
+            <span style={{ flex: 1 }}/><span title="Fuerza relativa en percentil">FR {o.frPct == null ? '—' : fmt(o.frPct, 0)}</span></div>
+        </div> })}
+      {!filas.length && <div style={{ gridColumn: '1 / -1', color: B.secundario, textAlign: 'center', padding: 14 }}>{L.pendientes ? 'Calculando…' : tipo === 'rompe' ? 'Ningún valor de esta vista ha roto en su última vela.' : 'Ningún valor de esta vista tiene ahora una base o una taza formada.'}</div>}
+    </div>)
   const titulo = (txt, n, extra) => <div style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '12px 12px 6px', fontSize: 14 }}><b style={{ color: B.titulo }}>{txt} ({n})</b>{extra}</div>
 
   return (
@@ -158,15 +190,19 @@ export default function ScreenerOportunidades({ empresas, cache, pide, visible =
         {!calc && parado && L.pendientes > 0 && <button data-opor-seguir onClick={seguir} style={{ ...S.boton, padding: '2px 10px', fontSize: 13 }}>Seguir</button>}
         {L.sinPrecios.length > 0 && <span data-opor-sin-precios title={L.sinPrecios.map(x => `${x.simbolo}: ${x.error}`).join('\n')}>· {L.sinPrecios.length} sin precios</span>}
         <span style={{ flex: 1 }}/>
+        <span data-modo-opor style={{ display: 'inline-flex', border: `1px solid ${B.borde}`, borderRadius: 6, overflow: 'hidden' }}>
+          {[['lista', 'Lista', 'Las dos tablas'], ['miniaturas', 'Miniaturas', 'Un gráfico por oportunidad, con el patrón dibujado']].map(([k, tx, tip]) =>
+            <button key={k} data-modo={k} data-on={modo === k ? '1' : '0'} title={tip} onClick={() => ponModo(k)} style={{ fontFamily: B.letra, fontSize: 13, padding: '2px 12px', border: 'none', cursor: 'pointer', background: modo === k ? B.cabecera : 'transparent', color: modo === k ? B.titulo : B.secundario, fontWeight: modo === k ? 700 : 400 }}>{tx}</button>)}
+        </span>
       </div>
       {titulo(LISTAS.rompe, rompeVer.length, <>
         <label style={{ display: 'inline-flex', gap: 5, alignItems: 'center', cursor: 'pointer', color: B.secundario, fontSize: 13, fontWeight: 400, textTransform: 'none', letterSpacing: 0, flexDirection: 'row' }}>
           <input type="checkbox" data-solo-volumen checked={soloVolumen} onChange={ev => ponSoloVolumen(ev.target.checked)}/>solo con volumen ≥ ×1,5</label>
         {soloVolumen && L.rompe.length > rompeVer.length && <span data-ocultos-volumen style={{ color: B.apagado, fontSize: 12, fontWeight: 400 }}>({L.rompe.length - rompeVer.length} con poco volumen, ocultos)</span>}
         <Pregunta a={AYUDA_VOLUMEN}/></>)}
-      {tabla(rompeVer, 'rompe')}
+      {modo === 'miniaturas' ? rejilla(rompeVer, 'rompe') : tabla(rompeVer, 'rompe')}
       {titulo('A punto: pon la orden para mañana', L.aPunto.length)}
-      {tabla(L.aPunto, 'aPunto')}
+      {modo === 'miniaturas' ? rejilla(L.aPunto, 'aPunto') : tabla(L.aPunto, 'aPunto')}
       <div style={{ padding: '12px 12px 6px', fontSize: 13, display: 'flex', gap: 8, alignItems: 'center' }}>
         <button data-ver-quitados onClick={() => setVerQuitados(x => !x)} disabled={!L.quitados.length}
           style={{ ...S.enlace, fontSize: 13, color: L.quitados.length ? B.enlace : B.apagado, cursor: L.quitados.length ? 'pointer' : 'default' }}>
@@ -206,7 +242,7 @@ function GraficoAnotado({ o, d, medida }) {
   const g = useMemo(() => d?.velas ? velasGrafico(d.velas, 'diario', cuantasVelas(d.velas, o)) : null, [d, o])
   if (!d || d.cargando) return <div style={{ color: B.apagado, fontSize: 12, padding: 30, textAlign: 'center' }}>Cargando el gráfico…</div>
   if (d.error || !g?.velas.length) return <div style={{ color: ROJO, fontSize: 12, padding: 30, textAlign: 'center' }}>Sin precios guardados</div>
-  return <Grafico velas={g.velas} ajustes={AJUSTES_FICHA} grande={medida === 'ficha'} marco="diario" medida={medida} anota={anotaDe(o)} conCruz={medida === 'ficha'}/>
+  return <Grafico velas={g.velas} ajustes={AJUSTES_FICHA} grande={medida !== 'previa'} marco="diario" medida={medida === 'grande' ? null : medida} anota={anotaDe(o)} conCruz={medida !== 'previa'}/>
 }
 function VistaPrevia({ p, d }) {
   const ancho = 440, x = typeof window !== 'undefined' ? Math.min(window.innerWidth - ancho - 10, p.x + 18) : p.x, y = typeof window !== 'undefined' ? Math.min(window.innerHeight - 220, p.y + 12) : p.y

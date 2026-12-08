@@ -4481,3 +4481,6 @@ Sergi montó «liquidez → 100 % TQQQ cuando TQQQ cruza su EMA 20» y no entrab
 
 ## §354 · Screener: «Oportunidades» con volumen (08/12)
 - Volumen de cada patrón (el día de la ruptura, la sequía dentro de la caja y días que suben ÷ días que bajan), columna «Volumen», casilla «solo con volumen ≥ ×1,5» y pastilla «Volumen» en la ficha; «Ruptura» mide solo la cercanía a máximos. Pedido por Sergi. Detalle en docs/screener.md §35. Ninguna cifra cambia fuera del screener.
+
+## §355 · Screener: «Oportunidades» en miniaturas (08/12)
+- Botones «Lista / Miniaturas» en la pestaña: en miniaturas, un gráfico por oportunidad (4 por fila) con el patrón dibujado y orden, stop, riesgo y volumen; pulsar abre la ficha. Pedido por Sergi. Archivo: components/ScreenerOportunidades.js. Detalle en docs/screener.md §36. Ninguna cifra cambia.
