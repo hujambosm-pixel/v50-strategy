@@ -56,6 +56,8 @@ paso volatilidad-anual node "$DIR/volatilidad-anual.js" < /dev/null
 tail -1 "$SAL/volatilidad-anual.txt"
 paso base-ajustada node "$DIR/base-ajustada.js" < /dev/null
 tail -1 "$SAL/base-ajustada.txt"
+paso taza-pivote node "$DIR/taza-pivote.js" < /dev/null
+tail -1 "$SAL/taza-pivote.txt"
 paso plan-senal-regla node "$DIR/plan-senal-regla.js" < /dev/null
 tail -1 "$SAL/plan-senal-regla.txt"
 paso stop-atr-maximo node "$DIR/stop-atr-maximo.js" < /dev/null
