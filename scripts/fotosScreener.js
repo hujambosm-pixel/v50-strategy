@@ -46,7 +46,7 @@ async function velasDe(simbolo, desde) {
   await preparaEsm()
   const F = require('../lib/screener/enFecha')
   const { medianasPorSector } = require('../lib/screener/metricas')
-  const { fuerzaSector, tecnicoDe, REFERENCIAS_TECNICO, MERCADO } = require('../lib/screener/tecnico')
+  const { fuerzaSector, tecnicoDe, REFERENCIAS_TECNICO, MERCADO, conFuerzaRelativa } = require('../lib/screener/tecnico')
   const t0 = Date.now()
 
   // Fechas: el calendario de SPY da el cierre de cada lunes (el último día con mercado antes de él).
@@ -72,7 +72,7 @@ async function velasDe(simbolo, desde) {
   // porFecha[i] = [{ s, sector, ps, vals }]: lo justo (la empresa entera de 830 fechas × 600 empresas no cabe en la memoria). vals
   // = los valores de la foto con el P/S del sector y la fuerza del sector aún vacíos (dependen de las demás empresas del día).
   const porFecha = fechas.map(() => [])
-  const iPs = F.CAMPOS_FOTO.indexOf('psSector'), iSec = F.CAMPOS_FOTO.indexOf('sector')
+  const iPs = F.CAMPOS_FOTO.indexOf('psSector'), iSec = F.CAMPOS_FOTO.indexOf('sector'), iFr = F.CAMPOS_FOTO.indexOf('frPct')   // §31
   const { cifrasTecnicas } = require('../lib/screener/tecnico')
   const comp = { iguales: 0, conDocNuevo: 0, distintas: [] }
   const FUND = F.CAMPOS_FOTO.filter(c => require('../lib/screener/filtros').FILTRO[c].piso === 'F' && c !== 'psSector')
@@ -87,7 +87,7 @@ async function velasDe(simbolo, desde) {
       const e = F.empresaEnFecha(emp, cuentas, emp.splits || [], velas, cierres[i], pegs)
       if (e.precio == null && !e.cuentasHasta) continue
       e.m.psSector = null; e.t = { ...cifrasTecnicas(e.tecnico), sector: null }
-      porFecha[i].push({ s: e.simbolo, sector: e.sector, ps: e.m.ps, vals: F.valoresDe(e) })
+      porFecha[i].push({ s: e.simbolo, sector: e.sector, ps: e.m.ps, fr: e.t.fr, fFecha: e.tecnico?.fecha || null, vals: F.valoresDe(e) })
       if (COMPARA_HOY) {
         const hoyM = metricasDe({ ...emp, precio: e.precio, precio_fecha: null, peg_esperado: e.m.pegEsp }, cuentas, emp.splits || [])
         const h = F.valoresDe({ ...e, m: { ...hoyM.m, psSector: null }, piezas: hoyM.piezas }), f = F.valoresDe(e)
@@ -116,6 +116,9 @@ async function velasDe(simbolo, desde) {
     const med = medianasPorSector(lista.map(x => ({ sector: x.sector, m: { ps: x.ps } })))
     const tr = {}
     for (const s of REFERENCIAS_TECNICO) { const t = tecnicoDe(F.velasHasta(refs[s], cierres[i])); if (t) tr[s] = t }
+    // §31: el percentil de la fuerza relativa entre las empresas del día (conFuerzaRelativa: las de la fecha de precios de la mayoría).
+    const conFr = conFuerzaRelativa(lista.map(x => ({ tecnico: x.fFecha ? { fecha: x.fFecha } : null, t: { fr: x.fr } })))
+    lista.forEach((x, k) => { x.vals[iFr] = F.redondea(conFr[k].t.frPct) })
     const datos = {}
     for (const x of lista) {
       const m = x.sector ? med[x.sector] : null

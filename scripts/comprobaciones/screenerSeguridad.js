@@ -27,6 +27,9 @@ const prueba = async (nombre, sql, espera) => {
     SELECT tecnico->>'cierre' AS cierre, tecnico ? 'en' AS con_hora, precio IS NOT DISTINCT FROM (SELECT precio FROM public.screener_empresas WHERE simbolo='AAPL') AS precio_igual FROM public.screener_empresas WHERE simbolo = 'AAPL';`)
   await prueba('§16: guarda también ema50 y ema20', `${como(A)} SELECT public.guardar_tecnico_screener('AAPL', '{"fecha":"2026-11-06","cierre":1,"ema50":2.5,"ema20":3.5}'); RESET ROLE;
     DO $$ BEGIN IF (SELECT (tecnico->>'ema50')::numeric <> 2.5 OR (tecnico->>'ema20')::numeric <> 3.5 FROM public.screener_empresas WHERE simbolo='AAPL') THEN RAISE EXCEPTION 'no guardó ema50/ema20'; END IF; END $$;`)
+  await prueba('§31: guarda también cierre6m, cierre9m y cierre12m', `${como(A)} SELECT public.guardar_tecnico_screener('AAPL', '{"fecha":"2026-11-06","cierre":1,"cierre6m":2.5,"cierre9m":3.5,"cierre12m":4.5}'); RESET ROLE;
+    DO $$ BEGIN IF (SELECT (tecnico->>'cierre6m')::numeric <> 2.5 OR (tecnico->>'cierre9m')::numeric <> 3.5 OR (tecnico->>'cierre12m')::numeric <> 4.5 FROM public.screener_empresas WHERE simbolo='AAPL') THEN RAISE EXCEPTION 'no guardó los cierres'; END IF; END $$;`)
+  await prueba('§31: cierre12m negativo, rechazado', `${como(A)} SELECT public.guardar_tecnico_screener('AAPL', '{"fecha":"2026-11-06","cierre":1,"cierre12m":-1}');`, 'error')
   await prueba('§16: ema20 negativa, rechazada', `${como(A)} SELECT public.guardar_tecnico_screener('AAPL', '{"fecha":"2026-11-06","cierre":1,"ema20":-1}');`, 'error')
   await prueba('guardar_tecnico_screener: claves de más se quitan', `${como(A)} SELECT public.guardar_tecnico_screener('AAPL', '{"fecha":"2026-11-06","cierre":1,"precio":5}'); RESET ROLE;
     DO $$ BEGIN IF (SELECT tecnico ? 'precio' FROM public.screener_empresas WHERE simbolo='AAPL') THEN RAISE EXCEPTION 'guardó una clave de más'; END IF; END $$;`)

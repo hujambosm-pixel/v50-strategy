@@ -369,6 +369,15 @@ Pedido por Sergi el 11/11.
 - CON LAS VISTAS DE SERGI: «Crecer a buen precio» = 57 el 03/01/2022 y 70 el 10/06/2024 (sin PEG) → 6 el 17/06/2024 y el 10/03/2025, 33 el 23/11/2026; «Alerta de precio caro» = 178 → 36, 25 hoy. Fotos rehechas (--todas, 201 s; 51 MB tras VACUUM FULL); --compara-hoy: 584 iguales, 15 por documentos posteriores, 0 sin motivo.
 - Ninguna cifra de la pantalla del screener de hoy cambia.
 
+## 31. Fuerza relativa en percentil (asesor de entradas, paso 3)
+- DECISIÓN DE SERGI (08/12, opción A): la MISMA fórmula que la condición «Fuerza relativa» del catálogo (lib/fuerzaRelativa.js; la de IBD, la que usan O'Neil y Minervini): rentabilidad ponderada de 12 meses = 0,4 × r(hoy, 3 m) + 0,2 × r(3 m, 6 m) + 0,2 × r(6 m, 9 m) + 0,2 × r(9 m, 12 m), trimestres de 63 sesiones. Aquí se compara con las empresas del screener (las ~599), no con el Nasdaq-100. Los 6 meses del boceto y los 3 meses eran propuestas mías, no de Sergi.
+- BASE: sql/screener_tecnico_fr.sql (con REVERSIÓN; aplicada en LOCAL el 08/12 con el OK de Sergi): guardar_tecnico_screener acepta y guarda también cierre6m, cierre9m y cierre12m. Sin tablas ni columnas nuevas; permisos iguales. screenerSeguridad.js: 2 pruebas nuevas.
+- CÓDIGO: lib/screener/tecnico.js (tecnicoDe guarda los cierres de 126, 189 y 252 velas antes; cifrasTecnicas da `fr` en %; rentabilidadPonderada; conFuerzaRelativa = el percentil con percentilEn del catálogo entre las empresas con la fecha de precios de la MAYORÍA —con la más reciente, tras abrir unas pocas, solo esas tenían dato—; las de otra fecha, sin dato y su tooltip pide «Actualizar precios»). Lo usan conTecnico (pantalla) y empresasEnFecha. Filtro frPct en lib/screener/filtros.js (piso Técnico, «Tendencia y precio», ≥ 80 por defecto, «Recomendado: ≥ 80»), cifras del desplegable 50/70/80/90/95 (≥) y 30/50 (≤); su columna sale sola en «Custom».
+- FOTOS (el pasado): scripts/fotosScreener.js calcula el percentil entre las empresas de cada día; rehechas el 08/12 (832 fotos, 93 MB). Una foto vieja sin el campo dice «no se aplica».
+- PUESTA AL DÍA DEL 08/12: llenaCachePrecios --screener (610 símbolos, 0 errores), cargaScreener --tecnico y fotosScreener --todas. Resultado (cierre 07/12/2026): 591 de 599 con percentil (sin 12 meses: VYLR, FDXF, HONA, MDA, SPCX; otra fecha: AES, TECH, ROKU); 118 con 80 o más; arriba MRNA 99,9, MXL 99,7, SNDK 99,6. AAPL 70,8, NVDA 7,0. La rentabilidad ponderada coincide al dígito con la del catálogo (AAPL 6,9010 %, NVDA −12,4050 %, MRNA 93,4284 %, SEZL 28,5305 %).
+- OJO para la pestaña «Oportunidades»: varios ejemplos de Sergi (VCEL, HTHT, USFD, ONC) NO están en el screener (no son del S&P 500 ni del Nasdaq-100 ni de sus listas).
+- Comprobación: scripts/comprobaciones/screener-fuerza.js (en comunes.sh): cierres y ponderada a mano (6,2 %), igual que el catálogo; percentiles 12,5/37,5/62,5/87,5; fecha de la mayoría; filtro en una vista; foto vieja «no se aplica».
+
 ## 10. Comprobación
 
 `scripts/comprobaciones/screener.js` (en `comunes.sh`) usa empresas inventadas y cuentas hechas a mano. Cubre:
