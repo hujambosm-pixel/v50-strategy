@@ -33,66 +33,44 @@ import { CabeceraPasos } from './BuilderPanel'
 import BuilderPestanas from './BuilderPestanas'
 import { Pregunta } from './VentanaPregunta'
 import Ayuda from './BuilderAyuda'
-import BuscadorValor from './BuscadorValor'
 import BotonCopiar from './BotonCopiar'
 import { marcasLog, separaEtiquetas } from '../lib/builder/escalaGrafico'
 import { esDeTarjetas, leerResultado } from '../lib/pruebaAzar'
-import { validaPlan, paraHuellaPlan, motivoListaNoCalculable, planListaCalculable } from '../lib/planes/plan'
+import { validaPlan, paraHuellaPlan, planListaCalculable } from '../lib/planes/plan'
 import { jsonCanonico } from '../lib/lotesLab'
 import { valoresDe as valoresDeDef } from '../lib/editor/definicion'   // §294
-import { AVISO_BORRADA, ETIQUETA_BORRADA, AVISO_CAMBIADA, AYUDA_CAMBIADA, borrarPlan, cambiarPlan, comparaEstrategia, crearPlan, fotoDelPlan, guardarPestanasConReintento, leerPestanas, listarPlanes, listarPruebasUsuario, nombreLimpio } from '../lib/builder/planesGuardados'
+import { AVISO_BORRADA, AVISO_CAMBIADA, AYUDA_CAMBIADA, borrarPlan, cambiarPlan, comparaEstrategia, crearPlan, fotoDelPlan, guardarPestanasConReintento, leerPestanas, listarPlanes, listarPruebasUsuario, nombreLimpio } from '../lib/builder/planesGuardados'
 import { cambiaClave, claveDe, conPestana, eligeEntrada, idDe, idsDe, ordenInicial, sinPestana, trasDe, vecina } from '../lib/builder/pestanasPlan'
 import { respondeSalida } from '../lib/tesis'
 import { esDeCodigo } from '../lib/builder/codigo'
 import { ctxConSesion, hayConfigSupabase } from '../lib/supabase'
-// §80 (fase 3 de «el plan con lista»): las piezas del panel izquierdo del Backtesting, tal cual, para el bloque «Una lista».
-import PanelAsignacion from './backtesting/PanelAsignacion'
-import PanelPesos from './backtesting/PanelPesos'
-import PanelUniverso from './backtesting/PanelUniverso'
-import SelectorValores from './backtesting/SelectorValores'
 // §168: del Backtesting solo queda la petición de los candidatos (la de «Tu dinero» con varios valores); la pestaña «La cartera por dentro» ya no está.
-import { motivoSinPeticion, peticionesCartera } from './backtesting/PlanPorDentro'
+import { peticionesCartera } from './backtesting/PlanPorDentro'
 // §335: la CARTERA ÚNICA en la pantalla del plan (boceto bocetos/plan-parte-unica.html, aceptado por Sergi el 06/12): el editor
 // (components/CarteraPlan.js) sustituye a las partes; se guarda en formato 2 (lib/planes/cartera.js).
 import CarteraPlan from './CarteraPlan'
 import { ajustesDeCartera, planDeCartera, carteraVacia, piezaEstrategiaNueva, anadePieza, lineasCartera, dondePieza } from '../lib/builder/carteraPantalla'
 import { comoMotor } from '../lib/builder/planPantalla'
-import { planParaMotor } from '../lib/planes/cartera'
 // §156: la pestaña «Detalle» (un solo cálculo, parte 2): el mismo cálculo de «Tu dinero», por dentro.
-import PlanDetalle, { Ampliable, AmpliadoCtx, COLORES_BLOQUE, colorBloque, COLOR_OCIOSO_REGLA } from './PlanDetalle'
+import PlanDetalle, { AmpliadoCtx, COLORES_BLOQUE, colorBloque, COLOR_OCIOSO_REGLA } from './PlanDetalle'
 import { AYUDA_DETALLE, detallePlan, nombreOcioso } from '../lib/builder/detallePlan'
 // §128: «Comparar planes» (opción A: cada plan tal como está guardado).
 import ComparaPlanes from './ComparaPlanes'
 import { CLAVE_COMPARAR, REFS_COMPARAR, TEXTO_SIN_PLANES, alterna, copiaDeAhora, idCopia, eleccionCopias, elegidosIniciales, mismoId, nombreParaGuardar, paraRecordar, pieza as piezaDe, trasGuardarCopia } from '../lib/builder/comparaPlanes'
 import MenuCompararEstrategias from './MenuCompararEstrategias'
-import { SelectorEstrategia } from './ListaEstrategias'
-import { cargaUniversoMc, nDeUniverso, nombreUniverso, reglaDeUniverso } from '../lib/universoMc'
+import { cargaUniversoMc, nDeUniverso, reglaDeUniverso } from '../lib/universoMc'
 import { listarVistas as listarVistasScreener } from '../lib/screener/vistasBase'
-import { MAX_VALORES_PLAN_VISTA, esUniversoVista, idDeVista, universoDeVista } from '../lib/planes/vistaUniverso'
-import { AYUDA_BH_VISTA, AYUDA_REVES, AYUDA_VISTA, DESDE_FOTOS, avisoVista, cuentaVista, filtrosParaReves, lineaFiltros, nombreReves, textoCuenta } from '../lib/builder/vistaPlan'
-import FiltrosDelPlan from './FiltrosDelPlan'
+import { MAX_VALORES_PLAN_VISTA, esUniversoVista, idDeVista } from '../lib/planes/vistaUniverso'
+import { AYUDA_BH_VISTA, AYUDA_REVES, DESDE_FOTOS, cuentaVista, filtrosParaReves, nombreReves, textoCuenta } from '../lib/builder/vistaPlan'
 import { filtrosPropios, respetaPropios, usoDeLaEstrategia } from '../lib/builder/filtrosPlan'
-import { hayFiltrosActivos } from '../lib/filtros'
 import { sinTildes } from '../lib/builder/buscar'
-// §144: lo que enseña el selector de valores con un plan de «una acción»: la lista manual con su único valor.
-const listaDeAccion = (x) => ({ ...(x.lista || {}), universo: 'manual', simbolos: x.activo ? [x.activo] : [] })
 import { numeroEs } from '../lib/utils'
-import { AJUSTES_PLAN, AVISO_NO_EXISTE, avisoPrueba as textoAvisoPrueba, AYUDA_COMISION, AYUDA_PLAN, ETIQUETA_PRUEBA, OCIOSOS_FIJOS, PERIODOS_PLAN, SIN_OCIOSO, SUBIDA_DEFECTO, TIPOS_COMISION, ajustesDe,
-  ayudaCaida, avisoListaSimple, reglaDe, baseNueva, cifrasPlan, conCambios, conComa, nombreNueva, creaCalculador, estadoPrueba, estadosPrueba, esSemanal, velasDeEstrategia, velasDelPlan, euros, fechaCorta, fechasDe, finalesDe, fraseCaidas, pct, planDe, puntos, textoCampo, textoEuros, CLAVE_LINEAS, CLAVE_FRANJA, LINEAS_DEFECTO,
-  textoCodigo, textoParaClaudePlan, TITULO_ALTERNATIVAS, resumenDinero, bloquesDe, estrategiaBloque, anadeBloque, quitaBloque, repartirResto, sumaPesos, AYUDA_BLOQUES,
-  esBloquePesos, sumaPesosBloque, resumenPesos, AYUDA_PESOS, LLEGA_OPCIONES, filaDeMedidas, sinBloque1, cuantosBloques, quitaBloque1, partesDe, cambiaTipoParte, AYUDA_PARTE, lineasPlan, hayParteEstrategia, AYUDA_ASI_SE_LEE, anadeParteEstrategia, TIPOS_EVENTO } from '../lib/builder/planPantalla'
-import { MAX_SIMBOLOS_PESOS } from '../lib/planes/pesos'
-import NormasPesos from './NormasPesos'   // §318: las reglas únicas de una parte Buy&Hold
-import { lineasNormas, planConNormas, AYUDA_NORMAS } from '../lib/builder/normasPesos'
-import OciosoRegla from './OciosoRegla'
-import { reglaOciosoNueva, AYUDA_OCIOSO_REGLA, AYUDA_OCIOSO_SIEMPRE } from '../lib/builder/ociosoReglaPantalla'
+import { AJUSTES_PLAN, AVISO_NO_EXISTE, avisoPrueba as textoAvisoPrueba, AYUDA_COMISION, AYUDA_PLAN, PERIODOS_PLAN, SIN_OCIOSO, SUBIDA_DEFECTO, TIPOS_COMISION, avisoListaSimple, reglaDe, baseNueva, cifrasPlan, conCambios, conComa, nombreNueva, creaCalculador, estadoPrueba, estadosPrueba, velasDeEstrategia, velasDelPlan, euros, fechaCorta, fechasDe, finalesDe, fraseCaidas, pct, planDe, puntos, textoCampo, textoEuros, CLAVE_LINEAS, CLAVE_FRANJA, LINEAS_DEFECTO, textoCodigo, textoParaClaudePlan, TITULO_ALTERNATIVAS, resumenDinero, estrategiaBloque, AYUDA_BLOQUES, AYUDA_PESOS, filaDeMedidas, AYUDA_ASI_SE_LEE, TIPOS_EVENTO } from '../lib/builder/planPantalla'
+import { AYUDA_OCIOSO_SIEMPRE } from '../lib/builder/ociosoReglaPantalla'
 // §187: los colores de los bloques (el 1, azul, como siempre): COLORES_BLOQUE de PlanDetalle (§188: los mismos en «Detalle»).
 
 const CLAVE_PANEL = 'builder_plan_panel_oculto'   // §165
 const CARTERA_VACIA = Object.freeze({ piezas: [], aportaciones: 'ahora', normas: [] })   // §335
-// §189: cada bloque, con un marco de su color (más grueso a la izquierda) y la cabecera teñida de su color, para distinguirlos de un vistazo.
-const marcoBloque = (color) => ({ borderTop: `1px solid color-mix(in srgb, ${color} 55%, ${B.borde})`, borderRight: `1px solid color-mix(in srgb, ${color} 55%, ${B.borde})`, borderBottom: `1px solid color-mix(in srgb, ${color} 55%, ${B.borde})`, borderLeft: `5px solid ${color}`, borderRadius: B.radioBoton, background: `color-mix(in srgb, ${color} 4%, ${B.tarjeta})` })
-const fondoCabeceraBloque = (color) => `color-mix(in srgb, ${color} 16%, transparent)`
 // §189: el ancho del panel de la izquierda, arrastrando su borde (se recuerda en este navegador; doble clic = el de siempre).
 const CLAVE_ANCHO = 'builder_plan_ancho_panel', ANCHO_MIN = 300, ANCHO_MAX = 760
 const CLAVE_ASI = 'builder_plan_asi_se_lee_2'   // §284: «Así se lee tu plan», plegado ('0') o abierto; §342: clave nueva, plegado de entrada ('1' = abierto)
@@ -377,12 +355,6 @@ function Cifra({ id, titulo, ayuda, valor, sub, color, peq = false }) {
     </div>
   )
 }
-const Tarjeta = ({ id, titulo, ayuda, children }) => (
-  <div data-tarjeta={id} style={{ ...S.tarjeta, marginTop: 16 }}>
-    <div style={{ ...S.cabeceraTarjeta, display: 'flex', alignItems: 'center', gap: 2 }}>{titulo}{ayuda && <Ayuda texto={ayuda} etiqueta={titulo}/>}</div>
-    <div style={S.cuerpo}>{children}</div>
-  </div>
-)
 
 export default function BuilderPlan({ estrategias = [], estrategiaId = null, planId = null, apiFetch, version = null, cargaSimbolos = null, onVolver, onPaso1, onPaso2, salida = null, enlaceTesis = null, deps = null, inicial = null, datosLista = null, onIrAValor = null, tema = 'oscuro', nuevaCon = false, anadirParte = false, nuevo = false, comparar = false }) {
   const tarjetas = useMemo(() => estrategias.filter(esDeTarjetas).sort((a, b) => String(a.name).localeCompare(String(b.name), 'es')), [estrategias])
@@ -439,17 +411,9 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
   const estrategiaActual = p1 ? estrategiaDe(p1.estId) : null
   const usaGuardada = !!p1?.foto && String(p1.foto.id) === estIdP1
   const estrategia = p1 ? estrategiaBloque(p1, estrategiaDe) : null
-  const estBorrada = !!fotoG && String(fotoG.id) === estIdP1 && !estrategias.some(s => String(s.id) === estIdP1)   // §60: se borró; el plan sigue con su copia
   const cambia = (k, v) => setA(x => ({ ...x, [k]: v }))
-  const [otroForzado, setOtroForzado] = useState(false)
-  // §187: los bloques extra: { id: plegado (false) / abierto } (de entrada, abierto) y { id: su lista de valores abierta }.
-  const [extraAbiertos, setExtraAbiertos] = useState({})
-  const [valoresExtra, setValoresExtra] = useState({})
-  const previosParte = useRef({})   // §283: { 'clave:tipo': lo que tenía esa parte con ese tipo } (para recuperarlo al volver; solo en pantalla)
-  const [ejemploPesos, setEjemploPesos] = useState(null)   // §199: { id del bloque, ejemplo } a la espera de «Sí, cargarlo»
   // §189: «Tu dinero», plegado en una línea en los planes guardados y abierto en los nuevos (por plan; solo en pantalla).
   const [dineroAb, setDineroAb] = useState({})
-  const [bloqueAbierto, setBloqueAbierto] = useState(true)   // §142: la fila del bloque de «Cartera», abierta o plegada (solo en pantalla)
   // §189: el ancho del panel de la izquierda (null = el de siempre: hasta 520 px).
   const [anchoIzq, setAnchoIzq] = useState(() => { try { const v = Number(localStorage.getItem(CLAVE_ANCHO)); return v >= ANCHO_MIN && v <= ANCHO_MAX ? v : null } catch (_) { return null } })
   const izqRef = useRef(null)
@@ -464,8 +428,6 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
   }
   const anchoNormal = () => { setAnchoIzq(null); try { localStorage.removeItem(CLAVE_ANCHO) } catch (_) {} }
   const dineroAbierto = dineroAb[actual] ?? inicial?.dineroAbierto ?? !String(actual || '').startsWith('g')   // §189
-  const otroOcioso = otroForzado || !OCIOSOS_FIJOS.some(([k]) => k === a.ocioso)
-  const setOtroOcioso = setOtroForzado
   const [cambio, setCambio] = useState(inicial?.cambio || null)   // { cambiada, borrada } del plan guardado abierto
   const [pregunta, setPregunta] = useState(inicial?.pregunta || null)   // la ventana «Tienes cambios sin guardar…»: { tipo, … }, lo que se hará después (ejecuta)
   const [tras, setTras] = useState(null)   // lo que toca hacer tras guardar o descartar, ya con el estado al día
@@ -488,8 +450,6 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
   // §84: con «Una lista», la columna derecha tiene dos pestañas: «Tu dinero» y «La cartera por dentro» (boceto C). Solo de la vista.
   // §165: el panel de la izquierda plegado o no, recordado en este navegador.
   const [panelOculto, setPanelOculto] = useState(!!inicial?.panelOculto)
-  // §284: la clave del plan nuevo (de «+ Nuevo plan») que aún no ha elegido «📦 Buy&Hold» o «⚙ Con una estrategia».
-  const [eligeTipo, setEligeTipo] = useState(() => inicial?.eligeTipo !== undefined ? inicial.eligeTipo : nuevo && inicio.clave?.startsWith('n') ? inicio.clave : null)
   const [asiAbierto, setAsiAbierto] = useState(() => { if (inicial?.asiAbierto != null) return inicial.asiAbierto; try { return localStorage.getItem(CLAVE_ASI) === '1' } catch (_) { return true } })   // §342: plegado de entrada (sin navegador, abierto)
   const ponAsi = (v) => { setAsiAbierto(v); try { localStorage.setItem(CLAVE_ASI, v ? '1' : '0') } catch (_) {} }
   useEffect(() => { if (inicial?.panelOculto != null) return; try { if (window.localStorage.getItem(CLAVE_PANEL) === '1') setPanelOculto(true) } catch (_) {} }, [])
@@ -502,21 +462,7 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
   const [resComp, setResComp] = useState(inicial?.resComp || {})
   // §80: «Una lista». Lo que se guarda va en a.lista (lib/planes/lista.js); esto es solo de la vista (buscar, ★, la lista de la Watchlist, qué está desplegado).
   const [vistaLista, setVistaLista] = useState({ busca: '', favs: false, lista: '', seccion: { mode: true, strats: false }, universoDatos: {} })
-  // §154: el selector de valores, plegado en una línea («AAPL», «12 valores · …») con «Cambiar ▾»; null = lo de por defecto (abierto solo
-  // si aún no hay ningún valor marcado). primeros: los marcados al abrirlo, que salen arriba de la lista (no saltan al marcar o desmarcar).
-  const [valoresAbiertos, setValoresAbiertos] = useState(inicial?.valoresAbiertos ?? null)
-  const [primeros, setPrimeros] = useState(null)
   const ponVista = (k) => (v) => setVistaLista(x => ({ ...x, [k]: typeof v === 'function' ? v(x[k]) : v }))
-  const ponLista = (k) => (v) => setA(x => ({ ...x, lista: { ...x.lista, [k]: typeof v === 'function' ? v(x.lista[k]) : v } }))
-  // §144: un solo selector de valores (sin «Una acción / Una lista»). Lo que se guarda no cambia: con UN valor de la lista manual y
-  // el plan es el de «una acción» de siempre (donde: 'accion', activo); con varios o con el Nasdaq-100, el de «una lista». Solo se decide
-  // al tocar los valores o el universo: un plan guardado se abre como está. §153: los filtros del plan (a.filtros, del catálogo) NO lo
-  // convierten en lista: con un valor conservan el apalancamiento y «Compra más acción» (solo un filtro del panel antiguo, ya retirado, lo haría).
-  const ponValores = (k) => (v) => setA(x => {
-    const l0 = x.donde === 'lista' ? x.lista : listaDeAccion(x), l = { ...l0, [k]: typeof v === 'function' ? v(l0[k]) : v }
-    const uno = (l.universo || 'manual') === 'manual' && (l.simbolos || []).length === 1 && !hayFiltrosActivos(l.filtros || [])
-    return uno ? { ...x, lista: l, donde: 'accion', activo: l.simbolos[0] } : { ...x, lista: l, donde: 'lista' }
-  })
   const vivo = useRef(true)
   useEffect(() => { vivo.current = true; return () => { vivo.current = false } }, [])
   // §50: la columna de ajustes fija al bajar. En la app se desplaza la VENTANA, pero entre la columna y la ventana hay contenedores con
@@ -702,7 +648,7 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
   }, [estado?.fila?.id])
 
   // ── Los planes guardados y las pestañas ──
-  const aplica = (e) => { setA(e.a); setEstId(e.estId); setCualVersion(e.version); setOtroForzado(false); setValoresAbiertos(inicial?.valoresAbiertos ?? null); setPrimeros(null) }
+  const aplica = (e) => { setA(e.a); setEstId(e.estId); setCualVersion(e.version) }
   // Leídos los planes y las pestañas guardadas (null: esta persona no tiene fila todavía), qué se abre al entrar.
   const entra = (xs, guardadas) => {
     const o = ordenInicial(guardadas, xs)
@@ -710,7 +656,7 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
     const e = nuevo || nuevaCon ? { nuevo: true } : eligeEntrada({ planes: xs, orden: o, estrategiaId, planId, fotoDe: fotoDelPlan })   // §140: nuevo: «+ Nuevo plan» de la portada
     setPlanes(xs)
     if (e.noExiste) setAvisoPlan(AVISO_NO_EXISTE)
-    if (e.nuevo) { const b = borrador(); setNuevas([{ clave: 'n1', nombre: 'Plan nuevo', base: base(b) }]); setOrden([...o, 'n1']); aplica(b); setActual('n1'); if (nuevo) setEligeTipo('n1'); return }   // §284: solo «+ Nuevo plan» pregunta («Usar en un plan» ya trae su estrategia)
+    if (e.nuevo) { const b = borrador(); setNuevas([{ clave: 'n1', nombre: 'Plan nuevo', base: base(b) }]); setOrden([...o, 'n1']); aplica(b); setActual('n1'); return }
     const r = e.clave && xs.find(p => claveDe(p.id) === e.clave)
     setOrden(r ? conPestana(o, e.clave) : o)
     if (r) { const d = deFila(r), cp = anadirParte && estrategiaId != null && String(r.id) === String(planId) ? conPieza(d, estrategiaId) : null; aplica(cp || d); setActual(e.clave) }   // §285 (§335: pieza nueva)
@@ -1202,12 +1148,14 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
   // el periodo entero). Con lista, también el de la lista o la vista (mismo nombre que su línea del gráfico).
   const bhAnios = (conLista ? ['activo', 'qqq', 'spy'] : ['qqq', 'spy']).filter(c => cifras.anios.some(x => Number.isFinite(x.bh?.[c])))
   const nomBh = (c) => nombreLinea(LINEAS_PLAN.find(l => l.k === c), activoG)
+  // §347: fuera las columnas sin ningún dato (p. ej. «% del año en el ocioso» en un plan sin estrategia: todo «—»).
+  const hayA = Object.fromEntries(['activo', 'caidaActivo', 'enOcioso'].map(c => [c, cifras.anios.some(x => Number.isFinite(x[c]))]))
   const celdasBh = (x) => bhAnios.map(c => <td key={c} data-bh-anio={c} style={{ ...celda, color: colorSigno(x.bh?.[c]) || B.texto }}>{Number.isFinite(x.bh?.[c]) ? pct(x.bh[c]) : '—'}</td>)
   const anios = { ayuda: `${AYUDA_PLAN.anios}${bhAnios.length ? ' Las columnas «Buy&Hold» son lo que habría hecho cada año comprar y mantener ese símbolo con tu mismo dinero (las mismas filas de «Frente a no hacer nada», año a año).' : ''}`, resumen: `${cifras.anios.length} años`, nodo:
     <div style={{ overflowX: 'auto' }}><table data-tabla="anios" style={{ borderCollapse: 'collapse', width: '100%' }}>
-      <thead><tr>{(conLista ? ['Año', 'Rentabilidad del plan', ...bhAnios.map(nomBh), 'Peor caída del plan en el año'] : ['Año', 'Rentabilidad del plan', 'Buy&Hold del valor', ...bhAnios.map(nomBh), 'Peor caída del plan en el año', 'Peor caída Buy&Hold', '% del año en el ocioso']).map(h => <th key={h} style={cab}>{h}</th>)}</tr></thead>
+      <thead><tr>{(conLista ? ['Año', 'Rentabilidad del plan', ...bhAnios.map(nomBh), 'Peor caída del plan en el año'] : ['Año', 'Rentabilidad del plan', ...(hayA.activo ? ['Buy&Hold del valor'] : []), ...bhAnios.map(nomBh), 'Peor caída del plan en el año', ...(hayA.caidaActivo ? ['Peor caída Buy&Hold'] : []), ...(hayA.enOcioso ? ['% del año en el ocioso'] : [])]).map(h => <th key={h} style={cab}>{h}</th>)}</tr></thead>
       <tbody>{cifras.anios.map(x => conLista ? <tr key={x.anio} data-anio={x.anio}><td style={celda}>{x.anio}</td><td style={{ ...celda, color: colorSigno(x.plan) || B.texto, fontWeight: 700 }}>{pct(x.plan)}</td>{celdasBh(x)}<td style={{ ...celda, color: colorSigno(x.caidaPlan) || B.texto }}>{pct(x.caidaPlan)}</td></tr>
-        : <tr key={x.anio} data-anio={x.anio}><td style={celda}>{x.anio}</td><td style={{ ...celda, color: colorSigno(x.plan) || B.texto, fontWeight: 700 }}>{pct(x.plan)}</td><td style={{ ...celda, color: colorSigno(x.activo) || B.texto }}>{pct(x.activo)}</td>{celdasBh(x)}<td style={{ ...celda, color: colorSigno(x.caidaPlan) || B.texto }}>{pct(x.caidaPlan)}</td><td style={{ ...celda, color: colorSigno(x.caidaActivo) || B.texto }}>{pct(x.caidaActivo)}</td><td style={celda}>{pct(x.enOcioso, 1)}</td></tr>)}</tbody>
+        : <tr key={x.anio} data-anio={x.anio}><td style={celda}>{x.anio}</td><td style={{ ...celda, color: colorSigno(x.plan) || B.texto, fontWeight: 700 }}>{pct(x.plan)}</td>{hayA.activo && <td style={{ ...celda, color: colorSigno(x.activo) || B.texto }}>{pct(x.activo)}</td>}{celdasBh(x)}<td style={{ ...celda, color: colorSigno(x.caidaPlan) || B.texto }}>{pct(x.caidaPlan)}</td>{hayA.caidaActivo && <td style={{ ...celda, color: colorSigno(x.caidaActivo) || B.texto }}>{pct(x.caidaActivo)}</td>}{hayA.enOcioso && <td style={celda}>{pct(x.enOcioso, 1)}</td>}</tr>)}</tbody>
     </table></div> }
   const tramos = { ayuda: AYUDA_PLAN.tramos, nodo:
     <div style={{ overflowX: 'auto' }}><table data-tabla="tramos" style={{ borderCollapse: 'collapse', width: '100%' }}>
