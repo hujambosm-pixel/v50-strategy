@@ -11,6 +11,7 @@ import { ctxConSesion, fetchConSesion, hayConfigSupabase } from '../lib/supabase
 import { sinTildes } from '../lib/builder/buscar'
 import { conTecnico, empresasDeFilas, fechaDatos, fechaTecnico, leerFilasEmpresas, leerReferencias, leerVelasGrafico } from '../lib/screener/datos'
 import ScreenerCharts from './ScreenerCharts'
+import ScreenerOportunidades, { AYUDA_OPORTUNIDADES } from './ScreenerOportunidades'
 import { MARCOS } from '../lib/screener/graficos'
 import { MERCADO, REFERENCIAS_TECNICO, cifrasTecnicas } from '../lib/screener/tecnico'
 import { AYUDAS, FILTROS, FILTRO, enUniverso, evaluaVista, fmt, pasa } from '../lib/screener/filtros'
@@ -56,6 +57,14 @@ export async function pideSenalesDeVerdad(estrategia, simbolos) {
   if (!r.ok) throw new Error(`HTTP ${r.status}`)
   return r.json()
 }
+// §352: «Oportunidades»: una tanda de símbolos (como mucho 10) a /api/screener-oportunidades. Devuelve { resultados: [{ simbolo, ultima,
+// oportunidades, error }] }.
+export async function pideOportunidadesDeVerdad(simbolos) {
+  const r = await fetchConSesion('/api/screener-oportunidades', { method: 'POST', body: JSON.stringify({ simbolos }) },
+    (jwt) => ({ 'Content-Type': 'application/json', ...(jwt ? { 'x-supa-jwt': jwt } : {}) }))
+  if (!r.ok) throw new Error(`HTTP ${r.status}`)
+  return r.json()
+}
 // Las estrategias que sirven: de tarjetas y de velas diarias (fotoDe: { id, name, definition, params }).
 export const estrategiasSenal = (lista) => (lista || []).filter(esDeTarjetas).map(fotoDe).filter(x => x.params.intervalo !== 'semanal')
 // La clave de los resultados: el id y la regla (si se cambia la estrategia, se calcula otra vez).
@@ -79,7 +88,7 @@ const valorOrden = (e, col, vista) => {
   const c = COLUMNA[col]; return c ? c.orden(e, vista) : null
 }
 // §21: las pestañas de los resultados: «Filtros» (la tabla de siempre) y «Custom» (las columnas que eliges). «Charts», después.
-const PESTANAS_RESULTADOS = [['filtros', 'Filtros', 'Sector, precio y una columna por filtro encendido'], ['custom', 'Custom', 'Las columnas que tú elijas (se guardan con la vista)'], ['charts', 'Charts', 'Un gráfico pequeño de cada valor']]
+const PESTANAS_RESULTADOS = [['filtros', 'Filtros', 'Sector, precio y una columna por filtro encendido'], ['custom', 'Custom', 'Las columnas que tú elijas (se guardan con la vista)'], ['charts', 'Charts', 'Un gráfico pequeño de cada valor'], ['oportunidades', 'Oportunidades', 'Los valores de la vista que han roto hoy o están a punto (base ajustada, taza con asa, pivote episódico)']]
 export const AYUDA_CHARTS = ['Charts', 'Un gráfico por valor, en el orden de la tabla y con el mismo buscador. Diario = 6 meses (126 velas), Semanal = 2 años (104 velas de lunes a viernes), Mensual = 5 años (60 velas). Las EMA 200, 50 y 20 se calculan con las velas diarias guardadas (la de 200 es la misma del filtro); en una vela semanal valen lo del último día de esa semana. Al pasar el ratón, una cruz: el precio a la derecha, la fecha abajo y arriba lo de esa vela (A apertura, M máximo, m mínimo, C cierre y las EMA). Pulsa un gráfico para abrir su detalle. Los gráficos se cargan según bajas. «⚙ Cifras» elige las cifras de debajo de cada gráfico (de entrada, las de los filtros encendidos; en rojo, la que no pasa). Todo esto se guarda con la vista.', 'Si en el filtro un valor está un 12 % por encima de su EMA 200 (cierre 112, EMA 100: 112 ÷ 100 − 1 = 12 %), en el gráfico la línea naranja acaba en 100, por debajo del último cierre.']
 export const AYUDA_RESULTADOS = ['Filtros y Custom', 'Los filtros deciden QUÉ valores salen; estas pestañas, CÓMO los ves. «Filtros»: sector, precio y una columna por filtro encendido. «Custom»: las columnas que tú eliges, aunque no filtres por ellas. Al cambiar de pestaña no cambian ni el orden ni el buscador.', 'Filtras por ROCE y EMA 200, pero quieres ver también el PER y la capitalización: en «Custom» los añades con «⚙ Columnas».']
 export const AYUDA_CUSTOM = ['Columnas «Custom»', 'Eliges qué cifras ver. Se guardan con la vista, como los filtros. Mientras no toques nada, salen las de los filtros (sector, precio y una por filtro encendido) y cambian al encender o apagar uno; en cuanto eliges, se quedan las tuyas («Las de los filtros» vuelve a lo de antes). «⚙ Columnas» abre la lista por grupos. Arrastra una cabecera para cambiar el orden, ✕ quita la columna y pulsar la cabecera ordena. En rojo, como en «Filtros», la cifra de un filtro encendido que no pasa.', 'Con 8 columnas y la pantalla estrecha, sale una barra para moverte a la derecha.']
@@ -92,7 +101,7 @@ export const AYUDA_CUSTOM = ['Columnas «Custom»', 'Eliges qué cifras ver. Se 
 // refs (inicial.refs): el técnico de SPY y de los ETF de sectores. pideTecnico(símbolos): una tanda de «Actualizar precios» (en las
 // comprobaciones, una falsa).
 export function guardaCifrasEnAjustes(n) { try { saveSettingsRemote({ ...(loadSettings() || {}), screenerCifras: n }) } catch (_) {} }
-export default function ScreenerPanel({ tema = 'oscuro', guardaCifras = guardaCifrasEnAjustes, inicial = {}, salida = null, onIrAValor = null, onListaGuardada = null, visible = true, pideTecnico = pideTecnicoDeVerdad, estrategias = [], pideSenales = pideSenalesDeVerdad, onAbrirTesis = null, abrirVista = null, onVistaAbierta = null }) {
+export default function ScreenerPanel({ tema = 'oscuro', guardaCifras = guardaCifrasEnAjustes, inicial = {}, salida = null, onIrAValor = null, onListaGuardada = null, visible = true, pideTecnico = pideTecnicoDeVerdad, estrategias = [], pideSenales = pideSenalesDeVerdad, pideOportunidades = pideOportunidadesDeVerdad, onAbrirTesis = null, abrirVista = null, onVistaAbierta = null }) {
   const [estado, setEstado] = useState(() => inicial.empresas ? { cargando: false, error: null, empresas: inicial.empresas } : { cargando: true, error: null, empresas: [] })
   const [refs, setRefs] = useState(inicial.refs || {})
   const [act, setAct] = useState(inicial.act || null)   // «Actualizar precios»: { hechos, total, fallos: [símbolo], fin, parado }
@@ -116,13 +125,15 @@ export default function ScreenerPanel({ tema = 'oscuro', guardaCifras = guardaCi
   const [panelOculto, setPanelOculto] = useState(!!inicial.panelOculto)
   // §21: la pestaña de los resultados ('filtros' o 'custom'; se recuerda en el navegador), la ventana «⚙ Columnas» y el arrastre.
   const [resultados, setResultados] = useState(inicial.resultados || 'filtros')
-  useEffect(() => { try { const r = localStorage.getItem('screener.resultados'); if (!inicial.empresas && (r === 'filtros' || r === 'custom' || r === 'charts')) setResultados(r) } catch (_) {} }, [])
+  useEffect(() => { try { const r = localStorage.getItem('screener.resultados'); if (!inicial.empresas && (r === 'filtros' || r === 'custom' || r === 'charts' || r === 'oportunidades')) setResultados(r) } catch (_) {} }, [])
   const ponResultados = (x) => { setResultados(x); setMenuCols(false); try { localStorage.setItem('screener.resultados', x) } catch (_) {} }
   const [menuCols, setMenuCols] = useState(!!inicial.menuCols)
   const [arrastra, setArrastra] = useState(null), [sobre, setSobre] = useState(null)
   // §22: las velas de los gráficos de «Charts» (símbolo → { velas } | { cargando } | { error }); se vacía tras «Actualizar precios».
   const velasCache = useRef(new Map(Object.entries(inicial.velas || {}).map(([s, v]) => [s, { velas: v }])))
   const [cacheN, setCacheN] = useState(0)
+  // §352: lo calculado en «Oportunidades» (símbolo → { ultima, oportunidades, error }); se vacía tras «Actualizar precios».
+  const oporCache = useRef(new Map(Object.entries(inicial.oportunidades || {})))
   useEffect(() => { try { if (!inicial.empresas && localStorage.getItem('screener.panelOculto') === '1') setPanelOculto(true) } catch (_) {} }, [])
   const ponPanelOculto = (x) => { setPanelOculto(x); try { localStorage.setItem('screener.panelOculto', x ? '1' : '0') } catch (_) {} }
   const [iv, setIv] = useState(inicial.iv || 0)
@@ -318,7 +329,7 @@ export default function ScreenerPanel({ tema = 'oscuro', guardaCifras = guardaCi
     await Promise.all(Array.from({ length: TANDAS_A_LA_VEZ }, hilo))
     setAct(a => ({ ...a, fin: true, parado: paraRef.current }))
     setSenales({})   // con precios nuevos, las señales se calculan otra vez
-    velasCache.current = new Map(); setCacheN(x => x + 1)   // y los gráficos se piden otra vez
+    velasCache.current = new Map(); oporCache.current = new Map(); setCacheN(x => x + 1)   // y los gráficos y las oportunidades se piden otra vez
   }
 
   const filas = useMemo(() => {
@@ -621,6 +632,9 @@ export default function ScreenerPanel({ tema = 'oscuro', guardaCifras = guardaCi
               <button data-abrir-columnas onClick={() => setMenuCols(x => !x)} title="Elegir qué cifras salen debajo de cada gráfico" style={{ ...S.boton, padding: '3px 10px', fontSize: 13 }}>⚙ Cifras ({cifrasCharts.length})</button>
               <AyudaFiltro a={AYUDA_CHARTS}/>
               {menuCols && menuGrupos(cifrasCharts, ponCifras, 'Debajo de cada gráfico, en este orden', 'Las de los filtros encendidos (y vuelven a cambiar al encender o apagar un filtro)')}
+            </> : resultados === 'oportunidades' ? <>
+              <span style={{ color: B.secundario }}>Base ajustada · Taza con asa · Pivote episódico</span>
+              <AyudaFiltro a={AYUDA_OPORTUNIDADES}/>
             </> : <>
             <label style={{ ...etiqueta, display: 'inline-flex', gap: 5, alignItems: 'center', cursor: 'pointer', color: B.secundario }}>
               <input type="checkbox" data-ver-exigido checked={!!vista.verExigido} onChange={e => cambia(v => ({ ...v, verExigido: e.target.checked }))}/>ver crecimiento exigido</label>
@@ -633,7 +647,9 @@ export default function ScreenerPanel({ tema = 'oscuro', guardaCifras = guardaCi
             </>}
           </div>
           <div style={{ overflow: 'auto', flex: 1 }}>
-            {estado.cargando ? <div style={{ ...S.apagado, padding: 20 }}>Cargando las empresas…</div> : resultados === 'charts' ? (
+            {estado.cargando ? <div style={{ ...S.apagado, padding: 20 }}>Cargando las empresas…</div> : resultados === 'oportunidades' ? (
+              <ScreenerOportunidades key={cacheN} empresas={filas.filter(e => ev.pasaTodo.has(e.simbolo))} cache={oporCache.current} pide={pideOportunidades} visible={visible} detalle={detalle} onDetalle={setDetalle}/>
+            ) : resultados === 'charts' ? (
               filas.length ? <ScreenerCharts key={cacheN} filas={filas} pasaTodo={ev.pasaTodo} ajustes={ch} cifras={cifrasCharts} vista={vista} cache={velasCache.current} leeVelas={leeVelas} onDetalle={setDetalle}/>
                 : <div style={{ color: B.secundario, padding: 20, textAlign: 'center' }}>{busca ? 'Ningún valor coincide con la búsqueda.' : 'Ningún valor pasa todos los filtros. Prueba a quitar alguno (el número rojo «−N» dice cuántos quita cada uno).'}</div>
             ) : resultados === 'custom' ? (
@@ -696,6 +712,7 @@ export default function ScreenerPanel({ tema = 'oscuro', guardaCifras = guardaCi
           </div>
           <div style={{ ...S.apagado, padding: '4px 12px', borderTop: `1px solid ${B.borde}` }}>
             {resultados === 'charts' && <span data-nota-charts>Precios guardados: {fechaPrecios ? `cierre del ${fechaCorta(fechaPrecios)}` : 'sin cargar'} · los gráficos se cargan según bajas · pulsa uno para ver su detalle · </span>}
+            {resultados === 'oportunidades' && <span data-nota-opor>Solo los valores que pasan todos los filtros (y el buscador) · velas guardadas y lo último de Yahoo · pulsa una fila para ver su detalle · </span>}
             {resultados === 'custom' && <span data-nota-custom>{vista.columnas == null ? 'Ahora salen las de los filtros' : 'Columnas guardadas con la vista'} · arrastra una cabecera para cambiar el orden · ✕ quita la columna · </span>}
             Cuentas de la SEC (EDGAR) del {fechaCorta(fecha)} · el PEG esperado es de Yahoo, solo de hoy · importes en millones de la moneda de sus cuentas · * sector aproximado (código SIC) · en <span style={{ color: ROJO }}>rojo</span>, la cifra que no pasa ese filtro (o el crecimiento exigido mayor que el esperado) · pasa el ratón por una cifra para ver de dónde sale
           </div>

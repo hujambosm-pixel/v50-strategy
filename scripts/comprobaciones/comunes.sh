@@ -106,6 +106,8 @@ paso en-fecha node "$DIR/en-fecha.js" < /dev/null
 tail -1 "$SAL/screener.txt"
 paso screener-senales node "$DIR/screener-senales.js" < /dev/null
 tail -1 "$SAL/screener-senales.txt"
+paso oportunidades-pantalla node "$DIR/oportunidades-pantalla.js" < /dev/null
+tail -1 "$SAL/oportunidades-pantalla.txt"
 paso rotacion node "$DIR/rotacion.js" < /dev/null
 tail -1 "$SAL/rotacion.txt"
 paso comparar-planes node "$DIR/comparar-planes.js" < /dev/null

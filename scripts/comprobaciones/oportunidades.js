@@ -57,6 +57,23 @@ const CASOS = [
   ok(!b.oportunidades.some(x => x.setup === 'base' && x.lista === 'aPunto'), 'en la 80 la base ya no está formada (100–110 = 9,1 %)')
   ok(O.oportunidadesDe(base([109, 110, 106, 109])).oportunidades.length === 0, 'abriendo a 109: riesgo 8,26 % > 8 % → nada')
 
+  // 1a bis · TAZA (la de taza-pivote.js): rompe en la 142 y esa vela forma además un asa nueva (92–99): no sale también «A punto».
+  const cc = (t, c) => vela(t, c, c + 1, c - 1, c)
+  const tz = []
+  for (let t = 0; t < 95; t++) tz.push(cc(t, 80))
+  ;[85, 88, 91, 94, 97].forEach((c, k) => tz.push(cc(95 + k, c)))
+  tz.push(vela(100, 98, 100, 98, 99))
+  for (let t = 101; t <= 115; t++) tz.push(cc(t, 99 - 2 * (t - 100)))
+  for (let t = 116; t <= 135; t++) tz.push(cc(t, 69 + (t - 115)))
+  for (let t = 136; t <= 141; t++) tz.push(vela(t, 95, 98, 92, 95))
+  const S = require(R + '/lib/condiciones/setups.js')
+  tz.push(vela(142, 96, 99, 95, 98))
+  const ot = O.oportunidadesDe(tz).oportunidades.filter(x => x.setup === 'taza')
+  ok(S.detalleTaza(tz, {}).formada[142] && ot.length === 1 && ot[0].lista === 'rompe' && ot[0].entrada === 98 && ot[0].caja.n === 6 && ot[0].taza.borde === 100 && ot[0].taza.fondo === 68,
+    `taza: en la 142 rompe (entrada 98, asa de 6, borde 100, fondo 68) y, aunque se forma otra asa, no sale también «A punto» (${ot.map(x => x.lista)})`)
+  const ot1 = O.oportunidadesDe(tz.slice(0, 142)).oportunidades.filter(x => x.setup === 'taza')
+  ok(ot1.length === 1 && ot1[0].lista === 'aPunto' && ot1[0].entrada === 98 && ot1[0].stop === 92, 'taza: el día antes, «A punto» con orden 98 y stop 92')
+
   // ── 1b ──
   const opa = []
   for (let t = 0; t < 70; t++) opa.push(vela(t, 40, 40.5, 39.5, 40))
