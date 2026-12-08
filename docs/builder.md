@@ -4475,3 +4475,6 @@ Sergi montó «liquidez → 100 % TQQQ cuando TQQQ cruza su EMA 20» y no entrab
 
 ## §352 · Screener: la pestaña «Oportunidades», parte 2: la pantalla (08/12)
 - components/ScreenerOportunidades.js: cuarta pestaña del screener con «Han roto hoy» y «A punto: pon la orden para mañana» de los valores que pasan la vista, «Sin validar», «N sin precios» y la línea plegable de los quitados por riesgo de menos del 3 % con su motivo. Un setup que rompe hoy ya no sale también «A punto». Detalle, cifras vistas en la app y comprobación (oportunidades-pantalla.js) en docs/screener.md §33. Ninguna cifra cambia.
+
+## §353 · Screener: «Oportunidades», parte 3: vista previa y ficha (08/12)
+- Al pasar el ratón por una fila, vista previa con el gráfico anotado; al pulsarla, la ficha (puntuaciones con su cuenta, orden y stop, botones «Abrir en el gráfico», «Alerta en la entrada» y «＋ Watchlist», gráfico con la caja, el asa, la «U» de la taza y las rayas, comprobaciones y «Por qué sale»). Fuera «Sin validar» (decisión de Sergi: la prueba contra el azar es de las estrategias). Archivos: components/ScreenerOportunidades.js, lib/screener/puntuaciones.js, Grafico con `medida` y `anota` (components/ScreenerCharts.js), velasGrafico con `cuantas`, anadirAWatchlist. Detalle y cifras en docs/screener.md §34. Ninguna cifra cambia.

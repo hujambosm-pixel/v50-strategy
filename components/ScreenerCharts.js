@@ -10,7 +10,7 @@ import { COLUMNA } from '../lib/screener/columnas'
 import { fmt, pasa } from '../lib/screener/filtros'
 
 export const A_LA_VEZ = 4
-const TAM = { grande: { porFila: 4, W: 380, H: 200 }, peq: { porFila: 6, W: 250, H: 120 }, ampliado: { W: 760, H: 360 } }   // se dibuja a ~1.150 px: todo (letras incluidas) 1,5 veces más grande
+const TAM = { grande: { porFila: 4, W: 380, H: 200 }, peq: { porFila: 6, W: 250, H: 120 }, ampliado: { W: 760, H: 360 }, ficha: { W: 760, H: 300 }, previa: { W: 420, H: 170 } }   // §353: la ficha y la vista previa de «Oportunidades»   // se dibuja a ~1.150 px: todo (letras incluidas) 1,5 veces más grande
 // §24: un clic abre el detalle del valor; un doble clic amplía el gráfico (unas 3 veces). El clic espera ESPERA_CLIC ms por si llega
 // el segundo (el doble clic empieza con un clic).
 export const ESPERA_CLIC = 250
@@ -19,9 +19,11 @@ export const ESPERA_CLIC = 250
 export const ALTO_LEYENDA = 22
 const corto = (t) => t.replace(/^Precio frente a la /, '').replace(/ \(3 meses\)$/, '')
 
-// Un minigráfico (SVG): velas o línea, EMA, volumen, rayas del precio, fechas y la cruz.
-export function Grafico({ velas, ajustes, grande, marco, conCruz = true, cruzInicial = null, ampliado = false }) {
-  const { W, H } = TAM[ampliado ? 'ampliado' : grande ? 'grande' : 'peq']
+// Un minigráfico (SVG): velas o línea, EMA, volumen, rayas del precio, fechas y la cruz. §353: `medida` ('ficha' | 'previa') y
+// `anota` (las anotaciones de «Oportunidades»: { cajas: [{ desde, hasta, techo, suelo, color, texto }], taza: { fechaBorde, borde,
+// fechaFondo, fondo, fechaAsa, techo, color }, niveles: [{ precio, color, texto }] }; sin ellas, el gráfico de siempre).
+export function Grafico({ velas, ajustes, grande, marco, conCruz = true, cruzInicial = null, ampliado = false, medida = null, anota = null }) {
+  const { W, H } = TAM[medida || (ampliado ? 'ampliado' : grande ? 'grande' : 'peq')]
   const g = geometria(velas, ajustes, W, H, true, grande ? ALTO_LEYENDA : 0)
   const [cruz, setCruz] = useState(cruzInicial)   // { i, yy } en unidades del viewBox
   const marcas = marcasFecha(velas, marco, grande)
@@ -67,6 +69,7 @@ export function Grafico({ velas, ajustes, grande, marco, conCruz = true, cruzIni
       {ajustes.ema20 && linea('e20', GRAF.ema20)}
       {ajustes.ema50 && linea('e50', GRAF.ema50)}
       {ajustes.ema200 && linea('e200', GRAF.ema200)}
+      {anota && <Anotaciones anota={anota} velas={velas} g={g} W={W}/>}
       {/* el último cierre, en azul en el eje */}
       {u && <g data-ultimo><rect x={0} y={g.y(u.c) - 6} width={g.ejeY - 1} height={12} fill={B.selBorde}/>
         <text x={g.ejeY - 3} y={g.y(u.c) + 3} fontSize={9} fill="#ffffff" textAnchor="end">{fmt(u.c, decPrecio(u.c))}</text></g>}
@@ -84,6 +87,25 @@ export function Grafico({ velas, ajustes, grande, marco, conCruz = true, cruzIni
             <text data-cruz-fecha x={x0 + 3} y={H - 3} fontSize={9} fill={B.titulo}>{t}</text></> })()}
       </g>}
     </svg>)
+}
+
+// §353: las anotaciones de «Oportunidades», encima de las velas: la caja (o el asa), la «U» de la taza y las rayas de entrada y stop
+// (desde la caja hasta el borde derecho, con su texto). Una fecha que no es vela (o anterior a la primera) va a la vela más cercana.
+export function Anotaciones({ anota, velas, g, W }) {
+  const n = velas.length
+  const idx = (f) => { if (!f) return n - 1; let k = velas.findIndex(v => v.date >= f); return k < 0 ? n - 1 : k }
+  const tx = { style: { paintOrder: 'stroke' }, stroke: B.tarjeta, strokeWidth: 3, strokeOpacity: 0.9 }
+  const desdeNiveles = Math.min(...(anota.cajas || []).map(c => idx(c.desde)), n - 1)
+  return <g data-anotaciones pointerEvents="none">
+    {(anota.cajas || []).map((c, k) => { const x0 = g.x(idx(c.desde)) - g.paso / 2, x1 = g.x(idx(c.hasta)) + g.paso / 2
+      return <g key={'c' + k} data-anota-caja={k}><rect x={x0} width={Math.max(1, x1 - x0)} y={g.y(c.techo)} height={Math.max(1, g.y(c.suelo) - g.y(c.techo))} fill={c.color} fillOpacity={0.12} stroke={c.color} strokeWidth={1.3} rx={2}/>
+        {c.texto && <text x={x0} y={g.y(c.suelo) + 11} fontSize={9} fill={c.color} {...tx}>{c.texto}</text>}</g> })}
+    {anota.taza && (() => { const t = anota.taza, xb = g.x(idx(t.fechaBorde)), xf = g.x(idx(t.fechaFondo)), xa = g.x(idx(t.fechaAsa)), yb = g.y(t.borde), yf = g.y(t.fondo), ya = g.y(t.techo)
+      return <path data-anota-taza d={`M${xb.toFixed(1)} ${yb.toFixed(1)} Q${xb.toFixed(1)} ${yf.toFixed(1)} ${xf.toFixed(1)} ${yf.toFixed(1)} Q${xa.toFixed(1)} ${yf.toFixed(1)} ${xa.toFixed(1)} ${ya.toFixed(1)}`} fill="none" stroke={t.color} strokeWidth={1.6} strokeOpacity={0.85}/> })()}
+    {(anota.niveles || []).map((l, k) => { const yy = g.y(l.precio), x0 = g.x(desdeNiveles) - g.paso / 2
+      return <g key={'n' + k} data-anota-nivel={l.texto}><line x1={x0} x2={W} y1={yy} y2={yy} stroke={l.color} strokeWidth={1.3} strokeDasharray="5 3"/>
+        <text x={W - 3} y={yy + (k % 2 ? 11 : -3)} fontSize={10} fontWeight={700} fill={l.color} textAnchor="end" {...tx}>{l.texto}</text></g> })}
+  </g>
 }
 
 // Un valor: cabecera (símbolo, nombre, cambio del día), el gráfico y las cifras de debajo.

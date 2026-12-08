@@ -4,9 +4,15 @@
 // vela cerrada (lib/screener/oportunidades.js) y se enseñan dos listas: «Han roto hoy» y «A punto (pon la orden para mañana)»,
 // ordenadas por fuerza relativa y riesgo. Los quitados (riesgo de menos del 3 %) salen aparte, plegados, con su motivo (pedido por
 // Sergi: que se vea qué se quita y por qué). Los resultados viven en `cache` (un Map del screener: sobrevive al cambiar de pestaña y
-// se vacía tras «Actualizar precios»). Pulsar una fila abre el cajón del valor (la ficha emergente llega en la parte 3).
-import { useEffect, useRef, useState } from 'react'
-import { B, S, ROJO, AMARILLO } from '../lib/screener/colores'
+// se vacía tras «Actualizar precios»). §353 (parte 3): al pasar el ratón por una fila, una VISTA PREVIA con su gráfico anotado; al pulsarla,
+// la FICHA (gráfico anotado, puntuaciones con su cuenta, comprobaciones, «Por qué sale» y los botones «Abrir en el gráfico», «Alerta en la
+// entrada» y «＋ Watchlist»). Las velas son las de «Charts» (velasCache y leeVelas del screener). Sin la pastilla «Sin validar»: la prueba
+// contra el azar es de las ESTRATEGIAS (decisión de Sergi del 08/12); un setup se prueba cuando se usa en una.
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { B, S, ROJO, VERDE, AMARILLO } from '../lib/screener/colores'
+import { Grafico } from './ScreenerCharts'
+import { velasGrafico } from '../lib/screener/graficos'
+import { AYUDA_PUNTUACIONES, nivelPuntuacion, puntuaciones } from '../lib/screener/puntuaciones'
 import { B as BA } from '../lib/builder/estilo'
 import Ayuda from './BuilderAyuda'
 import { LISTAS, MOTIVOS, SETUPS, ordenaOportunidades } from '../lib/screener/oportunidades'
@@ -20,7 +26,6 @@ const fechaCorta = (iso) => iso ? String(iso).slice(0, 10).split('-').reverse().
 const Pregunta = ({ a }) => <Ayuda etiqueta={a[0]} texto={<><b>{a[0]}</b><br/>{a[1]}{a[2] ? <><br/><span style={{ color: BA.secundario }}>Ejemplo: {a[2]}</span></> : null}</>}/>
 export const AYUDA_OPORTUNIDADES = ['Oportunidades', 'La app mira cada valor que pasa TODOS los filtros de esta vista con tres setups del catálogo, en su última vela cerrada. «Han roto hoy»: la base ajustada o el asa de la taza rompen por arriba, o salta un pivote episódico (una noticia: hueco, mucho volumen y máximos de un año). «A punto (pon la orden para mañana)»: la base o la taza están formadas; si dejas una orden de compra en el techo y el stop en el suelo, entras solo si rompe. Se ordenan por fuerza relativa (de 99 a 0) y, con la misma, por menos riesgo. Riesgo = (entrada − stop) ÷ entrada. Pulsa una fila para ver el detalle del valor.', 'Caja entre 100 y 108: orden de compra en 108, stop en 100, riesgo 8 ÷ 108 = 7,4 %. Si al día siguiente abre a 109, entras a 109 y el riesgo sube a 9 ÷ 109 = 8,3 %.']
 export const AYUDA_QUITADOS = ['Quitados por riesgo de menos del 3 %', 'Si el stop queda a menos de un 3 % de la entrada, casi siempre es una empresa que va a ser comprada (una OPA): el precio se queda quieto junto al de la oferta y parece una caja estrechísima, pero no va a romper. Por eso no salen en las listas; aquí los ves con su riesgo, por si alguno no lo es.', 'Una empresa recibe una oferta a 50 $ y cotiza entre 49,60 y 50,00 durante semanas: caja de 0,40 $, riesgo 0,40 ÷ 50 = 0,8 %.']
-export const AYUDA_SIN_VALIDAR = 'Estos setups aún no se han probado contra el azar (2016–2025): no se sabe todavía si comprar estas rupturas gana a comprar en días al azar. Míralos con tus ojos antes de operar.'
 
 // Lo que se ve en la columna «Detalle»: la caja, el asa y la taza, o el hueco y el volumen del pivote.
 export function textoDetalle(o) {
@@ -48,7 +53,19 @@ export function listasDe(empresas, cache) {
   return { rompe: ordenaOportunidades(rompe), aPunto: ordenaOportunidades(aPunto), quitados: ordenaOportunidades(quitados), sinPrecios, pendientes, ultima }
 }
 
-export default function ScreenerOportunidades({ empresas, cache, pide, visible = true, detalle = null, onDetalle = () => {} }) {
+export default function ScreenerOportunidades({ empresas, cache, pide, visible = true, detalle = null, onDetalle = () => {}, velasCache = null, leeVelas = null, mercado = null, onIrAValor = null, creaAlerta = null, anadeWatchlist = null, fichaInicial = null }) {
+  const [ficha, setFicha] = useState(fichaInicial)   // la fila abierta en la ficha
+  const [previa, setPrevia] = useState(null)   // { o, x, y }: la vista previa al pasar el ratón
+  const [, setVelasN] = useState(0)
+  // Las velas de un valor (las de «Charts»): se piden la primera vez que hacen falta.
+  const velasDe = (sy) => {
+    if (!velasCache || !leeVelas) return null
+    const d = velasCache.get(sy)
+    if (d) return d
+    velasCache.set(sy, { cargando: true })
+    Promise.resolve().then(() => leeVelas(sy)).then(v => velasCache.set(sy, { velas: v || [] }), err => velasCache.set(sy, { error: err?.message || 'fallo' })).then(() => setVelasN(x => x + 1))
+    return velasCache.get(sy)
+  }
   const [, setVuelta] = useState(0)
   const [calc, setCalc] = useState(null)   // { hechos, total } mientras se calcula
   const [parado, setParado] = useState(false)
@@ -97,8 +114,9 @@ export default function ScreenerOportunidades({ empresas, cache, pide, visible =
       </tr></thead>
       <tbody>
         {filas.map(o => (
-          <tr key={o.simbolo + o.setup + o.lista} data-fila={o.simbolo} data-setup={o.setup} onClick={() => onDetalle(o.simbolo)} title="Pulsa para ver el detalle"
-            style={{ cursor: 'pointer', background: detalle === o.simbolo ? B.sel : undefined }}>
+          <tr key={o.simbolo + o.setup + o.lista} data-fila={o.simbolo} data-setup={o.setup} onClick={() => { setPrevia(null); setFicha(o) }} title="Pulsa para abrir su ficha"
+            onMouseEnter={ev => { velasDe(o.simbolo); setPrevia({ o, x: ev.clientX, y: ev.clientY }) }} onMouseMove={ev => setPrevia(p => p && p.o === o ? { ...p, x: ev.clientX, y: ev.clientY } : p)} onMouseLeave={() => setPrevia(null)}
+            style={{ cursor: 'pointer', background: ficha === o || detalle === o.simbolo ? B.sel : undefined }}>
             <td style={{ ...cel, textAlign: 'left' }}><b style={{ color: B.enlace }}>{o.simbolo}</b> <span style={{ color: B.secundario }}>{o.nombre}</span></td>
             <td style={{ ...cel, textAlign: 'left', color: COLOR_SETUP[o.setup] }}>● {SETUPS[o.setup]}</td>
             <td data-celda="fr" style={cel}>{o.frPct == null ? '—' : fmt(o.frPct, 0)}</td>
@@ -124,7 +142,6 @@ export default function ScreenerOportunidades({ empresas, cache, pide, visible =
         {!calc && parado && L.pendientes > 0 && <button data-opor-seguir onClick={seguir} style={{ ...S.boton, padding: '2px 10px', fontSize: 13 }}>Seguir</button>}
         {L.sinPrecios.length > 0 && <span data-opor-sin-precios title={L.sinPrecios.map(x => `${x.simbolo}: ${x.error}`).join('\n')}>· {L.sinPrecios.length} sin precios</span>}
         <span style={{ flex: 1 }}/>
-        <span data-sin-validar title={AYUDA_SIN_VALIDAR} style={{ fontSize: 12, padding: '1px 8px', borderRadius: 999, border: `1px solid ${AMARILLO}`, color: AMARILLO }}>Sin validar</span>
       </div>
       {titulo(LISTAS.rompe, L.rompe.length)}
       {tabla(L.rompe, 'rompe')}
@@ -136,11 +153,117 @@ export default function ScreenerOportunidades({ empresas, cache, pide, visible =
           {L.quitados.length} quitado{L.quitados.length === 1 ? '' : 's'} por riesgo de menos del 3 % (posible OPA) {L.quitados.length ? (verQuitados ? '▾' : '▸') : ''}</button>
         <Pregunta a={AYUDA_QUITADOS}/>
       </div>
+      {previa && <VistaPrevia p={previa} d={velasCache?.get(previa.o.simbolo)}/>}
+      {ficha && <FichaOportunidad o={ficha} e={empresas.find(x => x.simbolo === ficha.simbolo)} d={velasDe(ficha.simbolo)} mercado={mercado} onCierra={() => setFicha(null)}
+        onIrAValor={onIrAValor} creaAlerta={creaAlerta} anadeWatchlist={anadeWatchlist} onDetalle={onDetalle}/>}
       {verQuitados && L.quitados.length > 0 && (
         <div data-quitados style={{ padding: '0 12px 12px' }}>
           {L.quitados.map(o => (
-            <div key={o.simbolo + o.setup + o.lista} data-quitado={o.simbolo} onClick={() => onDetalle(o.simbolo)} style={{ cursor: 'pointer', fontSize: 13, padding: '3px 0', color: B.secundario }}>
+            <div key={o.simbolo + o.setup + o.lista} data-quitado={o.simbolo} onClick={() => setFicha(o)} style={{ cursor: 'pointer', fontSize: 13, padding: '3px 0', color: B.secundario }}>
               <b style={{ color: B.enlace }}>{o.simbolo}</b> · {SETUPS[o.setup]} ({o.lista === 'rompe' ? 'ha roto' : 'a punto'}) · entrada {fmt(o.entrada)}, stop {fmt(o.stop)} · riesgo {pct(o.riesgo)} — {MOTIVOS[o.quitado]}</div>))}
         </div>)}
+    </div>)
+}
+
+// ── §353: gráfico anotado, vista previa y ficha ──
+export const AJUSTES_FICHA = Object.freeze({ tipo: 'velas', ema200: false, ema50: true, ema20: false, vol: true })
+const NOMBRE_CAJA = { base: 'Base ajustada', taza: 'Asa' }
+// Las anotaciones de una fila (para Grafico): la caja o el asa, la «U» de la taza y las rayas de entrada y stop.
+export function anotaDe(o) {
+  const col = COLOR_SETUP[o.setup], niveles = [{ precio: o.entrada, color: VERDE, texto: `${o.lista === 'rompe' ? 'Entrada' : 'Orden'} ${fmt(o.entrada)}` }, { precio: o.stop, color: ROJO, texto: `Stop ${fmt(o.stop)}` }]
+  if (!o.caja) return { niveles }
+  return { cajas: [{ desde: o.caja.desde, hasta: o.caja.hasta, techo: o.caja.techo, suelo: o.caja.suelo, color: col, texto: NOMBRE_CAJA[o.setup] }],
+    taza: o.taza ? { fechaBorde: o.taza.fechaBorde, borde: o.taza.borde, fechaFondo: o.taza.fechaFondo, fondo: o.taza.fondo, fechaAsa: o.caja.desde, techo: o.caja.techo, color: col } : null, niveles }
+}
+// Cuántas velas diarias enseñar: desde 25 antes del borde de la taza o de la caja, como poco 126 (6 meses) y como mucho 260.
+export function cuantasVelas(diarias, o) {
+  const desde = o.taza?.fechaBorde || o.caja?.desde
+  if (!desde || !diarias?.length) return 126
+  const k = diarias.findIndex(v => v.date >= desde)
+  return Math.max(126, Math.min(260, k < 0 ? 126 : diarias.length - k + 25))
+}
+function GraficoAnotado({ o, d, medida }) {
+  const g = useMemo(() => d?.velas ? velasGrafico(d.velas, 'diario', cuantasVelas(d.velas, o)) : null, [d, o])
+  if (!d || d.cargando) return <div style={{ color: B.apagado, fontSize: 12, padding: 30, textAlign: 'center' }}>Cargando el gráfico…</div>
+  if (d.error || !g?.velas.length) return <div style={{ color: ROJO, fontSize: 12, padding: 30, textAlign: 'center' }}>Sin precios guardados</div>
+  return <Grafico velas={g.velas} ajustes={AJUSTES_FICHA} grande={medida === 'ficha'} marco="diario" medida={medida} anota={anotaDe(o)} conCruz={medida === 'ficha'}/>
+}
+function VistaPrevia({ p, d }) {
+  const ancho = 440, x = typeof window !== 'undefined' ? Math.min(window.innerWidth - ancho - 10, p.x + 18) : p.x, y = typeof window !== 'undefined' ? Math.min(window.innerHeight - 220, p.y + 12) : p.y
+  return <div data-vista-previa={p.o.simbolo} style={{ position: 'fixed', left: x, top: y, width: ancho, zIndex: 2900, pointerEvents: 'none', background: B.tarjeta, border: `1px solid ${B.selBorde}`, borderRadius: 8, padding: '6px 8px', boxShadow: `0 10px 30px ${B.sombra}` }}>
+    <div style={{ fontSize: 12, marginBottom: 3 }}><b style={{ color: B.enlace }}>{p.o.simbolo}</b> <span style={{ color: COLOR_SETUP[p.o.setup] }}>● {SETUPS[p.o.setup]}</span> <span style={{ color: B.secundario }}>· riesgo {pct(p.o.riesgo)}</span></div>
+    <GraficoAnotado o={p.o} d={d} medida="previa"/>
+  </div>
+}
+const COLOR_NIVEL = { bien: VERDE, regular: AMARILLO, mal: ROJO, nada: B.apagado }
+const Pastilla = ({ nombre, valor, cuenta, total }) => <div data-pastilla={nombre} title={cuenta || ''} style={{ textAlign: 'center', minWidth: 74 }}>
+  <div style={{ fontSize: 11, color: B.secundario, marginBottom: 2 }}>{nombre}</div>
+  <div style={{ display: 'inline-block', minWidth: 40, padding: '2px 8px', borderRadius: 999, fontWeight: 700, fontSize: total ? 15 : 13, color: COLOR_NIVEL[nivelPuntuacion(valor)], border: `1px solid ${COLOR_NIVEL[nivelPuntuacion(valor)]}` }}>{valor == null ? '—' : valor}</div></div>
+// Por qué sale, con la cuenta del riesgo.
+export function porQueSale(o) {
+  const cuenta = `Entrada ${fmt(o.entrada)}, stop ${fmt(o.stop)}: (${fmt(o.entrada)} − ${fmt(o.stop)}) ÷ ${fmt(o.entrada)} = ${pct(o.riesgo)} de riesgo.`
+  if (o.setup === 'base') return `${o.lista === 'rompe' ? 'Hoy ha superado' : 'Lleva'} una caja estrecha de ${o.caja.n} velas entre ${fmt(o.caja.suelo)} y ${fmt(o.caja.techo)}, cerca de su máximo de 52 semanas y sobre su media de 50 sesiones${o.lista === 'rompe' ? (o.hueco ? '; abrió ya por encima del techo' : '') : '; si mañana supera el techo, rompe'}. ${cuenta}`
+  if (o.setup === 'taza') return `Cayó un ${fmt((1 - o.taza.fondo / o.taza.borde) * 100, 0)} % desde ${fmt(o.taza.borde)} hasta ${fmt(o.taza.fondo)}, volvió arriba dibujando una «U» y hace un asa de ${o.caja.n} velas entre ${fmt(o.caja.suelo)} y ${fmt(o.caja.techo)}${o.lista === 'rompe' ? '; hoy ha roto el asa' : '; si supera el techo del asa, rompe'}. ${cuenta}`
+  return `Una noticia: abrió con un hueco de ${fmt(o.hueco * 100, 1)} %, negoció ${fmt(o.volRel, 1)} veces lo normal y cerró cerca de su máximo de un año. Entrada al cierre y stop en el mínimo del día. ${cuenta}`
+}
+export function FichaOportunidad({ o, e, d, mercado, onCierra, onIrAValor, creaAlerta, anadeWatchlist, onDetalle }) {
+  const [hecho, setHecho] = useState(null)   // texto tras un botón
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const k = (ev) => { if (ev.key === 'Escape') onCierra() }
+    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
+  }, [])
+  const pu = puntuaciones(e, o.riesgo)
+  const ult = d?.velas?.length ? d.velas[d.velas.length - 1] : null
+  const t = e?.t || {}
+  const ck = [
+    ['Fundamentales sólidos (calidad 60 o más)', pu.calidad == null ? null : pu.calidad >= 60, `Calidad ${pu.calidad ?? '—'}: ${pu.cuentas.calidad}`],
+    ['Valor líder (fuerza relativa 80 o más)', pu.momento == null ? null : pu.momento >= 80, pu.cuentas.momento],
+    ['Cerca de máximos (a menos del 10 %)', t.dist52 == null ? null : t.dist52 <= 10, `A ${fmt(t.dist52, 1)} % del máximo de 52 semanas`],
+    ['Mercado a favor (SPY sobre su EMA 200)', mercado == null ? null : mercado > 0, mercado == null ? 'Sin dato del SPY' : `SPY a ${fmt(mercado, 1)} % de su EMA 200`],
+    ['Estructura de bajo riesgo (8 % o menos)', o.riesgo <= 0.08 + 1e-12, `Riesgo ${pct(o.riesgo)}`]]
+  const boton = { ...S.boton, padding: '5px 12px', fontSize: 13 }
+  const haz = async (fn, ok) => { if (!fn) return; setHecho('…'); try { setHecho(ok(await fn())) } catch (err) { setHecho('⚠ ' + (err?.message || 'No se pudo')) } }
+  return (
+    <div data-ficha-opor={o.simbolo} onClick={onCierra} style={{ position: 'fixed', inset: 0, zIndex: 3000, background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div onClick={ev => ev.stopPropagation()} style={{ width: 880, maxWidth: '95vw', maxHeight: '94vh', overflowY: 'auto', background: B.tarjeta, border: `1px solid ${B.selBorde}`, borderRadius: 10, padding: '12px 16px', boxShadow: `0 16px 40px ${B.sombra}`, color: B.texto, fontSize: 13 }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
+          <b style={{ color: B.enlace, fontSize: 20 }}>{o.simbolo}</b>
+          <span style={{ color: B.titulo, fontSize: 15 }}>{e?.nombre}</span>
+          <span style={{ color: B.secundario }}>{e?.sector || ''}{e?.m?.capitalizacion != null ? ` · capitalización ${fmt(e.m.capitalizacion / 1000, 1)} mil M$` : ''}</span>
+          <span style={{ flex: 1 }}/>
+          <button data-cierra-ficha onClick={onCierra} style={boton}>✕ Cerrar</button>
+        </div>
+        <div style={{ display: 'flex', gap: 14, alignItems: 'baseline', margin: '6px 0 8px', flexWrap: 'wrap' }}>
+          {ult && <b style={{ fontSize: 18, color: B.titulo }}>{fmt(ult.close)} $</b>}
+          <span style={{ color: COLOR_SETUP[o.setup], border: `1px solid ${COLOR_SETUP[o.setup]}`, borderRadius: 999, padding: '0 8px' }}>● {SETUPS[o.setup]} · {o.lista === 'rompe' ? 'ha roto hoy' : 'a punto'}</span>
+          <span style={{ color: B.secundario }}>última vela del {fechaCorta(o.ultima)}</span>
+        </div>
+        <div style={{ display: 'flex', gap: 22, flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: 8 }}>
+          <div><div style={{ fontSize: 11, color: B.secundario, letterSpacing: 1 }}>POSICIÓN</div><div style={{ display: 'flex', gap: 4 }}>
+            <Pastilla nombre="Total" valor={pu.posicion} total cuenta="Media de Calidad, Crecimiento y Momento"/><Pastilla nombre="Calidad" valor={pu.calidad} cuenta={pu.cuentas.calidad}/><Pastilla nombre="Crecimiento" valor={pu.crecimiento} cuenta={pu.cuentas.crecimiento}/><Pastilla nombre="Momento" valor={pu.momento} cuenta={pu.cuentas.momento}/></div></div>
+          <div><div style={{ fontSize: 11, color: B.secundario, letterSpacing: 1 }}>ENTRADA</div><div style={{ display: 'flex', gap: 4 }}>
+            <Pastilla nombre="Total" valor={pu.entrada} total cuenta="Media de Ruptura, Riesgo y Momento"/><Pastilla nombre="Ruptura" valor={pu.ruptura} cuenta={pu.cuentas.ruptura}/><Pastilla nombre="Riesgo" valor={pu.riesgo} cuenta={pu.cuentas.riesgo}/></div></div>
+          <Pregunta a={AYUDA_PUNTUACIONES}/>
+        </div>
+        <div style={{ display: 'flex', gap: 22, margin: '4px 0 8px', fontSize: 15 }}>
+          <span>{o.lista === 'rompe' ? 'ENTRADA' : 'ORDEN DE COMPRA'} <b data-ficha-entrada style={{ color: VERDE }}>{fmt(o.entrada)}</b></span>
+          <span>STOP INICIAL <b data-ficha-stop style={{ color: ROJO }}>{fmt(o.stop)}</b></span>
+          <span>RIESGO <b>{pct(o.riesgo)}</b></span>
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 6 }}>
+          <button data-boton-ficha="grafico" disabled={!onIrAValor} onClick={() => onIrAValor?.(o.simbolo, 'watchlist')} style={boton} title="Abre el gráfico grande del valor">Abrir en el gráfico ↗</button>
+          <button data-boton-ficha="alerta" disabled={!creaAlerta} onClick={() => haz(() => creaAlerta(o, ult?.close ?? null), () => `✓ Alerta creada: avisa cuando toque ${fmt(o.entrada)}`)} style={boton} title="Crea una alerta «Toca el precio» en la entrada (una vez)">🔔 Alerta en la entrada</button>
+          <button data-boton-ficha="watchlist" disabled={!anadeWatchlist} onClick={() => haz(() => anadeWatchlist(o.simbolo, e?.nombre), r => r?.ya ? `${o.simbolo} ya estaba en tu Watchlist` : `✓ ${o.simbolo} añadido a tu Watchlist (grupo «Screener»)`)} style={boton}>＋ Watchlist</button>
+          <button data-boton-ficha="detalle" onClick={() => { onCierra(); onDetalle(o.simbolo) }} style={{ ...S.enlace, fontSize: 13 }}>Ver sus cifras ›</button>
+          {hecho && <span data-hecho-ficha style={{ color: hecho.startsWith('⚠') ? ROJO : VERDE }}>{hecho}</span>}
+        </div>
+        <GraficoAnotado o={o} d={d} medida="ficha"/>
+        <div style={{ display: 'flex', gap: '4px 18px', flexWrap: 'wrap', margin: '8px 0' }}>
+          {ck.map(([tx, okk, tt]) => <span key={tx} data-comprobacion={okk == null ? 'nada' : okk ? 'si' : 'no'} title={tt} style={{ display: 'inline-flex', gap: 5, alignItems: 'center' }}>
+            <span style={{ display: 'inline-block', width: 16, height: 16, lineHeight: '16px', textAlign: 'center', borderRadius: 8, fontSize: 11, fontWeight: 700, color: '#fff', background: okk == null ? B.apagado : okk ? VERDE : ROJO }}>{okk == null ? '?' : okk ? '✓' : '✕'}</span>{tx}</span>)}
+        </div>
+        <div data-por-que style={{ color: B.secundario, lineHeight: 1.5 }}><b style={{ color: B.titulo }}>Por qué sale:</b> {porQueSale(o)}</div>
+      </div>
     </div>)
 }

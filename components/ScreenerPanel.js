@@ -23,7 +23,10 @@ import ScreenerCifras from './ScreenerCifras'
 import { COLUMNA, COLUMNAS, GRUPOS_COLUMNAS, columnasDe, conColumna, exigidoDe, mueveColumna, textoCelda } from '../lib/screener/columnas'
 import { loadSettings, saveSettingsRemote } from '../lib/settings'
 import { Papelera, Pregunta } from './VentanaPregunta'
-import { guardarComoLista, nombrePropuesto } from '../lib/screener/lista'
+import { anadirAWatchlist, guardarComoLista, nombrePropuesto } from '../lib/screener/lista'
+import { guardarAlerta } from '../lib/alertas/guardadas'
+import { alertaNueva } from '../lib/alertas/pantalla'
+import { SETUPS } from '../lib/screener/oportunidades'
 import { esDeTarjetas, fotoDe } from '../lib/pruebaAzar'
 import TesisEnlace from './TesisEnlace'
 import { listarEnlacesTesis, tesisDe } from '../lib/tesis'
@@ -65,6 +68,9 @@ export async function pideOportunidadesDeVerdad(simbolos) {
   if (!r.ok) throw new Error(`HTTP ${r.status}`)
   return r.json()
 }
+// §353: los botones de la ficha de «Oportunidades»: una alerta «Toca el precio» en la entrada (una vez) y añadir el valor a la Watchlist.
+export const creaAlertaDeVerdad = (o, ultimo) => guardarAlerta(ctxConSesion(), { ...alertaNueva(o.simbolo, o.entrada, ultimo), nota: `Oportunidades: ${SETUPS[o.setup]}, stop ${String(Math.round(o.stop * 100) / 100).replace('.', ',')}` })
+export const anadeWatchlistDeVerdad = (simbolo, nombre) => anadirAWatchlist(ctxConSesion(), { simbolo, nombre })
 // Las estrategias que sirven: de tarjetas y de velas diarias (fotoDe: { id, name, definition, params }).
 export const estrategiasSenal = (lista) => (lista || []).filter(esDeTarjetas).map(fotoDe).filter(x => x.params.intervalo !== 'semanal')
 // La clave de los resultados: el id y la regla (si se cambia la estrategia, se calcula otra vez).
@@ -101,7 +107,7 @@ export const AYUDA_CUSTOM = ['Columnas «Custom»', 'Eliges qué cifras ver. Se 
 // refs (inicial.refs): el técnico de SPY y de los ETF de sectores. pideTecnico(símbolos): una tanda de «Actualizar precios» (en las
 // comprobaciones, una falsa).
 export function guardaCifrasEnAjustes(n) { try { saveSettingsRemote({ ...(loadSettings() || {}), screenerCifras: n }) } catch (_) {} }
-export default function ScreenerPanel({ tema = 'oscuro', guardaCifras = guardaCifrasEnAjustes, inicial = {}, salida = null, onIrAValor = null, onListaGuardada = null, visible = true, pideTecnico = pideTecnicoDeVerdad, estrategias = [], pideSenales = pideSenalesDeVerdad, pideOportunidades = pideOportunidadesDeVerdad, onAbrirTesis = null, abrirVista = null, onVistaAbierta = null }) {
+export default function ScreenerPanel({ tema = 'oscuro', guardaCifras = guardaCifrasEnAjustes, inicial = {}, salida = null, onIrAValor = null, onListaGuardada = null, visible = true, pideTecnico = pideTecnicoDeVerdad, estrategias = [], pideSenales = pideSenalesDeVerdad, pideOportunidades = pideOportunidadesDeVerdad, creaAlerta = creaAlertaDeVerdad, anadeWatchlist = anadeWatchlistDeVerdad, onAbrirTesis = null, abrirVista = null, onVistaAbierta = null }) {
   const [estado, setEstado] = useState(() => inicial.empresas ? { cargando: false, error: null, empresas: inicial.empresas } : { cargando: true, error: null, empresas: [] })
   const [refs, setRefs] = useState(inicial.refs || {})
   const [act, setAct] = useState(inicial.act || null)   // «Actualizar precios»: { hechos, total, fallos: [símbolo], fin, parado }
@@ -648,7 +654,9 @@ export default function ScreenerPanel({ tema = 'oscuro', guardaCifras = guardaCi
           </div>
           <div style={{ overflow: 'auto', flex: 1 }}>
             {estado.cargando ? <div style={{ ...S.apagado, padding: 20 }}>Cargando las empresas…</div> : resultados === 'oportunidades' ? (
-              <ScreenerOportunidades key={cacheN} empresas={filas.filter(e => ev.pasaTodo.has(e.simbolo))} cache={oporCache.current} pide={pideOportunidades} visible={visible} detalle={detalle} onDetalle={setDetalle}/>
+              <ScreenerOportunidades key={cacheN} empresas={filas.filter(e => ev.pasaTodo.has(e.simbolo))} cache={oporCache.current} pide={pideOportunidades} visible={visible} detalle={detalle} onDetalle={setDetalle}
+                velasCache={velasCache.current} leeVelas={leeVelas} mercado={mercado} onIrAValor={onIrAValor} creaAlerta={creaAlerta}
+                anadeWatchlist={async (sy, nombre) => { const r = await anadeWatchlist(sy, nombre); if (!r?.ya) onListaGuardada?.(); return r }} fichaInicial={inicial.fichaOpor || null}/>
             ) : resultados === 'charts' ? (
               filas.length ? <ScreenerCharts key={cacheN} filas={filas} pasaTodo={ev.pasaTodo} ajustes={ch} cifras={cifrasCharts} vista={vista} cache={velasCache.current} leeVelas={leeVelas} onDetalle={setDetalle}/>
                 : <div style={{ color: B.secundario, padding: 20, textAlign: 'center' }}>{busca ? 'Ningún valor coincide con la búsqueda.' : 'Ningún valor pasa todos los filtros. Prueba a quitar alguno (el número rojo «−N» dice cuántos quita cada uno).'}</div>

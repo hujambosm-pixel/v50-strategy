@@ -5,7 +5,9 @@
 //   AAA: base que ROMPE hoy (entrada 108, stop 100, riesgo 7,41 %) y taza A PUNTO (orden 98, stop 92, riesgo 6,12 %);
 //   AAB: base a punto (orden 50, stop 47,50, riesgo 5 %); AAC: base a punto con riesgo 0,8 % (OPA) → quitada; AAD: «sin velas».
 // Se espera: «Han roto hoy (1)» con AAA; «A punto… (2)» con AAB (5 %) y luego AAA (6,12 %); «1 quitado…» que al pulsar enseña AAC con
-// su motivo; «1 sin precios»; «Sin validar»; pulsar una fila abre el cajón; con lo calculado, no se vuelve a pedir.
+// su motivo; «1 sin precios»; con lo calculado, no se vuelve a pedir. §353: sin «Sin validar»; las puntuaciones a mano; pasar el ratón por
+// una fila enseña la vista previa con el gráfico anotado; pulsarla abre la ficha (entrada, stop, pastillas, comprobaciones, «Por qué sale»)
+// y sus botones llaman a la alerta (en la entrada) y a la Watchlist; «Ver sus cifras ›» abre el cajón; ✕ la cierra.
 const { preparaEsm } = require('../guardian/cargaEsm')
 const D = require('./domFalso')
 let fallos = 0, n = 0
@@ -19,7 +21,9 @@ const hasta = async (cond, max = 20000) => { const t0 = Date.now(); do { await D
   const P = require('../../components/ScreenerPanel').default
   const { pestanaDe } = require('../../components/ScreenerPanel')
   const { vistaNueva } = require('../../lib/screener/vista')
-  const { textoDetalle, listasDe } = require('../../components/ScreenerOportunidades')
+  const { textoDetalle, listasDe, anotaDe, cuantasVelas, porQueSale } = require('../../components/ScreenerOportunidades')
+  const { puntuaciones } = require('../../lib/screener/puntuaciones')
+  const { anadirAWatchlist } = require('../../lib/screener/lista')
   const emp = (simbolo, roce) => ({ simbolo, nombre: simbolo + ' Inc', sector: 'Tecnología', en_sp500: true, en_ndx: false, en_listas: false, precio: 10, piezas: {}, m: { roce } })
   const E = [emp('AAA', 30), emp('AAB', 40), emp('AAC', 26), emp('AAD', 50), emp('DDD', 10)]
   const v = vistaNueva({ on: ['roce'] })
@@ -41,14 +45,44 @@ const hasta = async (cond, max = 20000) => { const t0 = Date.now(); do { await D
   const L = listasDe(E.slice(0, 4), new Map(Object.entries(R)))
   ok(L.rompe.length === 1 && L.aPunto.map(x => x.simbolo).join() === 'AAB,AAA' && L.quitados.map(x => x.simbolo).join() === 'AAC' && L.sinPrecios.length === 1 && L.ultima === '2026-12-07', 'listasDe: 1 rompe, 2 a punto (por riesgo), 1 quitado, 1 sin precios')
 
+  // §353 · Puntuaciones a mano: ROCE 24 (80), ROE 30 (100), sin intereses (100), deuda neta negativa (100) → Calidad 95; ventas 5 años
+  // +50 % (50) y crecimiento esperado 10 % (40) → Crecimiento 45; Momento 90; a un 5 % del máximo (80) y volumen ×1,5 (50) → Ruptura 65;
+  // riesgo 7,4 % → 100 − 9 × 5,4 = 51,4 → 51. Posición (95 + 45 + 90) ÷ 3 = 76,7 → 77; Entrada (65 + 51,4 + 90) ÷ 3 = 68,8 → 69.
+  const eP = { m: { roce: 24, roe: 30, sinIntereses: true, deudaNeta: -5, ventas5: 50, crecEsperado: 10 }, t: { frPct: 90, dist52: 5, rvol: 1.5 } }
+  const pu = puntuaciones(eP, 0.074)
+  ok(pu.calidad === 95 && pu.crecimiento === 45 && pu.momento === 90 && pu.ruptura === 65 && pu.riesgo === 51 && pu.posicion === 77 && pu.entrada === 69, `puntuaciones a mano (${JSON.stringify(pu, (k, v) => k === 'cuentas' ? undefined : v)})`)
+  ok(pu.cuentas.riesgo === 'riesgo 7,4 % → 100 − 9 × (7,4 − 2) = 51' && pu.cuentas.calidad.startsWith('ROCE 24 % → 80'), 'cuentas de las pastillas')
+  const pv = puntuaciones({ m: { roce: 24 }, t: {} }, 0.02)
+  ok(pv.calidad === null && pv.crecimiento === null && pv.riesgo === 100 && pv.entrada === 100 && puntuaciones({ m: {}, t: {} }, 0.15).riesgo === 0, 'con un solo dato de calidad, «—»; riesgo 2 % = 100, 15 % = 0')
+  const an = anotaDe(R.AAA.oportunidades[1])
+  ok(an.cajas[0].techo === 98 && an.cajas[0].texto === 'Asa' && an.taza.borde === 100 && an.niveles.map(x => x.texto).join() === 'Orden 98,00,Stop 92,00', 'anotaciones de la taza: asa, «U» y rayas')
+  ok(!anotaDe({ setup: 'pivote', lista: 'rompe', entrada: 109, stop: 103 }).cajas && anotaDe({ setup: 'pivote', lista: 'rompe', entrada: 109, stop: 103 }).niveles[0].texto === 'Entrada 109,00', 'pivote: solo las rayas')
+  ok(porQueSale(R.AAA.oportunidades[0]).includes('Hoy ha superado una caja estrecha de 10 velas entre 100,00 y 108,00') && porQueSale(R.AAA.oportunidades[0]).endsWith('(108,00 − 100,00) ÷ 108,00 = 7,4 % de riesgo.'), '«Por qué sale» de la base, con la cuenta')
+  const dia = (k) => new Date(Date.UTC(2026, 3, 1) + k * 864e5).toISOString().slice(0, 10)
+  const VELAS = Array.from({ length: 300 }, (_, k) => ({ date: dia(k), open: 100, high: 101, low: 99, close: 100, volume: 1e6 }))
+  ok(cuantasVelas(VELAS, { caja: { desde: dia(250) } }) === 126 && cuantasVelas(VELAS, { taza: { fechaBorde: dia(100) }, caja: { desde: dia(280) } }) === 225 && cuantasVelas(VELAS, { taza: { fechaBorde: dia(5) } }) === 260, 'velas de la ficha: 126 como poco, desde 25 antes del borde, 260 como mucho')
+  // anadirAWatchlist con un fetch falso: si ya está, no se toca; si no, se añade al grupo «Screener».
+  const llamadas = []
+  const ff = (lista) => async (u, op = {}) => { llamadas.push([op.method || 'GET', u, op.body]); return { ok: true, status: 200, json: async () => op.method === 'POST' ? [{ id: 9 }] : lista } }
+  const ya = await anadirAWatchlist({ url: 'U', headers: {}, fetch: ff([{ id: 3, symbol: 'AAA' }]) }, { simbolo: 'aaa', nombre: 'A' })
+  const nuevo = await anadirAWatchlist({ url: 'U', headers: {}, fetch: ff([]) }, { simbolo: 'BBB', nombre: 'B Inc' })
+  ok(ya.ya === true && nuevo.ya === false && nuevo.id === 9 && llamadas.filter(x => x[0] === 'POST').length === 1 && JSON.parse(llamadas.find(x => x[0] === 'POST')[2])[0].group_name === 'Screener', 'Watchlist: si ya está, no se toca; si no, se añade al grupo «Screener»')
+
   // Sin montar, con lo ya calculado: la pestaña y las tablas
   const h = renderToString(React.createElement(P, { inicial: { empresas: E, vistas: [pestanaDe({ id: 1, nombre: 'V', vista: v })], resultados: 'oportunidades', oportunidades: R } })).split('<!-- -->').join('')
   ok(h.includes('data-resultados="oportunidades"') && h.includes('data-oportunidades'), 'pestaña «Oportunidades» y su contenido')
   ok(h.includes('Han roto hoy (1)') && h.includes('A punto: pon la orden para mañana (2)'), 'títulos con su número')
-  ok(h.includes('1 quitado por riesgo de menos del 3 % (posible OPA)') && h.includes('data-sin-validar') && h.includes('1 sin precios'), 'línea de quitados, «Sin validar» y «1 sin precios»')
+  ok(h.includes('1 quitado por riesgo de menos del 3 % (posible OPA)') && !h.includes('data-sin-validar') && !h.includes('Sin validar') && h.includes('1 sin precios'), 'línea de quitados y «1 sin precios»; ya no sale «Sin validar»')
 
   // Montada, con la petición falsa
-  const m = D.monta(React.createElement(P, { inicial: { empresas: E, vistas: [pestanaDe({ id: 1, nombre: 'V', vista: v })], resultados: 'oportunidades' }, pideOportunidades: falsa }), RDC)
+  const alertas = [], wls = [], irA = []; let releidas = 0
+  const velasAAA = Array.from({ length: 140 }, (_, k) => ({ date: new Date(Date.UTC(2026, 6, 1) + k * 864e5).toISOString().slice(0, 10), open: 95, high: 98, low: 92, close: 95, volume: 1e6 }))
+  velasAAA[velasAAA.length - 1].close = 100
+  const leeVelas = async (s) => s === 'AAA' ? velasAAA : []
+  R.AAA.oportunidades[1].taza = { borde: 100, fondo: 68, fechaBorde: velasAAA[20].date, fechaFondo: velasAAA[60].date }
+  R.AAA.oportunidades[1].caja = { n: 6, desde: velasAAA[130].date, hasta: velasAAA[139].date, techo: 98, suelo: 92 }
+  const m = D.monta(React.createElement(P, { inicial: { empresas: E, vistas: [pestanaDe({ id: 1, nombre: 'V', vista: v })], resultados: 'oportunidades', leeVelas }, pideOportunidades: falsa,
+    creaAlerta: async (o, ult) => { alertas.push([o, ult]); return {} }, anadeWatchlist: async (sy) => { wls.push(sy); return { ya: false } }, onListaGuardada: () => { releidas++ }, onIrAValor: (sy, pn) => irA.push(sy + ':' + pn) }), RDC)
   const uno = (k, x) => m.raiz.conAtributo(k, x)[0]
   await hasta(() => !m.raiz.conAtributo('data-opor-estado')[0]?.textContent.includes('Calculando') && m.raiz.conAtributo('data-fila', 'AAB').length > 0)
   ok(pedidas.length === 1 && pedidas[0].join() === 'AAA,AAB,AAC,AAD', `se piden solo los 4 que pasan la vista (${JSON.stringify(pedidas)})`)
@@ -60,8 +94,27 @@ const hasta = async (cond, max = 20000) => { const t0 = Date.now(); do { await D
   ok(!uno('data-quitados'), 'los quitados empiezan plegados')
   D.pulsa(uno('data-ver-quitados')); await hasta(() => uno('data-quitados'))
   ok(uno('data-quitado', 'AAC')?.textContent.includes('riesgo 0,8 %') && uno('data-quitado', 'AAC').textContent.includes('OPA'), 'al pulsar: AAC con su riesgo y su motivo')
-  D.pulsa(aPunto.conAtributo('data-fila', 'AAB')[0]); await hasta(() => uno('data-cajon', 'AAB'))
-  ok(!!uno('data-cajon', 'AAB'), 'pulsar una fila abre el cajón del valor')
+  // Vista previa, ficha y botones
+  const filaAAA = aPunto.conAtributo('data-fila', 'AAA')[0]
+  D.propsDe(filaAAA).onMouseEnter({ clientX: 100, clientY: 100 }); await hasta(() => uno('data-vista-previa', 'AAA')?.conAtributo('data-anota-taza').length)
+  ok(!!uno('data-vista-previa', 'AAA')?.conAtributo('data-anota-taza')[0] && uno('data-vista-previa', 'AAA').conAtributo('data-anota-nivel').length === 2, 'al pasar el ratón: vista previa con la «U» de la taza y las rayas de orden y stop')
+  D.propsDe(filaAAA).onMouseLeave(); await D.espera(20)
+  ok(!uno('data-vista-previa'), 'al salir, se va')
+  D.pulsa(filaAAA); await hasta(() => uno('data-ficha-opor', 'AAA'))
+  const fi = uno('data-ficha-opor', 'AAA')
+  ok(fi && fi.conAtributo('data-ficha-entrada')[0].textContent === '98,00' && fi.conAtributo('data-ficha-stop')[0].textContent === '92,00' && fi.conAtributo('data-pastilla').length === 7 && fi.conAtributo('data-comprobacion').length === 5 && fi.conAtributo('data-anota-caja').length === 1, 'pulsar: la ficha con orden 98,00, stop 92,00, 7 pastillas, 5 comprobaciones y el gráfico anotado')
+  ok(fi.conAtributo('data-por-que')[0].textContent.includes('hace un asa de 6 velas entre 92,00 y 98,00'), '«Por qué sale» de la taza')
+  D.pulsa(fi.conAtributo('data-boton-ficha', 'alerta')[0]); await hasta(() => uno('data-hecho-ficha')?.textContent.startsWith('✓'))
+  ok(alertas.length === 1 && alertas[0][0].simbolo === 'AAA' && alertas[0][0].entrada === 98 && alertas[0][1] === 100 && uno('data-hecho-ficha').textContent === '✓ Alerta creada: avisa cuando toque 98,00', 'botón de alerta: en la entrada, con el último cierre')
+  D.pulsa(fi.conAtributo('data-boton-ficha', 'watchlist')[0]); await hasta(() => uno('data-hecho-ficha')?.textContent.includes('Watchlist'))
+  ok(wls.join() === 'AAA' && uno('data-hecho-ficha').textContent === '✓ AAA añadido a tu Watchlist (grupo «Screener»)' && releidas === 1, 'botón «＋ Watchlist» (y la app relee la Watchlist)')
+  D.pulsa(fi.conAtributo('data-boton-ficha', 'grafico')[0]); await D.espera(10)
+  ok(irA.join() === 'AAA:watchlist', '«Abrir en el gráfico» va al gráfico del valor')
+  D.pulsa(uno('data-cierra-ficha')); await hasta(() => !uno('data-ficha-opor'))
+  ok(!uno('data-ficha-opor'), '✕ Cerrar')
+  D.pulsa(aPunto.conAtributo('data-fila', 'AAB')[0]); await hasta(() => uno('data-ficha-opor', 'AAB'))
+  D.pulsa(uno('data-boton-ficha', 'detalle')); await hasta(() => uno('data-cajon', 'AAB'))
+  ok(!!uno('data-cajon', 'AAB') && !uno('data-ficha-opor'), '«Ver sus cifras ›» cierra la ficha y abre el cajón del valor')
   D.pulsa(uno('data-resultados', 'filtros')); await D.espera(30)
   D.pulsa(uno('data-resultados', 'oportunidades')); await D.espera(600)
   ok(pedidas.length === 1, 'al volver a la pestaña no se pide otra vez')
