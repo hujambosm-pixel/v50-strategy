@@ -1748,8 +1748,13 @@ function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rule
       // Read recentMonths once (used later in applyInitialRange)
       const _recentM=(()=>{try{return JSON.parse(localStorage.getItem('v50_settings')||'{}')?.chart?.recentMonths??3}catch(_){return 3}})()
       // applyInitialRange: called after ResizeObserver settles so it's the last range op
+      // §361: hasta que applyInitialRange ha colocado el gráfico, el rango que se ve es el que pone la librería sola (TODO el periodo,
+      // al cargar las velas): no es un zoom tuyo y no se guarda en savedRangeRef. Antes se guardaba, y si el gráfico se rehacía antes de
+      // colocarse, la Watchlist se abría con todo el periodo en lugar de los meses de Configuración › Gráfico.
+      let rangoColocado=false
       const applyInitialRange=()=>{
         if(disposed) return
+        rangoColocado=true
         try{
           // isNewResultRef.current=true → new strategy/asset loaded; ignore saved zoom, apply recentMonths
           const forceRecent = isNewResultRef?.current === true
@@ -1802,7 +1807,7 @@ function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rule
       // Save range whenever user zooms/scrolls — always bake in GAP_DAYS on 'to'
       chart.timeScale().subscribeVisibleTimeRangeChange(range=>{
         if(disposed) return  // guard: skip if chart being torn down
-        if(range && savedRangeRef){
+        if(range && savedRangeRef && rangoColocado){
           const lastBar=data[data.length-1]
           const toStr = typeof range.to==='object'
             ? `${range.to.year}-${String(range.to.month).padStart(2,'0')}-${String(range.to.day).padStart(2,'0')}`

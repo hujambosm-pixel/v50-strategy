@@ -51,7 +51,7 @@ import { nDeUniverso, reglaDeUniverso, nombreUniverso, FRASE_REGLA, cargaUnivers
 import AvisoUniverso from '../components/AvisoUniverso'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1426'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1427'.replace('Trading Simulator ','')
 // memo: una vez montada, la pantalla 🎯 se queda montada (oculta) al cambiar de sección; así no se vuelve a pintar
 // con cada render de la página mientras sus props no cambien (todas son estables: estado, apiFetch y onProbarOptimiza).
 const OptimizacionPanelMemo = memo(OptimizacionPanel)
@@ -1942,6 +1942,15 @@ export default function Home() {
   // replay = el estado de lib/replay/motor.js: { valores:[símbolo], desde, hoy, acciones:[], retrocesos }. El gráfico recibe solo las velas
   // hasta «hoy» (los indicadores se calculan sin ver el futuro) y sin lo que diría el futuro o es de hoy (propsReplay).
   const [replay,setReplay]=useState(null)
+  // §361: al entrar en la Watchlist, el gráfico enseña siempre los últimos N meses de Configuración › Gráfico (recentMonths), no el zoom
+  // de la última vez ni todo el periodo. Fuera del Replay, que lleva su propio encuadre.
+  useEffect(()=>{
+    if(sidePanel!=='watchlist'||replay) return
+    savedRangeRef.current=null; isNewResultRef.current=true; setChartViewFull(false)
+    const m=(()=>{try{return JSON.parse(localStorage.getItem('v50_settings')||'{}')?.chart?.recentMonths??3}catch(_){return 3}})()
+    const t=setTimeout(()=>{ chartApiRef.current?.showRecent(m) },400)
+    return()=>clearTimeout(t)
+  },[sidePanel])   // eslint-disable-line react-hooks/exhaustive-deps
   const [ventanaReplay,setVentanaReplay]=useState(false)
   const [guardadosReplay,setGuardadosReplay]=useState(null)   // §239: los replays guardados, para «Seguir con uno guardado» en la ventana de empezar
   const [replayVer,setReplayVer]=useState(120)   // velas a la vista en el Replay (0 = libre)
@@ -5977,7 +5986,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1426</title>
+        <title>Trading Simulator V9.1427</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -6066,7 +6075,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1426
+            <span className="dot"/>Trading Simulator V9.1427
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}
