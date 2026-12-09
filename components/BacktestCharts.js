@@ -1,6 +1,7 @@
 import { useRef, useEffect, useState, useMemo, createContext, useContext } from 'react'
 import { graficoIndicadores } from '../lib/indicadoresGrafico'   // §294: los indicadores de la estrategia (pieza común)
 import { movidoPorTi } from '../lib/movidoPorTi'
+import { ruedaTrasClic } from '../lib/ruedaTrasClic'
 
 // Normaliza param.time de lightweight-charts a 'YYYY-MM-DD' (puede venir como string
 // o como {year,month,day} según versión). Devuelve '' si no se reconoce.
@@ -55,6 +56,7 @@ export function MultiCartChart({simpleCurve,compoundCurve,bhCurve,sp500BHCurve,c
           return price.toFixed(0)
         }},
       })
+      ruedaTrasClic(chart)   // §362: la rueda, solo tras un clic en el gráfico
       chartRef.current=chart
       // Resolve float vs closed curves
       const stCurve=(showFloat&&floatSimpleCurve?.length)?floatSimpleCurve:simpleCurve
@@ -160,6 +162,7 @@ export function OccupancyBarChart({trades, chartData, capitalIni, syncRef, showM
         timeScale:{borderColor:'#1a2d45',timeVisible:false},
         leftPriceScale:{visible:false},
       })
+      ruedaTrasClic(chart)   // §362: la rueda, solo tras un clic en el gráfico
       chartRef.current=chart
       // Accumulate capital at each bar
       const color=showMode==='compound'?'rgba(0,229,160,':'rgba(0,212,255,'
@@ -235,6 +238,7 @@ export function McOccupancyChart({series=[], capitalIni, syncRef, axisWidth=72})
           return price.toFixed(0)
         }},
       })
+      ruedaTrasClic(chart)   // §362: la rueda, solo tras un clic en el gráfico
       chartRef.current=chart
       // One area series per strategy entry
       validSeries.forEach(s=>{
@@ -304,6 +308,7 @@ export function StratCompareChart({curves,capitalIni,showMaxDD=true,chartHeight=
           return price.toFixed(0)
         }},
       })
+      ruedaTrasClic(chart)   // §362: la rueda, solo tras un clic en el gráfico
       chartRef.current=chart
       // Línea de referencia: el nivel de "ni gano ni pierdo" de lo que dibujan las series. Con series de
       // patrimonio es el capital inicial; con series de beneficio, que arrancan en cero, quien llama pasa
@@ -405,7 +410,7 @@ const _MONO='"Roboto Mono",monospace'
 // pages/index.js alrededor de «La cartera por dentro» (solo con «Indicadores» encendido) y la lee el gráfico de ese valor ('__sel__').
 export const EstrategiaGraficoCtx = createContext(null)
 export function AssetSignalChart({symbol,stratSignals,years=5,height=400,syncRef,onReady,rangoVisible=null,
-  indicadores=null,zonasFiltro=null,intervalo='diario',verEtiquetas=true,ruedaTrasClic=false,estrategia=null,hasta=null,colorZonas='rgba(255,80,80,0.13)'}) {
+  indicadores=null,zonasFiltro=null,intervalo='diario',verEtiquetas=true,ruedaTrasClic=true,estrategia=null,hasta=null,colorZonas='rgba(255,80,80,0.13)'}) {
   // §345 (docs/builder.md): colorZonas = el color de las franjas de zonasFiltro (por defecto, el rojo de siempre); en stratSignals, una señal
   // con `texto` enseña ese texto en la cabecera en lugar de las cuentas de operaciones (las reglas de un plan no tienen operaciones).
   // §344 (docs/builder.md): hasta = 'aaaa-mm-dd' (opcional): sin velas después de ese día (el último del plan). Sin él, como siempre.

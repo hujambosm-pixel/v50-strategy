@@ -810,7 +810,7 @@ function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rule
         crosshair:{mode:CrosshairMode.Normal},
         rightPriceScale:{borderColor:'#1a2d45',minimumWidth:mini?40:70},
         timeScale:{borderColor:'#1a2d45',timeVisible:true},
-        ...(mini?opcRueda(ruedaRef.current):{}),
+        ...opcRueda(ruedaRef.current),   // §362: la rueda, solo tras un clic en el gráfico (antes solo en los mini)
         // Coma decimal en el eje, en el cursor y en las etiquetas de las líneas de precio.
         localization:{priceFormatter:p=>coma(p,2)},
       })
@@ -1617,7 +1617,7 @@ function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rule
       }
       const onMouseUp=()=>{
         // Siempre restaurar scroll (safety net aunque no haya drag activo)
-        try{chart.applyOptions(miniRef.current?opcRueda(ruedaRef.current):{handleScroll:true,handleScale:true})}catch(_){}
+        try{chart.applyOptions(opcRueda(ruedaRef.current))}catch(_){}
         if(dragRef.current){
           const{lineObj}=dragRef.current
           const _arrastra=alarmaCbRef.current.drag   // §219: la de ahora, no la del montaje
@@ -2504,9 +2504,9 @@ function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rule
   return envuelve(
     <div style={{display:'flex',flexDirection:'column',...(fillHeight?{flex:1,minHeight:0}:{})}}>
     <div ref={wrapRef} style={{position:'relative',...(fillHeight?{flex:1,minHeight:0}:{})}} data-mini={mini?(ruedaActiva?'rueda':'quieto'):undefined}
-      onMouseDown={mini?()=>{ if(!ruedaRef.current) ponRueda(true) }:undefined} onMouseLeave={mini?()=>{ if(ruedaRef.current) ponRueda(false) }:undefined}>
+      onMouseDown={()=>{ if(!ruedaRef.current) ponRueda(true) }} onMouseLeave={()=>{ if(ruedaRef.current) ponRueda(false) }}>
       <div ref={legendRef} style={{position:'absolute',top:8,left:8,zIndex:10,fontFamily:MONO,fontSize:12,color:'#7a9bc0',background:'rgba(8,12,20,0.82)',padding:'4px 10px',borderRadius:4,pointerEvents:'none',whiteSpace:'nowrap',display:(externalLegendRef||mini)?'none':'block'}}/>
-      {mini&&ruedaActiva&&<span data-rueda-mini="" style={{position:'absolute',left:6,bottom:30,zIndex:6,pointerEvents:'none',fontSize:10,padding:'1px 5px',borderRadius:4,background:'rgba(0,229,160,0.15)',color:'#00e5a0',border:'1px solid #1a2d45'}}>rueda: acercar</span>}
+      {ruedaActiva&&<span data-rueda-mini="" style={{position:'absolute',left:6,bottom:30,zIndex:6,pointerEvents:'none',fontSize:10,padding:'1px 5px',borderRadius:4,background:'rgba(0,229,160,0.15)',color:'#00e5a0',border:'1px solid #1a2d45'}}>rueda: acercar</span>}
       {/* ── Lista de indicadores del usuario, al estilo de TradingView ──────────────
           Va DEBAJO de la leyenda de OHLC, que ocupa la esquina de arriba del todo. Solo se monta si
           quien usa el componente pasa onIndicadores: sin ese callback no hay nada que configurar y el

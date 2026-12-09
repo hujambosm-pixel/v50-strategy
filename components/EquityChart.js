@@ -1,5 +1,6 @@
 import { useRef, useEffect } from 'react'
 import { movidoPorTi } from '../lib/movidoPorTi'
+import { ruedaTrasClic } from '../lib/ruedaTrasClic'
 
 // ── EquityChart — con curva compuesta ────────────────────────
 export default function EquityChart({
@@ -25,6 +26,7 @@ export default function EquityChart({
         rightPriceScale:{borderColor:'#1a2d45'},
         timeScale:{borderColor:'#1a2d45',timeVisible:false},
       })
+      ruedaTrasClic(chart)   // §362: la rueda, solo tras un clic en el gráfico
       chartRef.current=chart
       // Track series data by date for crosshair tooltip
       const equityDataByDate={}

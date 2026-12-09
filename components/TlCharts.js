@@ -1,5 +1,6 @@
 import { useRef, useEffect, useState } from 'react'
 import { movidoPorTi } from '../lib/movidoPorTi'
+import { ruedaTrasClic } from '../lib/ruedaTrasClic'
 
 const MONO = '"JetBrains Mono",monospace'
 
@@ -55,6 +56,7 @@ export function TlEquityChart({ curve, curveSinFx, curveSinComm, curveWithContri
         timeScale:{borderColor:'#1a2d45',timeVisible:true,visible:showTimeScale!==false},
         localization:{priceFormatter:v=>'€'+Math.round(v)},
       })
+      ruedaTrasClic(chart)   // §362: la rueda, solo tras un clic en el gráfico
       chartRef.current = chart
       // Zero baseline (only in P&L mode where 0 is meaningful)
       if(!isEquityMode){
@@ -378,6 +380,7 @@ export function TlInvestChart({ investData, syncRef, patrimonyCurve, compact, he
         timeScale:{borderColor:'#1a2d45',timeVisible:!compact,visible:!compact},
         localization:{priceFormatter:v=>'€'+Math.round(v)},
       })
+      ruedaTrasClic(chart)   // §362: la rueda, solo tras un clic en el gráfico
       chartRef.current = chart
       const eqData={}
       const track=(arr,key)=>arr?.forEach(p=>{if(!eqData[p.date])eqData[p.date]={};eqData[p.date][key]=p.value})
