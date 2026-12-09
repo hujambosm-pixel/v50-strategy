@@ -51,7 +51,7 @@ import { nDeUniverso, reglaDeUniverso, nombreUniverso, FRASE_REGLA, cargaUnivers
 import AvisoUniverso from '../components/AvisoUniverso'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1430'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1431'.replace('Trading Simulator ','')
 // memo: una vez montada, la pantalla 🎯 se queda montada (oculta) al cambiar de sección; así no se vuelve a pintar
 // con cada render de la página mientras sus props no cambien (todas son estables: estado, apiFetch y onProbarOptimiza).
 const OptimizacionPanelMemo = memo(OptimizacionPanel)
@@ -5411,7 +5411,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   const eligeAlertaGrafico=id=>{setAlertaElegida(id||null);setPestanaDer(id?'alertas':'resumen')}
   const borraAlertaGrafico=id=>{setAlertaElegida(null);alertasN.borrar(id).catch(()=>{})}
   // Al crear una alerta queda elegida (las flechas ya la mueven) y se abre «Alertas».
-  const guardaAlertaVentana=a=>alertasN.guardar(a).then(f=>{if(f?.id&&!a.id){setAlertaElegida(f.id);setPestanaDer('alertas')}return f})
+  const guardaAlertaVentana=a=>alertasN.guardar(a).then(f=>{if(f?.id&&!a.id){if(f.simbolo)setAlertaElegida(f.id);setPestanaDer('alertas')}return f})
   // Pulsar una alerta en la lista: el gráfico de su valor con su línea elegida.
   const eligeAlertaLista=a=>{if(a.simbolo!==String(simbolo||'').toUpperCase())setSimbolo(a.simbolo);setAlertaElegida(a.id)}
   const arrastraAlerta=(id,nivel)=>{const a=alertasN.alertas.find(x=>x.id===id);if(a)alertasN.cambiar(id,{regla:reglaArrastrada(a,nivel,ultimoPrecio)}).catch(()=>{})}
@@ -5986,7 +5986,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1430</title>
+        <title>Trading Simulator V9.1431</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -6075,7 +6075,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1430
+            <span className="dot"/>Trading Simulator V9.1431
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}
@@ -11108,7 +11108,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
     }} strategies={strategies} initialTab={settingsInitTab} wlData={wlData}/>}
 
     {/* §218: ventana «Nueva alerta» / «Cambiar alerta» (alertas nuevas) */}
-    {ventanaAlerta&&<VentanaAlerta inicial={ventanaAlerta.inicial} ahora={ultimoPrecio} onGuardar={guardaAlertaVentana} onCerrar={()=>setVentanaAlerta(null)}/>}
+    {ventanaAlerta&&<VentanaAlerta inicial={ventanaAlerta.inicial} ahora={ultimoPrecio} grupos={alertasN.grupos} onGuardar={guardaAlertaVentana} onCerrar={()=>setVentanaAlerta(null)}/>}
     {/* ── Modal de alarma de precio (doble-clic en gráfico) ── */}
     {priceAlarmDlg&&(
       <div style={{position:'fixed',inset:0,zIndex:999,display:'flex',alignItems:'center',justifyContent:'center',background:'rgba(0,0,0,0.6)'}}

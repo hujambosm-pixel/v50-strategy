@@ -102,6 +102,96 @@ function avisa(avisos) {
   })
 }
 
+// ── §364: alertas de una lista o una vista con los patrones de «Oportunidades» (lib/alertas/patrones.js) ──
+// Una vez por sesión de Nueva York, cuando ya ha cerrado (el SPY de Yahoo con la vela de hoy cerrada): para cada madre, sus valores
+// (los que pasan la vista, como en el screener, o los de la lista), sus velas de Yahoo (2 años), oportunidadesDe, el aviso de lo nuevo
+// (un salto por valor, con detalle.avisos) y sus hijas «toca» en la entrada de los «a punto». Lo hecho se apunta en _patrones.json.
+const ESTADO_PATRONES = path.join(CARPETA, '_patrones.json')
+async function velasYahoo(simbolo, M) {
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(simbolo)}?interval=1d&range=2y`
+  const r = await fetch(url, { signal: AbortSignal.timeout(15000), headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36', Accept: 'application/json' } })
+  if (!r.ok) throw new Error(`Yahoo HTTP ${r.status}`)
+  const j = (await r.json())?.chart?.result?.[0]
+  if (!j?.timestamp?.length) throw new Error('Yahoo no da velas')
+  const d = deRespuesta(j, M)
+  return d.cerrada ? d.velas : d.velas.slice(0, -1)   // solo velas cerradas
+}
+async function valoresDeMadre(m, db, env) {
+  const P = require(path.join(RAIZ, 'lib', 'alertas', 'patrones.js'))
+  if (m.ambito === 'lista') {
+    const l = (await db(`watchlist_lists?id=eq.${encodeURIComponent(m.ambito_id)}&user_id=eq.${m.user_id}&select=id,name`))[0]
+    if (!l) throw new Error('la lista ya no existe')
+    const miembros = await db(`watchlist_list_members?list_id=eq.${encodeURIComponent(m.ambito_id)}&select=watchlist_id`)
+    const ids = miembros.map(x => x.watchlist_id)
+    const wl = ids.length ? await db(`watchlist?id=in.(${ids.join(',')})&user_id=eq.${m.user_id}&select=symbol`) : []
+    return { nombre: l.name, simbolos: [...new Set(wl.map(w => String(w.symbol || '').toUpperCase()).filter(Boolean))], filtros: null, ctxDe: () => ({}) }
+  }
+  const v = (await db(`screener_vistas?id=eq.${encodeURIComponent(m.ambito_id)}&user_id=eq.${m.user_id}&select=id,nombre,vista`))[0]
+  if (!v) throw new Error('la vista ya no existe')
+  const D = require(path.join(RAIZ, 'lib', 'screener', 'datos.js')), F = require(path.join(RAIZ, 'lib', 'screener', 'filtros.js'))
+  const V = require(path.join(RAIZ, 'lib', 'screener', 'vista.js')), T = require(path.join(RAIZ, 'lib', 'screener', 'tecnico.js'))
+  const url = (env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, ''), clave = env.SUPABASE_SERVICE_ROLE_KEY
+  const headers = { apikey: clave, Authorization: `Bearer ${clave}` }
+  const f = (u, o = {}) => fetch(u, { ...o, headers: { ...headers, ...(o.headers || {}) } })
+  const empresas = D.empresasDeFilas(await D.leerFilasEmpresas({ url, headers, fetch: f }))
+  const refs = await D.leerReferencias({ url, fetch: f })
+  const vista = V.normalizaVista(v.vista)
+  // El filtro «Da señal de compra con…» necesita la estrategia: aquí no se calcula (se avisa en el registro y no se aplica).
+  const sinSenal = { ...vista, filtros: Object.fromEntries(Object.entries(vista.filtros).map(([id, c]) => [id, F.FILTRO?.[id]?.conEstrategia && c.on ? { ...c, on: false } : c])) }
+  if (JSON.stringify(sinSenal.filtros) !== JSON.stringify(vista.filtros)) apunta(`· vista «${v.nombre}»: el filtro «Da señal de compra con…» no se aplica en las alertas`)
+  const conT = D.conTecnico(empresas, refs)
+  const ev = F.evaluaVista(conT, sinSenal)
+  const porSim = Object.fromEntries(conT.map(e => [e.simbolo, e]))
+  const mercado = refs[T.MERCADO] ? T.cifrasTecnicas(refs[T.MERCADO]).emaDist : null
+  return { nombre: v.nombre, simbolos: [...ev.pasaTodo], filtros: vista.oportunidades || null,
+    ctxDe: (s) => ({ mercado, frPct: porSim[s]?.t?.frPct ?? null, dist52: porSim[s]?.t?.dist52 ?? null }), frDe: (s) => porSim[s]?.t?.frPct ?? null }
+}
+async function pasadaPatrones(madres, db, env, M) {
+  const validas = madres.filter(m => { const e = M.validaAlerta(m); if (e.length) apunta(`· alerta de ${m.ambito} ${m.ambito_id}: no se mira (${e.join(' ')})`); return !e.length })
+  if (!validas.length) return []
+  let spy
+  try { spy = await deYahoo('SPY', false, M) } catch (e) { apunta(`⚠ patrones: sin el SPY de Yahoo (${e.message})`); return [] }
+  if (!spy.cerrada) return []   // aún no ha cerrado Nueva York: se mira en una pasada posterior
+  let estado = {}
+  try { estado = JSON.parse(fs.readFileSync(ESTADO_PATRONES, 'utf8')) } catch (_) {}
+  const P = require(path.join(RAIZ, 'lib', 'alertas', 'patrones.js')), O = require(path.join(RAIZ, 'lib', 'screener', 'oportunidades.js'))
+  const avisos = [], velasCache = {}
+  for (const m of validas) {
+    if (estado[m.id] === spy.fecha && !ENSAYO) continue
+    let g
+    try { g = await valoresDeMadre(m, db, env) } catch (e) { apunta(`⚠ alerta de ${m.ambito} ${m.ambito_id}: ${e.message}`); continue }
+    const filas = []
+    await enTandas(g.simbolos, A_LA_VEZ, async (s) => {
+      try {
+        velasCache[s] = velasCache[s] || await velasYahoo(s, M)
+        const r = O.oportunidadesDe(velasCache[s])
+        if (r?.oportunidades) for (const o of r.oportunidades) filas.push({ ...o, simbolo: s, ultima: r.ultima, frPct: g.frDe ? g.frDe(s) : null })
+      } catch (e) { apunta(`⚠ ${s}: sin velas (${e.message})`) }
+    })
+    const cuentan = P.filasQueCuentan(filas, m.regla, g.filtros, g.ctxDe)
+    const saltosAntes = await db(`alertas_saltos?alerta_id=eq.${m.id}&select=detalle&order=cuando.desc&limit=500`)
+    const nuevos = P.nuevosAvisos(cuentan, m.regla, P.yaAvisados(saltosAntes))
+    apunta(`Patrones de «${g.nombre}»: ${g.simbolos.length} valores, ${cuentan.length} filas que pasan, ${nuevos.length} nuevas.`)
+    for (const o of nuevos) {
+      apunta(`★ PATRÓN ${P.textoAviso(o)}`)
+      if (!ENSAYO) await db('alertas_saltos', { metodo: 'POST', cuerpo: { alerta_id: m.id, user_id: m.user_id, simbolo: o.simbolo, cuando: AHORA.toISOString(), precio: o.entrada,
+        detalle: { tipo: 'patron', titulo: `${o.simbolo}: ${o.lista === 'rompe' ? 'ha roto' : 'a punto'} · ${O.SETUPS[o.setup]}`, texto: `«${g.nombre}» · ${P.textoAviso(o)}`, fecha: spy.fecha, avisos: [{ simbolo: o.simbolo, clave: o.clave, lista: o.lista }], setup: o.setup, lista: o.lista, entrada: o.entrada, stop: o.stop, riesgo: o.riesgo } } })
+    }
+    if (nuevos.length) avisos.push(P.fraseAvisos(g.nombre, nuevos))
+    const hijas = await db(`alertas?padre=eq.${m.id}&select=id,simbolo,regla,activa`)
+    const plan = P.planHijas(m, cuentan, hijas)
+    if (!ENSAYO) {
+      if (plan.crear.length) await db('alertas', { metodo: 'POST', cuerpo: plan.crear.map(h => ({ ...h, user_id: m.user_id })) })
+      for (const c of plan.cambiar) await db(`alertas?id=eq.${c.id}`, { metodo: 'PATCH', cuerpo: { regla: c.regla, nota: c.nota } })
+      for (const id of plan.quitar) await db(`alertas?id=eq.${id}`, { metodo: 'DELETE' })
+    }
+    if (plan.crear.length || plan.cambiar.length || plan.quitar.length) apunta(`· «${g.nombre}»: alertas en la entrada: ${plan.crear.length} nuevas, ${plan.cambiar.length} cambiadas, ${plan.quitar.length} quitadas`)
+    estado[m.id] = spy.fecha
+  }
+  if (!ENSAYO) try { fs.mkdirSync(CARPETA, { recursive: true }); fs.writeFileSync(ESTADO_PATRONES, JSON.stringify(estado)) } catch (_) {}
+  return avisos
+}
+
 async function enTandas(xs, n, fn) { let i = 0; await Promise.all(Array.from({ length: Math.min(n, xs.length) }, async () => { while (i < xs.length) { const x = xs[i++]; await fn(x) } })) }
 
 ;(async () => {
@@ -114,6 +204,10 @@ async function enTandas(xs, n, fn) { let i = 0; await Promise.all(Array.from({ l
     try { alertas = await db(`alertas?activa=eq.true&select=*${USUARIO ? `&user_id=eq.${encodeURIComponent(USUARIO)}` : ''}&order=creada`) }
     catch (e) { if (/fetch failed|ECONNREFUSED|timeout|aborted/i.test(e.message + (e.cause?.message || ''))) { console.log('La base local está apagada: nada que mirar.'); return } throw e }
     if (!alertas.length) { apunta('Sin alertas encendidas.'); return }
+    let madresAvisos = []
+    // §364: las de una lista o una vista (patrones) van aparte, tras el cierre (pasadaPatrones).
+    const madres = alertas.filter(a => a.ambito === 'lista' || a.ambito === 'vista')
+    alertas = alertas.filter(a => !madres.includes(a))
     const listas = alertas.filter(a => M.TIPOS_LISTOS.includes(a.tipo) && !M.validaAlerta(a).length)
     for (const a of alertas) if (!listas.includes(a)) apunta(`· ${a.simbolo} (${a.tipo}): no se mira (${M.validaAlerta(a).join(' ') || 'tipo aún no disponible'})`)
     // Los símbolos: los de las alertas y los que miran las condiciones (con toda su historia).
@@ -150,7 +244,8 @@ async function enTandas(xs, n, fn) { let i = 0; await Promise.all(Array.from({ l
         if (!ENSAYO) await db(`alertas?id=eq.${a.id}`, { metodo: 'PATCH', cuerpo: p.cambios })
       }
     }
-    await avisa(avisos)
+    try { madresAvisos = await pasadaPatrones(madres, db, env, M) } catch (e) { apunta(`✗ patrones: ${e.message}`) }
+    await avisa([...avisos, ...madresAvisos])
     apunta(`Pasada${ENSAYO ? ' (ensayo)' : ''}: ${listas.length} alertas, ${Object.keys(datos).length} símbolos con precio, ${saltos} saltan.`)
   } catch (e) {
     apunta(`✗ ERROR: ${e.message}`)

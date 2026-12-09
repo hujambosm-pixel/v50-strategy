@@ -10,7 +10,10 @@ import { hayConfigSupabase, ctxConSesion, fetchConSesion } from '../lib/supabase
 import { estadoComprobador } from '../lib/alertas/comprobadorEstado'
 import { leerAlertas, leerSaltos, guardarAlerta, cambiarAlerta, borrarAlerta, marcarVistos } from '../lib/alertas/guardadas'
 import { validaAlerta, sentidoToca, fmt } from '../lib/alertas/motor'
-import { resumenAlerta, asiSeLee, distancia, textoDistancia, TEXTO_DESPUES, CUANDO_SE_MIRA, fechaEs } from '../lib/alertas/pantalla'
+import { resumenAlerta, asiSeLee, distancia, textoDistancia, TEXTO_DESPUES, CUANDO_SE_MIRA, fechaEs, esDeGrupo, nombreGrupo } from '../lib/alertas/pantalla'
+import { SETUPS_PATRON } from '../lib/alertas/patrones'
+import { SETUPS } from '../lib/screener/oportunidades'
+import { listarVistas } from '../lib/screener/vistasBase'
 import Ayuda from './BuilderAyuda'
 import FilasAlerta from './FilasAlerta'
 
@@ -38,6 +41,7 @@ export function useAlertas({ ctx: ctxProp, activo = true, leeComprobador = leeCo
   const [saltos, setSaltos] = useState([])
   const [error, setError] = useState(null)
   const [ultimaPasada, setUltimaPasada] = useState(undefined)   // undefined = sin leer; null = nunca
+  const [grupos, setGrupos] = useState({ listas: [], vistas: [] })   // §364: tus listas de la Watchlist y tus vistas del screener (nombres)
   const vivo = useRef(true)
   const recarga = useCallback(async () => {
     if (!ctx || !activo) return
@@ -47,6 +51,10 @@ export function useAlertas({ ctx: ctxProp, activo = true, leeComprobador = leeCo
       setAlertas(Array.isArray(a) ? a : []); setSaltos(Array.isArray(s) ? s : []); setError(null)
     } catch (e) { if (vivo.current) setError(e.message) }
     try { const u = await leeComprobador?.(); if (vivo.current) setUltimaPasada(u ?? null) } catch (_) {}
+    try {
+      const [l, v] = await Promise.all([(ctx.fetch || fetch)(`${ctx.url}/rest/v1/watchlist_lists?select=id,name&order=name`, { headers: ctx.headers }).then(r => (r.ok ? r.json() : [])), listarVistas(ctx).catch(() => [])])
+      if (vivo.current) setGrupos({ listas: Array.isArray(l) ? l : [], vistas: Array.isArray(v) ? v : [] })
+    } catch (_) {}
   }, [ctx, activo])
   useEffect(() => {
     vivo.current = true
@@ -63,7 +71,7 @@ export function useAlertas({ ctx: ctxProp, activo = true, leeComprobador = leeCo
   const vistos = useCallback(async (q) => { setSaltos(xs => xs.map(x => ((q.ids ? q.ids.includes(x.id) : x.simbolo === q.simbolo) ? { ...x, visto: true } : x))); try { await marcarVistos(ctx, q) } finally { recarga() } }, [ctx, recarga])
   const sinVer = saltos.filter(s => !s.visto).length
   useEffect(() => { if (!activo) { setAlertas([]); setSaltos([]); setError(null) } }, [activo])
-  return { alertas, saltos, error, sinVer, recarga, guardar, cambiar, borrar, vistos, disponible: !!ctx && activo, ultimaPasada }
+  return { alertas, saltos, error, sinVer, recarga, guardar, cambiar, borrar, vistos, disponible: !!ctx && activo, ultimaPasada, grupos }
 }
 
 const boton = (extra = {}) => ({ background: 'transparent', border: '1px solid var(--border)', borderRadius: 4, color: 'var(--text2)', fontFamily: MONO, fontSize: 10, padding: '2px 6px', cursor: 'pointer', ...extra })
@@ -87,9 +95,12 @@ export function PanelAlertas({ simbolo, ahora, estado, onNueva, onEditar, onIrAV
   const [verApagadas, setVerApagadas] = useState(false)
   useEffect(() => { if (elegida) document.querySelector(`[data-alerta="${elegida}"]`)?.scrollIntoView({ block: 'nearest' }) }, [elegida])
   const todas = estado.alertas || []
-  const deEste = todas.filter(a => a.simbolo === sim && a.activa)
-  const otras = todas.filter(a => a.simbolo !== sim && a.activa).sort((x, y) => x.simbolo.localeCompare(y.simbolo))
-  const apagadas = todas.filter(a => !a.activa)
+  const deGrupo = todas.filter(esDeGrupo)   // §364: las de una lista o una vista (patrones)
+  const deEste = todas.filter(a => !esDeGrupo(a) && a.simbolo === sim && a.activa)
+  const otras = todas.filter(a => !esDeGrupo(a) && a.simbolo !== sim && a.activa).sort((x, y) => String(x.simbolo).localeCompare(String(y.simbolo)))
+  const apagadas = todas.filter(a => !esDeGrupo(a) && !a.activa)
+  const grupos = estado.grupos || null
+  const madreDe = (id) => todas.find(x => x.id === id)
   const saltos = estado.saltos || []
   const sinVer = saltos.filter(s => !s.visto), vistos = saltos.filter(s => s.visto)
   const conAviso = new Set(sinVer.map(s => s.alerta_id))   // §223: alertas con un salto sin ver: parpadean también en la lista
@@ -98,21 +109,22 @@ export function PanelAlertas({ simbolo, ahora, estado, onNueva, onEditar, onIrAV
     ? <button onClick={() => onIrAValor(s)} title={`Abrir el gráfico de ${s}`} style={{ background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--accent)', fontFamily: MONO, fontSize: 11, fontWeight: 700 }}>{s}</button>
     : <span style={{ color: 'var(--text2)', fontSize: 11, fontWeight: 700 }}>{s}</span>)
   const fila = (a, { conValor }) => {
-    const d = a.simbolo === sim ? distancia(a, ahora) : null, desarmada = a.despues === 'cada_vez' && a.armada === false
+    const g = esDeGrupo(a), d = !g && a.simbolo === sim ? distancia(a, ahora) : null, desarmada = !g && a.despues === 'cada_vez' && a.armada === false
+    const hijas = g ? todas.filter(x => x.padre === a.id && x.activa).length : 0, madre = a.padre ? madreDe(a.padre) : null
     const baja = a.regla?.sentido === 'baja' || a.regla?.lado === 'debajo'
     return (
-      <div key={a.id} data-alerta={a.id} data-elegida={elegida === a.id ? '1' : undefined} onClick={onElegir ? (e) => { if (!e.target.closest('button')) onElegir(a) } : undefined} title={onElegir ? (a.simbolo === sim ? 'Elegir su línea en el gráfico (↑ ↓ la mueven, Supr la borra)' : `Abrir el gráfico de ${a.simbolo} con esta alerta`) : undefined} style={{ cursor: onElegir ? 'pointer' : 'default', padding: '5px 10px', borderBottom: '1px solid var(--border)', opacity: a.activa ? 1 : 0.55, background: elegida === a.id ? 'rgba(255,209,102,0.12)' : 'transparent', animation: conAviso.has(a.id) ? 'alertaParpadeo 1s ease-in-out infinite alternate' : 'none', borderLeft: elegida === a.id ? '2px solid #ffd166' : '2px solid transparent' }}>
+      <div key={a.id} data-alerta={a.id} data-elegida={elegida === a.id ? '1' : undefined} onClick={g ? (e) => { if (!e.target.closest('button')) onEditar(a) } : onElegir ? (e) => { if (!e.target.closest('button')) onElegir(a) } : undefined} title={onElegir ? (a.simbolo === sim ? 'Elegir su línea en el gráfico (↑ ↓ la mueven, Supr la borra)' : `Abrir el gráfico de ${a.simbolo} con esta alerta`) : undefined} style={{ cursor: onElegir ? 'pointer' : 'default', padding: '5px 10px', borderBottom: '1px solid var(--border)', opacity: a.activa ? 1 : 0.55, background: elegida === a.id ? 'rgba(255,209,102,0.12)' : 'transparent', animation: conAviso.has(a.id) ? 'alertaParpadeo 1s ease-in-out infinite alternate' : 'none', borderLeft: elegida === a.id ? '2px solid #ffd166' : '2px solid transparent' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           {/* §222: los iconos de la 🔔 de siempre: 🎯 alerta de precio (toca, cierra, se mueve un %), ⚡ alerta técnica (condición) */}
-          <span title={a.tipo === 'condicion' || a.tipo === 'estrategia' ? 'Alerta técnica' : `Alerta de precio${a.tipo === 'movimiento' ? '' : baja ? ' · avisa al bajar' : ' · avisa al subir'}`} style={{ width: 18, flexShrink: 0, fontSize: 14, lineHeight: 1 }}>{a.tipo === 'condicion' || a.tipo === 'estrategia' ? '⚡' : '🎯'}</span>
-          {conValor && nombreValor(a.simbolo)}
-          <span data-resumen-alerta style={{ flex: 1, fontSize: 12, color: 'var(--text)', fontWeight: 600, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={asiSeLee(a)}>{resumenAlerta(a)}</span>
+          <span title={g ? 'Alerta de patrones de una lista o una vista' : a.tipo === 'condicion' || a.tipo === 'estrategia' ? 'Alerta técnica' : `Alerta de precio${a.tipo === 'movimiento' ? '' : baja ? ' · avisa al bajar' : ' · avisa al subir'}`} style={{ width: 18, flexShrink: 0, fontSize: 14, lineHeight: 1 }}>{g ? '🔎' : a.tipo === 'condicion' || a.tipo === 'estrategia' ? '⚡' : '🎯'}</span>
+          {g ? <span data-grupo-alerta style={{ color: 'var(--accent)', fontSize: 11, fontWeight: 700, flexShrink: 0, maxWidth: '45%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={nombreGrupo(a, grupos)}>{nombreGrupo(a, grupos)}</span> : conValor && nombreValor(a.simbolo)}
+          <span data-resumen-alerta style={{ flex: 1, fontSize: 12, color: 'var(--text)', fontWeight: 600, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={asiSeLee(a, grupos)}>{resumenAlerta(a)}</span>
           <button onClick={() => prueba(estado.cambiar(a.id, a.activa ? { activa: false } : { activa: true, armada: true }))} title={a.activa ? 'Apagar (no avisa hasta que la enciendas)' : 'Volver a encender'} style={boton()}>{a.activa ? '⏸' : '↻'}</button>
           <button onClick={() => onEditar(a)} title="Cambiar" style={boton()} disabled={a.tipo === 'estrategia'}>✎</button>
           <button data-borrar-alerta={a.id} onClick={() => prueba(estado.borrar(a.id))} title="Borrar la alerta (sin preguntar)" style={boton({ color: ROJO })}>🗑</button>
         </div>
         <div style={{ fontSize: 10, color: GRIS, marginTop: 2, paddingLeft: 18 }}>
-          {[d != null ? `${textoDistancia(d)} del precio` : null, CUANDO_SE_MIRA[a.tipo], TEXTO_DESPUES[a.despues], a.caduca ? `hasta el ${fechaEs(a.caduca)}` : null].filter(Boolean).join(' · ')}
+          {[d != null ? `${textoDistancia(d)} del precio` : null, CUANDO_SE_MIRA[a.tipo], g ? (a.regla?.entradaAuto ? `${hijas} ${hijas === 1 ? 'alerta' : 'alertas'} en la entrada ahora` : null) : TEXTO_DESPUES[a.despues], a.caduca ? `hasta el ${fechaEs(a.caduca)}` : null, madre ? `puesta sola por ${nombreGrupo(madre, grupos)}` : null].filter(Boolean).join(' · ')}
           {desarmada && <span style={{ color: AMARILLO }}> · esperando a que deje de cumplirse</span>}
           {!a.activa && a.ultimo_salto ? <span> · saltó el {hora(a.ultimo_salto)}</span> : null}
         </div>
@@ -160,6 +172,7 @@ export function PanelAlertas({ simbolo, ahora, estado, onNueva, onEditar, onIrAV
       </>}
       {titulo(`EN ${sim} (${deEste.length})`)}
       {deEste.map(a => fila(a, { conValor: false }))}
+      {deGrupo.length > 0 && <>{titulo(`DE LISTAS Y VISTAS (${deGrupo.length})`)}{deGrupo.map(a => fila(a, { conValor: true }))}</>}
       {titulo(`EN OTROS VALORES (${otras.length})`)}
       {!otras.length && <div style={{ padding: '2px 10px 8px', fontSize: 11, color: GRIS }}>Ninguna.</div>}
       {otras.map(a => fila(a, { conValor: true }))}
@@ -186,8 +199,17 @@ const campo = { background: 'var(--bg3)', border: '1px solid var(--border)', col
 const etiqueta = { fontSize: 10, color: '#7a9bc0', marginBottom: 3, display: 'block' }
 const aNumero = (t) => { const s = String(t ?? '').trim(); if (!s) return NaN; const n = Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s); return Number.isFinite(n) ? n : NaN }
 
-export function VentanaAlerta({ inicial, ahora, onGuardar, onCerrar }) {
+// §364: grupos = { listas, vistas } (de useAlertas): con ellos sale «De qué valores» (este valor / una lista / una vista).
+const PATRON_DEFECTO = Object.freeze({ setups: SETUPS_PATRON, listas: ['rompe', 'aPunto'], entradaAuto: true })
+export function VentanaAlerta({ inicial, ahora, onGuardar, onCerrar, grupos = null }) {
   const [a, setA] = useState(inicial)
+  const g = esDeGrupo(a)
+  const simboloValor = useRef(inicial?.simbolo || null)
+  const ponAmbito = (ambito) => {
+    if (ambito === 'valor') { setA(x => ({ ...x, ambito: 'valor', ambito_id: null, simbolo: simboloValor.current, tipo: 'toca', regla: {}, despues: 'una_vez' })); return }
+    const de = ambito === 'lista' ? (grupos?.listas || []) : (grupos?.vistas || [])
+    setA(x => ({ ...x, ambito, ambito_id: de[0] ? String(de[0].id) : null, simbolo: null, tipo: 'patron', regla: { ...PATRON_DEFECTO, setups: [...PATRON_DEFECTO.setups], listas: [...PATRON_DEFECTO.listas] }, despues: 'cada_vez' }))
+  }
   const [nivelTxt, setNivelTxt] = useState(inicial?.regla?.nivel != null ? String(inicial.regla.nivel).replace('.', ',') : '')
   const [pctTxt, setPctTxt] = useState(inicial?.regla?.pct != null ? String(inicial.regla.pct).replace('.', ',') : '5')
   const [guardando, setGuardando] = useState(false)
@@ -219,10 +241,46 @@ export function VentanaAlerta({ inicial, ahora, onGuardar, onCerrar }) {
     <div onMouseDown={(e) => { if (e.target === e.currentTarget) onCerrar() }} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 990, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       <div data-ventana-alerta style={{ width: a.tipo === 'condicion' ? 620 : 430, maxWidth: '94vw', maxHeight: '92vh', overflowY: 'auto', background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 8, padding: 16, fontFamily: MONO, boxShadow: '0 10px 40px rgba(0,0,0,0.5)' }}>
         <div style={{ display: 'flex', alignItems: 'center', marginBottom: 12 }}>
-          <span style={{ flex: 1, fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>{editando ? 'Cambiar alerta' : 'Nueva alerta'} · {a.simbolo}</span>
+          <span style={{ flex: 1, fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>{editando ? 'Cambiar alerta' : 'Nueva alerta'} · {g ? nombreGrupo(a, grupos) : a.simbolo}</span>
           <button onClick={onCerrar} style={boton({ fontSize: 13, border: 'none' })}>✕</button>
         </div>
-        {typeof ahora === 'number' && <div style={{ fontSize: 11, color: 'var(--text2)', marginBottom: 10 }}>Valor ahora: <b style={{ color: 'var(--text)' }}>{fmt(ahora)}</b></div>}
+        {grupos && !editando && (
+          <div data-ambito-alerta style={{ marginBottom: 10 }}>
+            <label style={etiqueta}>De qué valores</label>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {[['valor', simboloValor.current ? `Solo ${simboloValor.current}` : 'Un valor'], ['lista', 'Una lista de la Watchlist'], ['vista', 'Una vista del screener']].map(([v, t]) => (
+                <button key={v} data-ambito={v} onClick={() => ponAmbito(v)} disabled={v === 'valor' && !simboloValor.current} style={boton({ fontSize: 11, padding: '4px 8px', color: (a.ambito || 'valor') === v ? '#000' : 'var(--text2)', background: (a.ambito || 'valor') === v ? 'var(--accent)' : 'transparent', borderColor: (a.ambito || 'valor') === v ? 'var(--accent)' : 'var(--border)' })}>{t}</button>))}
+            </div>
+          </div>)}
+        {g && (
+          <div data-patron-alerta style={{ marginBottom: 10 }}>
+            <label style={etiqueta}>{a.ambito === 'lista' ? 'La lista' : 'La vista'}</label>
+            <select data-campo="ambito_id" value={a.ambito_id ?? ''} disabled={editando} onChange={e => pon({ ambito_id: e.target.value || null })} style={{ ...campo, width: '100%', marginBottom: 10 }}>
+              {!(a.ambito === 'lista' ? grupos?.listas : grupos?.vistas)?.length && <option value="">{a.ambito === 'lista' ? 'No tienes listas' : 'No tienes vistas'}</option>}
+              {(a.ambito === 'lista' ? grupos?.listas || [] : grupos?.vistas || []).map(x => <option key={x.id} value={String(x.id)}>{a.ambito === 'lista' ? x.name : x.nombre}</option>)}
+            </select>
+            <label style={etiqueta}>Avisa de estos patrones (los de «Oportunidades»)</label>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
+              {SETUPS_PATRON.map(s => { const on = (a.regla?.setups || []).includes(s); return (
+                <label key={s} style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 5, fontSize: 12, color: 'var(--text)', cursor: 'pointer' }}>
+                  <input type="checkbox" data-setup-alerta={s} checked={on} onChange={() => ponRegla({ setups: on ? a.regla.setups.filter(x => x !== s) : SETUPS_PATRON.filter(x => x === s || (a.regla?.setups || []).includes(x)) })} style={{ margin: 0, width: 'auto' }}/>{SETUPS[s]}
+                </label>) })}
+            </div>
+            <label style={etiqueta}>Cuándo</label>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
+              {[['aPunto', 'Se pone a punto'], ['rompe', 'Ha roto hoy']].map(([l, t]) => { const on = (a.regla?.listas || []).includes(l); return (
+                <label key={l} style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 5, fontSize: 12, color: 'var(--text)', cursor: 'pointer' }}>
+                  <input type="checkbox" data-lista-alerta={l} checked={on} onChange={() => ponRegla({ listas: on ? a.regla.listas.filter(x => x !== l) : ['rompe', 'aPunto'].filter(x => x === l || (a.regla?.listas || []).includes(x)) })} style={{ margin: 0, width: 'auto' }}/>{t}
+                </label>) })}
+            </div>
+            <label style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text)', cursor: 'pointer' }}>
+              <input type="checkbox" data-entrada-auto checked={!!a.regla?.entradaAuto} onChange={() => ponRegla({ entradaAuto: !a.regla?.entradaAuto })} style={{ margin: 0, width: 'auto' }}/>
+              Poner sola una alerta en la orden de entrada de cada «a punto»
+            </label>
+            {a.ambito === 'vista' && <div style={{ fontSize: 10, color: GRIS, marginTop: 6 }}>Mira los valores que pasan la vista ese día, con los filtros ⚙ que tenga en «Oportunidades».</div>}
+          </div>)}
+        {!g && typeof ahora === 'number' && <div style={{ fontSize: 11, color: 'var(--text2)', marginBottom: 10 }}>Valor ahora: <b style={{ color: 'var(--text)' }}>{fmt(ahora)}</b></div>}
+        {!g && <>
         <label style={etiqueta}>Cuándo</label>
         <select value={a.tipo} onChange={e => { const t = e.target.value; pon({ tipo: t, regla: t === 'condicion' ? { filas: [] } : {} }) }} style={{ ...campo, width: '100%', marginBottom: 10 }}>
           {TIPOS_VENTANA.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
@@ -262,6 +320,7 @@ export function VentanaAlerta({ inicial, ahora, onGuardar, onCerrar }) {
           {radio('una_al_dia', a.despues, 'Una vez al día', v => pon({ despues: v }))}
           {radio('cada_vez', a.despues, 'Cada vez que vuelva a pasar', v => pon({ despues: v }))}
         </div>
+        </>}
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 10 }}>
           <span style={{ ...etiqueta, marginBottom: 0 }}>Caduca</span>
           {radio('nunca', a.caduca ? 'dia' : 'nunca', 'Nunca', () => pon({ caduca: null }))}
@@ -272,7 +331,7 @@ export function VentanaAlerta({ inicial, ahora, onGuardar, onCerrar }) {
         <textarea value={a.nota || ''} onChange={e => pon({ nota: e.target.value.slice(0, 2000) || null })} rows={2} style={{ ...campo, width: '100%', resize: 'vertical', marginBottom: 10 }}/>
         <div data-asi-se-lee style={{ background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 6, padding: '8px 10px', fontSize: 11, color: 'var(--text)', lineHeight: 1.5, marginBottom: 10 }}>
           <div style={{ fontSize: 10, color: '#7a9bc0', marginBottom: 3 }}>Así se lee</div>
-          {errores.length ? <span style={{ color: GRIS }}>…</span> : asiSeLee(final)}
+          {errores.length ? <span style={{ color: GRIS }}>…</span> : asiSeLee(final, grupos)}
         </div>
         {errores.length > 0 && !sinFilas && !((a.tipo === 'toca' || a.tipo === 'cierra') && !nivelTxt.trim()) && <div style={{ fontSize: 11, color: ROJO, marginBottom: 8 }}>{errores.join(' ')}</div>}
         {fallo && <div style={{ fontSize: 11, color: ROJO, marginBottom: 8 }}>⚠ {fallo}</div>}

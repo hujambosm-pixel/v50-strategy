@@ -56,6 +56,21 @@ BEGIN
   ${como(A)}
   SELECT count(*)::text INTO v FROM public.alertas_saltos WHERE visto;
   res := res || jsonb_build_object('n', 'el salto de A sigue (y visto) tras todo lo que intentó B', 'r', v, 'e', '1');
+  -- §364: alertas de una lista o una vista y sus hijas automáticas
+  ${prueba('A crea una alerta de una VISTA (sin símbolo, tipo patrón)', `INSERT INTO public.alertas (simbolo, tipo, regla, ambito, ambito_id) VALUES (NULL, 'patron', '{"setups":["bandera"]}'::jsonb, 'vista', '12')`, 'filas:1')}
+  SELECT id::text INTO v FROM public.alertas WHERE ambito = 'vista';
+  ${prueba('una alerta de vista CON símbolo no vale', `INSERT INTO public.alertas (simbolo, tipo, regla, ambito, ambito_id) VALUES ('AAPL', 'patron', '{}'::jsonb, 'vista', '12')`, 'error:23514')}
+  ${prueba('una de un valor SIN símbolo no vale', `INSERT INTO public.alertas (simbolo, tipo, regla) VALUES (NULL, 'toca', '{}'::jsonb)`, 'error:23514')}
+  ${prueba('una de lista sin decir qué lista no vale', `INSERT INTO public.alertas (simbolo, tipo, regla, ambito) VALUES (NULL, 'patron', '{}'::jsonb, 'lista')`, 'error:23514')}
+  ${prueba('un ámbito inventado no vale', `INSERT INTO public.alertas (simbolo, tipo, regla, ambito, ambito_id) VALUES (NULL, 'patron', '{}'::jsonb, 'mundo', '1')`, 'error:23514')}
+  ${prueba('A cuelga una hija «toca» de su alerta de vista', `INSERT INTO public.alertas (simbolo, tipo, regla, padre) VALUES ('ALFA', 'toca', '{"nivel":52.4,"sentido":"sube"}'::jsonb, v::uuid)`, 'filas:1')}
+  ${como(B)}
+  ${prueba('B no ve la alerta de vista de A', `PERFORM 1 FROM public.alertas WHERE id = v::uuid`, 'filas:0')}
+  ${prueba('B no cuelga una hija de la alerta de A', `INSERT INTO public.alertas (simbolo, tipo, regla, padre) VALUES ('BETA', 'toca', '{"nivel":1,"sentido":"sube"}'::jsonb, v::uuid)`, 'error:42501')}
+  ${como(A)}
+  ${prueba('A borra su alerta de vista', `DELETE FROM public.alertas WHERE id = v::uuid`, 'filas:1')}
+  SELECT count(*)::text INTO v FROM public.alertas WHERE simbolo = 'ALFA';
+  res := res || jsonb_build_object('n', 'al borrar la de la vista se borra su hija', 'r', v, 'e', '0');
   ${prueba('A borra su alerta de AAPL', "DELETE FROM public.alertas WHERE simbolo = 'AAPL'", 'filas:1')}
   SELECT count(*)::text INTO v FROM public.alertas_saltos;
   res := res || jsonb_build_object('n', 'al borrar la alerta se borran sus saltos', 'r', v, 'e', '0');
