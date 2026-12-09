@@ -15,6 +15,8 @@ mkdir -p "$SAL"
 rm -rf "$VIEJO" && mkdir -p "$VIEJO" && git -C "$RAIZ" archive "$REF" | tar -x -C "$VIEJO" || { echo "no se pudo copiar $REF"; exit 2; }
 export NODE_PATH="$RAIZ/node_modules" VIEJO
 cd "$RAIZ"
+# §357: compilar en una carpeta aparte; la app encendida sigue usando .next y no hay que apagarla.
+export NEXT_DIST_DIR=.next-pruebas
 fallos=0
 paso() { local nombre=$1; shift; "$@" > "$SAL/$nombre.txt" 2>&1; local c=$?; [ $c -ne 0 ] && fallos=$((fallos + 1)); echo "$nombre: código $c"; }
 paso guardian npm run guardian

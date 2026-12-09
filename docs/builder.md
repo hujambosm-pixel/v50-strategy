@@ -4487,3 +4487,6 @@ Sergi montó «liquidez → 100 % TQQQ cuando TQQQ cruza su EMA 20» y no entrab
 
 ## §356 · PC nuevo: restaurar en una base vacía y rutas (09/12)
 - Migración al PC nuevo (usuario de Windows distinto). Al restaurar la copia en el Supabase recién creado salieron dos fallos de scripts/copias/restaurar.js: 1) con la base VACÍA, la copia previa («antes de restaurar») fallaba a propósito («el recuento no ve public.strategies»): ahora, si public no tiene tablas, se dice y se salta (no hay nada que guardar); 2) PostgREST se quedaba con la lista de tablas de la base vacía y la app no veía nada (404) hasta reiniciarlo: ahora, tras restaurar, `NOTIFY pgrst, 'reload schema'`. .claude/launch.json con las rutas del usuario nuevo. Ninguna cifra cambia.
+
+## §357 · Las comprobaciones ya no obligan a apagar la app (09/12)
+- comunes.sh compila en `.next-pruebas` (variable NEXT_DIST_DIR; next.config.js usa `distDir: process.env.NEXT_DIST_DIR || '.next'`), así que la app encendida, que usa `.next`, sigue funcionando mientras corren las comprobaciones. tesis.js mira la carpeta de esa variable. `.next-pruebas/` en .gitignore. Sin la variable, todo como antes (el lanzador y `npm run build` siguen con `.next`). Para ver en la app un cambio nuevo hay que reiniciarla (el lanzador compila solo si cambió algo). Ninguna cifra cambia.

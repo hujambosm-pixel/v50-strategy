@@ -1,5 +1,6 @@
 node_modules/
 .next/
+.next-pruebas/
 .env.local
 .env*.local
 

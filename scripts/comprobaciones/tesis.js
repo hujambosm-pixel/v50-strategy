@@ -134,7 +134,7 @@ const cuenta = (html, s) => html.split(s).length - 1
   const fuentePanel = leer('components', 'TesisPanel.js'), fuenteEditor = leer('components', 'TesisEditor.js')
   ok(/dynamic\(\(\) => import\('\.\/TesisEditor'\), \{ ssr: false/.test(fuentePanel) && !/@tiptap/.test(fuentePanel) && !/@tiptap|TesisEditor/.test(leer('pages', 'index.js')) && !/@tiptap/.test(leer('lib', 'tesis.js')), 'TipTap solo en components/TesisEditor.js, cargado con import dinámico y ssr: false')
   ok(!/dangerouslySetInnerHTML/.test(fuentePanel + fuenteEditor) && fuenteEditor.includes('immediatelyRender: false'), 'el contenido nunca se pinta como HTML en crudo: solo a través del editor')
-  const nextPaginas = path.join(R, '.next', 'static', 'chunks', 'pages')
+  const nextPaginas = path.join(R, process.env.NEXT_DIST_DIR || '.next', 'static', 'chunks', 'pages')
   const trozos = fs.existsSync(nextPaginas) ? fs.readdirSync(nextPaginas).filter(x => /^index-.*\.js$/.test(x)) : []
   if (trozos.length) ok(trozos.every(x => !/tiptap|ProseMirror/i.test(fs.readFileSync(path.join(nextPaginas, x), 'utf8'))), 'en el build, el trozo de la página principal no lleva TipTap')
   const ED = require(path.join(R, 'components', 'TesisEditor.js'))
