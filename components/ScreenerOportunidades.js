@@ -19,13 +19,13 @@ import ScreenerGaleria from './ScreenerGaleria'
 import { LISTAS, MOTIVOS, SETUPS, VOLUMEN_FUERTE, ordenaOportunidades, pasaVolumen } from '../lib/screener/oportunidades'
 
 export const TANDA_OPOR = 10, TANDAS_OPOR_A_LA_VEZ = 2, VELAS_A_LA_VEZ = 4
-export const COLOR_SETUP = { base: AMARILLO, taza: B.enlace, pivote: '#a371f7' }
+export const COLOR_SETUP = { base: AMARILLO, taza: B.enlace, bandera: '#3fb9a8', pivote: '#a371f7' }
 const fmt = (x, d = 2) => x == null || !Number.isFinite(x) ? '—' : x.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d })
 const pct = (x, d = 1) => x == null ? '—' : fmt(x * 100, d) + ' %'
 const fechaCorta = (iso) => iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '—'
 
 const Pregunta = ({ a }) => <Ayuda etiqueta={a[0]} texto={<><b>{a[0]}</b><br/>{a[1]}{a[2] ? <><br/><span style={{ color: BA.secundario }}>Ejemplo: {a[2]}</span></> : null}</>}/>
-export const AYUDA_OPORTUNIDADES = ['Oportunidades', 'La app mira cada valor que pasa TODOS los filtros de esta vista con tres setups del catálogo, en su última vela cerrada. «Han roto hoy»: la base ajustada o el asa de la taza rompen por arriba, o salta un pivote episódico (una noticia: hueco, mucho volumen y máximos de un año). «A punto (pon la orden para mañana)»: la base o la taza están formadas; si dejas una orden de compra en el techo y el stop en el suelo, entras solo si rompe. Se ordenan por fuerza relativa (de 99 a 0) y, con la misma, por menos riesgo. Riesgo = (entrada − stop) ÷ entrada. Pulsa una fila para ver el detalle del valor.', 'Caja entre 100 y 108: orden de compra en 108, stop en 100, riesgo 8 ÷ 108 = 7,4 %. Si al día siguiente abre a 109, entras a 109 y el riesgo sube a 9 ÷ 109 = 8,3 %.']
+export const AYUDA_OPORTUNIDADES = ['Oportunidades', 'La app mira cada valor que pasa TODOS los filtros de esta vista con cuatro setups del catálogo, en su última vela cerrada. «Han roto hoy»: la base ajustada, el asa de la taza o la línea de arriba de una bandera alcista rompen por arriba, o salta un pivote episódico (una noticia: hueco, mucho volumen y máximos de un año). «A punto (pon la orden para mañana)»: la base, la taza o la bandera están formadas; si dejas una orden de compra en el techo (en la bandera, en su línea de arriba llevada a mañana) y el stop en el suelo, entras solo si rompe. Se ordenan por fuerza relativa (de 99 a 0) y, con la misma, por menos riesgo. Riesgo = (entrada − stop) ÷ entrada. Pulsa una fila para ver el detalle del valor.', 'Caja entre 100 y 108: orden de compra en 108, stop en 100, riesgo 8 ÷ 108 = 7,4 %. Si al día siguiente abre a 109, entras a 109 y el riesgo sube a 9 ÷ 109 = 8,3 %.']
 export const AYUDA_QUITADOS = ['Quitados por riesgo de menos del 3 %', 'Si el stop queda a menos de un 3 % de la entrada, casi siempre es una empresa que va a ser comprada (una OPA): el precio se queda quieto junto al de la oferta y parece una caja estrechísima, pero no va a romper. Por eso no salen en las listas; aquí los ves con su riesgo, por si alguno no lo es.', 'Una empresa recibe una oferta a 50 $ y cotiza entre 49,60 y 50,00 durante semanas: caja de 0,40 $, riesgo 0,40 ÷ 50 = 0,8 %.']
 
 // Lo que se ve en la columna «Detalle»: la caja, el asa y la taza, o el hueco y el volumen del pivote.
@@ -33,6 +33,7 @@ export function textoDetalle(o) {
   const hueco = o.hueco === true ? ' · abrió por encima' : ''
   if (o.setup === 'base') return `caja de ${o.caja?.n} velas${o.lista === 'rompe' ? hueco : ''}`
   if (o.setup === 'taza') return `asa de ${o.caja?.n} velas · taza −${fmt((1 - o.taza.fondo / o.taza.borde) * 100, 0)} %${o.lista === 'rompe' ? hueco : ''}`
+  if (o.setup === 'bandera') return `${o.bandera?.banderin ? 'banderín' : 'bandera'} de ${o.caja?.n} velas · mástil +${fmt((o.bandera.pico / o.bandera.arranque - 1) * 100, 0)} %${o.lista === 'rompe' ? hueco : ''}`
   return `hueco +${fmt(o.hueco * 100, 1)} %`
 }
 // §354: la celda «Volumen»: en «Han roto hoy», el del día (×1,8); en «A punto», el de la caja frente a lo normal («caja ×0,7»). Verde si
@@ -228,19 +229,25 @@ export default function ScreenerOportunidades({ empresas, cache, pide, visible =
 // ── §353: gráfico anotado, vista previa y ficha ──
 export const AJUSTES_FICHA = Object.freeze({ tipo: 'velas', ema200: false, ema50: true, ema20: false, vol: true })
 const NOMBRE_CAJA = { base: 'Base ajustada', taza: 'Asa' }
-// Las anotaciones de una fila (para Grafico): la caja o el asa, la «U» de la taza y las rayas de entrada y stop.
+// Las anotaciones de una fila (para Grafico): la caja o el asa, la «U» de la taza, el mástil y las dos líneas de la bandera (§359) y las
+// rayas de entrada y stop.
 export function anotaDe(o) {
   const col = COLOR_SETUP[o.setup], niveles = [{ precio: o.entrada, color: VERDE, texto: `${o.lista === 'rompe' ? 'Entrada' : 'Orden'} ${fmt(o.entrada)}` }, { precio: o.stop, color: ROJO, texto: `Stop ${fmt(o.stop)}` }]
+  if (o.bandera) { const b = o.bandera, ex = b.enHoy ? 0 : 1
+    return { lineas: [{ desde: b.fechaArranque, y0: b.arranque, hasta: b.fechaPico, y1: b.pico, color: AMARILLO, texto: `Mástil +${fmt((b.pico / b.arranque - 1) * 100, 0)} %`, grosor: 2 },
+      { desde: b.fechaPico, y0: b.arriba.y0, hasta: b.hasta, y1: b.arriba.y1, extra: ex, color: col, texto: b.banderin ? 'Banderín' : 'Bandera' }, { desde: b.fechaAbajo, y0: b.abajo.y0, hasta: b.hasta, y1: b.abajo.y1, extra: ex, color: col }], niveles, desdeNiveles: b.fechaAbajo } }
   if (!o.caja) return { niveles }
   return { cajas: [{ desde: o.caja.desde, hasta: o.caja.hasta, techo: o.caja.techo, suelo: o.caja.suelo, color: col, texto: NOMBRE_CAJA[o.setup] }],
     taza: o.taza ? { fechaBorde: o.taza.fechaBorde, borde: o.taza.borde, fechaFondo: o.taza.fechaFondo, fondo: o.taza.fondo, fechaAsa: o.caja.desde, techo: o.caja.techo, color: col } : null, niveles }
 }
-// Cuántas velas diarias enseñar: desde 25 antes del borde de la taza o de la caja, como poco 126 (6 meses) y como mucho 260.
+// Cuántas velas diarias enseñar: desde 25 antes del borde de la taza o de la caja, como poco 126 (6 meses) y como mucho 260. §359: en la
+// bandera, desde 25 antes del arranque del mástil y como poco 60 (con 6 meses, la bandera quedaba aplastada contra el borde derecho).
 export function cuantasVelas(diarias, o) {
-  const desde = o?.taza?.fechaBorde || o?.caja?.desde
+  const desde = o?.taza?.fechaBorde || o?.bandera?.fechaArranque || o?.caja?.desde
   if (!desde || !diarias?.length) return 126
   const k = diarias.findIndex(v => v.date >= desde)
-  return Math.max(126, Math.min(260, k < 0 ? 126 : diarias.length - k + 25))
+  const minimo = o?.bandera ? 60 : 126
+  return Math.max(minimo, Math.min(260, k < 0 ? minimo : diarias.length - k + 25))
 }
 // §358: con `o` vacío (la galería, cuando la regla no ve nada), el gráfico sin anotaciones.
 export function GraficoAnotado({ o, d, medida }) {
@@ -265,6 +272,8 @@ export function porQueSale(o) {
   const cuenta = `Entrada ${fmt(o.entrada)}, stop ${fmt(o.stop)}: (${fmt(o.entrada)} − ${fmt(o.stop)}) ÷ ${fmt(o.entrada)} = ${pct(o.riesgo)} de riesgo.`
   if (o.setup === 'base') return `${o.lista === 'rompe' ? 'Hoy ha superado' : 'Lleva'} una caja estrecha de ${o.caja.n} velas entre ${fmt(o.caja.suelo)} y ${fmt(o.caja.techo)}, cerca de su máximo de 52 semanas y sobre su media de 50 sesiones${o.lista === 'rompe' ? (o.hueco ? '; abrió ya por encima del techo' : '') : '; si mañana supera el techo, rompe'}. ${cuenta}`
   if (o.setup === 'taza') return `Cayó un ${fmt((1 - o.taza.fondo / o.taza.borde) * 100, 0)} % desde ${fmt(o.taza.borde)} hasta ${fmt(o.taza.fondo)}, volvió arriba dibujando una «U» y hace un asa de ${o.caja.n} velas entre ${fmt(o.caja.suelo)} y ${fmt(o.caja.techo)}${o.lista === 'rompe' ? '; hoy ha roto el asa' : '; si supera el techo del asa, rompe'}. ${cuenta}`
+  if (o.setup === 'bandera') { const b = o.bandera
+    return `Subió un ${fmt((b.pico / b.arranque - 1) * 100, 0)} % (de ${fmt(b.arranque)} a ${fmt(b.pico)}: el mástil) y descansa ${o.caja.n} velas en un ${b.banderin ? 'banderín (líneas que se juntan)' : 'canal plano o hacia abajo'}, con las líneas apoyadas en las mechas${o.lista === 'rompe' ? `; hoy ha superado la línea de arriba${o.hueco ? ' (abrió ya por encima)' : ''}` : '; si mañana supera la línea de arriba, rompe'}. Stop en el mínimo de la bandera. Objetivo de referencia (la altura del mástil): ${fmt(b.objetivo)}. ${cuenta}` }
   return `Una noticia: abrió con un hueco de ${fmt(o.hueco * 100, 1)} %, negoció ${fmt(o.volRel, 1)} veces lo normal y cerró cerca de su máximo de un año. Entrada al cierre y stop en el mínimo del día. ${cuenta}`
 }
 export function FichaOportunidad({ o, e, d, mercado, onCierra, onIrAValor, creaAlerta, anadeWatchlist, onDetalle }) {

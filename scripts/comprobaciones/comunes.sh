@@ -60,6 +60,8 @@ paso base-ajustada node "$DIR/base-ajustada.js" < /dev/null
 tail -1 "$SAL/base-ajustada.txt"
 paso taza-pivote node "$DIR/taza-pivote.js" < /dev/null
 tail -1 "$SAL/taza-pivote.txt"
+paso bandera node "$DIR/bandera.js" < /dev/null
+tail -1 "$SAL/bandera.txt"
 paso oportunidades node "$DIR/oportunidades.js" < /dev/null
 tail -1 "$SAL/oportunidades.txt"
 paso screener-fuerza node "$DIR/screener-fuerza.js" < /dev/null

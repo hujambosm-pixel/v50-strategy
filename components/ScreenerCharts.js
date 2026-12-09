@@ -21,7 +21,8 @@ const corto = (t) => t.replace(/^Precio frente a la /, '').replace(/ \(3 meses\)
 
 // Un minigráfico (SVG): velas o línea, EMA, volumen, rayas del precio, fechas y la cruz. §353: `medida` ('ficha' | 'previa') y
 // `anota` (las anotaciones de «Oportunidades»: { cajas: [{ desde, hasta, techo, suelo, color, texto }], taza: { fechaBorde, borde,
-// fechaFondo, fondo, fechaAsa, techo, color }, niveles: [{ precio, color, texto }] }; sin ellas, el gráfico de siempre).
+// fechaFondo, fondo, fechaAsa, techo, color }, niveles: [{ precio, color, texto }] }; §359: lineas: [{ desde, y0, hasta, y1, extra, color, texto }] y
+// desdeNiveles; sin ellas, el gráfico de siempre).
 export function Grafico({ velas, ajustes, grande, marco, conCruz = true, cruzInicial = null, ampliado = false, medida = null, anota = null }) {
   const { W, H } = TAM[medida || (ampliado ? 'ampliado' : grande ? 'grande' : 'peq')]
   const g = geometria(velas, ajustes, W, H, true, grande ? ALTO_LEYENDA : 0)
@@ -95,13 +96,16 @@ export function Anotaciones({ anota, velas, g, W }) {
   const n = velas.length
   const idx = (f) => { if (!f) return n - 1; let k = velas.findIndex(v => v.date >= f); return k < 0 ? n - 1 : k }
   const tx = { style: { paintOrder: 'stroke' }, stroke: B.tarjeta, strokeWidth: 3, strokeOpacity: 0.9 }
-  const desdeNiveles = Math.min(...(anota.cajas || []).map(c => idx(c.desde)), n - 1)
+  const desdeNiveles = anota.desdeNiveles ? idx(anota.desdeNiveles) : Math.min(...(anota.cajas || []).map(c => idx(c.desde)), n - 1)
   return <g data-anotaciones pointerEvents="none">
     {(anota.cajas || []).map((c, k) => { const x0 = g.x(idx(c.desde)) - g.paso / 2, x1 = g.x(idx(c.hasta)) + g.paso / 2
       return <g key={'c' + k} data-anota-caja={k}><rect x={x0} width={Math.max(1, x1 - x0)} y={g.y(c.techo)} height={Math.max(1, g.y(c.suelo) - g.y(c.techo))} fill={c.color} fillOpacity={0.12} stroke={c.color} strokeWidth={1.3} rx={2}/>
         {c.texto && <text x={x0} y={g.y(c.suelo) + 11} fontSize={9} fill={c.color} {...tx}>{c.texto}</text>}</g> })}
     {anota.taza && (() => { const t = anota.taza, xb = g.x(idx(t.fechaBorde)), xf = g.x(idx(t.fechaFondo)), xa = g.x(idx(t.fechaAsa)), yb = g.y(t.borde), yf = g.y(t.fondo), ya = g.y(t.techo)
       return <path data-anota-taza d={`M${xb.toFixed(1)} ${yb.toFixed(1)} Q${xb.toFixed(1)} ${yf.toFixed(1)} ${xf.toFixed(1)} ${yf.toFixed(1)} Q${xa.toFixed(1)} ${yf.toFixed(1)} ${xa.toFixed(1)} ${ya.toFixed(1)}`} fill="none" stroke={t.color} strokeWidth={1.6} strokeOpacity={0.85}/> })()}
+    {(anota.lineas || []).map((l, k) => { const x0 = g.x(idx(l.desde)), x1 = g.x(idx(l.hasta)) + (l.extra || 0) * g.paso, y0 = g.y(l.y0), y1 = g.y(l.y1)   // §359: mástil y canal de la bandera
+      return <g key={'l' + k} data-anota-linea={k}><line x1={x0} y1={y0} x2={x1} y2={y1} stroke={l.color} strokeWidth={l.grosor || 1.6} strokeOpacity={0.9}/>
+        {l.texto && <text x={k ? x0 : (x0 + x1) / 2 + 4} y={k ? Math.min(y0, y1) - 5 : (y0 + y1) / 2 + 12} fontSize={9} fill={l.color} {...tx}>{l.texto}</text>}</g> })}
     {(anota.niveles || []).map((l, k) => { const yy = g.y(l.precio), x0 = g.x(desdeNiveles) - g.paso / 2
       return <g key={'n' + k} data-anota-nivel={l.texto}><line x1={x0} x2={W} y1={yy} y2={yy} stroke={l.color} strokeWidth={1.3} strokeDasharray="5 3"/>
         <text x={W - 3} y={yy + (k % 2 ? 11 : -3)} fontSize={10} fontWeight={700} fill={l.color} textAnchor="end" {...tx}>{l.texto}</text></g> })}

@@ -4493,3 +4493,6 @@ Sergi montó «liquidez → 100 % TQQQ cuando TQQQ cruza su EMA 20» y no entrab
 
 ## §358 · Screener: la galería de setups (09/12)
 - «📚 Galería» en «Oportunidades» (docs/screener.md §37): cada patrón con un ejemplo de libro (velas inventadas) y los casos reales de las capturas de Sergi, marcados por la misma regla de la app. lib/screener/galeria.js (puro), components/ScreenerGaleria.js; en components/ScreenerOportunidades.js el tercer botón, GraficoAnotado exportado y sin anotaciones si no hay fila. Comprobación galeria-setups.js en comunes.sh. Las reglas no cambian: ninguna cifra cambia.
+
+## §359 · Screener: la bandera alcista (09/12)
+- Condición del catálogo «Bandera alcista» (lib/condiciones/bandera.js, grupo «Rupturas», momento «rompe hoy / formada», volumen opcional) y cuarto patrón de «Oportunidades» y de la galería (lib/screener/oportunidades.js, lib/screener/galeria.js, components/ScreenerOportunidades.js, components/ScreenerGaleria.js; en components/ScreenerCharts.js las anotaciones aceptan líneas: el mástil y el canal). Las líneas se apoyan en las mechas: la regla común de los patrones con líneas. Comprobación nueva bandera.js en comunes.sh. Detalle y cifras medidas en docs/screener.md §38. Las otras condiciones y los planes no cambian: ninguna cifra cambia.

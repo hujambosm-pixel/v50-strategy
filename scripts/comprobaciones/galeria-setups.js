@@ -31,13 +31,15 @@ const pc = (x) => (x * 100).toFixed(1) + ' %'
     ok(JSON.stringify(G.ejemploDe(p, 'si').velas) === JSON.stringify(si.velas) && si.velas.every((b, i) => b.high >= Math.max(b.open, b.close) && b.low <= Math.min(b.open, b.close) && (!i || b.date > si.velas[i - 1].date)),
       `${p} · las velas inventadas son siempre las mismas y tienen sentido (máximo arriba, mínimo abajo, fechas seguidas)`)
   }
-  // Lo que se dice en los «no»: base más del 8 % de ancho; taza más del 45 % de caída; pivote menos de ×2,5 de volumen.
+  // Lo que se dice en los «no»: base más del 8 % de ancho; taza más del 45 % de caída; pivote menos de ×2,5 de volumen; bandera que devuelve más de la mitad del mástil (§359).
   { const v = G.ejemploDe('base', 'no').velas, r = G.ejemploDe('base', 'no').dia, w = v.slice(r - 5, r), hi = Math.max(...w.map(b => b.high)), lo = Math.min(...w.map(b => b.low))
     ok((hi - lo) / hi > 0.08, `base «no»: ni las 5 últimas velas caben en un 8 % (${pc((hi - lo) / hi)})`) }
   { const v = G.ejemploDe('taza', 'no').velas, lo = Math.min(...v.map(b => b.low)), hi = Math.max(...v.slice(100, 140).map(b => b.high))
     ok(1 - lo / hi > 0.45, `taza «no»: cae más del 45 % (${pc(1 - lo / hi)})`) }
   { const e = G.ejemploDe('pivote', 'no'), x = require(R + '/components/ScreenerGaleria.js').huecoYVolumen(e.velas, e.dia)
     ok(x.hueco >= 0.03 && x.volRel < 2.5, `pivote «no»: hueco ${pc(x.hueco)} pero volumen ×${x.volRel.toFixed(2)} < ×2,5`) }
+  { const e = G.ejemploDe('bandera', 'no'), v = e.velas, pico = Math.max(...v.slice(90, 102).map(b => b.high)), arr = Math.min(...v.slice(86, 101).map(b => b.low)), lo = Math.min(...v.slice(102, e.dia).map(b => b.low))
+    ok((pico - lo) / (pico - arr) > 0.5, `bandera «no»: la pausa devuelve más de la mitad del mástil (${pc((pico - lo) / (pico - arr))})`) }
 
   // ── 2 · Casos reales ──
   const sql = async (q) => { const r = await fetch(urlSql(''), { method: 'POST', headers: cabecerasSql(''), body: JSON.stringify({ query: q }) }); if (!r.ok) throw new Error('base: ' + r.status); return r.json() }
@@ -54,8 +56,8 @@ const pc = (x) => (x * 100).toFixed(1) + ' %'
   const props = (inicial) => ({ velasDe: (s) => velasDe[s] ? { velas: velasDe[s] } : { cargando: true }, GraficoAnotado: SO.GraficoAnotado, porQueSale: SO.porQueSale, celdaVolumen: SO.celdaVolumen, inicial })
   const pinta = (inicial) => renderToString(React.createElement(Gal, props(inicial)))
   const h1 = pinta(null)
-  ok(h1.includes('data-galeria-patron="base"') && h1.includes('data-veredicto="bien"') && (h1.match(/data-llegara/g) || []).length === 9 && (h1.match(/data-patron=/g) || []).length === 3,
-    'galería: empieza en la base de libro, veredicto bien, 3 patrones y 9 «llegará»')
+  ok(h1.includes('data-galeria-patron="base"') && h1.includes('data-veredicto="bien"') && (h1.match(/data-llegara/g) || []).length === 8 && (h1.match(/data-patron=/g) || []).length === 4,
+    'galería: empieza en la base de libro, veredicto bien, 4 patrones y 8 «llegará» (§359: la bandera alcista ya está)')
   ok(h1.includes('La regla de la app lo marca ese día') && h1.includes('Han roto hoy') && h1.includes('Entrada') && h1.includes('Stop'), 'base de libro: «lo marca ese día como Han roto hoy», con entrada y stop')
   for (const p of Object.keys(G.PATRONES)) for (const caso of ['si', 'no']) for (const dia of G.PATRONES[p].conVispera ? ['antes', 'rompe'] : ['rompe']) {
     const h = pinta({ patron: p, caso, dia })
