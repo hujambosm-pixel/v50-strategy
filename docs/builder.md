@@ -4484,3 +4484,6 @@ Sergi montó «liquidez → 100 % TQQQ cuando TQQQ cruza su EMA 20» y no entrab
 
 ## §355 · Screener: «Oportunidades» en miniaturas (08/12)
 - Botones «Lista / Miniaturas» en la pestaña: en miniaturas, un gráfico por oportunidad (4 por fila) con el patrón dibujado y orden, stop, riesgo y volumen; pulsar abre la ficha. Pedido por Sergi. Archivo: components/ScreenerOportunidades.js. Detalle en docs/screener.md §36. Ninguna cifra cambia.
+
+## §356 · PC nuevo: restaurar en una base vacía y rutas (09/12)
+- Migración al PC nuevo (usuario de Windows distinto). Al restaurar la copia en el Supabase recién creado salieron dos fallos de scripts/copias/restaurar.js: 1) con la base VACÍA, la copia previa («antes de restaurar») fallaba a propósito («el recuento no ve public.strategies»): ahora, si public no tiene tablas, se dice y se salta (no hay nada que guardar); 2) PostgREST se quedaba con la lista de tablas de la base vacía y la app no veía nada (404) hasta reiniciarlo: ahora, tras restaurar, `NOTIFY pgrst, 'reload schema'`. .claude/launch.json con las rutas del usuario nuevo. Ninguna cifra cambia.

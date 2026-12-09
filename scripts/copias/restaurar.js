@@ -267,11 +267,19 @@ async function deVerdad(carpeta, manifiesto) {
   paso('Comprobando los archivos de la copia…');
   await compruebaArchivos(carpeta, manifiesto);
 
-  paso('Guardando cómo está todo ahora (para poder deshacerlo)…');
-  const { copia } = require('./copiaDiaria');
-  const antes = path.join(C.RAIZ_COPIAS, 'antes_de_restaurar', sello());
-  await copia(C.hoyLocal(), antes);
-  paso(`   ✓ guardado en ${antes}`);
+  // Base VACÍA (PC nuevo, Supabase recién creado): no hay nada que guardar antes (la copia previa
+  // exige public.strategies y fallaría). §356.
+  let antes = null;
+  const tablasAhora = Number(psql('postgres', "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'"));
+  if (tablasAhora === 0) {
+    paso('Tu base está vacía: no hay nada que guardar antes');
+  } else {
+    paso('Guardando cómo está todo ahora (para poder deshacerlo)…');
+    const { copia } = require('./copiaDiaria');
+    antes = path.join(C.RAIZ_COPIAS, 'antes_de_restaurar', sello());
+    await copia(C.hoyLocal(), antes);
+    paso(`   ✓ guardado en ${antes}`);
+  }
 
   const dump = `/tmp/restaurar_${process.pid}.dump`;
   const cp = C.docker(['cp', path.join(carpeta, 'base.dump'), `${C.CONT_DB}:${dump}`]);
@@ -282,6 +290,9 @@ async function deVerdad(carpeta, manifiesto) {
   } finally {
     sh(`rm -f ${dump}`);
   }
+  // Que el servicio que da los datos a la app (PostgREST) vuelva a leer la lista de tablas: si la
+  // leyó con la base vacía, la app no vería nada (404) hasta reiniciarlo. §356.
+  psql('postgres', "NOTIFY pgrst, 'reload schema'");
 
   // Archivos subidos (adjuntos de las tesis).
   const alm = path.join(carpeta, 'almacenamiento');
@@ -298,8 +309,8 @@ async function deVerdad(carpeta, manifiesto) {
   const filas = recuento('postgres');
   const tablas = [...tablasPublic(manifiesto), ...DATOS_FUERA];
   const malas = comparaFilas(manifiesto.filas, filas, tablas);
-  if (malas.length) throw fallo(`restaurada, pero las filas NO cuadran con la copia: ${malas.join('; ')}. Tienes cómo estaba en ${antes}`);
-  C.anotaRegistro(C.RAIZ_COPIAS, `RESTAURADA la copia ${carpeta} (${tablas.length} tablas iguales al manifiesto); antes, en ${antes}`);
+  if (malas.length) throw fallo(`restaurada, pero las filas NO cuadran con la copia: ${malas.join('; ')}.${antes ? ` Tienes cómo estaba en ${antes}` : ''}`);
+  C.anotaRegistro(C.RAIZ_COPIAS, `RESTAURADA la copia ${carpeta} (${tablas.length} tablas iguales al manifiesto); ${antes ? `antes, en ${antes}` : 'la base estaba vacía'}`);
   return { tablas: tablas.length, antes };
 }
 
@@ -354,7 +365,7 @@ async function main() {
       C.anotaRegistro(C.RAIZ_COPIAS, `PRUEBA DE RESTAURACIÓN OK: ${carpeta}`);
     } else {
       const r = await deVerdad(carpeta, manifiesto);
-      console.log(`OK: Restaurada la copia del ${fb(manifiesto.fecha)} (${r.tablas} tablas iguales a la copia). Vuelve a iniciar sesión en la app. Cómo estaba antes: ${r.antes}`);
+      console.log(`OK: Restaurada la copia del ${fb(manifiesto.fecha)} (${r.tablas} tablas iguales a la copia). Vuelve a iniciar sesión en la app.${r.antes ? ` Cómo estaba antes: ${r.antes}` : ''}`);
     }
     return 0;
   } catch (e) {
