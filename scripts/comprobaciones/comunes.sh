@@ -167,6 +167,7 @@ tail -1 "$SAL/dibujos-pantalla.txt"
 paso indicadores-ventana node "$DIR/indicadores-ventana.js" < /dev/null
 tail -1 "$SAL/indicadores-ventana.txt"
 paso alertas node "$DIR/alertas.js" < /dev/null
+paso alertas-comprobador node "$DIR/alertas-comprobador.js" < /dev/null
 paso replay node "$DIR/replay.js" < /dev/null
 paso replay-grafico node "$DIR/replay-grafico.js" < /dev/null
 paso replay-operar node "$DIR/replay-operar.js" < /dev/null

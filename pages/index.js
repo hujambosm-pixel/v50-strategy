@@ -51,7 +51,7 @@ import { nDeUniverso, reglaDeUniverso, nombreUniverso, FRASE_REGLA, cargaUnivers
 import AvisoUniverso from '../components/AvisoUniverso'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1429'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1430'.replace('Trading Simulator ','')
 // memo: una vez montada, la pantalla 🎯 se queda montada (oculta) al cambiar de sección; así no se vuelve a pintar
 // con cada render de la página mientras sus props no cambien (todas son estables: estado, apiFetch y onProbarOptimiza).
 const OptimizacionPanelMemo = memo(OptimizacionPanel)
@@ -5986,7 +5986,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1429</title>
+        <title>Trading Simulator V9.1430</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -6075,7 +6075,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1429
+            <span className="dot"/>Trading Simulator V9.1430
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}
@@ -6606,11 +6606,11 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                     {alarmStatusLoading&&alarmCheckProgress
                       ? <span style={{fontFamily:MONO,fontSize:11,color:'#94a3b8',flex:1}}>⟳ Comprobando {alarmCheckProgress.done}/{alarmCheckProgress.total}…</span>
                       : <>
-                          <span style={{fontFamily:MONO,fontSize:11,color:'#94a3b8',flex:1}}>⚠ Alertas técnicas desactualizadas · última comprobación: {fmtLastUpdated(alertsLastUpdated)}</span>
+                          <span style={{fontFamily:MONO,fontSize:11,color:'#94a3b8',flex:1}} title="Son los círculos de colores de cada valor de la lista (tus condiciones de la Watchlist). No son las alertas: esas las mira solo el comprobador de Windows, y se ven en la pestaña «Alertas».">Círculos de condiciones sin calcular · última vez: {fmtLastUpdated(alertsLastUpdated)}</span>
                           <button onClick={()=>refreshAlarmStatus(filteredWlItems,alarms,true)} disabled={alarmStatusLoading}
                             title="Comprobar condiciones técnicas (círculos de colores) para todos los activos visibles. El Ranking y las estrategias óptimas se actualizan por separado con sus propios botones."
                             style={{background:'rgba(245,158,11,0.1)',border:'1px solid rgba(245,158,11,0.4)',color:'#f59e0b',fontFamily:MONO,fontSize:10,padding:'2px 7px',borderRadius:3,cursor:'pointer',flexShrink:0,whiteSpace:'nowrap'}}>
-                            ↻ Comprobar alertas ahora
+                            ↻ Calcular
                           </button>
                         </>
                     }
@@ -7043,11 +7043,11 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                     {alarmStatusLoading&&alarmCheckProgress
                       ? <span style={{fontFamily:MONO,fontSize:11,color:'#94a3b8',flex:1}}>⟳ Comprobando {alarmCheckProgress.done}/{alarmCheckProgress.total}…</span>
                       : <>
-                          <span style={{fontFamily:MONO,fontSize:11,color:'#94a3b8',flex:1}}>⚠ Alertas técnicas desactualizadas · última comprobación: {fmtLastUpdated(alertsLastUpdated)}</span>
+                          <span style={{fontFamily:MONO,fontSize:11,color:'#94a3b8',flex:1}} title="Son los círculos de colores de cada valor de la lista (tus condiciones de la Watchlist). No son las alertas: esas las mira solo el comprobador de Windows, y se ven en la pestaña «Alertas».">Círculos de condiciones sin calcular · última vez: {fmtLastUpdated(alertsLastUpdated)}</span>
                           <button onClick={()=>refreshAlarmStatus(filteredWlItems,alarms,true)} disabled={alarmStatusLoading}
                             title="Comprobar condiciones técnicas (círculos de colores) para todos los activos visibles. El Ranking y las estrategias óptimas se actualizan por separado con sus propios botones."
                             style={{background:'rgba(245,158,11,0.1)',border:'1px solid rgba(245,158,11,0.4)',color:'#f59e0b',fontFamily:MONO,fontSize:10,padding:'2px 7px',borderRadius:3,cursor:'pointer',flexShrink:0,whiteSpace:'nowrap'}}>
-                            ↻ Comprobar alertas ahora
+                            ↻ Calcular
                           </button>
                         </>
                     }

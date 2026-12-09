@@ -6,7 +6,8 @@
 // La 🔔 de siempre (tabla alarms) sigue igual hasta que lo nuevo lo tenga todo (norma del mapa).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MONO } from '../lib/utils'
-import { hayConfigSupabase, ctxConSesion } from '../lib/supabase'
+import { hayConfigSupabase, ctxConSesion, fetchConSesion } from '../lib/supabase'
+import { estadoComprobador } from '../lib/alertas/comprobadorEstado'
 import { leerAlertas, leerSaltos, guardarAlerta, cambiarAlerta, borrarAlerta, marcarVistos } from '../lib/alertas/guardadas'
 import { validaAlerta, sentidoToca, fmt } from '../lib/alertas/motor'
 import { resumenAlerta, asiSeLee, distancia, textoDistancia, TEXTO_DESPUES, CUANDO_SE_MIRA, fechaEs } from '../lib/alertas/pantalla'
@@ -29,11 +30,14 @@ export function useEstiloLineas() {
 const VERDE = '#00e5a0', ROJO = '#ff4d6d', AMARILLO = '#ffd166', GRIS = 'var(--text3)'
 
 // activo: false mientras no hay sesión iniciada (no se pide nada: un 401 haría saltar «Tu sesión ha caducado»).
-export function useAlertas({ ctx: ctxProp, activo = true } = {}) {
+// §363: la última pasada del comprobador (de /api/alertas-estado; se puede pasar leeComprobador para las comprobaciones).
+const leeComprobadorDeVerdad = async () => { const r = await fetchConSesion('/api/alertas-estado', {}, (jwt) => (jwt ? { 'x-supa-jwt': jwt } : {})); if (!r.ok) throw new Error('HTTP ' + r.status); return (await r.json()).ultima ?? null }
+export function useAlertas({ ctx: ctxProp, activo = true, leeComprobador = leeComprobadorDeVerdad } = {}) {
   const ctx = useMemo(() => (ctxProp !== undefined ? ctxProp : hayConfigSupabase() ? ctxConSesion() : null), [ctxProp])
   const [alertas, setAlertas] = useState([])
   const [saltos, setSaltos] = useState([])
   const [error, setError] = useState(null)
+  const [ultimaPasada, setUltimaPasada] = useState(undefined)   // undefined = sin leer; null = nunca
   const vivo = useRef(true)
   const recarga = useCallback(async () => {
     if (!ctx || !activo) return
@@ -42,6 +46,7 @@ export function useAlertas({ ctx: ctxProp, activo = true } = {}) {
       if (!vivo.current) return
       setAlertas(Array.isArray(a) ? a : []); setSaltos(Array.isArray(s) ? s : []); setError(null)
     } catch (e) { if (vivo.current) setError(e.message) }
+    try { const u = await leeComprobador?.(); if (vivo.current) setUltimaPasada(u ?? null) } catch (_) {}
   }, [ctx, activo])
   useEffect(() => {
     vivo.current = true
@@ -58,7 +63,7 @@ export function useAlertas({ ctx: ctxProp, activo = true } = {}) {
   const vistos = useCallback(async (q) => { setSaltos(xs => xs.map(x => ((q.ids ? q.ids.includes(x.id) : x.simbolo === q.simbolo) ? { ...x, visto: true } : x))); try { await marcarVistos(ctx, q) } finally { recarga() } }, [ctx, recarga])
   const sinVer = saltos.filter(s => !s.visto).length
   useEffect(() => { if (!activo) { setAlertas([]); setSaltos([]); setError(null) } }, [activo])
-  return { alertas, saltos, error, sinVer, recarga, guardar, cambiar, borrar, vistos, disponible: !!ctx && activo }
+  return { alertas, saltos, error, sinVer, recarga, guardar, cambiar, borrar, vistos, disponible: !!ctx && activo, ultimaPasada }
 }
 
 const boton = (extra = {}) => ({ background: 'transparent', border: '1px solid var(--border)', borderRadius: 4, color: 'var(--text2)', fontFamily: MONO, fontSize: 10, padding: '2px 6px', cursor: 'pointer', ...extra })
@@ -118,6 +123,9 @@ export function PanelAlertas({ simbolo, ahora, estado, onNueva, onEditar, onIrAV
   const titulo = (t, extra = null) => <div style={{ display: 'flex', alignItems: 'center', padding: '8px 10px 3px', fontSize: 10, color: GRIS, letterSpacing: '0.06em' }}><span style={{ flex: 1 }}>{t}</span>{extra}</div>
   return (
     <div data-panel-alertas style={{ fontFamily: MONO }}>
+      {estado.ultimaPasada !== undefined && (() => { const ec = estadoComprobador(estado.ultimaPasada, new Date()); return (
+        <div data-comprobador={ec.aviso ? 'aviso' : 'ok'} title={estado.ultimaPasada ? `La tarea de Windows «TradingSimulator - alertas» mira tus alertas de lunes a viernes de 9:00 a 23:00 cada 15 minutos, aunque la app esté cerrada (con el PC encendido). Última pasada: ${estado.ultimaPasada.texto}` : 'La tarea de Windows «TradingSimulator - alertas» aún no ha apuntado ninguna pasada.'}
+          style={{ padding: '4px 10px', fontSize: 10, borderBottom: '1px solid var(--border)', color: ec.aviso ? '#ffd166' : 'var(--text3)', background: ec.aviso ? 'rgba(255,209,102,0.10)' : 'transparent' }}>{ec.texto}</div>) })()}
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 10px', borderBottom: '1px solid var(--border)' }}>
         <style>{'@keyframes alertaParpadeo{from{background:rgba(255,77,109,0.28)}to{background:rgba(255,209,102,0.16)}}'}</style>
         <span style={{ flex: 1 }}/>
