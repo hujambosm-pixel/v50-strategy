@@ -15,6 +15,7 @@ import { velasGrafico } from '../lib/screener/graficos'
 import { AYUDA_PUNTUACIONES, nivelPuntuacion, puntuaciones } from '../lib/screener/puntuaciones'
 import { B as BA } from '../lib/builder/estilo'
 import Ayuda from './BuilderAyuda'
+import ScreenerGaleria from './ScreenerGaleria'
 import { LISTAS, MOTIVOS, SETUPS, VOLUMEN_FUERTE, ordenaOportunidades, pasaVolumen } from '../lib/screener/oportunidades'
 
 export const TANDA_OPOR = 10, TANDAS_OPOR_A_LA_VEZ = 2, VELAS_A_LA_VEZ = 4
@@ -64,7 +65,7 @@ export function listasDe(empresas, cache) {
   return { rompe: ordenaOportunidades(rompe), aPunto: ordenaOportunidades(aPunto), quitados: ordenaOportunidades(quitados), sinPrecios, pendientes, ultima }
 }
 
-export default function ScreenerOportunidades({ empresas, cache, pide, visible = true, detalle = null, onDetalle = () => {}, velasCache = null, leeVelas = null, mercado = null, onIrAValor = null, creaAlerta = null, anadeWatchlist = null, fichaInicial = null, inicialModo = null }) {
+export default function ScreenerOportunidades({ empresas, cache, pide, visible = true, detalle = null, onDetalle = () => {}, velasCache = null, leeVelas = null, mercado = null, onIrAValor = null, creaAlerta = null, anadeWatchlist = null, fichaInicial = null, inicialModo = null, inicialGaleria = null }) {
   const [ficha, setFicha] = useState(fichaInicial)   // la fila abierta en la ficha
   const [previa, setPrevia] = useState(null)   // { o, x, y }: la vista previa al pasar el ratón
   const [, setVelasN] = useState(0)
@@ -86,7 +87,7 @@ export default function ScreenerOportunidades({ empresas, cache, pide, visible =
   }
   // §355: «Lista» o «Miniaturas» (un gráfico anotado por oportunidad, como «Charts»); se recuerda en el navegador.
   const [modo, setModo] = useState(inicialModo || 'lista')
-  useEffect(() => { if (inicialModo) return; try { const m = localStorage.getItem('screener.oporModo'); if (m === 'lista' || m === 'miniaturas') setModo(m) } catch (_) {} }, [])
+  useEffect(() => { if (inicialModo) return; try { const m = localStorage.getItem('screener.oporModo'); if (m === 'lista' || m === 'miniaturas' || m === 'galeria') setModo(m) } catch (_) {} }, [])
   const ponModo = (m) => { setModo(m); setPrevia(null); try { localStorage.setItem('screener.oporModo', m) } catch (_) {} }
   const [, setVuelta] = useState(0)
   const [calc, setCalc] = useState(null)   // { hechos, total } mientras se calcula
@@ -96,7 +97,7 @@ export default function ScreenerOportunidades({ empresas, cache, pide, visible =
   useEffect(() => { try { if (localStorage.getItem('screener.oporVolumen') === '1') setSoloVolumen(true) } catch (_) {} }, [])
   const ponSoloVolumen = (x) => { setSoloVolumen(x); try { localStorage.setItem('screener.oporVolumen', x ? '1' : '0') } catch (_) {} }
   const paraRef = useRef(false), enCurso = useRef(new Set())
-  const faltan = visible && !parado ? empresas.map(e => e.simbolo).filter(s => !cache.has(s) && !enCurso.current.has(s)) : []
+  const faltan = visible && !parado && modo !== 'galeria' ? empresas.map(e => e.simbolo).filter(s => !cache.has(s) && !enCurso.current.has(s)) : []
   const claveFaltan = faltan.join(',')
   useEffect(() => {
     if (!faltan.length) return
@@ -184,17 +185,19 @@ export default function ScreenerOportunidades({ empresas, cache, pide, visible =
     <div data-oportunidades>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', padding: '8px 12px', fontSize: 13, color: B.secundario }}>
         <span data-opor-estado>
-          {calc ? `Calculando ${calc.hechos} de ${calc.total}…` : L.pendientes ? `${L.pendientes} sin calcular` : `Mirados ${empresas.length - L.sinPrecios.length} valores de la vista`}
-          {L.ultima ? ` · última vela del ${fechaCorta(L.ultima)}` : ''}</span>
+          {modo === 'galeria' ? 'Cada patrón explicado, marcado por la misma regla que busca en tus valores' : calc ? `Calculando ${calc.hechos} de ${calc.total}…` : L.pendientes ? `${L.pendientes} sin calcular` : `Mirados ${empresas.length - L.sinPrecios.length} valores de la vista`}
+          {modo !== 'galeria' && L.ultima ? ` · última vela del ${fechaCorta(L.ultima)}` : ''}</span>
         {calc && <button data-opor-parar onClick={parar} style={{ ...S.boton, padding: '2px 10px', fontSize: 13 }}>Parar</button>}
         {!calc && parado && L.pendientes > 0 && <button data-opor-seguir onClick={seguir} style={{ ...S.boton, padding: '2px 10px', fontSize: 13 }}>Seguir</button>}
         {L.sinPrecios.length > 0 && <span data-opor-sin-precios title={L.sinPrecios.map(x => `${x.simbolo}: ${x.error}`).join('\n')}>· {L.sinPrecios.length} sin precios</span>}
         <span style={{ flex: 1 }}/>
         <span data-modo-opor style={{ display: 'inline-flex', border: `1px solid ${B.borde}`, borderRadius: 6, overflow: 'hidden' }}>
-          {[['lista', 'Lista', 'Las dos tablas'], ['miniaturas', 'Miniaturas', 'Un gráfico por oportunidad, con el patrón dibujado']].map(([k, tx, tip]) =>
+          {[['lista', 'Lista', 'Las dos tablas'], ['miniaturas', 'Miniaturas', 'Un gráfico por oportunidad, con el patrón dibujado'], ['galeria', '📚 Galería', 'Cada patrón explicado: un ejemplo de libro y los casos reales, marcados por la misma regla']].map(([k, tx, tip]) =>
             <button key={k} data-modo={k} data-on={modo === k ? '1' : '0'} title={tip} onClick={() => ponModo(k)} style={{ fontFamily: B.letra, fontSize: 13, padding: '2px 12px', border: 'none', cursor: 'pointer', background: modo === k ? B.cabecera : 'transparent', color: modo === k ? B.titulo : B.secundario, fontWeight: modo === k ? 700 : 400 }}>{tx}</button>)}
         </span>
       </div>
+      {modo === 'galeria' && <ScreenerGaleria velasDe={velasDe} GraficoAnotado={GraficoAnotado} porQueSale={porQueSale} celdaVolumen={celdaVolumen} inicial={inicialGaleria}/>}
+      {modo !== 'galeria' && <>
       {titulo(LISTAS.rompe, rompeVer.length, <>
         <label style={{ display: 'inline-flex', gap: 5, alignItems: 'center', cursor: 'pointer', color: B.secundario, fontSize: 13, fontWeight: 400, textTransform: 'none', letterSpacing: 0, flexDirection: 'row' }}>
           <input type="checkbox" data-solo-volumen checked={soloVolumen} onChange={ev => ponSoloVolumen(ev.target.checked)}/>solo con volumen ≥ ×1,5</label>
@@ -209,10 +212,11 @@ export default function ScreenerOportunidades({ empresas, cache, pide, visible =
           {L.quitados.length} quitado{L.quitados.length === 1 ? '' : 's'} por riesgo de menos del 3 % (posible OPA) {L.quitados.length ? (verQuitados ? '▾' : '▸') : ''}</button>
         <Pregunta a={AYUDA_QUITADOS}/>
       </div>
+      </>}
       {previa && <VistaPrevia p={previa} d={velasCache?.get(previa.o.simbolo)}/>}
       {ficha && <FichaOportunidad o={ficha} e={empresas.find(x => x.simbolo === ficha.simbolo)} d={velasDe(ficha.simbolo)} mercado={mercado} onCierra={() => setFicha(null)}
         onIrAValor={onIrAValor} creaAlerta={creaAlerta} anadeWatchlist={anadeWatchlist} onDetalle={onDetalle}/>}
-      {verQuitados && L.quitados.length > 0 && (
+      {modo !== 'galeria' && verQuitados && L.quitados.length > 0 && (
         <div data-quitados style={{ padding: '0 12px 12px' }}>
           {L.quitados.map(o => (
             <div key={o.simbolo + o.setup + o.lista} data-quitado={o.simbolo} onClick={() => setFicha(o)} style={{ cursor: 'pointer', fontSize: 13, padding: '3px 0', color: B.secundario }}>
@@ -233,16 +237,17 @@ export function anotaDe(o) {
 }
 // Cuántas velas diarias enseñar: desde 25 antes del borde de la taza o de la caja, como poco 126 (6 meses) y como mucho 260.
 export function cuantasVelas(diarias, o) {
-  const desde = o.taza?.fechaBorde || o.caja?.desde
+  const desde = o?.taza?.fechaBorde || o?.caja?.desde
   if (!desde || !diarias?.length) return 126
   const k = diarias.findIndex(v => v.date >= desde)
   return Math.max(126, Math.min(260, k < 0 ? 126 : diarias.length - k + 25))
 }
-function GraficoAnotado({ o, d, medida }) {
+// §358: con `o` vacío (la galería, cuando la regla no ve nada), el gráfico sin anotaciones.
+export function GraficoAnotado({ o, d, medida }) {
   const g = useMemo(() => d?.velas ? velasGrafico(d.velas, 'diario', cuantasVelas(d.velas, o)) : null, [d, o])
   if (!d || d.cargando) return <div style={{ color: B.apagado, fontSize: 12, padding: 30, textAlign: 'center' }}>Cargando el gráfico…</div>
   if (d.error || !g?.velas.length) return <div style={{ color: ROJO, fontSize: 12, padding: 30, textAlign: 'center' }}>Sin precios guardados</div>
-  return <Grafico velas={g.velas} ajustes={AJUSTES_FICHA} grande={medida !== 'previa'} marco="diario" medida={medida === 'grande' ? null : medida} anota={anotaDe(o)} conCruz={medida !== 'previa'}/>
+  return <Grafico velas={g.velas} ajustes={AJUSTES_FICHA} grande={medida !== 'previa'} marco="diario" medida={medida === 'grande' ? null : medida} anota={o ? anotaDe(o) : null} conCruz={medida !== 'previa'}/>
 }
 function VistaPrevia({ p, d }) {
   const ancho = 440, x = typeof window !== 'undefined' ? Math.min(window.innerWidth - ancho - 10, p.x + 18) : p.x, y = typeof window !== 'undefined' ? Math.min(window.innerHeight - 220, p.y + 12) : p.y

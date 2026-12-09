@@ -4490,3 +4490,6 @@ Sergi montó «liquidez → 100 % TQQQ cuando TQQQ cruza su EMA 20» y no entrab
 
 ## §357 · Las comprobaciones ya no obligan a apagar la app (09/12)
 - comunes.sh compila en `.next-pruebas` (variable NEXT_DIST_DIR; next.config.js usa `distDir: process.env.NEXT_DIST_DIR || '.next'`), así que la app encendida, que usa `.next`, sigue funcionando mientras corren las comprobaciones. tesis.js mira la carpeta de esa variable. `.next-pruebas/` en .gitignore. Sin la variable, todo como antes (el lanzador y `npm run build` siguen con `.next`). Para ver en la app un cambio nuevo hay que reiniciarla (el lanzador compila solo si cambió algo). Ninguna cifra cambia.
+
+## §358 · Screener: la galería de setups (09/12)
+- «📚 Galería» en «Oportunidades» (docs/screener.md §37): cada patrón con un ejemplo de libro (velas inventadas) y los casos reales de las capturas de Sergi, marcados por la misma regla de la app. lib/screener/galeria.js (puro), components/ScreenerGaleria.js; en components/ScreenerOportunidades.js el tercer botón, GraficoAnotado exportado y sin anotaciones si no hay fila. Comprobación galeria-setups.js en comunes.sh. Las reglas no cambian: ninguna cifra cambia.

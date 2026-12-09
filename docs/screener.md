@@ -408,6 +408,14 @@ Pedido por Sergi el 11/11.
 - Miniaturas: rejilla de 4 por fila (el tamaño de «Grandes» de «Charts»), una por oportunidad, en las mismas dos listas y el mismo orden (y la casilla del volumen también vale). Cada una: valor, setup, riesgo y volumen arriba; el gráfico diario con la caja, el asa, la «U» de la taza y las rayas de orden y stop; debajo orden (o entrada), stop y fuerza relativa. Pulsar = la ficha. Las velas se piden como mucho 4 a la vez (como «Charts») y se guardan en memoria.
 - Comprobación: oportunidades-pantalla.js (38: empieza en «Lista», las dos rejillas con su orden, el patrón dibujado, la ficha al pulsar y vuelta a «Lista»).
 
+## 37. Pestaña «Oportunidades»: la galería de setups
+- Tercer botón «📚 Galería» junto a «Lista / Miniaturas» (se recuerda con los otros en screener.oporModo; mientras está abierta no se calculan las listas). Boceto bocetos/galeria-setups.html, aceptado por Sergi el 09/12.
+- A la izquierda, los 3 patrones que busca la app (con su minigráfico) y, en gris, los 9 que llegarán. A la derecha: qué es, el selector de ejemplo («📖 De libro» y los casos reales de las capturas de Sergi, ✓ si debe salir y ✕ si no), «✓ Debe salir / ✕ No debe salir», «La víspera (a punto) / El día que rompe», «Ver también lo que pasó después», el gráfico anotado de la ficha y tres recuadros: por qué sale (o por qué no), entrada y stop con su cuenta, volumen.
+- La galería NO dibuja a mano: pregunta a la regla de la app (lib/screener/galeria.js loQueVeLaRegla → oportunidadesDe) y dice en verde si la regla acierta con el ejemplo o en rojo si no.
+- Velas de libro: inventadas y siempre las mismas (semilla fija), con altibajos como un valor real (puente browniano entre puntos fijos, 1,4–1,7 % de movimiento diario). Base: caja de 25 velas, rompe con hueco; taza: cae un 29 %, asa de 20 velas; pivote: hueco del 4,5 % con volumen ×3,6. Los «no»: caja más ancha del 8 %, taza que cae más del 45 %, pivote con volumen ×1,4.
+- Antes (09/12) se probó endurecer las reglas por lo visto con unas primeras velas inventadas (base de 15 velas como poco; asa desde lo más alto del lado derecho): con precios reales quitaba los casos de las capturas (VCEL, HTHT, ONC; las tazas de HTHT y USFD). Las reglas se quedan como estaban: el fallo era de esas velas, demasiado tranquilas.
+- Comprobación scripts/comprobaciones/galeria-setups.js (74): los ejemplos de libro el día que toca y los «no» que no salen, los casos reales en su día y la pantalla con cada ejemplo.
+
 ## 10. Comprobación
 
 `scripts/comprobaciones/screener.js` (en `comunes.sh`) usa empresas inventadas y cuentas hechas a mano. Cubre:
