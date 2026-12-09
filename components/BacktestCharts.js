@@ -1,5 +1,6 @@
 import { useRef, useEffect, useState, useMemo, createContext, useContext } from 'react'
 import { graficoIndicadores } from '../lib/indicadoresGrafico'   // §294: los indicadores de la estrategia (pieza común)
+import { movidoPorTi } from '../lib/movidoPorTi'
 
 // Normaliza param.time de lightweight-charts a 'YYYY-MM-DD' (puede venir como string
 // o como {year,month,day} según versión). Devuelve '' si no se reconoce.
@@ -105,7 +106,7 @@ export function MultiCartChart({simpleCurve,compoundCurve,bhCurve,sp500BHCurve,c
       if(syncRef?.current){
         const syncId=Symbol()
         const unsub=chart.timeScale().subscribeVisibleTimeRangeChange(range=>{
-          if(!range||syncRef.current.syncing) return
+          if(!range||syncRef.current.syncing||!movidoPorTi(chart)) return   // §361: solo si lo mueves tú
           syncRef.current.syncing=true
           syncRef.current.listeners.forEach(fn=>{if(fn.id!==syncId)try{fn.handler(range)}catch(_){}})
           syncRef.current.syncing=false
@@ -185,7 +186,7 @@ export function OccupancyBarChart({trades, chartData, capitalIni, syncRef, showM
       if(syncRef?.current){
         const syncId=Symbol()
         const unsub=chart.timeScale().subscribeVisibleTimeRangeChange(range=>{
-          if(!range||syncRef.current.syncing) return
+          if(!range||syncRef.current.syncing||!movidoPorTi(chart)) return   // §361: solo si lo mueves tú
           syncRef.current.syncing=true
           syncRef.current.listeners.forEach(fn=>{if(fn.id!==syncId)try{fn.handler(range)}catch(_){}})
           syncRef.current.syncing=false
@@ -250,7 +251,7 @@ export function McOccupancyChart({series=[], capitalIni, syncRef, axisWidth=72})
       if(syncRef?.current){
         const syncId=Symbol()
         const unsub=chart.timeScale().subscribeVisibleTimeRangeChange(range=>{
-          if(!range||syncRef.current.syncing) return
+          if(!range||syncRef.current.syncing||!movidoPorTi(chart)) return   // §361: solo si lo mueves tú
           syncRef.current.syncing=true
           syncRef.current.listeners.forEach(fn=>{if(fn.id!==syncId)try{fn.handler(range)}catch(_){}})
           syncRef.current.syncing=false
@@ -356,7 +357,7 @@ export function StratCompareChart({curves,capitalIni,showMaxDD=true,chartHeight=
       if(syncRef?.current){
         const syncId=Symbol()
         const unsub=chart.timeScale().subscribeVisibleTimeRangeChange(range=>{
-          if(!range||syncRef.current.syncing) return
+          if(!range||syncRef.current.syncing||!movidoPorTi(chart)) return   // §361: solo si lo mueves tú
           syncRef.current.syncing=true
           syncRef.current.listeners.forEach(fn=>{if(fn.id!==syncId)try{fn.handler(range)}catch(_){}})
           syncRef.current.syncing=false

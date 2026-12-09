@@ -1,4 +1,5 @@
 import { useRef, useEffect } from 'react'
+import { movidoPorTi } from '../lib/movidoPorTi'
 
 // ── EquityChart — con curva compuesta ────────────────────────
 export default function EquityChart({
@@ -92,7 +93,7 @@ export default function EquityChart({
       if(syncRef?.current){
         const syncId=Symbol()
         const unsub=chart.timeScale().subscribeVisibleTimeRangeChange(range=>{
-          if(!range||syncRef.current.syncing) return
+          if(!range||syncRef.current.syncing||!movidoPorTi(chart)) return   // §361: solo si lo mueves tú
           syncRef.current.syncing=true
           syncRef.current.listeners.forEach(fn=>{if(fn.id!==syncId)try{fn.handler(range)}catch(_){}})
           syncRef.current.syncing=false
