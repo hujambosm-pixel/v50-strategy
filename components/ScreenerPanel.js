@@ -17,6 +17,7 @@ import { MERCADO, REFERENCIAS_TECNICO, cifrasTecnicas } from '../lib/screener/te
 import { AYUDAS, FILTROS, FILTRO, enUniverso, evaluaVista, fmt, pasa } from '../lib/screener/filtros'
 import { POR_QUE_FUERA, SECTORES } from '../lib/screener/sectores'
 import { VISTAS_EJEMPLO, normalizaVista, textoVista, vistaNueva } from '../lib/screener/vista'
+import { normalizaFiltrosOpor } from '../lib/screener/oportunidades'
 import { borrarVista, cambiarVista, creaEjemplos, crearVista, listarVistas, nombreLimpio } from '../lib/screener/vistasBase'
 import { cifrasDe, opcionElegida, opcionesDe, textoCondicion, textoEncendido } from '../lib/screener/opciones'
 import ScreenerCifras from './ScreenerCifras'
@@ -656,7 +657,8 @@ export default function ScreenerPanel({ tema = 'oscuro', guardaCifras = guardaCi
             {estado.cargando ? <div style={{ ...S.apagado, padding: 20 }}>Cargando las empresas…</div> : resultados === 'oportunidades' ? (
               <ScreenerOportunidades key={cacheN} empresas={filas.filter(e => ev.pasaTodo.has(e.simbolo))} cache={oporCache.current} pide={pideOportunidades} visible={visible} detalle={detalle} onDetalle={setDetalle}
                 velasCache={velasCache.current} leeVelas={leeVelas} mercado={mercado} onIrAValor={onIrAValor} creaAlerta={creaAlerta}
-                anadeWatchlist={async (sy, nombre) => { const r = await anadeWatchlist(sy, nombre); if (!r?.ya) onListaGuardada?.(); return r }} fichaInicial={inicial.fichaOpor || null}/>
+                anadeWatchlist={async (sy, nombre) => { const r = await anadeWatchlist(sy, nombre); if (!r?.ya) onListaGuardada?.(); return r }} fichaInicial={inicial.fichaOpor || null}
+                filtrosOpor={vista.oportunidades} onFiltrosOpor={(x) => cambia(v => ({ ...v, oportunidades: normalizaFiltrosOpor(x) }))} inicialFiltroAbierto={inicial.filtroOporAbierto || null}/>
             ) : resultados === 'charts' ? (
               filas.length ? <ScreenerCharts key={cacheN} filas={filas} pasaTodo={ev.pasaTodo} ajustes={ch} cifras={cifrasCharts} vista={vista} cache={velasCache.current} leeVelas={leeVelas} onDetalle={setDetalle}/>
                 : <div style={{ color: B.secundario, padding: 20, textAlign: 'center' }}>{busca ? 'Ningún valor coincide con la búsqueda.' : 'Ningún valor pasa todos los filtros. Prueba a quitar alguno (el número rojo «−N» dice cuántos quita cada uno).'}</div>

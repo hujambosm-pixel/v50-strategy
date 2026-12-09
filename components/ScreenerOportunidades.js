@@ -16,7 +16,7 @@ import { AYUDA_PUNTUACIONES, nivelPuntuacion, puntuaciones } from '../lib/screen
 import { B as BA } from '../lib/builder/estilo'
 import Ayuda from './BuilderAyuda'
 import ScreenerGaleria from './ScreenerGaleria'
-import { LISTAS, MOTIVOS, SETUPS, VOLUMEN_FUERTE, ordenaOportunidades, pasaVolumen } from '../lib/screener/oportunidades'
+import { LISTAS, MOTIVOS, SETUPS, VOLUMEN_FUERTE, ordenaOportunidades, FILTROS_OPOR, NOMBRES_FILTRO_OPOR, cuantosFiltrosOpor, filtroValeEn, filtrosDeSetup, motivosFiltro, recomendadosOpor } from '../lib/screener/oportunidades'
 
 export const TANDA_OPOR = 10, TANDAS_OPOR_A_LA_VEZ = 2, VELAS_A_LA_VEZ = 4
 export const COLOR_SETUP = { base: AMARILLO, taza: B.enlace, bandera: '#3fb9a8', pivote: '#a371f7' }
@@ -26,7 +26,7 @@ const fechaCorta = (iso) => iso ? String(iso).slice(0, 10).split('-').reverse().
 
 const Pregunta = ({ a }) => <Ayuda etiqueta={a[0]} texto={<><b>{a[0]}</b><br/>{a[1]}{a[2] ? <><br/><span style={{ color: BA.secundario }}>Ejemplo: {a[2]}</span></> : null}</>}/>
 export const AYUDA_OPORTUNIDADES = ['Oportunidades', 'La app mira cada valor que pasa TODOS los filtros de esta vista con cuatro setups del catálogo, en su última vela cerrada. «Han roto hoy»: la base ajustada, el asa de la taza o la línea de arriba de una bandera alcista rompen por arriba, o salta un pivote episódico (una noticia: hueco, mucho volumen y máximos de un año). «A punto (pon la orden para mañana)»: la base, la taza o la bandera están formadas; si dejas una orden de compra en el techo (en la bandera, en su línea de arriba llevada a mañana) y el stop en el suelo, entras solo si rompe. Se ordenan por fuerza relativa (de 99 a 0) y, con la misma, por menos riesgo. Riesgo = (entrada − stop) ÷ entrada. Pulsa una fila para ver el detalle del valor.', 'Caja entre 100 y 108: orden de compra en 108, stop en 100, riesgo 8 ÷ 108 = 7,4 %. Si al día siguiente abre a 109, entras a 109 y el riesgo sube a 9 ÷ 109 = 8,3 %.']
-export const AYUDA_QUITADOS = ['Quitados por riesgo de menos del 3 %', 'Si el stop queda a menos de un 3 % de la entrada, casi siempre es una empresa que va a ser comprada (una OPA): el precio se queda quieto junto al de la oferta y parece una caja estrechísima, pero no va a romper. Por eso no salen en las listas; aquí los ves con su riesgo, por si alguno no lo es.', 'Una empresa recibe una oferta a 50 $ y cotiza entre 49,60 y 50,00 durante semanas: caja de 0,40 $, riesgo 0,40 ÷ 50 = 0,8 %.']
+export const AYUDA_QUITADOS = ['Quitados', 'Los que no pasan los filtros de su patrón (botón ⚙ de cada uno) no desaparecen: salen aquí con cada motivo. También los de riesgo de menos del 3 %: si el stop queda tan cerca de la entrada, casi siempre es una empresa que va a ser comprada (una OPA): el precio se queda quieto junto al de la oferta y parece una caja estrechísima, pero no va a romper.', 'Una empresa recibe una oferta a 50 $ y cotiza entre 49,60 y 50,00 durante semanas: caja de 0,40 $, riesgo 0,40 ÷ 50 = 0,8 %.']
 
 // Lo que se ve en la columna «Detalle»: la caja, el asa y la taza, o el hueco y el volumen del pivote.
 export function textoDetalle(o) {
@@ -47,11 +47,12 @@ export function celdaVolumen(o) {
     v.ud != null ? `Días que suben ÷ días que bajan (50 sesiones): ${fmt(v.ud, 2)}` : null].filter(Boolean).join('\n')
   return { texto, color: bien ? VERDE : mal ? ROJO : B.texto, tip }
 }
-export const AYUDA_VOLUMEN = ['Volumen', 'Los profesionales miran el volumen para saber si una ruptura es de verdad. En «Han roto hoy»: cuántas veces el volumen medio de las 50 sesiones anteriores negoció el día de la ruptura (en verde desde ×1,5; en rojo por debajo de ×1). En «A punto»: el volumen medio dentro de la caja (o del asa) frente a lo normal; por debajo de 1, se ha secado mientras el precio se estrechaba, buena señal (en rojo por encima de ×1,2). Al pasar el ratón, también los días que suben frente a los que bajan. La casilla «solo con volumen ≥ ×1,5» deja en «Han roto hoy» solo las rupturas con volumen.', 'Media de 50 sesiones: 1 millón de acciones. El día de la ruptura negocia 1,8 millones → ×1,8 (en verde). Dentro de la caja, 600.000 de media → caja ×0,6.']
+export const AYUDA_VOLUMEN = ['Volumen', 'Los profesionales miran el volumen para saber si una ruptura es de verdad. En «Han roto hoy»: cuántas veces el volumen medio de las 50 sesiones anteriores negoció el día de la ruptura (en verde desde ×1,5; en rojo por debajo de ×1). En «A punto»: el volumen medio dentro de la caja (o del asa) frente a lo normal; por debajo de 1, se ha secado mientras el precio se estrechaba, buena señal (en rojo por encima de ×1,2). Al pasar el ratón, también los días que suben frente a los que bajan. Con el ⚙ de cada patrón puedes pedir un volumen mínimo al romper o un volumen seco dentro.', 'Media de 50 sesiones: 1 millón de acciones. El día de la ruptura negocia 1,8 millones → ×1,8 (en verde). Dentro de la caja, 600.000 de media → caja ×0,6.']
 
 // Las filas de las listas a partir de las empresas y lo calculado: { rompe, aPunto, quitados, sinPrecios, pendientes, ultima }.
-export function listasDe(empresas, cache) {
+export function listasDe(empresas, cache, filtrosOpor = null, mercado = null) {
   const rompe = [], aPunto = [], quitados = [], sinPrecios = []
+  const porSetup = Object.fromEntries(Object.keys(SETUPS).map(k => [k, { total: 0, pasan: 0 }]))   // §360: para «3 de 4» en cada patrón
   let pendientes = 0, ultima = null
   for (const e of empresas) {
     const r = cache.get(e.simbolo)
@@ -60,13 +61,15 @@ export function listasDe(empresas, cache) {
     if (r.ultima && (!ultima || r.ultima > ultima)) ultima = r.ultima
     for (const o of r.oportunidades) {
       const f = { ...o, simbolo: e.simbolo, nombre: e.nombre, sector: e.sector, frPct: e.t?.frPct ?? null, ultima: r.ultima }
-      if (o.quitado) quitados.push(f); else (o.lista === 'rompe' ? rompe : aPunto).push(f)
+      const motivos = [...(o.quitado ? [{ k: o.quitado, texto: MOTIVOS[o.quitado] }] : []), ...motivosFiltro(f, filtrosOpor, { mercado, frPct: f.frPct, dist52: e.t?.dist52 ?? null })]
+      if (porSetup[o.setup]) { porSetup[o.setup].total++; if (!motivos.length) porSetup[o.setup].pasan++ }
+      if (motivos.length) quitados.push({ ...f, motivos }); else (o.lista === 'rompe' ? rompe : aPunto).push(f)
     }
   }
-  return { rompe: ordenaOportunidades(rompe), aPunto: ordenaOportunidades(aPunto), quitados: ordenaOportunidades(quitados), sinPrecios, pendientes, ultima }
+  return { rompe: ordenaOportunidades(rompe), aPunto: ordenaOportunidades(aPunto), quitados: ordenaOportunidades(quitados), porSetup, sinPrecios, pendientes, ultima }
 }
 
-export default function ScreenerOportunidades({ empresas, cache, pide, visible = true, detalle = null, onDetalle = () => {}, velasCache = null, leeVelas = null, mercado = null, onIrAValor = null, creaAlerta = null, anadeWatchlist = null, fichaInicial = null, inicialModo = null, inicialGaleria = null }) {
+export default function ScreenerOportunidades({ empresas, cache, pide, visible = true, detalle = null, onDetalle = () => {}, velasCache = null, leeVelas = null, mercado = null, onIrAValor = null, creaAlerta = null, anadeWatchlist = null, fichaInicial = null, inicialModo = null, inicialGaleria = null, filtrosOpor = null, onFiltrosOpor = null, inicialFiltroAbierto = null }) {
   const [ficha, setFicha] = useState(fichaInicial)   // la fila abierta en la ficha
   const [previa, setPrevia] = useState(null)   // { o, x, y }: la vista previa al pasar el ratón
   const [, setVelasN] = useState(0)
@@ -94,9 +97,12 @@ export default function ScreenerOportunidades({ empresas, cache, pide, visible =
   const [calc, setCalc] = useState(null)   // { hechos, total } mientras se calcula
   const [parado, setParado] = useState(false)
   const [verQuitados, setVerQuitados] = useState(false)
-  const [soloVolumen, setSoloVolumen] = useState(false)   // §354: «solo con volumen ≥ ×1,5» (se recuerda en el navegador)
-  useEffect(() => { try { if (localStorage.getItem('screener.oporVolumen') === '1') setSoloVolumen(true) } catch (_) {} }, [])
-  const ponSoloVolumen = (x) => { setSoloVolumen(x); try { localStorage.setItem('screener.oporVolumen', x ? '1' : '0') } catch (_) {} }
+  // §360: los filtros de cada patrón (se guardan con la vista). La casilla vieja «solo con volumen ≥ ×1,5» (§354, en el navegador) se
+  // convierte, la primera vez, en ese filtro en los tres patrones con ruptura de caja (no en el pivote) y se olvida.
+  const [abierto, setAbierto] = useState(inicialFiltroAbierto)   // el setup con su panel de filtros abierto
+  useEffect(() => { try { if (localStorage.getItem('screener.oporVolumen') !== '1') return; localStorage.removeItem('screener.oporVolumen'); if (!onFiltrosOpor || filtrosOpor) return
+    const x = {}; for (const k of ['base', 'taza', 'bandera']) { x[k] = filtrosDeSetup(null); x[k].vol.on = true } onFiltrosOpor(x) } catch (_) {} }, [])
+  const ponFiltro = (setup, cambio) => { if (!onFiltrosOpor) return; const x = { ...(filtrosOpor || {}) }; x[setup] = cambio === null ? filtrosDeSetup(null) : typeof cambio === 'function' ? cambio(filtrosDeSetup(x[setup])) : cambio; onFiltrosOpor(x) }
   const paraRef = useRef(false), enCurso = useRef(new Set())
   const faltan = visible && !parado && modo !== 'galeria' ? empresas.map(e => e.simbolo).filter(s => !cache.has(s) && !enCurso.current.has(s)) : []
   const claveFaltan = faltan.join(',')
@@ -128,8 +134,8 @@ export default function ScreenerOportunidades({ empresas, cache, pide, visible =
   const parar = () => { paraRef.current = true; setParado(true) }
   const seguir = () => { paraRef.current = false; setParado(false) }
 
-  const L = listasDe(empresas, cache)
-  const rompeVer = soloVolumen ? L.rompe.filter(o => pasaVolumen(o)) : L.rompe
+  const L = listasDe(empresas, cache, filtrosOpor, mercado)
+  const rompeVer = L.rompe
   const cel = { padding: '5px 8px', borderBottom: `1px solid ${B.borde}`, whiteSpace: 'nowrap', textAlign: 'right' }
   const cab = { ...cel, position: 'sticky', top: 0, background: B.cabecera, color: B.titulo, fontWeight: 600, zIndex: 1 }
   const tabla = (filas, tipo) => (
@@ -156,7 +162,7 @@ export default function ScreenerOportunidades({ empresas, cache, pide, visible =
             <td style={{ ...cel, textAlign: 'left', color: B.secundario }}>{o.sector || '—'}</td>
           </tr>))}
         {!filas.length && <tr><td colSpan={9} style={{ ...cel, textAlign: 'center', color: B.secundario, padding: 14 }}>
-          {L.pendientes ? 'Calculando…' : tipo === 'rompe' ? 'Ningún valor de esta vista ha roto en su última vela.' : 'Ningún valor de esta vista tiene ahora una base o una taza formada.'}</td></tr>}
+          {L.pendientes ? 'Calculando…' : L.quitados.some(q => (q.lista === tipo)) ? 'Ninguno pasa los filtros de su patrón: míralos abajo, en «quitados».' : tipo === 'rompe' ? 'Ningún valor de esta vista ha roto en su última vela.' : 'Ningún valor de esta vista tiene ahora una base o una taza formada.'}</td></tr>}
       </tbody>
     </table>)
   // §355: la rejilla de miniaturas (4 por fila, como «Grandes» de «Charts»): cabecera con el valor, el setup, el riesgo y el volumen, y su
@@ -178,7 +184,7 @@ export default function ScreenerOportunidades({ empresas, cache, pide, visible =
             <span>{tipo === 'rompe' ? 'Entrada' : 'Orden'} <b style={{ color: VERDE }}>{fmt(o.entrada)}</b></span><span>Stop <b style={{ color: ROJO }}>{fmt(o.stop)}</b></span>
             <span style={{ flex: 1 }}/><span title="Fuerza relativa en percentil">FR {o.frPct == null ? '—' : fmt(o.frPct, 0)}</span></div>
         </div> })}
-      {!filas.length && <div style={{ gridColumn: '1 / -1', color: B.secundario, textAlign: 'center', padding: 14 }}>{L.pendientes ? 'Calculando…' : tipo === 'rompe' ? 'Ningún valor de esta vista ha roto en su última vela.' : 'Ningún valor de esta vista tiene ahora una base o una taza formada.'}</div>}
+      {!filas.length && <div style={{ gridColumn: '1 / -1', color: B.secundario, textAlign: 'center', padding: 14 }}>{L.pendientes ? 'Calculando…' : L.quitados.some(q => (q.lista === tipo)) ? 'Ninguno pasa los filtros de su patrón: míralos abajo, en «quitados».' : tipo === 'rompe' ? 'Ningún valor de esta vista ha roto en su última vela.' : 'Ningún valor de esta vista tiene ahora una base o una taza formada.'}</div>}
     </div>)
   const titulo = (txt, n, extra) => <div style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '12px 12px 6px', fontSize: 14 }}><b style={{ color: B.titulo }}>{txt} ({n})</b>{extra}</div>
 
@@ -199,18 +205,15 @@ export default function ScreenerOportunidades({ empresas, cache, pide, visible =
       </div>
       {modo === 'galeria' && <ScreenerGaleria velasDe={velasDe} GraficoAnotado={GraficoAnotado} porQueSale={porQueSale} celdaVolumen={celdaVolumen} inicial={inicialGaleria}/>}
       {modo !== 'galeria' && <>
-      {titulo(LISTAS.rompe, rompeVer.length, <>
-        <label style={{ display: 'inline-flex', gap: 5, alignItems: 'center', cursor: 'pointer', color: B.secundario, fontSize: 13, fontWeight: 400, textTransform: 'none', letterSpacing: 0, flexDirection: 'row' }}>
-          <input type="checkbox" data-solo-volumen checked={soloVolumen} onChange={ev => ponSoloVolumen(ev.target.checked)}/>solo con volumen ≥ ×1,5</label>
-        {soloVolumen && L.rompe.length > rompeVer.length && <span data-ocultos-volumen style={{ color: B.apagado, fontSize: 12, fontWeight: 400 }}>({L.rompe.length - rompeVer.length} con poco volumen, ocultos)</span>}
-        <Pregunta a={AYUDA_VOLUMEN}/></>)}
+      <FiltrosPatrones L={L} filtrosOpor={filtrosOpor} abierto={abierto} setAbierto={setAbierto} ponFiltro={onFiltrosOpor ? ponFiltro : null} mercado={mercado}/>
+      {titulo(LISTAS.rompe, rompeVer.length, <Pregunta a={AYUDA_VOLUMEN}/>)}
       {modo === 'miniaturas' ? rejilla(rompeVer, 'rompe') : tabla(rompeVer, 'rompe')}
       {titulo('A punto: pon la orden para mañana', L.aPunto.length)}
       {modo === 'miniaturas' ? rejilla(L.aPunto, 'aPunto') : tabla(L.aPunto, 'aPunto')}
       <div style={{ padding: '12px 12px 6px', fontSize: 13, display: 'flex', gap: 8, alignItems: 'center' }}>
         <button data-ver-quitados onClick={() => setVerQuitados(x => !x)} disabled={!L.quitados.length}
           style={{ ...S.enlace, fontSize: 13, color: L.quitados.length ? B.enlace : B.apagado, cursor: L.quitados.length ? 'pointer' : 'default' }}>
-          {L.quitados.length} quitado{L.quitados.length === 1 ? '' : 's'} por riesgo de menos del 3 % (posible OPA) {L.quitados.length ? (verQuitados ? '▾' : '▸') : ''}</button>
+          {textoQuitados(L.quitados)} {L.quitados.length ? (verQuitados ? '▾' : '▸') : ''}</button>
         <Pregunta a={AYUDA_QUITADOS}/>
       </div>
       </>}
@@ -221,9 +224,66 @@ export default function ScreenerOportunidades({ empresas, cache, pide, visible =
         <div data-quitados style={{ padding: '0 12px 12px' }}>
           {L.quitados.map(o => (
             <div key={o.simbolo + o.setup + o.lista} data-quitado={o.simbolo} onClick={() => setFicha(o)} style={{ cursor: 'pointer', fontSize: 13, padding: '3px 0', color: B.secundario }}>
-              <b style={{ color: B.enlace }}>{o.simbolo}</b> · {SETUPS[o.setup]} ({o.lista === 'rompe' ? 'ha roto' : 'a punto'}) · entrada {fmt(o.entrada)}, stop {fmt(o.stop)} · riesgo {pct(o.riesgo)} — {MOTIVOS[o.quitado]}</div>))}
+              <b style={{ color: B.enlace }}>{o.simbolo}</b> · {SETUPS[o.setup]} ({o.lista === 'rompe' ? 'ha roto' : 'a punto'}) · entrada {fmt(o.entrada)}, stop {fmt(o.stop)} · riesgo {pct(o.riesgo)} — {o.motivos.map(x => x.texto).join(' · ')}</div>))}
         </div>)}
     </div>)
+}
+
+// §360: «3 quitados · 2 sin volumen al romper · 1 posible OPA» (una fila con dos motivos cuenta en los dos).
+export function textoQuitados(q) {
+  if (!q.length) return '0 quitados'
+  const c = {}; for (const o of q) for (const m of o.motivos || []) c[m.k] = (c[m.k] || 0) + 1
+  const orden = ['riesgo', ...FILTROS_OPOR]
+  return `${q.length} quitado${q.length === 1 ? '' : 's'} · ` + orden.filter(k => c[k]).map(k => `${c[k]} ${NOMBRES_FILTRO_OPOR[k]}`).join(' · ')
+}
+
+export const AYUDA_FILTROS_OPOR = {
+  vol: ['Volumen el día de la ruptura', 'Cuántas veces el volumen medio de las 50 sesiones anteriores negocia el día que rompe. A los de «A punto» no se les aplica: aún no han roto (se verá mañana).', 'Media de 50 sesiones: 1 millón de acciones; el día de la ruptura, 1,8 millones → ×1,8: pasa con ×1,5.'],
+  seca: ['Volumen seco dentro', 'El volumen medio dentro de la caja, el asa o la bandera frente a lo normal (las 50 velas de antes). Por debajo de 1, se ha secado mientras el precio descansaba.', 'Dentro, 600.000 de media frente a 1 millón → ×0,6: pasa con «como mucho ×1».'],
+  merc: ['Mercado a favor', 'El SPY cierra por encima de su EMA 200. Si está por debajo, este filtro quita todo el patrón.', 'SPY a 600 y su EMA 200 a 580 → +3,4 %: pasa.'],
+  fr: ['Fuerza relativa', 'Percentil de 0 a 99 frente a las ~600 empresas del screener (12 meses ponderados, como IBD). 80 = le ha ido mejor que al 80 %.', 'Fuerza relativa 74 con «70 o más»: pasa; con «80 o más»: se quita.'],
+  ries: ['Riesgo entre', 'Riesgo = (entrada − stop) ÷ entrada. Con el mínimo quitas los stops demasiado pegados (se saltan por ruido) y con el máximo los que te hacen arriesgar mucho por acción.', 'Entrada 52,40 y stop 50,10 → 2,30 ÷ 52,40 = 4,4 %: pasa con «de 3 a 8 %».'],
+  cerca: ['Cerca de máximos', 'A cuánto está el cierre del máximo de las últimas 52 semanas. Los patrones que rompen cerca de máximos no tienen vendedores atrapados más arriba.', 'Máximo 100 y cierre 94 → a un 6 %: pasa con «10 % o menos».'],
+}
+// §360: la fila de patrones con su ⚙ y el panel de filtros del abierto (boceto bocetos/oportunidades-filtros.html, opción A).
+function FiltrosPatrones({ L, filtrosOpor, abierto, setAbierto, ponFiltro, mercado }) {
+  const caja = { width: 58, fontFamily: B.letra, fontSize: 13, background: B.cabecera, color: B.texto, border: `1px solid ${B.borde}`, borderRadius: 4, padding: '1px 4px' }
+  const f = abierto ? filtrosDeSetup(filtrosOpor?.[abierto]) : null
+  const cambia = (k, campo, valor) => ponFiltro(abierto, (g) => ({ ...g, [k]: { ...g[k], [campo]: valor } }))
+  const numero = (k, campo, paso = 1) => <input type="number" step={paso} data-filtro-valor={k + (campo === 'v' ? '' : ':' + campo)} value={f[k][campo]} disabled={!ponFiltro}
+    onChange={ev => { const x = Number(ev.target.value); if (ev.target.value !== '' && Number.isFinite(x)) cambia(k, campo, x) }} style={caja}/>
+  const filas = abierto ? [
+    ['vol', 'Volumen el día de la ruptura, al menos', <>× {numero('vol', 'v', 0.1)}</>],
+    ['seca', `Volumen seco dentro de ${abierto === 'taza' ? 'el asa' : abierto === 'bandera' ? 'la bandera' : 'la caja'}, como mucho`, <>× {numero('seca', 'v', 0.1)}</>],
+    ['merc', `Mercado a favor (SPY sobre su EMA 200)${mercado == null ? ' · hoy sin dato' : ` · hoy ${mercado >= 0 ? '+' : ''}${fmt(mercado, 1)} %`}`, null],
+    ['fr', 'Fuerza relativa, al menos', numero('fr', 'v')],
+    ['ries', 'Riesgo entre', <>{numero('ries', 'a', 0.5)} y {numero('ries', 'b', 0.5)} %</>],
+    ['cerca', 'A menos de este % del máximo de 52 semanas', <>{numero('cerca', 'v')} %</>],
+  ].filter(([k]) => filtroValeEn(abierto, k)) : []
+  return <div data-filtros-patrones style={{ padding: '4px 12px 2px' }}>
+    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', fontSize: 13 }}>
+      <span style={{ color: B.apagado, fontSize: 12 }} title="Cada patrón con sus filtros: así la lista enseña solo los mejores. Se guardan con la vista.">Filtros de cada patrón:</span>
+      {Object.keys(SETUPS).map(k => { const n = cuantosFiltrosOpor(filtrosOpor, k), c = L.porSetup?.[k] || { total: 0, pasan: 0 }
+        return <span key={k} data-patron={k} style={{ display: 'inline-flex', gap: 6, alignItems: 'center', border: `1px solid ${abierto === k ? B.selBorde : B.borde}`, borderRadius: 999, padding: '1px 4px 1px 10px', background: B.cabecera }}>
+          <span style={{ color: COLOR_SETUP[k] }}>●</span><span style={{ color: B.texto }}>{SETUPS[k]}</span>
+          <span data-patron-cuenta={k} style={{ color: B.apagado }} title="Pasan sus filtros, de los que da hoy este patrón">{c.pasan} de {c.total}</span>
+          <button data-patron-filtros={k} data-on={n ? '1' : '0'} title={`Filtros de «${SETUPS[k]}»`} onClick={() => setAbierto(abierto === k ? null : k)}
+            style={{ ...S.boton, padding: '0 8px', fontSize: 12, color: n ? B.enlace : B.secundario, borderColor: n ? B.enlace : B.borde }}>⚙{n ? ' ' + n : ''}</button></span> })}
+    </div>
+    {abierto && <div data-panel-opor={abierto} style={{ marginTop: 6, maxWidth: 640, background: B.tarjeta, border: `1px solid ${B.selBorde}`, borderRadius: 8, padding: '8px 12px', fontSize: 13 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}><b style={{ color: B.titulo }}><span style={{ color: COLOR_SETUP[abierto] }}>●</span> Filtros de «{SETUPS[abierto]}»</b>
+        <span style={{ flex: 1 }}/><button onClick={() => setAbierto(null)} title="Cerrar" style={{ ...S.enlace, fontSize: 14 }}>✕</button></div>
+      {filas.map(([k, txt, extra]) => <div key={k} data-filtro-opor={k} style={{ display: 'grid', gridTemplateColumns: '22px 1fr auto', gap: 6, alignItems: 'center', padding: '3px 0', borderBottom: `1px dashed ${B.borde}` }}>
+        <input type="checkbox" data-filtro-casilla={k} checked={!!f[k].on} disabled={!ponFiltro} onChange={ev => cambia(k, 'on', ev.target.checked)}/>
+        <span style={{ color: B.texto, display: 'inline-flex', alignItems: 'center', gap: 4 }}>{txt}<Pregunta a={AYUDA_FILTROS_OPOR[k]}/></span><span style={{ color: B.secundario }}>{extra}</span></div>)}
+      {abierto === 'pivote' && <div style={{ color: B.apagado, fontSize: 12, marginTop: 4 }}>El pivote ya exige ×2,5 de volumen en su regla: aquí no hay filtros de volumen.</div>}
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 8, flexWrap: 'wrap' }}>
+        <button data-filtros-recomendados disabled={!ponFiltro} onClick={() => ponFiltro(abierto, recomendadosOpor(abierto))} style={{ ...S.boton, padding: '2px 10px', fontSize: 12 }}
+          title={`${filtroValeEn(abierto, 'vol') ? 'Volumen al romper ×1,5 o más, ' : ''}mercado a favor y fuerza relativa 70 o más`}>Cargar los recomendados</button>
+        <button data-filtros-ninguno disabled={!ponFiltro} onClick={() => ponFiltro(abierto, null)} style={{ ...S.boton, padding: '2px 10px', fontSize: 12 }}>Ninguno</button>
+        <span style={{ color: B.apagado, fontSize: 12 }}>Se guardan con la vista (botón «Guardar» de arriba).</span></div>
+    </div>}
+  </div>
 }
 
 // ── §353: gráfico anotado, vista previa y ficha ──

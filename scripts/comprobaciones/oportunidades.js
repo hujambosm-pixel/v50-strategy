@@ -105,6 +105,20 @@ const CASOS = [
   const vacio = await A.unSimbolo('YY', 'jwt', async () => [])
   ok(vacio.oportunidades === null && vacio.error === 'sin velas', 'sin velas: error «sin velas»')
 
+  // §360 · Filtros por patrón, a mano. Base que rompe: volumen ×1,2, dentro ×0,8, riesgo 8 ÷ 108 = 7,4 %; SPY −2 % bajo su EMA 200,
+  // fuerza relativa 65, a un 12 % del máximo. Con los seis encendidos (×1,5 · dentro ×1 · mercado · 70 · de 3 a 7 % · 10 %) se quita por
+  // volumen, mercado, fuerza relativa, riesgo y máximos; el volumen seco (0,8 ≤ 1) pasa.
+  const FB = { base: { vol: { on: true, v: 1.5 }, seca: { on: true, v: 1 }, merc: { on: true }, fr: { on: true, v: 70 }, ries: { on: true, a: 3, b: 7 }, cerca: { on: true, v: 10 } } }
+  const oB = { setup: 'base', lista: 'rompe', riesgo: 8 / 108, vol: { ruptura: 1.2, sequia: 0.8 } }, cx = { mercado: -2, frPct: 65, dist52: 12 }
+  const mB = O.motivosFiltro(oB, FB, cx)
+  ok(mB.map(x => x.k).join() === 'vol,merc,fr,ries,cerca' && mB[0].texto === 'volumen al romper ×1,2 (pides ×1,5 o más)' && mB[3].texto === 'riesgo 7,4 % (pides de 3 a 7 %)' && mB[1].texto === 'mercado en contra (SPY 2,0 % bajo su EMA 200)', `filtros a mano: 5 motivos (${mB.map(x => x.texto).join(' | ')})`)
+  ok(O.motivosFiltro({ ...oB, lista: 'aPunto', vol: { ruptura: null, sequia: 0.8 } }, FB, cx).map(x => x.k).join() === 'merc,fr,ries,cerca', '«A punto»: el volumen al romper no se le aplica')
+  ok(O.motivosFiltro(oB, FB, { mercado: 3, frPct: 80, dist52: 5 }).map(x => x.k).join() === 'vol,ries' && O.motivosFiltro({ ...oB, vol: { ruptura: 1.5, sequia: 0.8 }, riesgo: 0.05 }, FB, { mercado: 3, frPct: 80, dist52: 5 }).length === 0, 'con mercado, fuerza y máximos a favor, solo volumen y riesgo; con ×1,5 y 5 %, pasa')
+  ok(O.motivosFiltro({ setup: 'pivote', lista: 'rompe', riesgo: 0.05, vol: { ruptura: 1 } }, { pivote: FB.base }, { mercado: 3, frPct: 80, dist52: 5 }).length === 0 && O.motivosFiltro(oB, { taza: FB.base }, cx).length === 0, 'el pivote no tiene filtros de volumen; los filtros de un patrón no tocan a otro')
+  ok(O.motivosFiltro({ ...oB, vol: {} }, { base: { seca: { on: true } } }, {})[0].texto === 'volumen dentro sin dato' && O.motivosFiltro(oB, { base: { merc: { on: true } } }, {})[0].texto === 'sin dato del SPY', 'un dato que falta no pasa y lo dice')
+  ok(O.normalizaFiltrosOpor(null) === null && O.normalizaFiltrosOpor({ base: { vol: { on: false } } }) === null && O.normalizaFiltrosOpor({ base: { vol: { on: true } } })?.bandera?.vol?.v === 1.5 && O.normalizaFiltrosOpor({ base: { vol: { v: 2 } } })?.base.vol.v === 2, 'en la vista: null si todo apagado y por defecto; si no, los cuatro patrones completos')
+  ok(O.recomendadosOpor('bandera').vol.on && O.recomendadosOpor('bandera').merc.on && O.recomendadosOpor('bandera').fr.v === 70 && !O.recomendadosOpor('pivote').vol.on && O.cuantosFiltrosOpor({ pivote: O.recomendadosOpor('pivote') }, 'pivote') === 2, 'recomendados: volumen ×1,5, mercado y fuerza ≥ 70 (sin volumen en el pivote)')
+
   // ── 3 · Casos con precios reales ──
   const sql = async (qq) => { const x = await fetch(urlSql(''), { method: 'POST', headers: cabecerasSql(''), body: JSON.stringify({ query: qq }) }); if (!x.ok) throw new Error('base: ' + x.status); return x.json() }
   for (const caso of CASOS) {

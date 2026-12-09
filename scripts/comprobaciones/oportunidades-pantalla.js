@@ -74,7 +74,7 @@ const hasta = async (cond, max = 20000) => { const t0 = Date.now(); do { await D
   const h = renderToString(React.createElement(P, { inicial: { empresas: E, vistas: [pestanaDe({ id: 1, nombre: 'V', vista: v })], resultados: 'oportunidades', oportunidades: R } })).split('<!-- -->').join('')
   ok(h.includes('data-resultados="oportunidades"') && h.includes('data-oportunidades'), 'pestaña «Oportunidades» y su contenido')
   ok(h.includes('Han roto hoy (1)') && h.includes('A punto: pon la orden para mañana (2)'), 'títulos con su número')
-  ok(h.includes('1 quitado por riesgo de menos del 3 % (posible OPA)') && !h.includes('data-sin-validar') && !h.includes('Sin validar') && h.includes('1 sin precios'), 'línea de quitados y «1 sin precios»; ya no sale «Sin validar»')
+  ok(h.includes('1 quitado · 1 posible OPA') && !h.includes('data-sin-validar') && !h.includes('Sin validar') && h.includes('1 sin precios'), 'línea de quitados y «1 sin precios»; ya no sale «Sin validar»')
 
   // Montada, con la petición falsa
   const alertas = [], wls = [], irA = []; let releidas = 0
@@ -93,14 +93,30 @@ const hasta = async (cond, max = 20000) => { const t0 = Date.now(); do { await D
   ok(aPunto.conAtributo('data-fila').map(x => x.getAttribute('data-fila')).join() === 'AAB,AAA', '«A punto»: AAB (5 %) y luego AAA (6,12 %)')
   const vAAA = rompe.conAtributo('data-celda', 'volumen')[0], vAAB = aPunto.conAtributo('data-celda', 'volumen')[0]
   ok(vAAA.textContent === '×1,2' && vAAA.getAttribute('title').includes('Días que suben ÷ días que bajan (50 sesiones): 1,10') && vAAB.textContent === 'caja ×0,7', `columna «Volumen»: ×1,2 en la ruptura y «caja ×0,7» a punto (${vAAA.textContent}, ${vAAB.textContent})`)
-  D.escribe(uno('data-solo-volumen'), ''); D.propsDe(uno('data-solo-volumen')).onChange({ target: { checked: true } }); await hasta(() => uno('data-ocultos-volumen'))
-  ok(uno('data-lista-opor', 'rompe').conAtributo('data-fila').length === 0 && uno('data-ocultos-volumen').textContent === '(1 con poco volumen, ocultos)' && uno('data-lista-opor', 'aPunto').conAtributo('data-fila').length === 2, '«solo con volumen ≥ ×1,5»: AAA (×1,2) se oculta y lo dice; «A punto» no cambia')
-  D.propsDe(uno('data-solo-volumen')).onChange({ target: { checked: false } }); await hasta(() => !uno('data-ocultos-volumen'))
+  // §360: filtros por patrón. Sin filtros: «Base ajustada 2 de 3» (AAC, OPA, se quita) y «⚙» sin número.
+  ok(!uno('data-solo-volumen') && uno('data-patron-cuenta', 'base').textContent === '2 de 3' && uno('data-patron-filtros', 'base').textContent === '⚙' && !uno('data-panel-opor'), `fila de patrones: base «${uno('data-patron-cuenta', 'base')?.textContent}» «${uno('data-patron-filtros', 'base')?.textContent}» ${!!uno('data-panel-opor')}`)
+  D.pulsa(uno('data-patron-filtros', 'base')); await hasta(() => uno('data-panel-opor', 'base'))
+  ok(uno('data-panel-opor', 'base').conAtributo('data-filtro-opor').length === 6, 'el ⚙ de la base abre su panel con los 6 filtros')
+  D.propsDe(uno('data-filtro-casilla', 'vol')).onChange({ target: { checked: true } }); await hasta(() => uno('data-patron-filtros', 'base').textContent === '⚙ 1')
+  ok(uno('data-lista-opor', 'rompe').conAtributo('data-fila').length === 0 && uno('data-lista-opor', 'aPunto').conAtributo('data-fila').length === 2 && uno('data-patron-cuenta', 'base').textContent === '1 de 3', 'volumen al romper ≥ ×1,5: AAA (×1,2) sale de «Han roto hoy»; «A punto» no cambia')
+  ok(uno('data-ver-quitados').textContent.startsWith('2 quitados · 1 posible OPA · 1 sin volumen al romper'), `línea de quitados: «${uno('data-ver-quitados').textContent}»`)
+  D.pulsa(uno('data-ver-quitados')); await hasta(() => uno('data-quitados'))
+  ok(uno('data-quitado', 'AAA')?.textContent.includes('volumen al romper ×1,2 (pides ×1,5 o más)'), 'AAA quitado con su motivo')
+  D.pulsa(uno('data-ver-quitados')); await hasta(() => !uno('data-quitados'))
+  D.propsDe(uno('data-filtro-valor', 'vol')).onChange({ target: { value: '1.1' } }); await hasta(() => uno('data-lista-opor', 'rompe').conAtributo('data-fila').length === 1)
+  ok(uno('data-lista-opor', 'rompe').conAtributo('data-fila').length === 1, 'con ×1,1, AAA vuelve')
+  D.pulsa(uno('data-filtros-recomendados')); await hasta(() => uno('data-patron-filtros', 'base').textContent === '⚙ 3')
+  ok(uno('data-patron-filtros', 'base').textContent === '⚙ 3' && String(uno('data-filtro-valor', 'vol').value) === '1.5', `«Cargar los recomendados»: 3 filtros, volumen ×1,5 (${uno('data-patron-filtros', 'base').textContent} ${String(uno('data-filtro-valor', 'vol').value)})`)
+  D.pulsa(uno('data-filtros-ninguno')); await hasta(() => uno('data-patron-filtros', 'base').textContent === '⚙' && uno('data-lista-opor', 'rompe').conAtributo('data-fila').length === 1)
+  ok(uno('data-patron-cuenta', 'base').textContent === '2 de 3', '«Ninguno»: vuelve todo')
+  D.pulsa(uno('data-patron-filtros', 'pivote')); await hasta(() => uno('data-panel-opor', 'pivote'))
+  ok(uno('data-panel-opor', 'pivote').conAtributo('data-filtro-opor').length === 4 && !uno('data-filtro-opor', 'vol'), 'el pivote: 4 filtros, sin los de volumen')
+  D.pulsa(uno('data-patron-filtros', 'pivote')); await hasta(() => !uno('data-panel-opor'))
   ok(rompe.conAtributo('data-celda', 'entrada')[0].textContent === '108,00' && rompe.conAtributo('data-celda', 'stop')[0].textContent === '100,00' && rompe.conAtributo('data-celda', 'riesgo')[0].textContent === '7,4 %', 'AAA: entrada 108,00, stop 100,00, riesgo 7,4 %')
   ok(uno('data-opor-estado').textContent.startsWith('Mirados 3 valores de la vista · última vela del 07/12/2026'), `estado: «${uno('data-opor-estado').textContent}»`)
   ok(!uno('data-quitados'), 'los quitados empiezan plegados')
   D.pulsa(uno('data-ver-quitados')); await hasta(() => uno('data-quitados'))
-  ok(uno('data-quitado', 'AAC')?.textContent.includes('riesgo 0,8 %') && uno('data-quitado', 'AAC').textContent.includes('OPA'), 'al pulsar: AAC con su riesgo y su motivo')
+  ok(uno('data-quitado', 'AAC')?.textContent.includes('riesgo 0,8 %') && uno('data-quitado', 'AAC').textContent.includes('una OPA'), 'al pulsar: AAC con su riesgo y su motivo')
   // Vista previa, ficha y botones
   const filaAAA = aPunto.conAtributo('data-fila', 'AAA')[0]
   D.propsDe(filaAAA).onMouseEnter({ clientX: 100, clientY: 100 }); await hasta(() => uno('data-vista-previa', 'AAA')?.conAtributo('data-anota-taza').length)

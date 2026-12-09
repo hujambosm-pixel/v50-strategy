@@ -423,6 +423,21 @@ Pedido por Sergi el 11/11.
 - En la pantalla: color verde azulado, columna «Detalle» con «bandera de N velas · mástil +X %», gráfico con el mástil (amarillo) y las dos líneas (60 velas como poco, para que la bandera no quede aplastada), «Por qué sale» con el objetivo de referencia. En la galería: ejemplo de libro (mástil de 77 a 100 y bandera de 10 velas dibujada vela a vela, con los toques justo en las líneas; el «no» devuelve más de la mitad del mástil) y el caso real RCL 16/10/2026 (el primero que Sergi dio por bueno).
 - Comprobación scripts/comprobaciones/bandera.js: cuentas a mano (rompe en la vela 79 con entrada 97,30, stop 92,60 y riesgo 4,83 %; formada la víspera; parámetros; hueco; tocar justo la línea no es romper; volumen), la fila de «Oportunidades», la ficha del catálogo y RCL. galeria-setups.js cuenta ya 4 patrones y 8 «llegará».
 
+## 39. Filtros de cada patrón en «Oportunidades» (09/12)
+- Pedido por Sergi: que «Oportunidades» enseñe solo los mejores patrones, no todos. Boceto bocetos/oportunidades-filtros.html; eligió la opción A con todas las recomendaciones.
+- Encima de las listas, una fila con los cuatro patrones: cada uno dice cuántos pasan sus filtros («Bandera alcista 3 de 4») y lleva su botón ⚙ (con el número de filtros encendidos). Al pulsarlo se abre su panel con seis filtros, cada uno con su «?» y un ejemplo:
+  - volumen el día de la ruptura, al menos ×N (a los «A punto» no se les aplica: aún no han roto);
+  - volumen seco dentro de la caja, el asa o la bandera, como mucho ×N;
+  - mercado a favor (SPY sobre su EMA 200);
+  - fuerza relativa, al menos N;
+  - riesgo entre X % e Y %;
+  - a menos de N % del máximo de 52 semanas.
+- El pivote no tiene los dos de volumen (su regla ya exige ×2,5). «Cargar los recomendados»: volumen ×1,5 (no en el pivote), mercado a favor y fuerza relativa ≥ 70. «Ninguno»: todo apagado.
+- Se guardan con la VISTA (vista.oportunidades; null = todo apagado y con las cifras de por defecto, así las vistas viejas no salen «con cambios»). Un dato que falta no pasa.
+- Lo que no pasa va a «quitados» (plegado), con el recuento por motivo («3 quitados · 1 posible OPA · 2 sin volumen al romper») y, por valor, cada motivo con su cifra («volumen al romper ×1,2 (pides ×1,5 o más)»). Las miniaturas usan los mismos filtros; la galería no.
+- Fuera la casilla «solo con volumen ≥ ×1,5» (§36): si estaba marcada en el navegador, la primera vez se convierte en ese filtro en la base, la taza y la bandera.
+- Lógica en lib/screener/oportunidades.js (motivosFiltro, normalizaFiltrosOpor, recomendadosOpor); pantalla en components/ScreenerOportunidades.js (FiltrosPatrones). Comprobaciones: oportunidades.js (a mano: base que rompe con ×1,2, riesgo 7,4 %, SPY 2 % bajo su EMA 200, fuerza 65, a un 12 % del máximo → 5 motivos; el volumen seco 0,8 pasa) y oportunidades-pantalla.js (⚙, panel, cuentas «2 de 3» → «1 de 3», quitados, recomendados, «Ninguno», pivote con 4 filtros).
+
 ## 10. Comprobación
 
 `scripts/comprobaciones/screener.js` (en `comunes.sh`) usa empresas inventadas y cuentas hechas a mano. Cubre:
