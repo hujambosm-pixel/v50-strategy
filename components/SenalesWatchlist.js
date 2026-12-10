@@ -111,8 +111,14 @@ export const cuantosCumplen = (estados, id) => Object.values(estados || {}).filt
 // §372: cabecera «Señales» con su ⚙ (todas tus señales, también las apagadas) y un ✎ en cada pastilla.
 export function PastillasSenales({ senales, estados, filtro, onFiltro, onNueva, onEditar, onAjustes, progreso }) {
   return (
-    <div data-pastillas-senales style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center', padding: '5px 10px', borderBottom: '1px solid var(--border)', fontFamily: MONO }}>
-      <span style={{ fontSize: 10, color: 'var(--text3)', letterSpacing: '0.05em', marginRight: 2 }}>SEÑALES</span>
+    <div data-pastillas-senales style={{ padding: '4px 10px 5px', borderBottom: '1px solid var(--border)', fontFamily: MONO }}>
+      {/* §374: el ⚙ en la línea del título, no en una fila suya */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3 }}>
+        <span style={{ fontSize: 10, color: 'var(--text3)', letterSpacing: '0.05em' }}>SEÑALES</span>
+        {progreso && <span style={{ fontSize: 10, color: 'var(--text3)' }}>⟳ {progreso.hechos}/{progreso.total}</span>}
+        {onAjustes && <button type="button" data-ajustes-senales onClick={onAjustes} title="Tus señales: encender, apagar, cambiar, borrar o crear" style={{ marginLeft: 'auto', background: 'transparent', border: '1px solid var(--border)', color: 'var(--text2)', borderRadius: 4, padding: '0 6px', fontSize: 13, cursor: 'pointer', lineHeight: '18px' }}>⚙</button>}
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>
       {senales.filter(s => s.activa).map(s => {
         const on = filtro === s.id, n = cuantosCumplen(estados, s.id)
         return (
@@ -126,8 +132,7 @@ export function PastillasSenales({ senales, estados, filtro, onFiltro, onNueva, 
       })}
       <button type="button" data-nueva-senal onClick={onNueva} title="Crear una señal: un punto de color en cada valor cuando se cumpla una condición del catálogo o salga la señal de una estrategia"
         style={{ background: 'transparent', border: '1px dashed var(--border)', color: '#4c9aff', fontFamily: MONO, fontSize: 10.5, padding: '1px 8px', borderRadius: 999, cursor: 'pointer' }}>＋ Señal</button>
-      {progreso && <span style={{ fontSize: 10, color: 'var(--text3)' }}>⟳ {progreso.hechos}/{progreso.total}</span>}
-      {onAjustes && <button type="button" data-ajustes-senales onClick={onAjustes} title="Tus señales: encender, apagar, cambiar, borrar o crear" style={{ marginLeft: 'auto', background: 'transparent', border: '1px solid var(--border)', color: 'var(--text2)', borderRadius: 4, padding: '0 6px', fontSize: 13, cursor: 'pointer', lineHeight: '18px' }}>⚙</button>}
+      </div>
     </div>)
 }
 

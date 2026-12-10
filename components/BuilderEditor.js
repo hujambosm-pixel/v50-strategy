@@ -2,7 +2,7 @@
 // docs/builder.md, §10 y §11), con el estilo de lib/builder/estilo.js. Es otra forma de ver y editar la MISMA definición del
 // editor visual (formato 1, motor 1): leer no cambia nada y cada tarjeta reescribe solo su parte (lib/builder/tarjetas.js). Tres
 // columnas (en móvil, una debajo de otra): el catálogo de condiciones; las tarjetas «Solo opero cuando…», «Compro cuando…»,
-// «Vendo cuando…», «Cómo compro» (V9.1045), «Protección» y la línea de ejecución; y «La regla, en una frase», la comprobación y «Guardar y pasar al paso 2».
+// «Cómo compro» (V9.1045; §374: justo debajo de «Compro cuando…»), «Vendo cuando…», «Protección» y la línea de ejecución; y «La regla, en una frase», la comprobación y «Guardar y pasar al paso 2».
 // Cada fila va en UNA línea: solo se editan los números, el símbolo y el tipo de media (los desplegables llevan width: auto,
 // porque la hoja de estilos de la app les pone width: 100%). Lo poco habitual (orden límite, compra al cierre, el optimizador y
 // sus rangos, piezas que se encienden con un parámetro) no está aquí: se conserva siempre y se ve en el Editor clásico (la pestaña
@@ -516,17 +516,7 @@ export default function BuilderEditor({ fila, estrategias = [], apiFetch, enlace
             {sinCompra && errorTarjeta('Falta la condición de compra: añade al menos una con «+» (por ejemplo, «Cierre frente a su media»).')}
           </Tarjeta>
 
-          <Tarjeta titulo="Vendo cuando…" color={NARANJA} datos={{ 'data-tarjeta': 'venta' }} soltar={soltarEn('venta')} derecha={venta.ok ? enlaceModo(modoV, cambiaModoVenta) : null}>
-            {venta.ok ? <>
-              {venta.filas.map((f, k) => <div key={k} {...(arrastre ? sobre('venta', k) : {})}>{marca('venta', k, NARANJA)}<Fila enlace={boton(`venta|${k}`)} f={f} errores={errVenta[k]} valores={valoresEf} tarjeta="venta" color={NARANJA} menuAbierto={menuInicial?.tarjeta === 'venta' && menuInicial.k === k} ayudaAbierta={ayudaInicial?.tarjeta === 'venta' && ayudaInicial.k === k} intervalo={intervalo}
-                asa={asaDe('venta', k)} {...subeBaja('venta', k)}
-                onValor={ponValor} onCambia={g => cambiaVenta(venta.filas.map((x, j) => j === k ? g : x))} onQuita={() => cambiaVenta(venta.filas.filter((_, j) => j !== k))}/></div>)}
-              {marca('venta', venta.filas.length, NARANJA)}
-              {!venta.filas.length && vacia('Sin condiciones de venta: sale solo por la protección de abajo. Añádelas desde el catálogo con «+» o arrastrándolas aquí.')}
-              {venta.filas.length > 1 && <div data-orden style={{ ...S.apagado, marginTop: 8 }}>{ORDEN_VENTA}</div>}
-            </> : <div style={{ color: AMARILLO }}>Las condiciones de venta se ven y se cambian en el Editor clásico.</div>}
-          </Tarjeta>
-
+          {/* §374: «Cómo compro» justo debajo de «Compro cuando…» (pedido por Sergi) */}
           <Tarjeta titulo="Cómo compro" datos={{ 'data-tarjeta': 'orden' }}>
             {orden.ok ? <>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
@@ -571,6 +561,17 @@ export default function BuilderEditor({ fila, estrategias = [], apiFetch, enlace
                 <div style={S.apagado}>Ejemplo: la vela de la señal tiene máximo en 52 €: compro si en las velas siguientes llega a 52 €.</div>
               </div>}
             </> : <div style={{ color: AMARILLO }}>{fraseCompra(def, valoresEf)} Se cambia en el Editor clásico.</div>}
+          </Tarjeta>
+
+          <Tarjeta titulo="Vendo cuando…" color={NARANJA} datos={{ 'data-tarjeta': 'venta' }} soltar={soltarEn('venta')} derecha={venta.ok ? enlaceModo(modoV, cambiaModoVenta) : null}>
+            {venta.ok ? <>
+              {venta.filas.map((f, k) => <div key={k} {...(arrastre ? sobre('venta', k) : {})}>{marca('venta', k, NARANJA)}<Fila enlace={boton(`venta|${k}`)} f={f} errores={errVenta[k]} valores={valoresEf} tarjeta="venta" color={NARANJA} menuAbierto={menuInicial?.tarjeta === 'venta' && menuInicial.k === k} ayudaAbierta={ayudaInicial?.tarjeta === 'venta' && ayudaInicial.k === k} intervalo={intervalo}
+                asa={asaDe('venta', k)} {...subeBaja('venta', k)}
+                onValor={ponValor} onCambia={g => cambiaVenta(venta.filas.map((x, j) => j === k ? g : x))} onQuita={() => cambiaVenta(venta.filas.filter((_, j) => j !== k))}/></div>)}
+              {marca('venta', venta.filas.length, NARANJA)}
+              {!venta.filas.length && vacia('Sin condiciones de venta: sale solo por la protección de abajo. Añádelas desde el catálogo con «+» o arrastrándolas aquí.')}
+              {venta.filas.length > 1 && <div data-orden style={{ ...S.apagado, marginTop: 8 }}>{ORDEN_VENTA}</div>}
+            </> : <div style={{ color: AMARILLO }}>Las condiciones de venta se ven y se cambian en el Editor clásico.</div>}
           </Tarjeta>
 
           <Tarjeta titulo="Protección" color={VERDE_AZULADO} datos={{ 'data-tarjeta': 'proteccion' }} soltar={arrastre?.tipo === 'stop' ? soltarEn('proteccion') : null}>

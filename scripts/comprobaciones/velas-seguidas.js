@@ -33,8 +33,8 @@ const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
   // 3) Validación y frase
   ok(!Df.validaCond({ c: 'seguidas', n: 2, de: fila }, {}).length, 'una fila con 2 velas seguidas es válida')
-  ok(Df.validaCond({ c: 'seguidas', n: 1, de: fila }, {}).join(' ').includes('entre 2 y 100'), 'con 1 no (sería igual que sin nada): lo dice')
-  ok(/2 velas seguidas/.test(Df.fraseCond({ c: 'seguidas', n: 2, de: fila }, {})), 'la frase dice «2 velas seguidas»')
+  ok(Df.validaCond({ c: 'seguidas', n: 1, de: fila }, {}).join(' ').includes('entre 1 y 99'), 'un retraso de 0 (n = 1) no vale: lo dice')
+  ok(/1 vela más: señal retrasada/.test(Df.fraseCond({ c: 'seguidas', n: 2, de: fila }, {})), 'la frase dice «… 1 vela más: señal retrasada»')
 
   // 4) La fila del creador: ida y vuelta, sin «seguidas» todo igual (byte a byte)
   ok(igual(T.envuelve(T.filaDe(fila)), fila) && igual(T.envuelve(T.filaDe({ c: 'cruza', de: fila })), { c: 'cruza', de: fila }), 'sin «velas seguidas», la fila se guarda exactamente igual que antes')
@@ -44,7 +44,14 @@ const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   ok(igual(T.envuelve(fNo), { c: 'seguidas', n: 3, de: { c: 'NO', de: fila } }) && igual(T.filaDe(T.envuelve(fNo)), fNo), 'también con «NO»')
   ok(!T.puedeSeguidas(T.filaDe({ c: 'cruza', de: fila })) && T.envuelve({ ...T.filaDe({ c: 'cruza', de: fila }), seguidas: 2 }).c === 'cruza', 'con «cruza» (una sola vela) no se puede: se ignora')
   ok(!('seguidas' in T.conSeguidas(f2, null)), 'quitarlo deja la fila como era')
-  ok(/2 velas seguidas/.test(T.fraseFila(f2, {})) && /2 velas seguidas/.test(T.notaFila(f2, {})) && /seguidas/.test(T.ayudaFila(f2)), 'frase, nota y «?» lo dicen')
+  ok(/1 vela más: señal retrasada/.test(T.fraseFila(f2, {})) && /señal retrasada 1 vela/.test(T.notaFila(f2, {})) && /Retrasar la señal/.test(T.ayudaFila(f2)), 'frase, nota y «?» lo dicen («señal retrasada 1 vela»)')
+  // §374: en pantalla se escribe el RETRASO (n − 1); borrar el número para escribir otro no quita la opción
+  ok(T.retrasoDe(2) === 1 && T.seguidasDeRetraso(3) === 4 && T.seguidasDeRetraso('') === '', 'retraso 1 = 2 velas seguidas; retraso 3 = 4')
+  const fVacia = T.conSeguidas(f2, T.seguidasDeRetraso(''))
+  ok(fVacia.seguidas === '' && T.erroresFila(fVacia, {}).seguidas, 'con la casilla vacía mientras se escribe, la opción sigue (con su error), no desaparece')
+  const Fi = require(R + '/components/BuilderFila.js'), React = require(R + '/node_modules/react'), RDS = require(R + '/node_modules/react-dom/server')
+  const html = RDS.renderToStaticMarkup(React.createElement(Fi.Fila, { f: f2, errores: {}, valores: {}, tarjeta: 'compra', color: '#fff', onCambia: () => {}, onQuita: () => {} }))
+  ok(/Retrasar la señal/.test(html) && /value="1"/.test(html) && /vela</.test(html), 'la fila enseña «Retrasar la señal [1] vela ✕»')
   ok(T.erroresFila(T.conSeguidas(T.filaDe(fila), 0), {}).seguidas && !T.erroresFila(f2, {}).seguidas, 'un 0 en «velas seguidas» da error; un 2, no')
 
   // 5) Calentamiento: sin «seguidas», igual; con 10, nueve velas más.

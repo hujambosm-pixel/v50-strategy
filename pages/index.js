@@ -51,7 +51,7 @@ import { nDeUniverso, reglaDeUniverso, nombreUniverso, FRASE_REGLA, cargaUnivers
 import AvisoUniverso from '../components/AvisoUniverso'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1440'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1441'.replace('Trading Simulator ','')
 // memo: una vez montada, la pantalla 🎯 se queda montada (oculta) al cambiar de sección; así no se vuelve a pintar
 // con cada render de la página mientras sus props no cambien (todas son estables: estado, apiFetch y onProbarOptimiza).
 const OptimizacionPanelMemo = memo(OptimizacionPanel)
@@ -5743,7 +5743,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1440</title>
+        <title>Trading Simulator V9.1441</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -5832,7 +5832,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1440
+            <span className="dot"/>Trading Simulator V9.1441
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}
@@ -6444,8 +6444,10 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                         <span style={{color:'#a8c8e8',fontWeight:600}}>{allFiltered.length}</span>
                         <span style={{color:'#8abcd4'}}>valores</span>
                         {rankingRunning&&<span style={{color:'#ffd166',fontSize:10}}>⟳ {rankingProgress.done}/{rankingProgress.total}</span>}
+                        <button data-ajustes-valores onClick={()=>setShowWlManager(true)} title="Tus valores: añadir, quitar, listas, favoritos y analizar candidatos"
+                          style={{marginLeft:'auto',background:'transparent',border:'1px solid var(--border)',color:'var(--text2)',fontSize:13,lineHeight:'18px',padding:'0 6px',borderRadius:4,cursor:'pointer'}}>⚙</button>
                         <select value={wlSortMode} onChange={e=>setWlSortMode(e.target.value)}
-                          style={{background:'#0d1520',border:'1px solid #1a2d45',color:'#8aadcc',fontFamily:MONO,fontSize:9,padding:'1px 3px',borderRadius:3,cursor:'pointer',marginLeft:2}}>
+                          style={{background:'#0d1520',border:'1px solid #1a2d45',color:'#8aadcc',fontFamily:MONO,fontSize:9,padding:'1px 3px',borderRadius:3,cursor:'pointer',width:'100%'}}>   {/* §374: el orden, en su línea; el ⚙ va en la de «N valores» */}
                           <optgroup label="── Estrategia activa ──">
                             <option value="scoreHistorico"       title="Score métricas de la estrategia activa. Se guarda en Supabase, disponible al cargar la app.">Score métricas (activa)</option>
                             <option value="scoreCompleto"        title="Score métricas + señales de mercado de la estrategia activa. Requiere ejecutar Ranking — fallback a score métricas.">Score mét.+señales (activa)</option>
@@ -6459,8 +6461,6 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                           </optgroup>
                         </select>
 
-                        <button data-ajustes-valores onClick={()=>setShowWlManager(true)} title="Tus valores: añadir, quitar, listas, favoritos y analizar candidatos"
-                          style={{marginLeft:'auto',background:'transparent',border:'1px solid var(--border)',color:'var(--text2)',fontSize:13,lineHeight:'18px',padding:'0 6px',borderRadius:4,cursor:'pointer'}}>⚙</button>
                       </div>
                     )
                     return (<>{countBadge}{allFiltered.map((w,wIdx)=>{
