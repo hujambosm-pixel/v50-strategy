@@ -51,7 +51,7 @@ import { nDeUniverso, reglaDeUniverso, nombreUniverso, FRASE_REGLA, cargaUnivers
 import AvisoUniverso from '../components/AvisoUniverso'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1437'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1438'.replace('Trading Simulator ','')
 // memo: una vez montada, la pantalla 🎯 se queda montada (oculta) al cambiar de sección; así no se vuelve a pintar
 // con cada render de la página mientras sus props no cambien (todas son estables: estado, apiFetch y onProbarOptimiza).
 const OptimizacionPanelMemo = memo(OptimizacionPanel)
@@ -79,7 +79,6 @@ import { exportTimeline, exportGantt, exportHistorial } from '../lib/exportTimel
 import GanttChart from '../components/GanttChart'
 import MetricRow from '../components/MetricRow'
 import DiagnosticoPanel, { AvisoSinOperaciones } from '../components/DiagnosticoPanel'
-import PriceAlarmQuickForm from '../components/PriceAlarmQuickForm'
 import { useAlertas, PanelAlertas, VentanaAlerta, useEstiloLineas } from '../components/PanelAlertas'   // §218: las alertas nuevas
 import { lineasDeAlertas, reglaArrastrada, alertaNueva } from '../lib/alertas/pantalla'
 import StrategiesManager from '../components/StrategiesManager'
@@ -90,7 +89,7 @@ import TesisPanel from '../components/TesisPanel'
 import ScreenerPanel from '../components/ScreenerPanel'
 import { esDefinicionEditor } from '../lib/editor/fuente'
 import { preparaGuardado } from '../lib/editor/guardar'
-import { useSenalesWatchlist, PastillasSenales, VentanaSenal as VentanaSenalWl, ListaSenales, comoCondiciones, comoEstado } from '../components/SenalesWatchlist'   // §368: los puntos de colores salen de las señales
+import { useSenalesWatchlist, PastillasSenales, VentanaSenal as VentanaSenalWl, VentanaListaSenales, comoCondiciones, comoEstado } from '../components/SenalesWatchlist'   // §368: los puntos de colores salen de las señales
 import WatchlistManager from '../components/WatchlistManager'
 import StrategyManager from '../components/StrategyManager'
 import ConLimpiar, { BotonLimpiar } from '../components/LimpiarBusqueda'
@@ -557,53 +556,6 @@ async function deleteStrategy(id) {
 }
 
 
-// ── Alarms API ───────────────────────────────────────────────
-async function fetchAlarms() {
-  const res=await fetch(`${getSupaUrl()}/rest/v1/alarms?active=eq.true&order=symbol.asc`,{headers:getSupaH()})
-  if(!res.ok) throw new Error('Error cargando alarmas')
-  return await res.json()
-}
-async function upsertAlarm(item) {
-  const method=item.id?'PATCH':'POST'
-  const url=item.id?`${getSupaUrl()}/rest/v1/alarms?id=eq.${item.id}`:`${getSupaUrl()}/rest/v1/alarms`
-  const ALLOWED=['name','symbol','condition','condition_detail','price_level','ema_r','ema_l','active']
-  const body={}; ALLOWED.forEach(k=>{if(item[k]!==undefined)body[k]=item[k]})
-  const res=await fetch(url,{method,headers:{...getSupaH(),'Prefer':'return=representation'},body:JSON.stringify(body)})
-  if(!res.ok){const t=await res.text();throw new Error('Error guardando alarma: '+t)}
-  return (await res.json())[0]
-}
-async function deleteAlarm(id) {
-  const res=await fetch(`${getSupaUrl()}/rest/v1/alarms?id=eq.${id}`,{method:'DELETE',headers:getSupaH()})
-  if(!res.ok) throw new Error('Error eliminando alarma')
-}
-
-// ── Cuánta historia pedir para evaluar las alarmas ────────────────────────────
-// Se pedían 300 días naturales FIJOS —unas 207 sesiones— sin mirar los periodos configurados. Para
-// una media de 200 sesiones eso es la mitad de lo necesario: la EMA llega a 8 valores y arrastra un
-// 12% de error de siembra, que se traduce en un 3% de días con el veredicto contrario al que pinta
-// el gráfico. El propio status.js calcula su `needed`, pero el cliente lo ignoraba.
-// EL MÚLTIPLO ES 4× el periodo más largo. La influencia de la siembra de una EMA decae como
-// (1-k)^n con k=2/(P+1), que tras m·P barras es ≈ e^(-2m): 0,25% a 3×, 0,03% a 4×, 0,005% a 5×.
-// Medido: a 4,1× el error residual era del 0,002% —indistinguible del ruido— y a 1× del 12%. Con 4×
-// quedan además 3P barras CON VALOR, que es lo que necesita el contador de "hace N velas" para no
-// degenerar al tope de la ventana.
-// 1 sesión ≈ 1,45 días naturales (medido sobre SPY a 1, 2 y 5 años: 0,6923 / 0,6886 / 0,6884
-// sesiones por día). La conversión va aquí porque /api/closes cuenta en días naturales.
-const CLAVES_PERIODO=['ma_fast','ma_slow','ma_period','period','fast','slow','signal']
-function diasDeHistoria(alarmas){
-  let maxPeriodo=0
-  const mira=v=>{const n=Number(v); if(Number.isFinite(n)&&n>maxPeriodo) maxPeriodo=n}
-  for(const a of alarmas||[]){
-    mira(a?.ema_r); mira(a?.ema_l)
-    for(const k of CLAVES_PERIODO) if(a?.params?.[k]!=null) mira(a.params[k])
-  }
-  // SUELO 300: es lo que se pedía antes, y con periodos cortos 4×P se quedaría por debajo del mínimo
-  // que status.js exige (`needed` nunca baja de 50, y son 78 con los parámetros por defecto del
-  // MACD). Así una configuración corta —todas las de fábrica— no cambia ni una petición.
-  // TECHO 1500: el tope de /api/closes en diario. A partir de un periodo de ~258 el margen empieza a
-  // bajar de 4×; no hay forma de cubrirlo sin subir ese tope, y hoy no existe ninguna alarma así.
-  return Math.min(1500, Math.max(300, Math.ceil(4*maxPeriodo*1.45)))
-}
 
 // ── Búsqueda de nombre vía Yahoo Finance (proxy local) ───────
 async function searchSymbolName(sym) {
@@ -909,9 +861,6 @@ export default function Home() {
   const [chartViewFull,setChartViewFull]=useState(false)
   const [settingsOpen,setSettingsOpen]=useState(false)
   const [settingsInitTab,setSettingsInitTab]=useState('integraciones')
-  const [alertThreshold,setAlertThreshold]=useState(()=>{
-    try{return JSON.parse(localStorage.getItem('v50_settings')||'{}')?.alarmas?.autoRefreshThreshold??50}catch{return 50}
-  })
   const [sidePanel,setSidePanel]=useState('watchlist')
   // La sección 🎯 se monta en su PRIMERA visita y ya no se desmonta: al salir se oculta (display:none). Así sus
   // resultados (estado de OptimizacionPanel, solo en memoria) sobreviven a cambiar de sección —también a «Probar en
@@ -1055,8 +1004,6 @@ export default function Home() {
   const explorandoTemporalidad = !!(temporalidadEstrategia && temporalidadEstrategia !== estrategiaIntervalo)
   const [stratMsg, setStratMsg]       = useState(null)
   // Alertas
-  const [alarms,setAlarms]=useState([])
-  const [alarmLoading,setAlarmLoading]=useState(true)
   const [conditions,setConditions]=useState([])
   const [condLoading,setCondLoading]=useState(false)
   const [panelScale,setPanelScale]=useState(()=>{try{return JSON.parse(localStorage.getItem('v50_settings')||'{}')?.ui?.panelScale||{}}catch{return{}}})
@@ -1080,29 +1027,14 @@ export default function Home() {
   },[])
   const [selectedCondition,setSelectedCondition]=useState(null)
   const [selectedStrategy,setSelectedStrategy]=useState(null)
-  const [editingAlarm,setEditingAlarm]=useState(null)
-  const [alarmForm,setAlarmForm]=useState({})
-  const [alarmSaving,setAlarmSaving]=useState(false)
   // Buscador global watchlist
   const [wlSearch,setWlSearch]=useState('')
   const [onlyFavs,setOnlyFavs]=useState(false)  // filtro solo favoritos
   const [senalFiltro,setSenalFiltro]=useState(null)    // §368: la pastilla pulsada (solo los valores que cumplen esa señal)
   const [ventanaSenal,setVentanaSenal]=useState(null)  // §368: null | { inicial }
+  const [ajustesSenales,setAjustesSenales]=useState(false)  // §372: la ventana del ⚙ de «Señales»
   const [condFilterActive,setCondFilterActive]=useState(false) // filtro: solo activos con alertas disparadas
   const [onlyOpen,setOnlyOpen]=useState(false) // filtro solo posiciones abiertas
-  const [alarmPopup,setAlarmPopup]=useState(null)  // kept for compat, not shown
-  const [ackedAlarms,setAckedAlarms]=useState(new Set())  // populated from localStorage in useEffect
-  const ackAlarm=(sym,aid)=>setAckedAlarms(prev=>{
-    const n=new Set(prev); n.add(`${sym}::${aid}`)
-    try{localStorage.setItem('v50_acked_alarms',JSON.stringify([...n]))}catch(_){}
-    return n
-  })
-  const unackAlarm=(sym,aid)=>setAckedAlarms(prev=>{
-    const n=new Set(prev); n.delete(`${sym}::${aid}`)
-    try{localStorage.setItem('v50_acked_alarms',JSON.stringify([...n]))}catch(_){}
-    return n
-  })
-  const [priceAlarmDlg,setPriceAlarmDlg]=useState(null) // {price, symbol} o null
   // ── Ranking ─────────────────────────────────────────────────
   const [rankingData,setRankingData]=useState({})      // { SYMBOL: { score, rank, metrics } } — keys uppercase
   const [rankingStratId,setRankingStratId]=useState(null)    // strategy id the ranking was calculated with
@@ -1151,7 +1083,7 @@ export default function Home() {
   // ── Auth ───────────────────────────────────────────────────
   const [session,setSession]=useState(undefined)  // undefined=loading, null=no sesión, obj=autenticado
   // §218: las alertas NUEVAS (tablas alertas y alertas_saltos). Las líneas del gráfico, 🎯, doble clic y la pestaña «Alertas» ya usan
-  // estas; la 🔔 de siempre (tabla alarms) sigue igual hasta que lo nuevo lo tenga todo.
+  // estas; la 🔔 vieja (tabla alarms) se retiró en §372 (la tabla sigue en la base, sin uso).
   const alertasN=useAlertas({activo:!!session?.access_token})   // sin sesión no se pide nada (si no, un 401 daría «Tu sesión ha caducado»)
   const [ventanaAlerta,setVentanaAlerta]=useState(null) // { inicial } o null
   const [estiloLineas,setEstiloLineas]=useEstiloLineas()   // §219: color, grosor y trazo de las líneas de alerta
@@ -1343,7 +1275,6 @@ export default function Home() {
 
   const debounceRef=useRef(null),chartApiRef=useRef(null),chartApiFullscreenRef=useRef(null),contentRef=useRef(null),skipNextRunRef=useRef(false)
   const chartLegendRef=useRef(null)   // external legend ref for integrated chart info bar
-  const closesCache=useRef({})  // { SYM: { data:[...], ts, days } } — TTL 20 min para refreshAlarmStatus.
   const [indivAxisW,setIndivAxisW]=useState(72)   // measured individual EquityChart rightPriceScale width, shared with its monthly chart
   const [mcPrueba,setMcPrueba]=useState(null)   // «Probar en backtest» desde la Optimización, en el multibacktest
   const [mcStratSelected,setMcStratSelected]=useState([])   // strategy IDs selected for comparison
@@ -3048,14 +2979,6 @@ export default function Home() {
     if(symSearchOpen) setTimeout(()=>symSearchInputRef.current?.focus(),50)
   },[symSearchOpen])
 
-  // alarmStatus[symbol][alarmId] = true|false|null — restaurado desde caché localStorage al montar
-  const [alarmStatus,setAlarmStatus]=useState(()=>{
-    try{const c=localStorage.getItem('alarm_status_cache');if(c){const{data}=JSON.parse(c);return data||{}}}catch(_){}
-    return {}
-  })
-  const [alarmStatusLoading,setAlarmStatusLoading]=useState(false)
-  const [alarmCheckProgress,setAlarmCheckProgress]=useState(null)  // {done,total} durante comprobación
-  const [alertsLastUpdated,setAlertsLastUpdated]=useState(null)     // timestamp de última actualización correcta
 
   const reloadWatchlist=()=>{
     setWlLoading(true)
@@ -3129,38 +3052,6 @@ export default function Home() {
     })
   },[conditions]) // eslint-disable-line
 
-  const onAlarmPriceDrag=async(alarmId,newPrice)=>{
-    // Optimistic update
-    setAlarms(prev=>prev.map(a=>a.id===alarmId?{...a,price_level:newPrice}:a))
-    try{ await upsertAlarm({id:alarmId,price_level:newPrice}) }catch(e){ reloadAlarms() }
-  }
-
-  const reloadAlarms=()=>{
-    setAlarmLoading(true)
-    fetchAlarms()
-      .then(data=>{
-        setAlarms(data)
-        // Save condition name map to settings so Settings modal can show them
-        const conditions=data.filter(a=>a.condition!=='price_level')
-        if(conditions.length>0){
-          try{
-            const s=JSON.parse(localStorage.getItem('v50_settings')||'{}')
-            if(!s.watchlist) s.watchlist={}
-            const nameMap={}
-            conditions.forEach(a=>{nameMap[a.id]=a.name})
-            s.watchlist.alarmDotNames=nameMap
-            // Legacy: migrate alarmDotIds → condDotIds (no-op if already done)
-            // condDotIds is managed by Settings Watchlist tab
-            // Re-leer por si loadStrategyLegacy escribió defaultStrategyId mientras tanto
-            const _fresh1=JSON.parse(localStorage.getItem('v50_settings')||'{}')
-            if(_fresh1.defaultStrategyId) s.defaultStrategyId=_fresh1.defaultStrategyId
-            localStorage.setItem('v50_settings',JSON.stringify(s))
-          }catch(_){}
-        }
-      })
-      .catch(()=>{})
-      .finally(()=>setAlarmLoading(false))
-  }
 
   // Cargar datos al montar
   // GATE DE SESIÓN: sin JWT estas cuatro cargas salían con la clave anónima, y con RLS activado
@@ -3170,7 +3061,6 @@ export default function Home() {
     if(!session?.user?.id) return
     reloadWatchlist()
     reloadStrategies(true)  // true = apply default strategy from settings
-    reloadAlarms()
     reloadConditions()
   },[session?.user?.id])
 
@@ -3645,139 +3535,6 @@ export default function Home() {
     try{const s=JSON.parse(localStorage.getItem('v50_settings')||'{}');if(!s.ui)s.ui={};s.ui.panelScale=updated;localStorage.setItem('v50_settings',JSON.stringify(s))}catch{}
   },[panelScale])
 
-  // ── Alertas ──
-  const openEditAlarm=(a)=>{
-    setEditingAlarm(a)
-    setAlarmForm({
-      symbol: a.symbol||simbolo,           // always bound to active symbol
-      condition:a.condition||'ema_cross_up',
-      ema_r:a.ema_r||10,ema_l:a.ema_l||11,
-      price_level:a.price_level||null,
-      condition_detail:a.condition_detail||'price_above',
-      condition_id:a.condition_id||null,
-      params:a.params||{},
-    })
-  }
-  const closeEditAlarm=()=>{setEditingAlarm(null);setAlarmForm({})}
-  const saveAlarm=async()=>{
-    setAlarmSaving(true)
-    try{
-      const sym = alarmForm.symbol||simbolo
-      if(!sym) throw new Error('No hay símbolo activo')
-      // Auto-generate name: "AAPL · Cruce alcista EMA" or "AAPL @ 150.00"
-      const CTYPE_NAMES={ema_cross_up:'Cruce alcista EMA',ema_cross_down:'Cruce bajista EMA',
-        price_above_ema:'Precio > EMA',price_below_ema:'Precio < EMA',
-        price_above_ma:'Precio > MA',price_below_ma:'Precio < MA',
-        rsi_above:'RSI sobre nivel',rsi_below:'RSI bajo nivel',
-        rsi_cross_up:'RSI cruza ↑',rsi_cross_down:'RSI cruza ↓',
-        macd_cross_up:'MACD ↑',macd_cross_down:'MACD ↓'}
-      const isPriceAlarm = alarmForm.condition==='price_level'
-      const autoName = isPriceAlarm
-        ? `${sym} @ ${Number(alarmForm.price_level).toFixed(2)}`
-        : `${sym} · ${CTYPE_NAMES[alarmForm.condition]||alarmForm.condition}`
-      await upsertAlarm({...alarmForm, symbol:sym, name:autoName, id:editingAlarm?.id||undefined, active:true})
-      reloadAlarms(); closeEditAlarm()
-    }catch(e){alert('Error: '+e.message)}
-    finally{setAlarmSaving(false)}
-  }
-  const removeAlarm=async(id)=>{
-    if(!confirm('¿Eliminar esta alarma?')) return
-    await deleteAlarm(id); reloadAlarms()
-  }
-  const newAlarm=()=>openEditAlarm({id:null})
-
-  // Para cada símbolo de la watchlist, evalúa todas las alarmas globales
-  // Count of triggered alarms across all watchlist symbols (for tab badge)
-  const alarmActiveCount = (alarms||[]).filter(a=>
-    a.symbol && alarmStatus[a.symbol]?.[a.id]?.active===true
-    && !ackedAlarms.has(`${a.symbol}::${a.id}`)
-  ).length
-
-  const refreshAlarmStatus=useCallback(async(wl,al,forceRefresh=false)=>{
-    const wlList=wl||watchlist
-    const alarmList=al||alarms
-    const symbols=wlList.map(w=>w.symbol)
-    const libCondsCheck=lsGetConds().filter(c=>c.active!==false)
-    if(!symbols.length||(!alarmList.length&&!libCondsCheck.length)) return
-    setAlarmStatusLoading(true)
-    setAlarmCheckProgress({done:0,total:symbols.length})
-    try{
-      // Merge real alarms + library conditions for watchlist dots
-      const libConds=lsGetConds().filter(c=>c.active!==false)
-      const pseudoAlarms=libConds.map(c=>({
-        id:c.id,condition:c.type,
-        ema_r:c.params?.ma_fast||c.params?.ma_period||10,
-        ema_l:c.params?.ma_slow||11,params:c.params,
-      }))
-      const realAlarmIds=new Set(alarmList.map(a=>a.id))
-      const extraConds=pseudoAlarms.filter(p=>!realAlarmIds.has(p.id))
-      // ema_r/ema_l con su default AQUÍ, no solo en el formulario: openEditAlarm aplica `||10` al
-      // CARGAR la ficha, pero esta lectura iba en crudo. Una fila con el campo a null viajaba tal
-      // cual, y en el otro extremo Number(null) vale 0 mientras que `??` no captura el 0: acababa en
-      // una EMA de periodo 0. Hoy no hay ninguna fila así, pero eso dependía de un default del DDL
-      // que no se pudo confirmar. El endpoint tiene además su propia guarda; esto lo corrige en
-      // origen y de paso alimenta un periodo sano a diasDeHistoria.
-      const allEvalAlarms=[...alarmList.map(a=>({id:a.id,symbol:a.symbol,condition:a.condition,condition_detail:a.condition_detail,price_level:a.price_level,ema_r:a.ema_r||10,ema_l:a.ema_l||11,params:a.params})),...extraConds]
-
-      // Pre-fetch closes con caché en memoria (TTL configurable). forceRefresh=true lo ignora.
-      const closes={}
-      const _cacheSett=(()=>{try{return JSON.parse(localStorage.getItem('v50_settings')||'{}')}catch(_){return {}}})()
-      const TTL=(_cacheSett.alarmas?.cacheTTLMinutes??20)*60*1000
-      const dias=diasDeHistoria(allEvalAlarms)   // ventana según el periodo más largo en juego
-      const _bs=4
-      for(let _i=0;_i<symbols.length;_i+=_bs){
-        const _batch=symbols.slice(_i,_i+_bs)
-        await Promise.all(_batch.map(async sym=>{
-          try{
-            const cached=closesCache.current[sym]
-            // Una entrada cacheada con MENOS historia de la que ahora hace falta no sirve: se
-            // evaluaría con una ventana insuficiente, que es justo lo que se viene a arreglar. Una
-            // más larga sí vale, porque status.js recorta. Una entrada anterior a este cambio no
-            // lleva `days`, así que se vuelve a pedir.
-            if(!forceRefresh&&cached&&(Date.now()-cached.ts)<TTL&&cached.days>=dias){
-              closes[sym]=cached.data  // hit de caché
-            } else {
-              const r=await apiFetch(`/api/closes?symbol=${sym}&days=${dias}`)
-              const data=await r.json()
-              if(Array.isArray(data)&&data.length>=30){
-                closes[sym]=data
-                closesCache.current[sym]={data,ts:Date.now(),days:dias}
-              }
-            }
-          }catch{}
-        }))
-        setAlarmCheckProgress({done:Math.min(_i+_bs,symbols.length),total:symbols.length})
-        if(_i+_bs<symbols.length) await new Promise(r=>setTimeout(r,400))
-      }
-      const res=await apiFetch('/api/status',{
-        method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({symbols,alarms:allEvalAlarms,closes})
-      })
-      const data=await res.json()
-      const prev=alarmStatus||{}
-      const newStatus=data||{}
-      setAlarmStatus(newStatus)
-      try{localStorage.setItem('alarm_status_cache',JSON.stringify({data:newStatus,ts:Date.now()}))}catch(_){}
-      // Popup en alarmas nuevas
-      try{
-        const sett=JSON.parse(localStorage.getItem('v50_settings')||'{}')
-        if(sett?.alarmas?.popupOnTrigger!==false){
-          const triggered=[]
-          for(const sym of Object.keys(newStatus||{})){
-            for(const aid of Object.keys(newStatus[sym]||{})){
-              if(newStatus[sym]?.[aid]?.active===true&&!prev[sym]?.[aid]?.active){
-                const al=alarms.find(a=>a.id===aid)
-                if(al) triggered.push({symbol:sym,name:al.name,condition:al.condition})
-              }
-            }
-          }
-          if(triggered.length>0) setAlarmPopup(triggered)
-        }
-      }catch(_){}
-      setAlertsLastUpdated(Date.now())
-    }catch(e){console.error('refreshAlarmStatus error',e)}
-    finally{setAlarmStatusLoading(false);setAlarmCheckProgress(null)}
-  },[watchlist,alarms])
 
   // ── Watchlist filtrado por listas seleccionadas (para umbral auto-refresh y botón ↻) ──
   const filteredWlItems=useMemo(()=>{
@@ -5487,11 +5244,6 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
       setMcCapitalIni(_cm.capitalIni); setMcYears(_cm.years); setMcPeriodMode(_cm.modo)
       if(_cm.desde) setMcFromDate(_cm.desde); if(_cm.hasta) setMcToDate(_cm.hasta)
     }catch(_){}
-    // Restore acknowledged alarms
-    try{
-      const acked=JSON.parse(localStorage.getItem('v50_acked_alarms')||'[]')
-      if(acked.length) setAckedAlarms(new Set(acked))
-    }catch(_){}
     loadSettingsRemote().then(remote=>{
       if(remote){
         // FUSION, no reemplazo. `saveSettings` escribe la clave entera de localStorage, asi que
@@ -5991,7 +5743,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1437</title>
+        <title>Trading Simulator V9.1438</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -6080,7 +5832,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1437
+            <span className="dot"/>Trading Simulator V9.1438
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}
@@ -6607,7 +6359,8 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
 
                 {/* §368: las señales (una pastilla por señal; pulsarla filtra) */}
                 {sidePanel==='watchlist'&&<PastillasSenales senales={senalesWl.senales} estados={senalesWl.estados} filtro={senalFiltro} onFiltro={setSenalFiltro} progreso={senalesWl.progreso}
-                  onNueva={()=>setVentanaSenal({inicial:null})} onEditar={x=>setVentanaSenal({inicial:x})}/>}
+                  onNueva={()=>setVentanaSenal({inicial:null})} onEditar={x=>setVentanaSenal({inicial:x})} onAjustes={()=>setAjustesSenales(true)}/>}
+                {ajustesSenales&&<VentanaListaSenales senalesWl={senalesWl} estrategias={estrategiasSenalReplay} listas={wlLists} ejemplo={_senSims[0]||simbolo} onCerrar={()=>setAjustesSenales(false)}/>}
                 {ventanaSenal&&<VentanaSenalWl inicial={ventanaSenal.inicial} ejemplo={_senSims[0]||simbolo} estrategias={estrategiasSenalReplay} listas={wlLists}
                   onGuardar={senalesWl.guardar} onBorrar={senalesWl.borrar} onCerrar={()=>setVentanaSenal(null)}/>}
 
@@ -6689,7 +6442,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                     const countBadge=(
                       <div style={{padding:'3px 8px',fontFamily:MONO,fontSize:11,color:'#a8ccdf',background:'var(--bg2)',borderBottom:'1px solid var(--border)',display:'flex',gap:5,alignItems:'center',flexWrap:'wrap'}}>
                         <span style={{color:'#a8c8e8',fontWeight:600}}>{allFiltered.length}</span>
-                        <span style={{color:'#8abcd4'}}>activos</span>
+                        <span style={{color:'#8abcd4'}}>valores</span>
                         {rankingRunning&&<span style={{color:'#ffd166',fontSize:10}}>⟳ {rankingProgress.done}/{rankingProgress.total}</span>}
                         <select value={wlSortMode} onChange={e=>setWlSortMode(e.target.value)}
                           style={{background:'#0d1520',border:'1px solid #1a2d45',color:'#8aadcc',fontFamily:MONO,fontSize:9,padding:'1px 3px',borderRadius:3,cursor:'pointer',marginLeft:2}}>
@@ -6706,10 +6459,8 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                           </optgroup>
                         </select>
 
-                        <button onClick={()=>setShowWlManager(true)} title="Abrir panel de gestión de Watchlist"
-                          style={{background:'rgba(0,212,255,0.08)',border:'1px solid rgba(0,212,255,0.25)',color:'#00d4ff',fontFamily:MONO,fontSize:9,padding:'2px 6px',borderRadius:3,cursor:'pointer',letterSpacing:'0.04em'}}>
-                          ⊞ Gestionar
-                        </button>
+                        <button data-ajustes-valores onClick={()=>setShowWlManager(true)} title="Tus valores: añadir, quitar, listas, favoritos y analizar candidatos"
+                          style={{marginLeft:'auto',background:'transparent',border:'1px solid var(--border)',color:'var(--text2)',fontSize:13,lineHeight:'18px',padding:'0 6px',borderRadius:4,cursor:'pointer'}}>⚙</button>
                       </div>
                     )
                     return (<>{countBadge}{allFiltered.map((w,wIdx)=>{
@@ -7026,177 +6777,6 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               </div>
             )}
 
-            {sidePanel==='alarms'&&(
-              <div style={{display:'flex',flexDirection:'column',flex:1,overflow:'hidden'}}>
-                {/* Header */}
-                <div style={{padding:'6px 8px',borderBottom:'1px solid var(--border)',display:'flex',gap:4,alignItems:'center',flexShrink:0}}>
-                  <span style={{fontFamily:MONO,fontSize:12,color:'#a8ccdf',flex:1}}>Alertas</span>
-                  <button onClick={newAlarm} title="Nueva alarma" style={{background:'rgba(0,212,255,0.1)',border:'1px solid var(--accent)',color:'var(--accent)',fontFamily:MONO,fontSize:13,padding:'3px 8px',borderRadius:3,cursor:'pointer'}}>+</button>
-                </div>
-                {/* Banner alertas desactualizadas */}
-                {(alertsLastUpdated===null||Date.now()-alertsLastUpdated>1200000)&&(
-                  <div style={{padding:'7px 10px',background:'#1a2a3a',borderLeft:'3px solid #f59e0b',display:'flex',alignItems:'center',gap:8,flexShrink:0}}>
-                    {alarmStatusLoading&&alarmCheckProgress
-                      ? <span style={{fontFamily:MONO,fontSize:11,color:'#94a3b8',flex:1}}>⟳ Comprobando {alarmCheckProgress.done}/{alarmCheckProgress.total}…</span>
-                      : <>
-                          <span style={{fontFamily:MONO,fontSize:11,color:'#94a3b8',flex:1}} title="Son los círculos de colores de cada valor de la lista (tus condiciones de la Watchlist). No son las alertas: esas las mira solo el comprobador de Windows, y se ven en la pestaña «Alertas».">Círculos de condiciones sin calcular · última vez: {fmtLastUpdated(alertsLastUpdated)}</span>
-                          <button onClick={()=>refreshAlarmStatus(filteredWlItems,alarms,true)} disabled={alarmStatusLoading}
-                            title="Comprobar condiciones técnicas (círculos de colores) para todos los activos visibles. El Ranking y las estrategias óptimas se actualizan por separado con sus propios botones."
-                            style={{background:'rgba(245,158,11,0.1)',border:'1px solid rgba(245,158,11,0.4)',color:'#f59e0b',fontFamily:MONO,fontSize:10,padding:'2px 7px',borderRadius:3,cursor:'pointer',flexShrink:0,whiteSpace:'nowrap'}}>
-                            ↻ Calcular
-                          </button>
-                        </>
-                    }
-                  </div>
-                )}
-                <div style={{overflowY:'auto',flex:1}}>
-                  {alarmLoading&&<div style={{padding:'10px 12px',fontFamily:MONO,fontSize:12,color:'#a8ccdf'}}>⟳ Cargando…</div>}
-                  {!alarmLoading&&(()=>{
-                    const COLORS=['#00e5a0','#ffd166','#00d4ff','#ff7eb3','#9b72ff','#ff4d6d']
-                    const blinkN=3
-                    const COND_LABELS={
-                      ema_cross_up:'↑ Cruce alcista EMA',ema_cross_down:'↓ Cruce bajista EMA',
-                      price_above_ema:'Precio > EMA',price_below_ema:'Precio < EMA',
-                      price_above_ma:'Precio > Media',price_below_ma:'Precio < Media',
-                      rsi_above:'RSI sobre nivel',rsi_below:'RSI bajo nivel',
-                      rsi_cross_up:'RSI cruza ↑',rsi_cross_down:'RSI cruza ↓',
-                      macd_cross_up:'MACD cruza señal ↑',macd_cross_down:'MACD cruza señal ↓',
-                    }
-                    const SectionHeader=({color,label,count})=>(
-                      <div style={{padding:'5px 10px',fontFamily:MONO,fontSize:9,color,letterSpacing:'0.08em',textTransform:'uppercase',
-                        background:'rgba(0,0,0,0.25)',borderBottom:'1px solid var(--border)',borderTop:'1px solid var(--border)',
-                        display:'flex',alignItems:'center',gap:6}}>
-                        <span>{label}</span>
-                        <span style={{color:'var(--text3)'}}>({count})</span>
-                      </div>
-                    )
-
-                    const priceAlerts=alarms.filter(a=>a.condition==='price_level')
-                    const condAlarms=alarms.filter(a=>a.condition!=='price_level')
-
-                    if(alarms.length===0) return(
-                      <div style={{padding:'24px 12px',textAlign:'center'}}>
-                        <div style={{fontSize:28,marginBottom:8}}>🔕</div>
-                        <div style={{fontFamily:MONO,fontSize:11,color:'var(--text3)',lineHeight:1.7}}>
-                          Sin alertas configuradas.<br/>
-                          Pulsa <b style={{color:'#00d4ff'}}>+</b> para crear una nueva.
-                        </div>
-                      </div>
-                    )
-
-                    return(
-                      <div>
-                        {/* ── Alertas de precio ── */}
-                        {priceAlerts.length>0&&(
-                          <div>
-                            <SectionHeader color="#ffd166" label="🎯 Alertas de precio" count={priceAlerts.length}/>
-                            {priceAlerts.map(a=>{
-                              const isAbove=a.condition_detail==='price_above'
-                              const col=isAbove?'#00e5a0':'#ff4d6d'
-                              const ackKey=`${a.symbol}::${a.id}`
-                              const isAcked=ackedAlarms.has(ackKey)
-                              // Usar alarmStatus (evaluado por API para todos los símbolos del watchlist)
-                              const triggered=alarmStatus[a.symbol||'']?.[a.id]?.active===true
-                              const shouldBlink=triggered&&!isAcked
-                              const openChart=()=>{if(a.symbol)setSimbolo(a.symbol)}
-                              return(
-                                <div key={a.id} style={{padding:'8px 10px',borderBottom:'1px solid rgba(20,40,65,0.7)',display:'flex',alignItems:'center',gap:8,
-                                  background:shouldBlink?`${col}10`:'transparent',
-                                  animation:shouldBlink?'rowPulse 1.2s ease-in-out infinite':undefined}}>
-                                  <span style={{fontSize:14,color:col,flexShrink:0,lineHeight:1,
-                                    animation:shouldBlink?'alarmPulse 1s ease-in-out infinite':undefined}}>{isAbove?'▲':'▼'}</span>
-                                  <div style={{flex:1,minWidth:0,cursor:'pointer'}} onClick={openChart} title="Ver gráfico">
-                                    <div style={{fontFamily:MONO,fontSize:12,color:'#f0f7ff',fontWeight:700,
-                                      animation:shouldBlink?'alarmPulse 1s ease-in-out infinite':undefined}}>
-                                      {a.symbol}{' '}<span style={{color:'#8aadcc',fontWeight:500}}>@</span>{' '}
-                                      <span style={{color:col,fontWeight:700}}>{Number(a.price_level)?.toFixed(2)??'—'}</span>
-                                    </div>
-                                  </div>
-                                  {triggered&&(
-                                    <button onClick={()=>isAcked?unackAlarm(a.symbol,a.id):ackAlarm(a.symbol,a.id)}
-                                      title={isAcked?'Marcar como no vista':'Reconocer alerta'}
-                                      style={{background:isAcked?'transparent':`${col}20`,border:`1px solid ${col}`,color:col,fontFamily:MONO,fontSize:10,padding:'2px 6px',borderRadius:3,cursor:'pointer',flexShrink:0}}>
-                                      {isAcked?'↩':'ACK'}
-                                    </button>
-                                  )}
-                                  <button onClick={()=>openEditAlarm(a)} title="Editar"
-                                    style={{background:'transparent',border:'1px solid #1a2d45',color:'#7a9bc0',fontFamily:MONO,fontSize:10,padding:'2px 6px',borderRadius:3,cursor:'pointer',flexShrink:0}}>✎</button>
-                                  <button onClick={async()=>{await deleteAlarm(a.id);reloadAlarms()}} title="Eliminar"
-                                    style={{background:'transparent',border:'none',color:'#4a2a2a',fontSize:14,cursor:'pointer',padding:'0 4px',flexShrink:0}}
-                                    onMouseOver={e=>e.currentTarget.style.color='#ff4d6d'} onMouseOut={e=>e.currentTarget.style.color='#4a2a2a'}>✕</button>
-                                </div>
-                              )
-                            })}
-                          </div>
-                        )}
-
-                        {/* ── Alertas técnicas — una fila por alerta, estado inline ── */}
-                        {condAlarms.length>0&&(
-                          <div>
-                            <SectionHeader color="#00d4ff" label="⚡ Alertas técnicas" count={condAlarms.length}/>
-                            {condAlarms.map((a,ai)=>{
-                              const col=COLORS[ai%COLORS.length]
-                              const sym=a.symbol||''
-                              const st=alarmStatus[sym]?.[a.id]
-                              const active=st?.active===true
-                              const bars=st?.bars
-                              const ackKey=`${sym}::${a.id}`
-                              const isAcked=ackedAlarms.has(ackKey)
-                              const shouldBlink=active&&!isAcked&&bars!=null&&bars<=blinkN
-                              const dotCol=active?col:'#2a3f55'
-                              const openChart=()=>{if(sym)setSimbolo(sym)}
-                              const rowBlink=active&&!isAcked
-                              return(
-                                <div key={a.id} style={{padding:'8px 10px',borderBottom:'1px solid rgba(20,40,65,0.6)',
-                                  display:'flex',alignItems:'center',gap:8,
-                                  animation:rowBlink?'rowPulse 1.2s ease-in-out infinite':undefined,
-                                  background:rowBlink?`${col}10`:'transparent'}}>
-                                  <span style={{width:9,height:9,borderRadius:'50%',flexShrink:0,
-                                    background:dotCol,
-                                    boxShadow:active?`0 0 6px ${col}`:undefined,
-                                    animation:rowBlink?'alarmPulse 1s ease-in-out infinite':undefined}}/>
-                                  <div style={{flex:1,minWidth:0,cursor:'pointer'}} onClick={openChart} title="Ver gráfico">
-                                    <div style={{display:'flex',alignItems:'baseline',gap:5}}>
-                                      <span style={{fontFamily:MONO,fontSize:12,fontWeight:700,color:active?col:'#e2e8f0',
-                                        animation:rowBlink?'alarmPulse 1s ease-in-out infinite':undefined}}>{sym}</span>
-                                      <span style={{fontFamily:MONO,fontSize:10,color:'#c0d8f0',fontWeight:500,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{a.name}</span>
-                                    </div>
-                                    <div style={{fontFamily:MONO,fontSize:10,color:'#8ab8d8',fontWeight:500,marginTop:1}}>
-                                      {COND_LABELS[a.condition]||a.condition}
-                                      {active&&bars!=null&&<span style={{color:isAcked?'#8ab8d8':col,fontWeight:600}}> · {bars}v</span>}
-                                      {!active&&<span style={{color:'#6a8aa8'}}> · inactiva</span>}
-                                      {active&&isAcked&&<span style={{color:'#6a8aa8'}}> · vista</span>}
-                                    </div>
-                                  </div>
-                                  {active&&!isAcked&&(
-                                    <button onClick={()=>ackAlarm(sym,a.id)} title="Marcar como vista"
-                                      style={{background:'rgba(0,229,160,0.08)',border:'1px solid #00e5a045',color:'#00e5a0',fontFamily:MONO,fontSize:9,padding:'3px 6px',borderRadius:3,cursor:'pointer',flexShrink:0}}>
-                                      ACK
-                                    </button>
-                                  )}
-                                  {(active&&isAcked)&&(
-                                    <button onClick={()=>unackAlarm(sym,a.id)} title="Desmarcar"
-                                      style={{background:'transparent',border:'1px solid #2a3f55',color:'var(--text3)',fontFamily:MONO,fontSize:9,padding:'3px 6px',borderRadius:3,cursor:'pointer',flexShrink:0}}>
-                                      ✓
-                                    </button>
-                                  )}
-                                  <button onClick={()=>openEditAlarm(a)} title="Editar"
-                                    style={{background:'transparent',border:'1px solid #1a2d45',color:'#7a9bc0',fontFamily:MONO,fontSize:10,padding:'2px 6px',borderRadius:3,cursor:'pointer',flexShrink:0}}>✎</button>
-                                  <button onClick={async()=>{await removeAlarm(a.id)}} title="Eliminar"
-                                    style={{background:'transparent',border:'none',color:'#3a1a20',fontSize:13,cursor:'pointer',padding:'0 2px',flexShrink:0}}
-                                    onMouseOver={e=>e.currentTarget.style.color='#ff4d6d'} onMouseOut={e=>e.currentTarget.style.color='#3a1a20'}>✕</button>
-                                </div>
-                              )
-                            })}
-                          </div>
-                        )}
-                      </div>
-                    )
-                  })()}
-                </div>
-              </div>
-            )}
-
 
             {/* ══ PANEL BACKTESTING ══ */}
             {sidePanel==='multi'&&(
@@ -7455,9 +7035,6 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                 rankingRunning={rankingRunning}
                 rankingProgress={rankingProgress}
                 rankingStratName={rankingStratName}
-                notifPanel={
-                  <ListaSenales senalesWl={senalesWl} estrategias={estrategiasSenalReplay} listas={wlLists} ejemplo={_senSims[0]||simbolo}/>
-                }
                 candidatesText={candidatesText}
                 setCandidatesText={setCandidatesText}
                 candidatesLoading={candidatesLoading}
@@ -8187,7 +7764,6 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                         onChartReady={api=>{chartApiRef.current=api}}
                         onPriceAlarm={sidePanel!=='risk'?price=>abreNuevaAlerta(price):null}
                         onAlarmPriceDrag={arrastraAlerta} alarmaElegidaId={alertaElegida}
-                        ackedAlarms={ackedAlarms}
                         savedRangeRef={savedRangeRef}
                         isNewResultRef={isNewResultRef}
                         syncRef={chartSyncRef}
@@ -10662,224 +10238,6 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
         )
       })()}
 
-      {/* ══ MODAL ALARMA — fixed sobre gráfico ══ */}
-      {editingAlarm!==null&&(()=>{
-        // When a global condition is linked, auto-fill params display
-        const linkedCond = conditions.find(c=>c.id===alarmForm.condition_id)
-        const COND_LABELS = {
-          ema_cross_up:'EMA rápida > EMA lenta ↑', ema_cross_down:'EMA rápida < EMA lenta ↓',
-          price_above_ma:'Precio > Media móvil', price_below_ma:'Precio < Media móvil',
-          price_above_ema:'Precio > EMA rápida', price_below_ema:'Precio < EMA rápida',
-          rsi_above:'RSI por encima de nivel', rsi_below:'RSI por debajo de nivel',
-          rsi_cross_up:'RSI cruza hacia arriba', rsi_cross_down:'RSI cruza hacia abajo',
-          macd_cross_up:'MACD cruza señal ↑', macd_cross_down:'MACD cruza señal ↓',
-        }
-        // Render param inputs based on condition type
-        const condType = linkedCond?.type || alarmForm.condition || 'ema_cross_up'
-        const isEMAType = condType.startsWith('ema_cross') || condType.startsWith('price_above_ema') || condType.startsWith('price_below_ema')
-        const isMAType  = condType.startsWith('price_above_ma') || condType.startsWith('price_below_ma')
-        const isRSI     = condType.startsWith('rsi_')
-        const isMACD    = condType.startsWith('macd_')
-
-        return(
-          <div style={{position:'fixed',inset:0,background:'rgba(0,0,0,0.72)',zIndex:200,display:'flex',alignItems:'center',justifyContent:'center'}} onClick={e=>{if(e.target===e.currentTarget)closeEditAlarm()}}>
-            <div style={{background:'#0d1824',border:'1px solid #1e3a52',borderRadius:8,padding:24,width:400,maxHeight:'88vh',overflowY:'auto',display:'flex',flexDirection:'column',gap:14,fontFamily:MONO,fontSize:13,boxShadow:'0 8px 48px rgba(0,0,0,0.8)'}}>
-              <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
-                <span style={{fontWeight:700,color:'var(--text)',fontSize:15}}>{editingAlarm.id?'Editar alarma':'Nueva alarma'}</span>
-                <button onClick={closeEditAlarm} style={{background:'transparent',border:'none',color:'var(--text3)',fontSize:18,cursor:'pointer'}}>✕</button>
-              </div>
-
-              {/* Símbolo activo — solo lectura, muestra qué símbolo tendrá la alerta */}
-              <div style={{display:'flex',alignItems:'center',gap:8,padding:'8px 12px',background:'rgba(0,212,255,0.06)',border:'1px solid rgba(0,212,255,0.2)',borderRadius:5}}>
-                <span style={{fontFamily:MONO,fontSize:11,color:'#5a7a95'}}>Símbolo:</span>
-                <span style={{fontFamily:MONO,fontSize:15,color:'var(--accent)',fontWeight:700}}>{alarmForm.symbol||simbolo}</span>
-                <span style={{fontFamily:MONO,fontSize:9,color:'var(--text3)',marginLeft:'auto'}}>activo en el gráfico</span>
-              </div>
-
-              {/* Tipo de alerta */}
-              <div style={{display:'flex',gap:6}}>
-                {[['condition','📡 Condición técnica'],['price_level','🎯 Precio']].map(([v,l])=>(
-                  <button key={v} onClick={()=>setAlarmForm(p=>({...p,condition:v==='price_level'?'price_level':(p.condition==='price_level'?'ema_cross_up':p.condition)}))}
-                    style={{flex:1,padding:'7px 6px',fontFamily:MONO,fontSize:10,borderRadius:4,cursor:'pointer',fontWeight:600,
-                      background:(v==='price_level'?alarmForm.condition==='price_level':alarmForm.condition!=='price_level')?'rgba(0,212,255,0.12)':'transparent',
-                      border:`1px solid ${(v==='price_level'?alarmForm.condition==='price_level':alarmForm.condition!=='price_level')?'var(--accent)':'var(--border)'}`,
-                      color:(v==='price_level'?alarmForm.condition==='price_level':alarmForm.condition!=='price_level')?'var(--accent)':'var(--text3)'}}>
-                    {l}
-                  </button>
-                ))}
-              </div>
-
-              {/* Si es condición técnica: enlazar con librería (opcional) */}
-              {alarmForm.condition!=='price_level'&&conditions.length>0&&(
-                <label style={{display:'flex',flexDirection:'column',gap:4,color:'var(--text3)'}}>
-                  <span style={{fontSize:10}}>De la librería <span style={{color:'var(--text3)'}}>(opcional)</span></span>
-                  <select value={alarmForm.condition_id||''} onChange={e=>{
-                      const cid=e.target.value||null
-                      const cond=conditions.find(c=>c.id===cid)
-                      setAlarmForm(p=>({...p,
-                        condition_id:cid,
-                        condition: cond?.type || p.condition || 'ema_cross_up',
-                        ema_r: cond?.params?.ma_fast || cond?.params?.ma_period || p.ema_r || 10,
-                        ema_l: cond?.params?.ma_slow || p.ema_l || 11,
-                        params: cond?.params || p.params || {},
-                        name: p.name || cond?.name || '',
-                      }))
-                    }}
-                    style={{background:'var(--bg3)',border:'1px solid var(--border)',color:'var(--text)',fontFamily:MONO,fontSize:12,padding:'7px 10px',borderRadius:4}}>
-                    <option value="">— Definir manualmente —</option>
-                    {conditions.map(c=>(
-                      <option key={c.id} value={c.id}>{c.name}</option>
-                    ))}
-                  </select>
-                  {linkedCond&&<div style={{fontSize:10,color:'#00d4ff',marginTop:2}}>✓ {linkedCond.description||linkedCond.name}</div>}
-                </label>
-              )}
-
-
-
-              {/* Alerta de precio: solo dirección + nivel (símbolo ya está arriba) */}
-              {alarmForm.condition==='price_level'&&(
-                <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8}}>
-                  <label style={{display:'flex',flexDirection:'column',gap:4,color:'var(--text3)'}}>
-                    <span style={{fontSize:10}}>Dirección</span>
-                    <select value={alarmForm.condition_detail||'price_above'} onChange={e=>setAlarmForm(p=>({...p,condition_detail:e.target.value}))}
-                      style={{background:'var(--bg3)',border:'1px solid var(--border)',color:'var(--text)',fontFamily:MONO,fontSize:11,padding:'7px 8px',borderRadius:4}}>
-                      <option value="price_above">▲ Sube hasta</option>
-                      <option value="price_below">▼ Baja hasta</option>
-                    </select>
-                  </label>
-                  <label style={{display:'flex',flexDirection:'column',gap:4,color:'var(--text3)'}}>
-                    <span style={{fontSize:10}}>Precio objetivo</span>
-                    <input type="number" value={alarmForm.price_level||''} step="0.01" placeholder="0.00"
-                      onChange={e=>setAlarmForm(p=>({...p,price_level:Number(e.target.value)}))}
-                      style={{background:'var(--bg3)',border:'1px solid rgba(255,209,102,0.4)',color:'#ffd166',fontFamily:MONO,fontSize:14,padding:'7px 10px',borderRadius:4,fontWeight:700}}/>
-                  </label>
-                </div>
-              )}
-
-              {/* Constructor visual SI [indicador] [operación] [parámetros] */}
-              {alarmForm.condition!=='price_level'&&!linkedCond&&(
-                <div style={{display:'flex',flexDirection:'column',gap:8}}>
-                  <span style={{fontSize:10,color:'var(--text3)'}}>Condición</span>
-                  <div style={{display:'flex',flexWrap:'wrap',gap:6,alignItems:'center',
-                    background:'rgba(0,0,0,0.2)',border:'1px solid var(--border)',borderRadius:6,padding:'10px 12px'}}>
-                    <span style={{fontFamily:MONO,fontSize:11,color:'#5a7a95',fontWeight:700}}>SI</span>
-                    {/* Indicador */}
-                    <select value={(()=>{
-                      const c=alarmForm.condition||'ema_cross_up'
-                      if(c.startsWith('ema_cross')||c.startsWith('price_above_ema')||c.startsWith('price_below_ema')) return 'EMA'
-                      if(c.startsWith('price_above_ma')||c.startsWith('price_below_ma')) return 'MA'
-                      if(c.startsWith('rsi_')) return 'RSI'
-                      if(c.startsWith('macd_')) return 'MACD'
-                      return 'EMA'
-                    })()} onChange={e=>{
-                      const ind=e.target.value
-                      const defaults={EMA:'ema_cross_up',MA:'price_above_ma',RSI:'rsi_cross_up',MACD:'macd_cross_up'}
-                      setAlarmForm(p=>({...p,condition:defaults[ind],params:{}}))
-                    }}
-                      style={{background:'rgba(0,212,255,0.1)',border:'1px solid var(--accent)',color:'var(--accent)',
-                        fontFamily:MONO,fontSize:11,padding:'4px 8px',borderRadius:4,cursor:'pointer',fontWeight:700}}>
-                      <option value="EMA">EMA</option>
-                      <option value="MA">Media móvil</option>
-                      <option value="RSI">RSI</option>
-                      <option value="MACD">MACD</option>
-                    </select>
-                    {/* Operación */}
-                    <select value={alarmForm.condition||'ema_cross_up'} onChange={e=>setAlarmForm(p=>({...p,condition:e.target.value,params:{}}))}
-                      style={{background:'var(--bg3)',border:'1px solid var(--border)',color:'var(--text)',
-                        fontFamily:MONO,fontSize:11,padding:'4px 8px',borderRadius:4,cursor:'pointer'}}>
-                      {(()=>{
-                        const c=alarmForm.condition||'ema_cross_up'
-                        if(c.startsWith('ema_cross')||c.startsWith('price_above_ema')||c.startsWith('price_below_ema')) return(<>
-                          <option value="ema_cross_up">cruza al alza</option>
-                          <option value="ema_cross_down">cruza a la baja</option>
-                          <option value="price_above_ema">precio por encima</option>
-                          <option value="price_below_ema">precio por debajo</option>
-                        </>)
-                        if(c.startsWith('price_above_ma')||c.startsWith('price_below_ma')) return(<>
-                          <option value="price_above_ma">precio por encima</option>
-                          <option value="price_below_ma">precio por debajo</option>
-                        </>)
-                        if(c.startsWith('rsi_')) return(<>
-                          <option value="rsi_cross_up">cruza al alza nivel</option>
-                          <option value="rsi_cross_down">cruza a la baja nivel</option>
-                          <option value="rsi_above">por encima de nivel</option>
-                          <option value="rsi_below">por debajo de nivel</option>
-                        </>)
-                        if(c.startsWith('macd_')) return(<>
-                          <option value="macd_cross_up">cruza señal al alza</option>
-                          <option value="macd_cross_down">cruza señal a la baja</option>
-                        </>)
-                      })()}
-                    </select>
-                  </div>
-                  {/* Parámetros inline */}
-                  {(()=>{
-                    const c=alarmForm.condition||'ema_cross_up'
-                    const isEMA=c.startsWith('ema_cross')||c.startsWith('price_above_ema')||c.startsWith('price_below_ema')
-                    const isMA=c.startsWith('price_above_ma')||c.startsWith('price_below_ma')
-                    const isRSI=c.startsWith('rsi_')
-                    const isMACD=c.startsWith('macd_')
-                    const INP={background:'var(--bg3)',border:'1px solid rgba(255,209,102,0.4)',color:'#ffd166',fontFamily:MONO,fontSize:14,padding:'6px 10px',borderRadius:4,fontWeight:700,textAlign:'center',width:72}
-                    if(isEMA) return(
-                      <div style={{display:'flex',gap:8,alignItems:'center'}}>
-                        <span style={{fontFamily:MONO,fontSize:10,color:'#5a7a95'}}>Rápida</span>
-                        <input type="number" value={alarmForm.ema_r||10} min={1} onChange={e=>setAlarmForm(p=>({...p,ema_r:Number(e.target.value)}))} style={INP}/>
-                        <span style={{fontFamily:MONO,fontSize:10,color:'#5a7a95'}}>Lenta</span>
-                        <input type="number" value={alarmForm.ema_l||11} min={1} onChange={e=>setAlarmForm(p=>({...p,ema_l:Number(e.target.value)}))} style={{...INP,border:'1px solid rgba(255,77,109,0.4)',color:'#ff4d6d'}}/>
-                      </div>
-                    )
-                    if(isMA) return(
-                      <div style={{display:'flex',gap:8,alignItems:'center'}}>
-                        <span style={{fontFamily:MONO,fontSize:10,color:'#5a7a95'}}>Período</span>
-                        <input type="number" value={alarmForm.params?.ma_period||50} min={1} onChange={e=>setAlarmForm(p=>({...p,params:{...p.params,ma_period:Number(e.target.value)}}))} style={INP}/>
-                      </div>
-                    )
-                    if(isRSI) return(
-                      <div style={{display:'flex',gap:8,alignItems:'center'}}>
-                        <span style={{fontFamily:MONO,fontSize:10,color:'#5a7a95'}}>Período</span>
-                        <input type="number" value={alarmForm.params?.period||14} min={2} max={50} onChange={e=>setAlarmForm(p=>({...p,params:{...p.params,period:Number(e.target.value)}}))} style={INP}/>
-                        <span style={{fontFamily:MONO,fontSize:10,color:'#5a7a95'}}>Nivel</span>
-                        <input type="number" value={alarmForm.params?.level||30} min={1} max={99} onChange={e=>setAlarmForm(p=>({...p,params:{...p.params,level:Number(e.target.value)}}))} style={{...INP,border:'1px solid rgba(0,212,255,0.4)',color:'#00d4ff'}}/>
-                      </div>
-                    )
-                    if(isMACD) return(
-                      <div style={{display:'flex',gap:8,alignItems:'center'}}>
-                        {[['fast','Rápida',12],['slow','Lenta',26],['signal','Señal',9]].map(([k,l,d])=>(
-                          <div key={k} style={{display:'flex',gap:4,alignItems:'center'}}>
-                            <span style={{fontFamily:MONO,fontSize:10,color:'#5a7a95'}}>{l}</span>
-                            <input type="number" value={alarmForm.params?.[k]||d} min={1} onChange={e=>setAlarmForm(p=>({...p,params:{...p.params,[k]:Number(e.target.value)}}))} style={{...INP,width:56}}/>
-                          </div>
-                        ))}
-                      </div>
-                    )
-                    return null
-                  })()}
-                </div>
-              )}
-              {/* Params display when library condition is linked */}
-              {alarmForm.condition!=='price_level'&&linkedCond&&(
-                <div style={{background:'rgba(0,212,255,0.06)',border:'1px solid rgba(0,212,255,0.15)',borderRadius:5,padding:'8px 12px',fontSize:11,color:'#00d4ff'}}>
-                  ✓ Usando parámetros de: <b>{linkedCond.name}</b>
-                </div>
-              )}
-
-              <div style={{display:'flex',gap:8,paddingTop:4,borderTop:'1px solid var(--border)'}}>
-                <button onClick={saveAlarm} disabled={alarmSaving}
-                  style={{flex:1,background:'rgba(0,212,255,0.15)',border:'1px solid var(--accent)',color:'var(--accent)',fontFamily:MONO,fontSize:13,padding:'10px',borderRadius:5,cursor:'pointer',fontWeight:600}}>
-                  {alarmSaving?'Guardando…':'Guardar alarma'}
-                </button>
-                {editingAlarm.id&&(
-                  <button onClick={()=>removeAlarm(editingAlarm.id)}
-                    style={{background:'rgba(255,77,109,0.12)',border:'1px solid #ff4d6d',color:'#ff4d6d',fontFamily:MONO,fontSize:11,padding:'10px 14px',borderRadius:5,cursor:'pointer'}}>
-                    🗑
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-        )
-      })()}
 
     {/* ── Tooltip flotante Watchlist ── */}
     {wlTooltip&&(()=>{
@@ -11093,34 +10451,10 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
 
     {settingsOpen&&<SettingsModal onClose={()=>{
       setSettingsOpen(false);setTemaKey(k=>k+1);
-      try{const t=JSON.parse(localStorage.getItem('v50_settings')||'{}')?.alarmas?.autoRefreshThreshold;if(t!=null)setAlertThreshold(Number(t))}catch(_){}
     }} strategies={strategies} initialTab={settingsInitTab} wlData={wlData}/>}
 
     {/* §218: ventana «Nueva alerta» / «Cambiar alerta» (alertas nuevas) */}
     {ventanaAlerta&&<VentanaAlerta inicial={ventanaAlerta.inicial} ahora={ultimoPrecio} grupos={alertasN.grupos} onGuardar={guardaAlertaVentana} onCerrar={()=>setVentanaAlerta(null)}/>}
-    {/* ── Modal de alarma de precio (doble-clic en gráfico) ── */}
-    {priceAlarmDlg&&(
-      <div style={{position:'fixed',inset:0,zIndex:999,display:'flex',alignItems:'center',justifyContent:'center',background:'rgba(0,0,0,0.6)'}}
-        onClick={()=>setPriceAlarmDlg(null)}>
-        <div onClick={e=>e.stopPropagation()} style={{background:'#0d1520',border:'1px solid var(--border)',borderRadius:8,padding:'20px 24px',fontFamily:MONO,color:'var(--text)',minWidth:280,boxShadow:'0 8px 40px rgba(0,0,0,0.6)'}}>
-          <div style={{fontSize:13,fontWeight:700,marginBottom:14,color:'var(--accent)'}}>Nueva Alarma de Precio</div>
-          <div style={{fontSize:11,color:'var(--text3)',marginBottom:6}}>{priceAlarmDlg.symbol}</div>
-          <PriceAlarmQuickForm
-            price={priceAlarmDlg.price} symbol={priceAlarmDlg.symbol} condInicial={priceAlarmDlg.cond}
-            alarms={alarms}
-            onSave={async(item)=>{
-              try{
-                await upsertAlarm(item)
-                reloadAlarms()
-              }catch(e){alert('Error al guardar alarma: '+e.message)}
-              setPriceAlarmDlg(null)
-            }}
-            onCancel={()=>setPriceAlarmDlg(null)}
-          />
-        </div>
-      </div>
-    )}
-      {/* Alarm popup removed — use alarms panel instead */}
 
       {/* ══ MODAL CONFIGURAR INDICADOR ══ */}
       {/* Mismo patrón que el resto de los modales de la aplicación: capa fija con fondo oscuro, cierre
