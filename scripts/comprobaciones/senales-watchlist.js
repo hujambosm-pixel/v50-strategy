@@ -92,7 +92,7 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
   const res = { ALFA: { hace: 0, fecha: '2026-12-10' }, BETA: { hace: 3, fecha: '2026-12-07' }, GAMA: null, DELTA: { error: 'x' }, EPSI: { hace: 0, fecha: '2026-12-10' }, ZETA: { hace: 0, fecha: '2026-12-09' } }
   ok(Av.nuevosDeSenal(res, '2026-12-10').join() === 'ALFA,EPSI', 'avisan solo los que empiezan hoy (ALFA, EPSI); ZETA tiene la vela de ayer')
   ok(Av.nuevosDeSenal(res, '2026-12-10', new Set(['ALFA|2026-12-10|senal'])).join() === 'EPSI', 'lo ya avisado ese día no se repite')
-  ok(Av.fraseAvisoSenal('Sobre su SMA 200', 'tus listas', ['ALFA', 'EPSI']).titulo === '«Sobre su SMA 200» · tus listas: 2 nuevos', 'el aviso: título con cuántos')
+  ok(Av.fraseAvisoSenal('Sobre su SMA 200', 'tus listas', ['ALFA', 'EPSI']).titulo === 'Señal «Sobre su SMA 200» · empieza hoy en 2: ALFA, EPSI', 'el aviso: título con cuántos')
 
   console.log(fallos ? `\n${fallos} FALLOS` : '\nTODO BIEN')
   process.exit(fallos ? 1 : 0)

@@ -43,7 +43,8 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
   ok(P.textoAviso(n1[0]) === 'ALFA a punto · Bandera alcista · orden 52,40, stop 49,80', 'texto del «a punto»: ' + P.textoAviso(n1[0]))
   ok(P.textoAviso(n1[1]) === 'BETA ha roto · Base ajustada (×1,8) · entrada 30,00, stop 28,50', 'texto del «ha roto»: ' + P.textoAviso(n1[1]))
   const f = P.fraseAvisos('Empresas con poca deuda', n1)
-  ok(f.titulo === 'Empresas con poca deuda: 2 nuevas', 'título del aviso: ' + f.titulo)
+  ok(f.titulo === 'Empresas con poca deuda · 1 a punto: ALFA · 1 ha roto: BETA', 'título del aviso (§377): ' + f.titulo)
+  ok(f.simbolos.join() === 'ALFA,BETA', 'el aviso lleva sus valores (la notificación lleva a ellos): ' + f.simbolos.join())
   const saltos = n1.map(o => ({ detalle: { avisos: [{ simbolo: o.simbolo, clave: o.clave, lista: o.lista }] } }))
   const ya = P.yaAvisados(saltos)
   // Al día siguiente la línea de la bandera baja a 52,10 y ALFA ROMPE: misma bandera (pico 01/12) → no se repite.

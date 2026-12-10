@@ -87,11 +87,10 @@ function deRespuesta(j, M) {
 }
 
 // ── La notificación de Windows (notificacion.ps1; los textos van en base64 para que no se pierdan los acentos) ──
+// §377: cada aviso con su enlace (un valor → su gráfico; varios → la pestaña «Alertas») y botones «Ver X» (lib/alertas/notificacion.js).
 function avisa(avisos) {
   if (SIN_AVISO || !avisos.length) return Promise.resolve()
-  const lista = avisos.length > MAX_AVISOS
-    ? [{ titulo: `Han saltado ${avisos.length} alertas`, texto: avisos.slice(0, 4).map(a => a.titulo).join(' · ') + (avisos.length > 4 ? ' …' : '') }]
-    : avisos
+  const lista = require(path.join(RAIZ, 'lib', 'alertas', 'notificacion.js')).paraNotificar(avisos, MAX_AVISOS)
   const datos = Buffer.from(JSON.stringify(lista), 'utf8').toString('base64')
   return new Promise((res) => {
     const h = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'notificacion.ps1'), '-Datos', datos], { windowsHide: true })
@@ -279,7 +278,7 @@ async function enTandas(xs, n, fn) { let i = 0; await Promise.all(Array.from({ l
           await db('alertas_saltos', { metodo: 'POST', cuerpo: { alerta_id: a.id, user_id: a.user_id, simbolo: a.simbolo, cuando: AHORA.toISOString(), precio: p.precio ?? null,
             detalle: { tipo: a.tipo, regla: a.regla, fecha: d.fecha, cerrada: d.cerrada, dia: d.dia, cierreAyer: d.cierreAyer, titulo: frase.titulo, texto: frase.texto } } })
         }
-        avisos.push(frase)
+        avisos.push({ ...frase, simbolos: [a.simbolo] })   // §377: la notificación lleva a su valor
       }
       if (Object.keys(p.cambios).length) {
         if (!p.salta) apunta(`· ${a.simbolo} (${a.tipo}): ${p.motivo === 'caducada' ? 'caducada, se apaga' : 'se vuelve a armar'}`)

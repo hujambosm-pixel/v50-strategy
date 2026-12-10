@@ -51,7 +51,7 @@ import { nDeUniverso, reglaDeUniverso, nombreUniverso, FRASE_REGLA, cargaUnivers
 import AvisoUniverso from '../components/AvisoUniverso'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1443'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1444'.replace('Trading Simulator ','')
 // memo: una vez montada, la pantalla 🎯 se queda montada (oculta) al cambiar de sección; así no se vuelve a pintar
 // con cada render de la página mientras sus props no cambien (todas son estables: estado, apiFetch y onProbarOptimiza).
 const OptimizacionPanelMemo = memo(OptimizacionPanel)
@@ -79,6 +79,7 @@ import { exportTimeline, exportGantt, exportHistorial } from '../lib/exportTimel
 import GanttChart from '../components/GanttChart'
 import MetricRow from '../components/MetricRow'
 import DiagnosticoPanel, { AvisoSinOperaciones } from '../components/DiagnosticoPanel'
+import { destinoDeUrl } from '../lib/alertas/notificacion'
 import { useAlertas, PanelAlertas, VentanaAlerta, useEstiloLineas } from '../components/PanelAlertas'   // §218: las alertas nuevas
 import { lineasDeAlertas, reglaArrastrada, alertaNueva } from '../lib/alertas/pantalla'
 import StrategiesManager from '../components/StrategiesManager'
@@ -1090,6 +1091,9 @@ export default function Home() {
   const [alertaElegida,setAlertaElegida]=useState(null)    // §219: la línea pulsada en el gráfico (se resalta en la pestaña)
   const [pestanaDer,setPestanaDerS]=useState('resumen') // pestaña del panel derecho: 'resumen' | 'alertas' (se recuerda en el navegador)
   useEffect(()=>{try{const v=localStorage.getItem('panelDerecho');if(v==='alertas'||v==='resumen')setPestanaDerS(v)}catch(_){}},[])
+  // §377: la notificación de Windows de una alerta abre la app con ?valor=X (el gráfico de ese valor) o ?alertas=1; las dos, en la
+  // Watchlist con la pestaña «Alertas» (lo que acaba de saltar, arriba). El enlace se quita de la barra de direcciones al leerlo.
+  useEffect(()=>{try{const d=destinoDeUrl(window.location.search);if(!d)return;setSidePanel('watchlist');if(d.valor)setSimbolo(d.valor);setPestanaDerS('alertas');window.history.replaceState(null,'',window.location.pathname+window.location.hash)}catch(_){}},[])
   const setPestanaDer=v=>{setPestanaDerS(v);try{localStorage.setItem('panelDerecho',v)}catch(_){}}
   const lineasAlertasSim=useMemo(()=>lineasDeAlertas(alertasN.alertas,simbolo),[alertasN.alertas,simbolo])
   const [loginEmail,setLoginEmail]=useState('')
@@ -5743,7 +5747,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1443</title>
+        <title>Trading Simulator V9.1444</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -5832,7 +5836,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1443
+            <span className="dot"/>Trading Simulator V9.1444
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}
