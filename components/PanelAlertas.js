@@ -10,7 +10,7 @@ import { hayConfigSupabase, ctxConSesion, fetchConSesion } from '../lib/supabase
 import { estadoComprobador } from '../lib/alertas/comprobadorEstado'
 import { leerAlertas, leerSaltos, guardarAlerta, cambiarAlerta, borrarAlerta, marcarVistos } from '../lib/alertas/guardadas'
 import { validaAlerta, sentidoToca, fmt } from '../lib/alertas/motor'
-import { resumenAlerta, asiSeLee, distancia, textoDistancia, TEXTO_DESPUES, CUANDO_SE_MIRA, fechaEs, esDeGrupo, nombreGrupo } from '../lib/alertas/pantalla'
+import { resumenAlerta, asiSeLee, distancia, textoDistancia, TEXTO_DESPUES, CUANDO_SE_MIRA, fechaEs, esDeGrupo, nombreGrupo, esAlertaSenal } from '../lib/alertas/pantalla'
 import { SETUPS_PATRON } from '../lib/alertas/patrones'
 import { SETUPS } from '../lib/screener/oportunidades'
 import { listarVistas } from '../lib/screener/vistasBase'
@@ -109,22 +109,23 @@ export function PanelAlertas({ simbolo, ahora, estado, onNueva, onEditar, onIrAV
     ? <button onClick={() => onIrAValor(s)} title={`Abrir el gráfico de ${s}`} style={{ background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--accent)', fontFamily: MONO, fontSize: 11, fontWeight: 700 }}>{s}</button>
     : <span style={{ color: 'var(--text2)', fontSize: 11, fontWeight: 700 }}>{s}</span>)
   const fila = (a, { conValor }) => {
+    const sen = esAlertaSenal(a)   // §369: la de una señal se cambia desde la señal (Watchlist), no desde aquí
     const g = esDeGrupo(a), d = !g && a.simbolo === sim ? distancia(a, ahora) : null, desarmada = !g && a.despues === 'cada_vez' && a.armada === false
     const hijas = g ? todas.filter(x => x.padre === a.id && x.activa).length : 0, madre = a.padre ? madreDe(a.padre) : null
     const baja = a.regla?.sentido === 'baja' || a.regla?.lado === 'debajo'
     return (
-      <div key={a.id} data-alerta={a.id} data-elegida={elegida === a.id ? '1' : undefined} onClick={g ? (e) => { if (!e.target.closest('button')) onEditar(a) } : onElegir ? (e) => { if (!e.target.closest('button')) onElegir(a) } : undefined} title={onElegir ? (a.simbolo === sim ? 'Elegir su línea en el gráfico (↑ ↓ la mueven, Supr la borra)' : `Abrir el gráfico de ${a.simbolo} con esta alerta`) : undefined} style={{ cursor: onElegir ? 'pointer' : 'default', padding: '5px 10px', borderBottom: '1px solid var(--border)', opacity: a.activa ? 1 : 0.55, background: elegida === a.id ? 'rgba(255,209,102,0.12)' : 'transparent', animation: conAviso.has(a.id) ? 'alertaParpadeo 1s ease-in-out infinite alternate' : 'none', borderLeft: elegida === a.id ? '2px solid #ffd166' : '2px solid transparent' }}>
+      <div key={a.id} data-alerta={a.id} data-elegida={elegida === a.id ? '1' : undefined} onClick={g ? (e) => { if (!sen && !e.target.closest('button')) onEditar(a) } : onElegir ? (e) => { if (!e.target.closest('button')) onElegir(a) } : undefined} title={onElegir ? (a.simbolo === sim ? 'Elegir su línea en el gráfico (↑ ↓ la mueven, Supr la borra)' : `Abrir el gráfico de ${a.simbolo} con esta alerta`) : undefined} style={{ cursor: onElegir ? 'pointer' : 'default', padding: '5px 10px', borderBottom: '1px solid var(--border)', opacity: a.activa ? 1 : 0.55, background: elegida === a.id ? 'rgba(255,209,102,0.12)' : 'transparent', animation: conAviso.has(a.id) ? 'alertaParpadeo 1s ease-in-out infinite alternate' : 'none', borderLeft: elegida === a.id ? '2px solid #ffd166' : '2px solid transparent' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           {/* §222: los iconos de la 🔔 de siempre: 🎯 alerta de precio (toca, cierra, se mueve un %), ⚡ alerta técnica (condición) */}
-          <span title={g ? 'Alerta de patrones de una lista o una vista' : a.tipo === 'condicion' || a.tipo === 'estrategia' ? 'Alerta técnica' : `Alerta de precio${a.tipo === 'movimiento' ? '' : baja ? ' · avisa al bajar' : ' · avisa al subir'}`} style={{ width: 18, flexShrink: 0, fontSize: 14, lineHeight: 1 }}>{g ? '🔎' : a.tipo === 'condicion' || a.tipo === 'estrategia' ? '⚡' : '🎯'}</span>
+          <span title={g ? 'Alerta de patrones de una lista o una vista' : a.tipo === 'condicion' || a.tipo === 'estrategia' ? 'Alerta técnica' : `Alerta de precio${a.tipo === 'movimiento' ? '' : baja ? ' · avisa al bajar' : ' · avisa al subir'}`} style={{ width: 18, flexShrink: 0, fontSize: 14, lineHeight: 1 }}>{sen ? '●' : g ? '🔎' : a.tipo === 'condicion' || a.tipo === 'estrategia' ? '⚡' : '🎯'}</span>
           {g ? <span data-grupo-alerta style={{ color: 'var(--accent)', fontSize: 11, fontWeight: 700, flexShrink: 0, maxWidth: '45%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={nombreGrupo(a, grupos)}>{nombreGrupo(a, grupos)}</span> : conValor && nombreValor(a.simbolo)}
           <span data-resumen-alerta style={{ flex: 1, fontSize: 12, color: 'var(--text)', fontWeight: 600, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={asiSeLee(a, grupos)}>{resumenAlerta(a)}</span>
           <button onClick={() => prueba(estado.cambiar(a.id, a.activa ? { activa: false } : { activa: true, armada: true }))} title={a.activa ? 'Apagar (no avisa hasta que la enciendas)' : 'Volver a encender'} style={boton()}>{a.activa ? '⏸' : '↻'}</button>
-          <button onClick={() => onEditar(a)} title="Cambiar" style={boton()} disabled={a.tipo === 'estrategia'}>✎</button>
+          <button onClick={() => onEditar(a)} title={sen ? 'Se cambia en la señal: Watchlist › doble clic en su pastilla' : 'Cambiar'} style={boton()} disabled={a.tipo === 'estrategia' || sen}>✎</button>
           <button data-borrar-alerta={a.id} onClick={() => prueba(estado.borrar(a.id))} title="Borrar la alerta (sin preguntar)" style={boton({ color: ROJO })}>🗑</button>
         </div>
         <div style={{ fontSize: 10, color: GRIS, marginTop: 2, paddingLeft: 18 }}>
-          {[d != null ? `${textoDistancia(d)} del precio` : null, CUANDO_SE_MIRA[a.tipo], g ? (a.regla?.entradaAuto ? `${hijas} ${hijas === 1 ? 'alerta' : 'alertas'} en la entrada ahora` : null) : TEXTO_DESPUES[a.despues], a.caduca ? `hasta el ${fechaEs(a.caduca)}` : null, madre ? `puesta sola por ${nombreGrupo(madre, grupos)}` : null].filter(Boolean).join(' · ')}
+          {[d != null ? `${textoDistancia(d)} del precio` : null, sen ? 'tras el cierre' : CUANDO_SE_MIRA[a.tipo], sen ? null : g ? (a.regla?.entradaAuto ? `${hijas} ${hijas === 1 ? 'alerta' : 'alertas'} en la entrada ahora` : null) : TEXTO_DESPUES[a.despues], a.caduca ? `hasta el ${fechaEs(a.caduca)}` : null, madre ? `puesta sola por ${nombreGrupo(madre, grupos)}` : null].filter(Boolean).join(' · ')}
           {desarmada && <span style={{ color: AMARILLO }}> · esperando a que deje de cumplirse</span>}
           {!a.activa && a.ultimo_salto ? <span> · saltó el {hora(a.ultimo_salto)}</span> : null}
         </div>

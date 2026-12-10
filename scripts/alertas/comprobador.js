@@ -107,8 +107,8 @@ function avisa(avisos) {
 // (los que pasan la vista, como en el screener, o los de la lista), sus velas de Yahoo (2 años), oportunidadesDe, el aviso de lo nuevo
 // (un salto por valor, con detalle.avisos) y sus hijas «toca» en la entrada de los «a punto». Lo hecho se apunta en _patrones.json.
 const ESTADO_PATRONES = path.join(CARPETA, '_patrones.json')
-async function velasYahoo(simbolo, M) {
-  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(simbolo)}?interval=1d&range=2y`
+async function velasYahoo(simbolo, M, rango = '2y') {   // §369: las señales, con 5 años (como la Watchlist)
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(simbolo)}?interval=1d&range=${rango}`
   const r = await fetch(url, { signal: AbortSignal.timeout(15000), headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36', Accept: 'application/json' } })
   if (!r.ok) throw new Error(`Yahoo HTTP ${r.status}`)
   const j = (await r.json())?.chart?.result?.[0]
@@ -164,6 +164,11 @@ async function pasadaPatrones(madres, db, env, M) {
       continue
     }
     if (estado[m.id] === spy.fecha && !ENSAYO) continue
+    if (m.tipo === 'condicion') {   // §369: la alerta de una señal de la Watchlist («🔔 Avisarme»)
+      try { const a = await pasadaSenal(m, db, spy.fecha, M, velasCache); if (a) avisos.push(a) } catch (e) { apunta(`⚠ señal ${m.regla?.nombre || m.regla?.senal}: ${e.message}`) }
+      estado[m.id] = spy.fecha
+      continue
+    }
     let g
     try { g = await valoresDeMadre(m, db, env) } catch (e) { apunta(`⚠ alerta de ${m.ambito} ${m.ambito_id}: ${e.message}`); continue }
     const filas = []
@@ -196,6 +201,37 @@ async function pasadaPatrones(madres, db, env, M) {
   }
   if (!ENSAYO) try { fs.mkdirSync(CARPETA, { recursive: true }); fs.writeFileSync(ESTADO_PATRONES, JSON.stringify(estado)) } catch (_) {}
   return avisos
+}
+
+// §369: una señal de la Watchlist con «🔔 Avisarme». Sus valores (los de su lista, o de todas tus listas), 5 años de velas de Yahoo,
+// el mismo motor que los puntos (lib/senales/watchlist.js) y aviso de los que EMPIEZAN hoy (lib/senales/avisos.js), una sola
+// notificación. Devuelve { titulo, texto } o null.
+async function pasadaSenal(m, db, fecha, M, velasCache) {
+  const G = require(path.join(RAIZ, 'lib', 'senales', 'guardadas.js')), W = require(path.join(RAIZ, 'lib', 'senales', 'watchlist.js'))
+  const Av = require(path.join(RAIZ, 'lib', 'senales', 'avisos.js')), P = require(path.join(RAIZ, 'lib', 'alertas', 'patrones.js'))
+  const fila = (await db(`conditions?id=eq.${encodeURIComponent(m.regla.senal)}&user_id=eq.${m.user_id}&select=*`))[0]
+  const s = G.senalDeFila(fila)
+  if (!s) { apunta(`· señal ${m.regla?.nombre || m.regla.senal}: ya no existe`); return null }
+  if (!s.activa) return null
+  const todas = String(m.ambito_id) === Av.LISTA_TODAS
+  const g = todas ? { nombre: 'tus listas', simbolos: [...new Set((await db(`watchlist?user_id=eq.${m.user_id}&select=symbol`)).map(w => String(w.symbol || '').toUpperCase()).filter(Boolean))] } : await valoresDeMadre(m, db, {})
+  const clave = (x) => x + '|5y'
+  for (const t of W.simbolosSenal(s)) { try { velasCache[clave(t)] = velasCache[clave(t)] || await velasYahoo(t, M, '5y') } catch (e) { apunta(`⚠ ${t}: sin velas (${e.message})`) } }
+  const resultados = {}
+  await enTandas(g.simbolos, A_LA_VEZ, async (sim) => {
+    try { velasCache[clave(sim)] = velasCache[clave(sim)] || await velasYahoo(sim, M, '5y'); resultados[sim] = W.senalEnValor(s, sim, x => velasCache[clave(x)] || null) } catch (e) { resultados[sim] = { error: e.message } }
+  })
+  const saltosAntes = await db(`alertas_saltos?alerta_id=eq.${m.id}&select=detalle&order=cuando.desc&limit=500`)
+  const nuevos = Av.nuevosDeSenal(resultados, fecha, P.yaAvisados(saltosAntes))
+  const conDato = Object.values(resultados).filter(r => !r?.error).length
+  apunta(`Señal «${s.nombre}» en ${g.nombre}: ${g.simbolos.length} valores (${conDato} con dato), ${Object.values(resultados).filter(r => r && !r.error).length} la cumplen, ${nuevos.length} empiezan hoy.`)
+  for (const sim of nuevos) {
+    const r = resultados[sim]
+    apunta(`★ SEÑAL «${s.nombre}» empieza hoy en ${sim}`)
+    if (!ENSAYO) await db('alertas_saltos', { metodo: 'POST', cuerpo: { alerta_id: m.id, user_id: m.user_id, simbolo: sim, cuando: AHORA.toISOString(), precio: null,
+      detalle: { tipo: 'senal', titulo: `${sim}: «${s.nombre}»`, texto: `Empieza hoy (${r.tipo === 'estado' ? 'se cumple desde hoy' : 'ha pasado hoy'}) · ${todas ? 'tus listas' : 'lista «' + g.nombre + '»'}`, fecha, avisos: [{ simbolo: sim, clave: fecha, lista: 'senal' }] } } })
+  }
+  return nuevos.length ? Av.fraseAvisoSenal(s.nombre, todas ? 'tus listas' : `«${g.nombre}»`, nuevos) : null
 }
 
 async function enTandas(xs, n, fn) { let i = 0; await Promise.all(Array.from({ length: Math.min(n, xs.length) }, async () => { while (i < xs.length) { const x = xs[i++]; await fn(x) } })) }

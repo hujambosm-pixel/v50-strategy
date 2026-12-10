@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MONO } from '../lib/utils'
 import { hayConfigSupabase, ctxConSesion, fetchConSesion } from '../lib/supabase'
-import { leerSenales, guardarSenal, borrarSenal, encenderSenal } from '../lib/senales/guardadas'
+import { leerSenales, guardarSenal, borrarSenal, encenderSenal, sincronizaAviso } from '../lib/senales/guardadas'
 import { validaSenal, valeEnLista } from '../lib/senales/watchlist'
 import { aCadaValor, deCadaValor } from '../lib/replay/varios'
 import FilasAlerta from './FilasAlerta'
@@ -88,9 +88,10 @@ export function useSenalesWatchlist({ ctx: ctxProp, simbolos = [], listaDe = () 
     }
     return o
   }, [clave, vuelta])   // eslint-disable-line react-hooks/exhaustive-deps
-  const guardar = useCallback(async (s) => { const g = await guardarSenal(ctx, s); setSenales(xs => (xs.some(x => x.id === g.id) ? xs.map(x => (x.id === g.id ? g : x)) : [...xs, g])); return g }, [ctx])
-  const borrar = useCallback(async (id) => { setSenales(xs => xs.filter(x => x.id !== id)); try { await borrarSenal(ctx, id) } finally { recarga() } }, [ctx, recarga])
-  const encender = useCallback(async (id, activa) => { setSenales(xs => xs.map(x => (x.id === id ? { ...x, activa } : x))); try { await encenderSenal(ctx, id, activa) } finally { recarga() } }, [ctx, recarga])
+  // §369: al guardar, borrar o encender, su aviso («🔔 Avisarme») se deja como diga la señal.
+  const guardar = useCallback(async (s) => { const g = await guardarSenal(ctx, s); await sincronizaAviso(ctx, g); setSenales(xs => (xs.some(x => x.id === g.id) ? xs.map(x => (x.id === g.id ? g : x)) : [...xs, g])); return g }, [ctx])
+  const borrar = useCallback(async (id) => { setSenales(xs => xs.filter(x => x.id !== id)); try { await sincronizaAviso(ctx, { id, avisar: false }); await borrarSenal(ctx, id) } finally { recarga() } }, [ctx, recarga])
+  const encender = useCallback(async (id, activa) => { const s = senales.find(x => x.id === id); setSenales(xs => xs.map(x => (x.id === id ? { ...x, activa } : x))); try { await encenderSenal(ctx, id, activa); if (s?.avisar) await sincronizaAviso(ctx, { ...s, activa }) } finally { recarga() } }, [ctx, recarga, senales])
   return { senales, activas, estados, progreso, error, guardar, borrar, encender, recarga }
 }
 
@@ -117,7 +118,7 @@ export function PastillasSenales({ senales, estados, filtro, onFiltro, onNueva, 
             title={`${s.nombre}: ${n} ${n === 1 ? 'valor la cumple' : 'valores la cumplen'} ahora. Pulsa para quedarte con ellos (del más reciente al más antiguo); otra vez, para quitarlo. Doble clic: cambiarla.`}
             style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '1px 8px', borderRadius: 999, fontSize: 10.5, cursor: 'pointer', userSelect: 'none',
               border: `1px solid ${on ? '#4c9aff' : 'var(--border)'}`, background: on ? 'rgba(76,154,255,0.18)' : 'var(--bg3)', color: on ? '#4c9aff' : 'var(--text)' }}>
-            <span style={{ width: 8, height: 8, borderRadius: '50%', background: s.color || COLORES_SENAL[0] }} />{s.nombre} · {n}
+            <span style={{ width: 8, height: 8, borderRadius: '50%', background: s.color || COLORES_SENAL[0] }} />{s.nombre} · {n}{s.avisar ? ' 🔔' : ''}
           </span>)
       })}
       <button type="button" data-nueva-senal onClick={onNueva} title="Crear una señal: un punto de color en cada valor cuando se cumpla una condición del catálogo o salga la señal de una estrategia"
@@ -192,8 +193,10 @@ export function VentanaSenal({ inicial, ejemplo = 'AAPL', estrategias = [], list
             <option value="">Todas</option>
             {listas.map(l => <option key={l.id} value={String(l.id)}>Solo «{l.name}»</option>)}
           </select></div>
+        <div style={fila}><label title="Te avisa (pestaña «Alertas» y notificación de Windows) tras el cierre de Nueva York, con los valores en los que la señal empiece ese día" style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text)', cursor: 'pointer' }}>
+          <input type="checkbox" data-avisar-senal checked={!!s.avisar} onChange={e => pon({ avisar: e.target.checked })} style={{ margin: 0, width: 'auto' }} />🔔 Avisarme cuando empiece en un valor de {s.listas ? 'esa lista' : 'mis listas'}</label></div>
         <div data-asi-se-lee-senal style={{ background: 'rgba(76,154,255,0.08)', borderLeft: '3px solid #4c9aff', padding: '6px 10px', borderRadius: 4, fontSize: 11.5, color: 'var(--text2)', marginTop: 8 }}>
-          <b>Así se lee:</b> en {listaTxt}, cada valor lleva un punto «{s.nombre || 'sin nombre'}» cuando {que} (velas {s.velas}); el número dice hace cuántas velas empezó y parpadea si fue hace {s.parpadea} o menos.
+          <b>Así se lee:</b> en {listaTxt}, cada valor lleva un punto «{s.nombre || 'sin nombre'}» cuando {que} (velas {s.velas}); el número dice hace cuántas velas empezó y parpadea si fue hace {s.parpadea} o menos.{s.avisar ? ' Y te aviso (pestaña «Alertas» y notificación de Windows) cada día tras el cierre de Nueva York, con los valores en los que empiece ese día.' : ''}
         </div>
         {(errores.length > 0 || fallo) && <div data-errores-senal style={{ color: '#ff4d6d', fontSize: 11, marginTop: 6 }}>{fallo || errores[0]}</div>}
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 12 }}>
@@ -217,7 +220,7 @@ export function ListaSenales({ senalesWl, estrategias = [], listas = [], ejemplo
       {senales.map(s => (
         <div key={s.id} data-fila-senal={s.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0', borderBottom: '1px solid var(--border)', opacity: s.activa ? 1 : 0.5 }}>
           <span style={{ width: 9, height: 9, borderRadius: '50%', background: s.color || COLORES_SENAL[0], flexShrink: 0 }} />
-          <span style={{ flex: 1, color: 'var(--text)' }}>{s.nombre}<span style={{ color: 'var(--text3)' }}> · {s.velas}{s.listas ? ` · solo «${listas.find(l => String(l.id) === String(s.listas[0]))?.name || '?'}»` : ''}</span></span>
+          <span style={{ flex: 1, color: 'var(--text)' }}>{s.avisar ? '🔔 ' : ''}{s.nombre}<span style={{ color: 'var(--text3)' }}> · {s.velas}{s.listas ? ` · solo «${listas.find(l => String(l.id) === String(s.listas[0]))?.name || '?'}»` : ''}</span></span>
           <label title={s.activa ? 'Encendida: sale en la Watchlist' : 'Apagada: no sale'} style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 4, cursor: 'pointer', color: 'var(--text2)' }}>
             <input type="checkbox" data-encender-senal={s.id} checked={s.activa} onChange={e => encender(s.id, e.target.checked)} style={{ margin: 0, width: 'auto' }} />{s.activa ? 'Encendida' : 'Apagada'}</label>
           <button type="button" data-editar-senal={s.id} onClick={() => setVentana({ inicial: s })} title="Cambiar la señal" style={{ background: 'transparent', border: '1px solid var(--border)', color: 'var(--text2)', fontFamily: MONO, fontSize: 10, padding: '1px 6px', borderRadius: 3, cursor: 'pointer' }}>✎</button>

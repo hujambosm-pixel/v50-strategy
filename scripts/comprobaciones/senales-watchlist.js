@@ -76,6 +76,24 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
   ok(erroresPeticion({ senales: [senal(sma3('encima'))], simbolos: ['AAPL'] }).join(' ').includes('no tiene id'), 'una señal sin id, no')
   ok(erroresPeticion({ senales: [{ id: 'a', ...senal(sma3('encima'), { velas: '1h' }) }], simbolos: ['AAPL'] }).join(' ').includes('diarias o semanales'), 'una señal no válida lo dice')
 
+  // 7) §369 «🔔 Avisarme»: la alerta de la señal y qué valores avisan
+  const Av = require(R + '/lib/senales/avisos.js'), M = require(R + '/lib/alertas/motor.js'), Pa = require(R + '/lib/alertas/pantalla.js')
+  const sv = { id: 's9', nombre: 'Sobre su SMA 200', avisar: true, activa: true, listas: null }
+  const p1 = Av.planAviso(sv, [])
+  ok(p1.crear && p1.crear.ambito === 'lista' && p1.crear.ambito_id === '*' && p1.crear.tipo === 'condicion' && p1.crear.regla.senal === 's9' && p1.crear.simbolo === null && !M.validaAlerta(p1.crear).length, 'con «Avisarme», se crea una alerta válida de «todas tus listas» que nombra la señal')
+  const ya = { id: 'a1', tipo: 'condicion', ambito: 'lista', ambito_id: '*', activa: true, regla: { senal: 's9', nombre: 'Sobre su SMA 200' } }
+  ok(!Object.keys(Av.planAviso(sv, [ya])).length, 'si ya está igual, nada que hacer')
+  const p2 = Av.planAviso({ ...sv, listas: ['7'], nombre: 'Otra' }, [ya])
+  ok(p2.cambiar?.id === 'a1' && p2.cambiar.cambios.ambito_id === '7' && p2.cambiar.cambios.regla.nombre === 'Otra', 'cambiar la lista o el nombre de la señal cambia su alerta')
+  ok(Av.planAviso({ ...sv, activa: false }, [ya]).cambiar?.cambios?.activa === false, 'apagar la señal apaga su alerta')
+  ok(Av.planAviso({ id: 's9', avisar: false }, [ya, { ...ya, id: 'otra', regla: { senal: 's8' } }]).borrar?.join() === 'a1', 'sin «Avisarme» (o borrada), se quita solo su alerta')
+  ok(M.validaAlerta({ ...p1.crear, regla: {} }).join(' ').includes('Falta la señal'), 'una alerta de lista con condición y sin señal, no')
+  ok(Pa.resumenAlerta(ya) === 'Señal «Sobre su SMA 200»' && Pa.nombreGrupo(ya) === 'Todas tus listas' && /EMPIEZAN/.test(Pa.asiSeLee(ya)), 'en la pestaña «Alertas»: «Señal «…»», «Todas tus listas» y su «Así se lee»')
+  const res = { ALFA: { hace: 0, fecha: '2026-12-10' }, BETA: { hace: 3, fecha: '2026-12-07' }, GAMA: null, DELTA: { error: 'x' }, EPSI: { hace: 0, fecha: '2026-12-10' }, ZETA: { hace: 0, fecha: '2026-12-09' } }
+  ok(Av.nuevosDeSenal(res, '2026-12-10').join() === 'ALFA,EPSI', 'avisan solo los que empiezan hoy (ALFA, EPSI); ZETA tiene la vela de ayer')
+  ok(Av.nuevosDeSenal(res, '2026-12-10', new Set(['ALFA|2026-12-10|senal'])).join() === 'EPSI', 'lo ya avisado ese día no se repite')
+  ok(Av.fraseAvisoSenal('Sobre su SMA 200', 'tus listas', ['ALFA', 'EPSI']).titulo === '«Sobre su SMA 200» · tus listas: 2 nuevos', 'el aviso: título con cuántos')
+
   console.log(fallos ? `\n${fallos} FALLOS` : '\nTODO BIEN')
   process.exit(fallos ? 1 : 0)
 })().catch(e => { console.error(e); process.exit(1) })
