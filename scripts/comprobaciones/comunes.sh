@@ -170,6 +170,7 @@ paso alertas node "$DIR/alertas.js" < /dev/null
 paso alertas-comprobador node "$DIR/alertas-comprobador.js" < /dev/null
 paso alertas-patrones node "$DIR/alertas-patrones.js" < /dev/null
 paso senales-watchlist node "$DIR/senales-watchlist.js" < /dev/null
+paso senales-pantalla node "$DIR/senales-pantalla.js" < /dev/null
 paso replay node "$DIR/replay.js" < /dev/null
 paso replay-grafico node "$DIR/replay-grafico.js" < /dev/null
 paso replay-operar node "$DIR/replay-operar.js" < /dev/null

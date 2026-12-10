@@ -51,7 +51,7 @@ import { nDeUniverso, reglaDeUniverso, nombreUniverso, FRASE_REGLA, cargaUnivers
 import AvisoUniverso from '../components/AvisoUniverso'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1434'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1435'.replace('Trading Simulator ','')
 // memo: una vez montada, la pantalla 🎯 se queda montada (oculta) al cambiar de sección; así no se vuelve a pintar
 // con cada render de la página mientras sus props no cambien (todas son estables: estado, apiFetch y onProbarOptimiza).
 const OptimizacionPanelMemo = memo(OptimizacionPanel)
@@ -90,7 +90,7 @@ import TesisPanel from '../components/TesisPanel'
 import ScreenerPanel from '../components/ScreenerPanel'
 import { esDefinicionEditor } from '../lib/editor/fuente'
 import { preparaGuardado } from '../lib/editor/guardar'
-import WatchlistCondPanel from '../components/WatchlistCondPanel'
+import { useSenalesWatchlist, PastillasSenales, VentanaSenal as VentanaSenalWl, ListaSenales, comoCondiciones, comoEstado } from '../components/SenalesWatchlist'   // §368: los puntos de colores salen de las señales
 import WatchlistManager from '../components/WatchlistManager'
 import StrategyManager from '../components/StrategyManager'
 import ConLimpiar, { BotonLimpiar } from '../components/LimpiarBusqueda'
@@ -1086,6 +1086,8 @@ export default function Home() {
   // Buscador global watchlist
   const [wlSearch,setWlSearch]=useState('')
   const [onlyFavs,setOnlyFavs]=useState(false)  // filtro solo favoritos
+  const [senalFiltro,setSenalFiltro]=useState(null)    // §368: la pastilla pulsada (solo los valores que cumplen esa señal)
+  const [ventanaSenal,setVentanaSenal]=useState(null)  // §368: null | { inicial }
   const [condFilterActive,setCondFilterActive]=useState(false) // filtro: solo activos con alertas disparadas
   const [onlyOpen,setOnlyOpen]=useState(false) // filtro solo posiciones abiertas
   const [alarmPopup,setAlarmPopup]=useState(null)  // kept for compat, not shown
@@ -3790,6 +3792,15 @@ export default function Home() {
     })
   },[watchlist,selectedLists,wlLists])
 
+  // §368: Señales de la Watchlist (components/SenalesWatchlist.js). Se calculan solas para los valores de las listas elegidas,
+  // en el servidor y con el mismo motor que las alertas; los puntos de siempre las pintan (comoCondiciones / comoEstado).
+  const _senVisible=sidePanel==='watchlist'||sidePanel==='risk'||sidePanel==='fundamentals'
+  const _senSims=useMemo(()=>_senVisible?[...new Set(filteredWlItems.map(w=>(w.symbol||'').toUpperCase()).filter(Boolean))]:[],[filteredWlItems,_senVisible])
+  const _senListas=useMemo(()=>Object.fromEntries(watchlist.map(w=>[(w.symbol||'').toUpperCase(),w.list_ids||[]])),[watchlist])
+  const senalesWl=useSenalesWatchlist({simbolos:_senSims,listaDe:sym=>_senListas[sym]||[]})
+  const senConds=useMemo(()=>comoCondiciones(senalesWl.activas),[senalesWl.activas])
+  const senStatus=useMemo(()=>comoEstado(senalesWl.estados),[senalesWl.estados])
+
   // CAMBIO 1 — Persistir selección de listas en localStorage
   useEffect(()=>{
     try{const v=localStorage.getItem('watchlist_selected_lists');if(v){const p=JSON.parse(v);if(Array.isArray(p))setSelectedLists(p)}}catch(_){}
@@ -3798,13 +3809,7 @@ export default function Home() {
     try{localStorage.setItem('watchlist_selected_lists',JSON.stringify(selectedLists))}catch(_){}
   },[selectedLists])
 
-  // CAMBIO 2 — Auto-refresh solo si filteredWlItems.length <= alertThreshold (configurable en Settings)
-  useEffect(()=>{
-    const count=filteredWlItems.length
-    if(count>0&&(alarms.length>0||conditions.length>0)&&count<=alertThreshold)
-      refreshAlarmStatus(filteredWlItems,alarms)
-  },[alarms,conditions.length,filteredWlItems.length,selectedLists.length,alertThreshold]) // eslint-disable-line
-
+  // §368: ya no se calculan aquí los círculos (las señales se calculan solas en useSenalesWatchlist).
 
 
   // ── SCORE MÉTRICAS ↻ (Paso 2) — Calcula scoreHistorico desde wlData, sin backtest ──
@@ -5986,7 +5991,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1434</title>
+        <title>Trading Simulator V9.1435</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -6075,7 +6080,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1434
+            <span className="dot"/>Trading Simulator V9.1435
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}
@@ -6438,7 +6443,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                     display:'flex',alignItems:'center',justifyContent:'center',
                     flexShrink:0,lineHeight:1,transition:'background 0.1s,color 0.1s',
                   })
-                  const anyAlarmFired=alarmActiveCount>0
+                  const anyAlarmFired=senConds.some(c=>Object.values(senStatus).some(m=>m?.[c.id]?.active&&m[c.id].bars!=null&&m[c.id].bars<=(c.params?.blinkCandles??3)))   // §368
                   const anyFilterActive=!!(wlSearch||selectedLists.length||onlyFavs||condFilterActive||onlyOpen)
                   return(
                     <div style={{padding:'4px 8px 3px',flexShrink:0,display:'flex',gap:3,alignItems:'center'}}>
@@ -6600,22 +6605,11 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                 })()}
 
 
-                {/* Banner alertas desactualizadas (solo cuando lista supera umbral) */}
-                {filteredWlItems.length>alertThreshold&&(alertsLastUpdated===null||Date.now()-alertsLastUpdated>1200000)&&(
-                  <div style={{padding:'7px 10px',background:'#1a2a3a',borderLeft:'3px solid #f59e0b',display:'flex',alignItems:'center',gap:8,flexShrink:0}}>
-                    {alarmStatusLoading&&alarmCheckProgress
-                      ? <span style={{fontFamily:MONO,fontSize:11,color:'#94a3b8',flex:1}}>⟳ Comprobando {alarmCheckProgress.done}/{alarmCheckProgress.total}…</span>
-                      : <>
-                          <span style={{fontFamily:MONO,fontSize:11,color:'#94a3b8',flex:1}} title="Son los círculos de colores de cada valor de la lista (tus condiciones de la Watchlist). No son las alertas: esas las mira solo el comprobador de Windows, y se ven en la pestaña «Alertas».">Círculos de condiciones sin calcular · última vez: {fmtLastUpdated(alertsLastUpdated)}</span>
-                          <button onClick={()=>refreshAlarmStatus(filteredWlItems,alarms,true)} disabled={alarmStatusLoading}
-                            title="Comprobar condiciones técnicas (círculos de colores) para todos los activos visibles. El Ranking y las estrategias óptimas se actualizan por separado con sus propios botones."
-                            style={{background:'rgba(245,158,11,0.1)',border:'1px solid rgba(245,158,11,0.4)',color:'#f59e0b',fontFamily:MONO,fontSize:10,padding:'2px 7px',borderRadius:3,cursor:'pointer',flexShrink:0,whiteSpace:'nowrap'}}>
-                            ↻ Calcular
-                          </button>
-                        </>
-                    }
-                  </div>
-                )}
+                {/* §368: las señales (una pastilla por señal; pulsarla filtra) */}
+                {sidePanel==='watchlist'&&<PastillasSenales senales={senalesWl.senales} estados={senalesWl.estados} filtro={senalFiltro} onFiltro={setSenalFiltro} progreso={senalesWl.progreso}
+                  onNueva={()=>setVentanaSenal({inicial:null})} onEditar={x=>setVentanaSenal({inicial:x})}/>}
+                {ventanaSenal&&<VentanaSenalWl inicial={ventanaSenal.inicial} ejemplo={_senSims[0]||simbolo} estrategias={estrategiasSenalReplay} listas={wlLists}
+                  onGuardar={senalesWl.guardar} onBorrar={senalesWl.borrar} onCerrar={()=>setVentanaSenal(null)}/>}
 
                 {/* ── Lista de activos ── */}
                 <div style={{overflowY:'auto',flex:1}}>
@@ -6635,14 +6629,15 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                       })()
                       const matchSearch=!wlSearch||(w.symbol||'').toLowerCase().includes(searchLower)||(w.name||'').toLowerCase().includes(searchLower)
                       const matchFav=!onlyFavs||w.favorite
-                      const symAlarms=alarmStatus[w.symbol]||{}
-                      const matchActive=!condFilterActive||conditions.filter(c=>c.active!==false).some(c=>{
+                      const symAlarms=senStatus[(w.symbol||'').toUpperCase()]||{}
+                      const matchActive=!condFilterActive||senConds.some(c=>{
                         const st=symAlarms[c.id]
                         if(!st?.active) return false
                         const blinkN=c.params?.blinkCandles??3
                         return st.bars!=null&&st.bars<=blinkN
                       })
-                      return matchList&&matchSearch&&matchFav&&matchActive
+                      const matchSenal=!senalFiltro||symAlarms[senalFiltro]?.active===true   // §368
+                      return matchList&&matchSearch&&matchFav&&matchActive&&matchSenal
                     })
                     // Sort: según wlSortMode
                     // scoreHistorico persiste en Supabase → disponible desde carga via bestStratBySymbol
@@ -6680,6 +6675,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                       if(wlSortMode==='alfabetico') return symA.localeCompare(symB)
                       return symA.localeCompare(symB)
                     })
+                    if(senalFiltro) all.sort((a,b)=>(senStatus[(a.symbol||'').toUpperCase()]?.[senalFiltro]?.bars??1e9)-(senStatus[(b.symbol||'').toUpperCase()]?.[senalFiltro]?.bars??1e9))   // §368: del más reciente al más antiguo
                     const totalWl=watchlist.length
                     // BUG 2 FIX: calcular openSymbols/allFiltered ANTES del badge
                     // para que el contador refleje exactamente lo que se muestra
@@ -6829,13 +6825,13 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                         })()}
                         {/* Badges condiciones librería — círculos de color con velas */}
                         {(()=>{
-                          if(!conditions.length){
+                          if(!senConds.length){
                             // Sin condiciones configuradas — placeholder gris
                             return <span title="Sin alertas de condiciones configuradas" style={{display:'inline-flex',alignItems:'center',justifyContent:'center',width:6,height:6,borderRadius:'50%',flexShrink:0,background:'rgba(42,63,85,0.35)',border:'1px solid #1e3a52',cursor:'default'}}/>
                           }
-                          const visibleConds = conditions.filter(c=>c.active!==false)
+                          const visibleConds = senConds
                           if(!visibleConds.length) return null
-                          const symSt=alarmStatus[w.symbol]
+                          const symSt=senStatus[(w.symbol||'').toUpperCase()]
                           // symSt===undefined → nunca verificado; symSt===objeto → verificado
                           const checked=symSt!=null
                           const COND_COLORS=['#00e5a0','#ffd166','#00d4ff','#ff7eb3','#9b72ff','#ff4d6d']
@@ -6843,15 +6839,15 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                             const st=symSt?.[c.id]
                             const active=st?.active===true
                             const bars=st?.bars
-                            const globalIdx=conditions.findIndex(x=>x.id===c.id)
-                            const col=condColors[c.id]||COND_COLORS[(globalIdx>=0?globalIdx:0)%COND_COLORS.length]
+                            const globalIdx=senConds.findIndex(x=>x.id===c.id)
+                            const col=c.params?.color||COND_COLORS[(globalIdx>=0?globalIdx:0)%COND_COLORS.length]
                             const label=bars!=null?String(bars):'·'
                             const blinkN=c.params?.blinkCandles??3
                             const shouldBlink=active&&bars!=null&&bars<=blinkN
-                            const tooltip=`${c.name}${active?` ✓ (${bars} velas atrás)`:(!checked?' · sin verificar':' · inactivo')}`
+                            const tooltip=`${c.name}${active?` ✓ desde el ${String(st?.fecha||'').split('-').reverse().join('/')} (hace ${bars} ${bars===1?'vela':'velas'})`:st?.error?` · sin dato (${st.error})`:(!checked?' · calculando…':' · ahora no se cumple')} · clic: cambiar la señal`
                             return(
                               <span key={c.id} title={tooltip}
-                                onClick={e=>{e.stopPropagation();const r=e.currentTarget.getBoundingClientRect();setCondColorPicker(prev=>prev?.condId===c.id?null:{condId:c.id,x:r.left,y:r.bottom+4})}}
+                                onClick={e=>{e.stopPropagation();setVentanaSenal({inicial:senalesWl.senales.find(x=>x.id===c.id)||null})}}
                                 style={{
                                   // COMPACTOS. Eran 16 px con 6 de gap: seis condiciones se llevaban 132
                                   // px de una barra de 240, más que el ticker y el precio juntos, y cada
@@ -7460,14 +7456,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                 rankingProgress={rankingProgress}
                 rankingStratName={rankingStratName}
                 notifPanel={
-                  <WatchlistCondPanel
-                    conditions={conditions}
-                    onToggle={handleToggleCondition}
-                    onReload={reloadConditions}
-                    condColors={condColors}
-                    onColorChange={setCondColor}
-                    hideHeader={true}
-                  />
+                  <ListaSenales senalesWl={senalesWl} estrategias={estrategiasSenalReplay} listas={wlLists} ejemplo={_senSims[0]||simbolo}/>
                 }
                 candidatesText={candidatesText}
                 setCandidatesText={setCandidatesText}
