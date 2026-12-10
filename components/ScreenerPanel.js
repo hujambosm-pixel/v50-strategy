@@ -455,13 +455,30 @@ export default function ScreenerPanel({ tema = 'oscuro', guardaCifras = guardaCi
         </select>
         <span/>
       </div>]
-    return (
+    const celda = (
       <div key={f.id} data-filtro={f.id} style={celdaRejilla}>
         <span style={{ textAlign: 'right', lineHeight: 1.15 }}>{nombreFiltro(f, on, f.nombre)}{f.fuente?.startsWith('Yahoo') && <Fuente f={f.fuente}/>}</span>
         <ScreenerCifras f={f} c={c} lista={cifrasDe(f, cifras)} estilo={{ ...desplegable, ...(on ? encendido : {}) }} abiertoInicial={inicial.abierto === f.id}
           onElige={x => cambiaFiltro(f.id, x ? { on: true, op: x[0], valor: x[1] } : { on: false })} onLista={l => ponLista(f, l)}/>
         {cuenta}
       </div>)
+    if (!f.extra) return celda
+    // §40: la segunda casilla (p. ej. «… si el SPY cae al menos [3] %»): se escribe y se guarda con la vista; vacía o no válida, la de
+    // por defecto al salir de la casilla.
+    const x = c?.[f.extra.clave]
+    return [celda,
+      <div key={f.id + '-extra'} data-filtro={f.id + '-extra'} style={{ ...celdaRejilla, opacity: on ? 1 : 0.6 }}>
+        <span style={{ textAlign: 'right', color: on ? B.titulo : B.secundario, lineHeight: 1.15 }}>{f.extra.texto}</span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+          <input data-extra-filtro={f.id} type="text" inputMode="decimal" value={x == null ? '' : String(x).replace('.', ',')}
+            title={`Si el SPY cae menos de esto desde su último máximo, el mercado no está en corrección y este filtro no deja pasar a ninguno (por defecto, ${f.extra.defecto} %).`}
+            onChange={e => { const t = e.target.value.replace(',', '.').trim(); const n = Number(t); cambiaFiltro(f.id, { [f.extra.clave]: t === '' ? '' : Number.isFinite(n) && n >= 0 ? n : x }) }}
+            onBlur={() => { if (x === '' || x == null) cambiaFiltro(f.id, { [f.extra.clave]: f.extra.defecto }) }}
+            style={{ ...caja, width: 56, padding: '2px 4px', fontSize: 13, textAlign: 'right' }}/>
+          <span style={{ color: B.secundario }}>{f.extra.unidad}</span>
+        </span>
+        <span/>
+      </div>]
   }
   // La rejilla: 5 columnas, todas las casillas iguales, que se rellenan columna a columna en el orden del catálogo (así los de un
   // mismo grupo quedan juntos).
@@ -579,7 +596,7 @@ export default function ScreenerPanel({ tema = 'oscuro', guardaCifras = guardaCi
             {vista.sectoresFuera.length > 0 && <span style={chipResumen}>Sin {vista.sectoresFuera.length} sector{vista.sectoresFuera.length === 1 ? '' : 'es'}
               <span data-quitar="sectores" title="Volver a poner todos los sectores" onClick={() => cambia(v => ({ ...v, sectoresFuera: [] }))} style={equis}>✕</span></span>}
             {encendidos.map(f => { const c = vista.filtros[f.id], n = ev.cuantos[f.id]
-              return <span key={f.id} data-encendido={f.id} style={chipResumen}>{f.columna || f.nombre} {f.conEstrategia ? `(${estSenal ? estSenal.name : 'sin estrategia'}) en ${textoEncendido(f, c)}` : textoEncendido(f, c)}
+              return <span key={f.id} data-encendido={f.id} style={chipResumen}>{f.columna || f.nombre} {f.conEstrategia ? `(${estSenal ? estSenal.name : 'sin estrategia'}) en ${textoEncendido(f, c)}` : textoEncendido(f, c)}{f.extra && c?.[f.extra.clave] !== '' && c?.[f.extra.clave] != null ? ` (si el SPY cae ≥ ${String(c[f.extra.clave]).replace('.', ',')} ${f.extra.unidad})` : ''}
                 {n ? <b style={{ color: ROJO, fontWeight: 400 }}> −{n}</b> : null}
                 <span data-quitar={f.id} title="Quitar este filtro" onClick={() => cambiaFiltro(f.id, { on: false })} style={equis}>✕</span></span> })}
             {!encendidos.length && !vista.sectoresFuera.length && <span style={S.apagado}>Ningún filtro encendido</span>}

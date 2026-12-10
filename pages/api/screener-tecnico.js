@@ -6,7 +6,7 @@
 //      diariasConCache (lo guardado + lo último de Yahoo, guardando en la caché lo cerrado que falte) y, si la caché falla, la
 //      descarga de Yahoo de siempre. tramoAnterior: false (no se descargan años antiguos que la caché no tenga).
 //   2. Fuera la vela en curso (marcaDiariaEnCurso: con la sesión de NY abierta, cuenta el cierre de ayer).
-//   3. tecnicoDe (lib/screener/tecnico.js) y, si es una empresa del screener, guardar_tecnico_screener con el JWT del usuario
+//   3. tecnicoDe (lib/screener/tecnico.js; §40: con el día del último máximo del SPY, para «Aguanta la corrección») y, si es una empresa del screener, guardar_tecnico_screener con el JWT del usuario
 //      (sql/screener_tecnico.sql: solo escribe la columna `tecnico`). SPY y los ETF de sectores no se guardan (no están en el
 //      screener, salvo SPY si está en una lista): la respuesta los trae igual.
 // Responde { resultados: [{ simbolo, tecnico | null, guardado, error? }] }. Un fallo en un símbolo no para los demás.
@@ -15,7 +15,7 @@ import { descargaYahoo } from './datos'
 import { ordenaUnicas } from './velas'
 import { diariasConCache } from '../../lib/cachePreciosServidor'
 import { marcaDiariaEnCurso, soloCerradas } from '../../lib/sesion'
-import { tecnicoDe, ANIOS_TECNICO } from '../../lib/screener/tecnico'
+import { tecnicoDe, picoMercado, ANIOS_TECNICO, MERCADO } from '../../lib/screener/tecnico'
 
 export const config = { maxDuration: 60 }
 export const MAX_SIMBOLOS = 10
@@ -50,10 +50,14 @@ export async function velasCerradasDe(simbolo, jwt) {
   return soloCerradas(marcaDiariaEnCurso(ordenaUnicas(r.rawData), r.tsUltima, r.metaSesion).barras)
 }
 
-async function unSimbolo(simbolo, jwt) {
+// §40: el último máximo del SPY (picoMercado), una vez por llamada; si falla, sin «Aguanta la corrección» (lo demás, igual).
+async function picoDelMercado(jwt) {
+  try { return picoMercado(await velasCerradasDe(MERCADO, jwt)) } catch (e) { console.log(`[screener-tecnico] ${MERCADO}: ${e.message}`); return null }
+}
+async function unSimbolo(simbolo, jwt, pico = null) {
   const velas = await velasCerradasDe(simbolo, jwt)
   if (!velas.length) return { simbolo, tecnico: null, guardado: false, error: 'sin velas' }
-  const tecnico = tecnicoDe(velas)
+  const tecnico = tecnicoDe(velas, { fechaRef: pico?.fecha || null, pico: simbolo === MERCADO })
   if (!tecnico) return { simbolo, tecnico: null, guardado: false, error: 'sin velas cerradas' }
   return { simbolo, tecnico, guardado: await guarda(simbolo, tecnico, jwt) }
 }
@@ -67,9 +71,10 @@ export default async function handler(req, res) {
   if (!Array.isArray(simbolos) || !simbolos.length || simbolos.length > MAX_SIMBOLOS || !simbolos.every(s => typeof s === 'string' && SIMBOLO_OK.test(s)))
     return res.status(400).json({ error: `hacen falta de 1 a ${MAX_SIMBOLOS} símbolos válidos` })
   const resultados = []
+  const pico = await picoDelMercado(jwt)
   for (let i = 0; i < simbolos.length; i += CONCURRENCIA) {
     const tanda = await Promise.all(simbolos.slice(i, i + CONCURRENCIA).map(s =>
-      unSimbolo(s, jwt).catch(e => ({ simbolo: s, tecnico: null, guardado: false, error: e?.message || 'fallo' }))))
+      unSimbolo(s, jwt, pico).catch(e => ({ simbolo: s, tecnico: null, guardado: false, error: e?.message || 'fallo' }))))
     resultados.push(...tanda)
   }
   return res.status(200).json({ resultados })

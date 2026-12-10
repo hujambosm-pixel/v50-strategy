@@ -66,6 +66,8 @@ paso oportunidades node "$DIR/oportunidades.js" < /dev/null
 tail -1 "$SAL/oportunidades.txt"
 paso screener-fuerza node "$DIR/screener-fuerza.js" < /dev/null
 tail -1 "$SAL/screener-fuerza.txt"
+paso screener-aguanta node "$DIR/screener-aguanta.js" < /dev/null
+tail -1 "$SAL/screener-aguanta.txt"
 paso plan-senal-regla node "$DIR/plan-senal-regla.js" < /dev/null
 tail -1 "$SAL/plan-senal-regla.txt"
 paso stop-atr-maximo node "$DIR/stop-atr-maximo.js" < /dev/null

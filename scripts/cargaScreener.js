@@ -202,12 +202,19 @@ async function recalculaMetricas(metricasDe, simbolos = null) {
 
 // La columna `tecnico` (lib/screener/tecnico.js) con las velas de la caché: la MISMA ventana que la ruta /api/screener-tecnico
 // (desde el mismo día de hace ANIOS_TECNICO años, UTC) y los precios exactos (extra_float_digits = 1). Por tandas de 20.
-async function recalculaTecnico({ tecnicoDe, ANIOS_TECNICO }, simbolos = null) {
+async function recalculaTecnico({ tecnicoDe, picoMercado, ANIOS_TECNICO }, simbolos = null) {
   const empresas = (await consulta(`SELECT simbolo FROM public.screener_empresas${simbolos ? ` WHERE simbolo IN (${simbolos.map(lit).join(', ')})` : ''} ORDER BY simbolo;`)).map(e => e.simbolo)
   const hoy = new Date().toISOString().slice(0, 10)
   const [y, m, d] = hoy.split('-').map(Number)
   const inicio = new Date(Date.UTC(y - ANIOS_TECNICO, m - 1, d)).toISOString().slice(0, 10)
   let hechas = 0; const sin = []
+  // §40: el día del último máximo del SPY (picoMercado), con sus velas de la caché en la misma ventana: así cada empresa guarda su
+  // cierre de ese día («Aguanta la corrección»). Sin velas del SPY, nada de eso (lo demás, igual).
+  const spy = (await consulta(`BEGIN READ ONLY; SET LOCAL extra_float_digits = 1;
+    SELECT fecha::text AS date, close FROM public.precios_diarios WHERE simbolo = 'SPY' AND fecha >= ${lit(inicio)} AND fecha < ${lit(hoy)} ORDER BY fecha; ROLLBACK;`))
+    .map(x => ({ date: x.date, close: Number(x.close) }))
+  const pico = picoMercado(spy)
+  console.log(pico ? `Último máximo del SPY: ${pico.fecha} (cierre ${pico.cierre})` : 'Sin velas del SPY: sin «Aguanta la corrección»')
   for (let i = 0; i < empresas.length; i += 20) {
     const lote = empresas.slice(i, i + 20)
     const filas = await consulta(`BEGIN READ ONLY; SET LOCAL extra_float_digits = 1;
@@ -216,7 +223,7 @@ async function recalculaTecnico({ tecnicoDe, ANIOS_TECNICO }, simbolos = null) {
     const porSimbolo = Object.fromEntries(filas.map(f => [f.simbolo, f.d]))
     const llamadas = []
     for (const s of lote) {
-      const t = porSimbolo[s] ? tecnicoDe(porSimbolo[s].map(([date, high, close, volume]) => ({ date, high, close, volume: volume ?? 0 }))) : null
+      const t = porSimbolo[s] ? tecnicoDe(porSimbolo[s].map(([date, high, close, volume]) => ({ date, high, close, volume: volume ?? 0 })), { fechaRef: pico?.fecha || null }) : null
       if (!t) { sin.push(s); continue }
       llamadas.push(`public.guardar_tecnico_screener(${lit(s)}, ${lit(JSON.stringify(t))}::jsonb)`)
     }

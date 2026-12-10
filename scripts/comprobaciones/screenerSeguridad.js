@@ -29,6 +29,11 @@ const prueba = async (nombre, sql, espera) => {
     DO $$ BEGIN IF (SELECT (tecnico->>'ema50')::numeric <> 2.5 OR (tecnico->>'ema20')::numeric <> 3.5 FROM public.screener_empresas WHERE simbolo='AAPL') THEN RAISE EXCEPTION 'no guardó ema50/ema20'; END IF; END $$;`)
   await prueba('§31: guarda también cierre6m, cierre9m y cierre12m', `${como(A)} SELECT public.guardar_tecnico_screener('AAPL', '{"fecha":"2026-11-06","cierre":1,"cierre6m":2.5,"cierre9m":3.5,"cierre12m":4.5}'); RESET ROLE;
     DO $$ BEGIN IF (SELECT (tecnico->>'cierre6m')::numeric <> 2.5 OR (tecnico->>'cierre9m')::numeric <> 3.5 OR (tecnico->>'cierre12m')::numeric <> 4.5 FROM public.screener_empresas WHERE simbolo='AAPL') THEN RAISE EXCEPTION 'no guardó los cierres'; END IF; END $$;`)
+  await prueba('§40: guarda también refFecha y cierreRef', `${como(A)} SELECT public.guardar_tecnico_screener('AAPL', '{"fecha":"2026-11-06","cierre":1,"refFecha":"2026-10-28","cierreRef":7.5}'); RESET ROLE;
+    DO $$ BEGIN IF (SELECT tecnico->>'refFecha' <> '2026-10-28' OR (tecnico->>'cierreRef')::numeric <> 7.5 FROM public.screener_empresas WHERE simbolo='AAPL') THEN RAISE EXCEPTION 'no guardó refFecha/cierreRef'; END IF; END $$;`)
+  await prueba('§40: refFecha que no es una fecha, rechazada', `${como(A)} SELECT public.guardar_tecnico_screener('AAPL', '{"fecha":"2026-11-06","cierre":1,"refFecha":"ayer"}');`, 'error')
+  await prueba('§40: refFecha futura, rechazada', `${como(A)} SELECT public.guardar_tecnico_screener('AAPL', '{"fecha":"2026-11-06","cierre":1,"refFecha":"2999-01-01"}');`, 'error')
+  await prueba('§40: cierreRef negativo, rechazado', `${como(A)} SELECT public.guardar_tecnico_screener('AAPL', '{"fecha":"2026-11-06","cierre":1,"cierreRef":-1}');`, 'error')
   await prueba('§31: cierre12m negativo, rechazado', `${como(A)} SELECT public.guardar_tecnico_screener('AAPL', '{"fecha":"2026-11-06","cierre":1,"cierre12m":-1}');`, 'error')
   await prueba('§16: ema20 negativa, rechazada', `${como(A)} SELECT public.guardar_tecnico_screener('AAPL', '{"fecha":"2026-11-06","cierre":1,"ema20":-1}');`, 'error')
   await prueba('guardar_tecnico_screener: claves de más se quitan', `${como(A)} SELECT public.guardar_tecnico_screener('AAPL', '{"fecha":"2026-11-06","cierre":1,"precio":5}'); RESET ROLE;

@@ -438,6 +438,16 @@ Pedido por Sergi el 11/11.
 - Fuera la casilla «solo con volumen ≥ ×1,5» (§36): si estaba marcada en el navegador, la primera vez se convierte en ese filtro en la base, la taza y la bandera.
 - Lógica en lib/screener/oportunidades.js (motivosFiltro, normalizaFiltrosOpor, recomendadosOpor); pantalla en components/ScreenerOportunidades.js (FiltrosPatrones). Comprobaciones: oportunidades.js (a mano: base que rompe con ×1,2, riesgo 7,4 %, SPY 2 % bajo su EMA 200, fuerza 65, a un 12 % del máximo → 5 motivos; el volumen seco 0,8 pasa) y oportunidades-pantalla.js (⚙, panel, cuentas «2 de 3» → «1 de 3», quitados, recomendados, «Ninguno», pivote con 4 filtros).
 
+## 40. Filtro «Aguanta la corrección» (10/12)
+- Pedido por Sergi (ver qué valores caen menos que el mercado en una corrección). Piso Técnico, grupo «Tendencia y precio», en puntos, ≥ 0 por defecto («Recomendado: ≥ 0 puntos · ≥ 5 para los que de verdad aguantan»).
+- CÁLCULO (lib/screener/tecnico.js): el último máximo del mercado = el día del CIERRE más alto del SPY en las últimas 252 velas (picoMercado; con empate, el más reciente). Caída del SPY = cierre de hoy ÷ ese cierre − 1; caída del valor = su cierre de hoy ÷ su cierre de ESE día − 1; aguanta = caída del valor − caída del SPY (aguantaDe). Ejemplo: SPY 600 → 552 (−8 %), valor 50 → 49 (−2 %): −2 − (−8) = +6 puntos.
+- SEGUNDA CASILLA (pedida por Sergi: que se pueda cambiar): «… si el SPY cae al menos [3] %». Si el SPY cae menos, el mercado no está en corrección y el filtro no deja pasar a ninguno (con el SPY en máximos todos darían ≈ 0). Se guarda con la VISTA (filtros.aguanta.minCaida; las vistas viejas, 3; vacía o negativa, 3). Campo genérico «extra» del catálogo (lib/screener/filtros.js) que vista.js y ScreenerPanel entienden; pasaCon recibe ahora también la empresa. La línea de filtros encendidos dice «(si el SPY cae ≥ 3 %)».
+- BASE: sql/screener_tecnico_aguanta.sql (con REVERSIÓN; aplicada en LOCAL el 10/12 con el OK de Sergi): guardar_tecnico_screener acepta y guarda refFecha (el día del máximo del SPY) y cierreRef (el cierre de la empresa ese día). Sin tablas ni columnas nuevas; permisos iguales. screenerSeguridad.js: 4 pruebas nuevas.
+- QUIÉN LO CALCULA: «Actualizar precios» (/api/screener-tecnico: lee una vez las velas del SPY por llamada y pasa fechaRef a tecnicoDe; al SPY le añade su «pico») y «node scripts/cargaScreener.js --tecnico» (las velas del SPY de la caché). La pantalla (leerReferencias) calcula el pico del SPY con sus velas. Solo hay cifra si la empresa y el SPY tienen precios del MISMO día y la empresa se midió desde el MISMO máximo del SPY (si el SPY marca otro, hay que actualizar precios); si no, el tooltip pide «Actualizar precios».
+- Solo HOY: no va en las fotos del pasado (NO_EN_FOTO de lib/screener/enFecha.js): en el Replay y en un plan con vista, «no se aplica».
+- Idea apuntada para después (ADCD): «sin un mínimo más bajo mientras el mercado sí lo hacía».
+- Comprobación: scripts/comprobaciones/screener-aguanta.js (en comunes.sh): máximo del SPY (empate, más de 252 velas), cierre del día, +6 / −2 puntos, sin dato en 4 casos, filtro con 3 % / 8 % / 10 % / 0 %, vista guardada, fotos.
+
 ## 10. Comprobación
 
 `scripts/comprobaciones/screener.js` (en `comunes.sh`) usa empresas inventadas y cuentas hechas a mano. Cubre:
