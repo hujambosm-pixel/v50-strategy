@@ -34,6 +34,10 @@ const leeEstilos = () => { try { const j = JSON.parse(localStorage.getItem(CLAVE
 const recuerdaEstilo = (tipo, cambios) => { try { const m = leeEstilos(); m[tipo] = { ...(m[tipo] || {}), ...cambios }; localStorage.setItem(CLAVE_ESTILO, JSON.stringify(m)) } catch (_) {} }
 const estiloDe = (tipo) => estiloRecordado(leeEstilos(), tipo)
 // La 🎯 (§210): no es un dibujo; un clic en el gráfico abre la ventana de alarma de precio con ese precio.
+// §366: mientras está elegida, el cursor del gráfico es una diana (con la cruz de siempre si el navegador no la pinta) y se ocultan las
+// etiquetas de la estrategia (onApuntando → el envoltorio de CandleChart, como el 👁), para buscar el precio sin estorbos.
+const CURSOR_DIANA = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><g fill="none" stroke-width="1.5"><circle cx="12" cy="12" r="9" stroke="#000" stroke-opacity=".55" stroke-width="3"/><circle cx="12" cy="12" r="9" stroke="#ff4d6d"/><circle cx="12" cy="12" r="4.5" stroke="#ff4d6d"/></g><path d="M12 0v7M12 17v7M0 12h7M17 12h7" stroke="#fff" stroke-width="1.2"/><circle cx="12" cy="12" r="1.3" fill="#ff4d6d"/></svg>')}") 12 12, crosshair`
+const ESTILO_APUNTA = `[data-apuntando="1"], [data-apuntando="1"] * { cursor: ${CURSOR_DIANA} !important }`
 const HERR_ALERTA = { id: 'alerta', nombre: 'Alerta de precio', atajo: '', ayuda: 'un clic en el precio (con Ctrl, pegado a la apertura, máximo, mínimo o cierre de la vela) y se abre la ventana de la alarma' }
 const MAX_HISTORIAL = 60
 import { MONO } from '../lib/utils'
@@ -55,7 +59,7 @@ const IC = {
   corta: <><rect x="3" y="5" width="14" height="5" fill="#ef5350" fillOpacity=".55"/><rect x="3" y="10" width="14" height="7" fill="#26a69a" fillOpacity=".55"/><line x1="3" y1="10" x2="17" y2="10" stroke="currentColor" strokeWidth="1.3"/></>,
   medir: <><g fill="none" stroke="currentColor" strokeWidth="1.3"><path d="M2.5 13.5 L13.5 2.5 L17.5 6.5 L6.5 17.5 Z"/><path d="M6 10 L8 12 M8.5 7.5 L10 9 M11 5 L13 7"/></g></>,
   candado: <><g fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="4.5" y="9" width="11" height="8" rx="1.5"/><path d="M7 9 V6.5 A3 3 0 0 1 13 6.5 V9"/></g></>,
-  alerta: <><g fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="10" cy="10" r="7.5"/><circle cx="10" cy="10" r="4.2"/></g><circle cx="10" cy="10" r="1.6" fill="currentColor"/></>,
+  alerta: <text x="10" y="15.5" fontSize="15" textAnchor="middle">🎯</text>,   // §366: la diana de verdad
   ojo: <><g fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M2 10 C5 4.5 15 4.5 18 10 C15 15.5 5 15.5 2 10 Z"/><circle cx="10" cy="10" r="2.6"/></g></>,
   ojoTachado: <><g fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M2 10 C5 4.5 15 4.5 18 10 C15 15.5 5 15.5 2 10 Z"/><circle cx="10" cy="10" r="2.6"/><line x1="3" y1="17" x2="17" y2="3"/></g></>,
   duplicar: <><g fill="none" stroke="currentColor" strokeWidth="1.4"><rect x="7" y="7" width="9" height="10" rx="1"/><path d="M4 13 V4 A1 1 0 0 1 5 3 H12"/></g></>,
@@ -68,7 +72,7 @@ const AYUDA = 'Herramientas para dibujar encima de las velas, como en TradingVie
   + '• Imán: mientras mantienes pulsado Ctrl (o con el botón encendido), cada punto se pega a la apertura, máximo, mínimo o cierre más cercano de su vela.\n'
   + '• Con un dibujo elegido, las flechas del teclado lo mueven: ← → una vela, ↑ ↓ un poco de precio (con Mayús, 10 veces más).\n'
   + '• Cada tipo de dibujo recuerda el último color, grosor y tamaño de letra que elegiste.\n'
-  + '• 🎯 Alerta de precio: un clic en el gráfico abre la ventana de la alarma con ese precio (con Ctrl, pegado a la vela).\n'
+  + '• 🎯 Alerta de precio: un clic en el gráfico abre la ventana de la alarma con ese precio (con Ctrl, pegado a la vela). Mientras está elegida, el cursor es una diana y se ocultan las etiquetas de la estrategia; al acabar, vuelven.\n'
   + '• Posición larga / corta: clic en la entrada y clic en el stop; el objetivo sale a 2 R (el doble de lo que arriesgas por acción) y se arrastra. Con «Arriesgo» en € te dice cuántas acciones: entrada 182,40 y stop 178,00 → 4,40 por acción; arriesgando 100 €, 100 ÷ 4,40 = 22,7 → 22 acciones (4.012,80 €, arriesgas 96,80 €). Dice también si después tocó antes el stop o el objetivo.\n'
   + '• Medir: clic en dos puntos (o Mayús + arrastrar con el cursor): cuánto sube o baja, en % y en velas. No se guarda.\n'
   + '• 🔒 Seguir dibujando: la herramienta sigue elegida después de cada dibujo, para poner varias seguidas.\n'
@@ -78,7 +82,7 @@ const AYUDA = 'Herramientas para dibujar encima de las velas, como en TradingVie
   + '• Ejemplo de Fibonacci: de un mínimo en 100 a un máximo en 150, el nivel 0,618 queda en 150 − 50 × 0,618 = 119,10.\n\n'
   + 'Los dibujos se guardan solos con cada valor (un momento después de cada cambio) y valen igual en velas diarias y semanales: cada punto va por su fecha y su precio.'
 
-export default function DibujosGrafico({ chartRef, seriesRef, containerRef, wrapRef, barraRef, data, simbolo, ctx: ctxProp = undefined, arriba = 0, onAlerta = null, arriesgoDefecto = null, sinEstrategia = false, onSinEstrategia = null }) {
+export default function DibujosGrafico({ chartRef, seriesRef, containerRef, wrapRef, barraRef, data, simbolo, ctx: ctxProp = undefined, arriba = 0, onAlerta = null, arriesgoDefecto = null, sinEstrategia = false, onSinEstrategia = null, onApuntando = null }) {
   // sinEstrategia / onSinEstrategia (§213): el ojo de la barra oculta lo que pinta la estrategia (lo lleva CandleChart).
   // arriesgoDefecto: € que se arriesgan por operación según el perfil de riesgo (lo pone pages/index.js); la posición nueva sale con él
   // (o con el último que se escribió en una posición).
@@ -130,6 +134,14 @@ export default function DibujosGrafico({ chartRef, seriesRef, containerRef, wrap
     OYENTES.add(f)
     return () => { OYENTES.delete(f); guardaYa() }
   }, [])
+  // §366: con la 🎯 elegida, cursor de diana en el gráfico y fuera las etiquetas de la estrategia; al acabar, vuelven.
+  const apunta = herr === 'alerta'
+  useEffect(() => {
+    const el = containerRef?.current
+    if (el) { if (apunta) el.setAttribute('data-apuntando', '1'); else el.removeAttribute('data-apuntando') }
+    onApuntando?.(apunta)
+  }, [apunta])
+  useEffect(() => () => { containerRef?.current?.removeAttribute('data-apuntando'); onApuntando?.(false) }, [])
   // Al abrir un valor: sus dibujos de la base (la primera vez en esta visita; después, de la memoria).
   useEffect(() => {
     if (claveRef.current !== clave) {
@@ -563,6 +575,7 @@ export default function DibujosGrafico({ chartRef, seriesRef, containerRef, wrap
 
   return (
     <>
+      {apunta && <style>{ESTILO_APUNTA}</style>}
       {slot && createPortal(barra, slot)}
       {ventanaBorrar}
       {capa}

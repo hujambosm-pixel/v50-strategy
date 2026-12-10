@@ -320,7 +320,8 @@ const VELAS = F.map((date, k) => ({ date, open: 100 + k, high: 104 + k, low: 98 
     localStorage.removeItem('dibujos.estilo')
     DG._memoriaDibujos.clear(); DG._leidosDibujos.clear()
     const alertas = []
-    const m5 = D.monta(React.createElement(Dib, { ...props('INTC'), arriba: 30, onAlerta: (p, u) => alertas.push([p, u]) }), RDC); await D.espera(40)
+    const apuntas = []   // §366
+    const m5 = D.monta(React.createElement(Dib, { ...props('INTC'), arriba: 30, onAlerta: (p, u) => alertas.push([p, u]), onApuntando: v => apuntas.push(v) }), RDC); await D.espera(40)
     const mem = () => DG._memoriaDibujos.get('INTC') || []
     ok(slot.busca(n => n.hasAttribute('data-barra-dibujos')).style.padding === '36px 0 6px', 'con una barra de 30 px encima, la barra lateral empieza 30 px más abajo')
     // Línea y color recordado.
@@ -354,7 +355,9 @@ const VELAS = F.map((date, k) => ({ date, open: 100 + k, high: 104 + k, low: 98 
     // 🎯: un clic abre la alarma con ese precio y el último cierre (109); con Ctrl, pegado a la vela.
     ok(!!boton('alerta'), 'con onAlerta sale la 🎯 en la barra lateral')
     D.pulsa(boton('alerta')); await D.espera(20)
+    ok(apuntas[apuntas.length - 1] === true && cont.getAttribute('data-apuntando') === '1' && !!m5.raiz.busca(n => n.nodeName === 'STYLE' && n.textContent.includes('[data-apuntando="1"]')), '§366: con la 🎯 elegida, cursor de diana en el gráfico y aviso para ocultar las etiquetas de la estrategia')
     const ea = lanza('mousedown', ev(30, 200 - 123.456)); await D.espera(20)
+    ok(apuntas[apuntas.length - 1] === false && cont.getAttribute('data-apuntando') == null && !m5.raiz.busca(n => n.nodeName === 'STYLE'), '§366: tras el clic, vuelven el cursor y las etiquetas')
     ok(ea.parado && alertas.length === 1 && alertas[0][0] === 123.46 && alertas[0][1] === 109, `🎯: clic en 123,456 → alarma en 123,46 con último cierre 109 (${JSON.stringify(alertas[0])})`)
     ok(mem().length === 5 && !m5.raiz.busca(n => n.getAttribute('opacity') === '0.8'), '… sin crear ningún dibujo, y vuelve el cursor')
     D.pulsa(boton('alerta')); await D.espera(20)
@@ -392,6 +395,9 @@ const VELAS = F.map((date, k) => ({ date, open: 100 + k, high: 104 + k, low: 98 
     const oc = propsDelGrafico({ ...base, dibujar: true }, true, pon)
     ok(oc.trades.length === 0 && oc.customMarkers.length === 0 && oc.slopeChanges.length === 0 && oc.filterZones.length === 0 && oc.razonamiento === false, 'con el ojo tachado: sin operaciones (etiquetas, flechas, líneas de entrada y salida), eventos, pendientes, zonas ni razonamiento')
     ok(oc.pendingOrders === base.pendingOrders && oc.visuals === base.visuals && oc.data === VELAS, '… y se quedan las órdenes reales, las medias de la estrategia y las velas')
+    const ap = propsDelGrafico({ ...base, dibujar: true }, false, pon, true, pon)
+    ok(ap.trades.length === 0 && ap.razonamiento === false && ap.sinEstrategia === false && ap.onApuntando === pon, '§366: con la 🎯 elegida se oculta lo de la estrategia, pero el ojo sigue abierto')
+    ok(propsDelGrafico({ ...base, dibujar: true, lineasReplay: [] }, false, pon, true, pon).trades === tr, '§366: en el Replay (tus operaciones), la 🎯 no las oculta')
     let pedido = null
     DG._memoriaDibujos.clear()
     const m9 = D.monta(React.createElement(Dib, { ...props('KO'), sinEstrategia: false, onSinEstrategia: v => { pedido = v } }), RDC); await D.espera(40)

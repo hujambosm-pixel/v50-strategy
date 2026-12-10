@@ -548,18 +548,19 @@ export default function CandleChart(props){
   const [sinEstrategia,setSinEstrategia]=useState(false)
   useEffect(()=>{ if(!props.dibujar) return; try{ if(localStorage.getItem(CLAVE_SIN_ESTRATEGIA)==='1') setSinEstrategia(true) }catch(_){} },[props.dibujar])
   const ponSin=useCallback(v=>{ setSinEstrategia(v); try{ localStorage.setItem(CLAVE_SIN_ESTRATEGIA,v?'1':'0') }catch(_){} },[])
-  return <CandleChartBase {...propsDelGrafico(props,sinEstrategia,ponSin)}/>
+  const [apuntando,setApuntando]=useState(false)   // §366: con la 🎯 elegida, lo de la estrategia se oculta como con el 👁
+  return <CandleChartBase {...propsDelGrafico(props,sinEstrategia,ponSin,apuntando,setApuntando)}/>
 }
 const VACIO=[]
 // Las props con las que se pinta el gráfico: sin `dibujar`, las mismas; con el ojo tachado, sin lo que pinta la estrategia.
-export function propsDelGrafico(props,sinEstrategia,ponSin){
+export function propsDelGrafico(props,sinEstrategia,ponSin,apuntando=false,ponApuntando=null){
   if(!props.dibujar) return props
-  const p={...props,sinEstrategia,onSinEstrategia:ponSin}
+  const p={...props,sinEstrategia,onSinEstrategia:ponSin,onApuntando:ponApuntando}
   // §234: en el Replay (lineasReplay), las operaciones y marcas son las tuyas, no las de la estrategia: el 👁 no las oculta.
-  if(sinEstrategia&&!props.lineasReplay) Object.assign(p,{trades:VACIO,customMarkers:VACIO,slopeChanges:VACIO,filterZones:VACIO,razonamiento:false})
+  if((sinEstrategia||apuntando)&&!props.lineasReplay) Object.assign(p,{trades:VACIO,customMarkers:VACIO,slopeChanges:VACIO,filterZones:VACIO,razonamiento:false})
   return p
 }
-function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rulerActive, onChartReady, onPriceAlarm, onAlarmPriceDrag, syncRef, savedRangeRef, isNewResultRef=null, chartHeight=480, priceAlarms=[], tlOpenTrades=[], ackedAlarms, externalLegendRef, riskMode=null, onRiskPrice, riskLevels=null, riskLineActive=null, onRiskLevelChange, fillHeight=false, definition=null, isBareChart=false, visuals=null, filterZones=[], slopeChanges=[], customMarkers=[], pendingOrders=[], simbolo=null, riskPanelOpen=false, onRiskLineFocus=null, indicadoresUsuario=[], onIndicadores=null, onConfigurarIndicador=null, nombresIndicadores=null, grafico=null, razonamiento=true, dibujar=false, dibujarArriba=0, onAlertaPrecio=null, arriesgoDefecto=null, sinEstrategia=false, onSinEstrategia=null, onAlarmaElegida=null, estiloAlertas=null, alarmaElegidaId, onAlarmaBorrar=null, lineasReplay=null, onLineaReplay=null, textoCaptura=null, margenDerecha=0, anchoReplayRef=null, onAnchoReplay=null, cajasReplay=null, mini=false }) {
+function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rulerActive, onChartReady, onPriceAlarm, onAlarmPriceDrag, syncRef, savedRangeRef, isNewResultRef=null, chartHeight=480, priceAlarms=[], tlOpenTrades=[], ackedAlarms, externalLegendRef, riskMode=null, onRiskPrice, riskLevels=null, riskLineActive=null, onRiskLevelChange, fillHeight=false, definition=null, isBareChart=false, visuals=null, filterZones=[], slopeChanges=[], customMarkers=[], pendingOrders=[], simbolo=null, riskPanelOpen=false, onRiskLineFocus=null, indicadoresUsuario=[], onIndicadores=null, onConfigurarIndicador=null, nombresIndicadores=null, grafico=null, razonamiento=true, dibujar=false, dibujarArriba=0, onAlertaPrecio=null, arriesgoDefecto=null, sinEstrategia=false, onSinEstrategia=null, onApuntando=null, onAlarmaElegida=null, estiloAlertas=null, alarmaElegidaId, onAlarmaBorrar=null, lineasReplay=null, onLineaReplay=null, textoCaptura=null, margenDerecha=0, anchoReplayRef=null, onAnchoReplay=null, cajasReplay=null, mini=false }) {
   const containerRef=useRef(null), svgRef=useRef(null), legendRef=useRef(null), tooltipRef=useRef(null)
   // Dibujar (§208): el contenedor de las velas (para los clics) y el hueco de la izquierda donde va su barra lateral.
   const wrapRef=useRef(null), barraDibujosRef=useRef(null)
@@ -2587,7 +2588,7 @@ function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rule
       <div ref={containerRef} style={{minHeight:0,...(fillHeight?{height:'100%'}:{})}}/>
       {cajasReplay&&<svg ref={cajasSvgRef} data-cajas-replay="" style={{position:'absolute',top:0,left:0,width:'100%',height:'100%',pointerEvents:'none',zIndex:4}}/>}
       <svg ref={svgRef} style={{position:'absolute',top:0,left:0,width:'100%',height:'100%',pointerEvents:'none',zIndex:5}}/>
-      {dibujar&&<DibujosGrafico chartRef={chartRef} seriesRef={candlesRef} containerRef={containerRef} wrapRef={wrapRef} barraRef={barraDibujosRef} data={data} simbolo={simbolo} arriba={dibujarArriba} onAlerta={onAlertaPrecio} arriesgoDefecto={arriesgoDefecto} sinEstrategia={sinEstrategia} onSinEstrategia={onSinEstrategia}/>}
+      {dibujar&&<DibujosGrafico chartRef={chartRef} seriesRef={candlesRef} containerRef={containerRef} wrapRef={wrapRef} barraRef={barraDibujosRef} data={data} simbolo={simbolo} arriba={dibujarArriba} onAlerta={onAlertaPrecio} arriesgoDefecto={arriesgoDefecto} sinEstrategia={sinEstrategia} onSinEstrategia={onSinEstrategia} onApuntando={onApuntando}/>}
       <div ref={tooltipRef} style={{position:'absolute',display:'none',pointerEvents:'none',background:'rgba(8,12,20,0.96)',border:'1px solid #00e5a0',borderRadius:6,padding:'8px 12px',fontFamily:MONO,fontSize:12,color:'#e2eaf5',zIndex:15,minWidth:200,boxShadow:'0 4px 20px rgba(0,0,0,0.5)'}}/>
       {/* ── Overlay de captura de clics en modo risk ── */}
       {riskMode&&(
