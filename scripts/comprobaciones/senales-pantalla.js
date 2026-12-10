@@ -58,13 +58,15 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
   filas[0] = nueva
 
   // 4) Las pastillas
-  let filtro = 'x', nuevaPedida = false
-  const p = D.monta(React.createElement(SW.PastillasSenales, { senales: [sN, sV], estados: { A: { n1: { hace: 0 }, v1: null }, B: { n1: { hace: 3 }, v1: { hace: 1 } } }, filtro: null, onFiltro: (v) => { filtro = v }, onNueva: () => { nuevaPedida = true } }), RDC)
+  let filtro = 'x', nuevaPedida = false, editada = null, ajustes = false
+  const p = D.monta(React.createElement(SW.PastillasSenales, { senales: [sN, sV], estados: { A: { n1: { hace: 0 }, v1: null }, B: { n1: { hace: 3 }, v1: { hace: 1 } } }, filtro: null, onFiltro: (v) => { filtro = v }, onNueva: () => { nuevaPedida = true }, onEditar: (x) => { editada = x }, onAjustes: () => { ajustes = true } }), RDC)
   await D.espera(20)
   const pas = (id) => p.raiz.busca(n => n.getAttribute('data-pastilla') === id)
   ok(pas('n1').textContent.includes('Sobre su SMA 200 · 2') && pas('v1').textContent.includes('· 1'), 'una pastilla por señal con cuántos la cumplen (2 y 1)')
   D.pulsa(pas('n1')); D.pulsa(p.raiz.busca(n => n.hasAttribute('data-nueva-senal'))); await D.espera(10)
   ok(filtro === 'n1' && nuevaPedida, 'pulsar una pastilla filtra por ella; «＋ Señal» pide la ventana')
+  filtro = 'x'; D.pulsa(p.raiz.busca(n => n.getAttribute('data-editar-pastilla') === 'v1')); D.pulsa(p.raiz.busca(n => n.hasAttribute('data-ajustes-senales'))); await D.espera(10)
+  ok(editada?.id === 'v1' && filtro === 'x' && ajustes && p.raiz.textContent.startsWith('SEÑALES'), '§372: el ✎ de una pastilla abre esa señal (sin filtrar) y el ⚙ de «SEÑALES» pide la lista')
   p.quita()
 
   // 5) La ventana «Nueva señal»
@@ -89,6 +91,9 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
   const v2 = D.monta(React.createElement(SW.VentanaSenal, { inicial: sN, ejemplo: 'MSFT', onGuardar: async (x) => { guardada = x }, onCerrar: () => {} }), RDC)
   await D.espera(20)
   const q2 = (a) => v2.raiz.busca(n => n.getAttribute(a) != null)
+  const opts = v2.raiz.todos(n => n.tagName === "OPTION")
+  const textoOpts = (opts.length ? opts.map(o => o.textContent) : [v2.raiz.textContent]).join('|')
+  ok(textoOpts.includes('Cada valor de la lista') && !/>MSFT</.test(textoOpts) && !opts.some(o => o.textContent === 'MSFT'), '§371: el desplegable dice «Cada valor de la lista», no el símbolo de ejemplo')
   D.pulsa(q2('data-guardar-senal')); await D.espera(20)
   ok(guardada && guardada.id === 'n1' && guardada.fuente.filas[0].quien === 'valor' && guardada.parpadea === 2, 'cambiar una señal guardada: se guarda con su id y «valor» en sus filas (no MSFT)')
   v2.quita()

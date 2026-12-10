@@ -33,8 +33,10 @@ const guardaFilas = (xs) => xs.map((f, k) => {
   const { union, ...g } = filasGuardadasRegla([f])[0]
   return { ...g, ...u }
 })
-export default function FilasAlerta({ simbolo, filas, onCambia, inicial = null, para = 'alerta', conO = false, movimientos = null }) {   // para: lo que sale en el título del catálogo (§231: 'señal' en el Replay)
+export default function FilasAlerta({ simbolo, filas, onCambia, inicial = null, para = 'alerta', conO = false, movimientos = null, textoValor = null }) {   // para: lo que sale en el título del catálogo (§231: 'señal' en el Replay)
   const sim = String(simbolo || '').toUpperCase()
+  // §371: con textoValor (señales de la Watchlist), el símbolo de ejemplo se enseña como «Cada valor de la lista».
+  const quienes = (actual) => opcionesQuienRegla([sim].filter(Boolean), actual).map(o => (textoValor && o.v === sim ? { ...o, t: textoValor } : o))
   const [catalogo, setCatalogo] = useState(!!inicial?.catalogo)
   const [buscar, setBuscar] = useState(inicial?.buscar || '')
   const [otro, setOtro] = useState(null)       // la fila que está eligiendo «Otro símbolo…»
@@ -76,7 +78,7 @@ export default function FilasAlerta({ simbolo, filas, onCambia, inicial = null, 
                 <option value="toca">el precio de</option><option value="cierra">el cierre de</option></select>
               <select data-quien-mov={j} aria-label="De quién" style={mini} value={f.quien || ''}
                 onChange={e => { const q = e.target.value; if (q === OTRO_REGLA) { setOtro(j); setOtroTxt('') } else { setOtro(null); cambiaFila(j, { quien: q }) } }}>
-                {opcionesQuienRegla([sim].filter(Boolean), f.quien).map(o => <option key={o.v} value={o.v}>{o.t}</option>)}</select>
+                {quienes(f.quien).map(o => <option key={o.v} value={o.v}>{o.t}</option>)}</select>
               <select data-mov={j} aria-label="Cae, sube o se mueve" style={mini} value={f.mov} onChange={e => cambiaFila(j, { mov: e.target.value })}>
                 {MOV_TEXTO.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
               <input data-pct-mov={j} type="number" min="0.1" max="99" step="0.5" aria-label="Por ciento" value={Number.isFinite(f.pct) ? f.pct : ''}
@@ -102,7 +104,7 @@ export default function FilasAlerta({ simbolo, filas, onCambia, inicial = null, 
             </div>
           ) : (
             <Fila f={f} errores={erroresFilaRegla(f)} valores={{}} tarjeta="filtro" color={C.azul} enVarias intervalo={f.velas === 'semanales' ? 'semanal' : 'diario'}
-              quien={f.quien} opcionesDeQuien={opcionesQuienRegla([sim].filter(Boolean), f.quien)} ayudaQuien={AYUDA_REGLAS.quien}
+              quien={f.quien} opcionesDeQuien={quienes(f.quien)} ayudaQuien={AYUDA_REGLAS.quien}
               onQuien={q => { if (q === OTRO_REGLA) { setOtro(j); setOtroTxt('') } else { setOtro(null); ponFilas(xs => xs.map((y, p) => p === j ? { ...y, quien: q } : y)) } }}
               extra={<select data-velas-alerta style={mini} aria-label="Con qué velas se mira" title="Con qué velas se mira esta condición (semanales: la semana ya cerrada)" value={f.velas} onChange={e => ponFilas(xs => xs.map((y, p) => p === j ? { ...y, velas: e.target.value } : y))}>
                 <option value="diarias">velas diarias</option><option value="semanales">velas semanales</option></select>}

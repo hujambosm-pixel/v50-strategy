@@ -108,9 +108,11 @@ export function comoEstado(estados) {
 // Cuántos valores cumplen cada señal (de los que se ven).
 export const cuantosCumplen = (estados, id) => Object.values(estados || {}).filter(m => m?.[id] && !m[id].error && m[id].hace != null).length
 
-export function PastillasSenales({ senales, estados, filtro, onFiltro, onNueva, onEditar, progreso }) {
+// §372: cabecera «Señales» con su ⚙ (todas tus señales, también las apagadas) y un ✎ en cada pastilla.
+export function PastillasSenales({ senales, estados, filtro, onFiltro, onNueva, onEditar, onAjustes, progreso }) {
   return (
     <div data-pastillas-senales style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center', padding: '5px 10px', borderBottom: '1px solid var(--border)', fontFamily: MONO }}>
+      <span style={{ fontSize: 10, color: 'var(--text3)', letterSpacing: '0.05em', marginRight: 2 }}>SEÑALES</span>
       {senales.filter(s => s.activa).map(s => {
         const on = filtro === s.id, n = cuantosCumplen(estados, s.id)
         return (
@@ -119,11 +121,13 @@ export function PastillasSenales({ senales, estados, filtro, onFiltro, onNueva, 
             style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '1px 8px', borderRadius: 999, fontSize: 10.5, cursor: 'pointer', userSelect: 'none',
               border: `1px solid ${on ? '#4c9aff' : 'var(--border)'}`, background: on ? 'rgba(76,154,255,0.18)' : 'var(--bg3)', color: on ? '#4c9aff' : 'var(--text)' }}>
             <span style={{ width: 8, height: 8, borderRadius: '50%', background: s.color || COLORES_SENAL[0] }} />{s.nombre} · {n}{s.avisar ? ' 🔔' : ''}
+            <span data-editar-pastilla={s.id} role="button" title="Cambiar o borrar la señal" onClick={(e) => { e.stopPropagation(); onEditar?.(s) }} style={{ marginLeft: 2, color: 'var(--text3)', fontSize: 11, lineHeight: 1 }}>✎</span>
           </span>)
       })}
       <button type="button" data-nueva-senal onClick={onNueva} title="Crear una señal: un punto de color en cada valor cuando se cumpla una condición del catálogo o salga la señal de una estrategia"
         style={{ background: 'transparent', border: '1px dashed var(--border)', color: '#4c9aff', fontFamily: MONO, fontSize: 10.5, padding: '1px 8px', borderRadius: 999, cursor: 'pointer' }}>＋ Señal</button>
       {progreso && <span style={{ fontSize: 10, color: 'var(--text3)' }}>⟳ {progreso.hechos}/{progreso.total}</span>}
+      {onAjustes && <button type="button" data-ajustes-senales onClick={onAjustes} title="Tus señales: encender, apagar, cambiar, borrar o crear" style={{ marginLeft: 'auto', background: 'transparent', border: '1px solid var(--border)', color: 'var(--text2)', borderRadius: 4, padding: '0 6px', fontSize: 13, cursor: 'pointer', lineHeight: '18px' }}>⚙</button>}
     </div>)
 }
 
@@ -132,7 +136,7 @@ const AYUDA = 'Una señal pone un punto de color en cada valor de la Watchlist c
   + '• El número del punto dice hace cuántas velas empezó (0 = la última vela cerrada). Ej.: «cierre sobre su EMA 200» con un 4 = lleva 4 velas encima, desde la 5.ª contando hacia atrás.\n'
   + '• Si la condición solo vale la vela en que pasa (un cruce, una ruptura), el número dice hace cuántas velas pasó, si fue en las últimas 20.\n'
   + '• Se cuentan las velas CERRADAS: la de hoy entra cuando cierra Nueva York.\n'
-  + '• Lo que pongas en el valor de ejemplo se mira en CADA valor de la lista, con sus velas. Un índice (SPY, QQQ…) vale para todos.'
+  + '• «Cada valor de la lista»: la condición se mira en cada valor, con sus velas. Un índice (SPY, QQQ…) vale igual para todos.'
 
 // estrategias: [{ id, name, definition, params }] (solo las de tarjetas); listas: [{ id, name }]; ejemplo: un símbolo de la lista.
 export function VentanaSenal({ inicial, ejemplo = 'AAPL', estrategias = [], listas = [], onGuardar, onBorrar, onCerrar }) {
@@ -171,8 +175,8 @@ export function VentanaSenal({ inicial, ejemplo = 'AAPL', estrategias = [], list
           </span>
         </div>
         {tipo === 'catalogo' && <>
-          <div style={{ fontSize: 10.5, color: 'var(--text3)', margin: '2px 0 4px' }}>Lo que pongas en «{ej}» se mira en cada valor de la lista. Los patrones (base ajustada, taza, bandera, pivote) están en el catálogo, en «Rupturas».</div>
-          <FilasAlerta simbolo={ej} filas={filasPantalla} para="señal" conO onCambia={(fs) => pon({ fuente: { filas: aCadaValor({ tipo: 'condicion', filas: fs }, ej).filas } })} />
+          <div style={{ fontSize: 10.5, color: 'var(--text3)', margin: '2px 0 4px' }}>«Cada valor de la lista» = la condición se mira en cada valor, con sus velas. También puedes elegir un índice (SPY, QQQ…), que vale igual para todos. Los patrones (base ajustada, taza, bandera, pivote) están en el catálogo, en «Rupturas».</div>
+          <FilasAlerta simbolo={ej} textoValor="Cada valor de la lista" filas={filasPantalla} para="señal" conO onCambia={(fs) => pon({ fuente: { filas: aCadaValor({ tipo: 'condicion', filas: fs }, ej).filas } })} />
         </>}
         {tipo === 'estrategia' && <div style={fila}><span style={lb}>Estrategia</span>
           <select data-estrategia-senal value={s.fuente?.estrategia?.id ?? ''} onChange={e => ponEstrategia(e.target.value)} style={{ background: 'var(--bg3)', border: '1px solid var(--border)', color: 'var(--text)', fontFamily: MONO, fontSize: 12, padding: '3px 6px', borderRadius: 3 }}>
@@ -208,7 +212,7 @@ export function VentanaSenal({ inicial, ejemplo = 'AAPL', estrategias = [], list
     </div>)
 }
 
-// La lista de tus señales (panel «⊞ Gestionar» de la Watchlist, donde estaba el panel viejo de condiciones): encender / apagar,
+// La lista de tus señales (§372: en la ventana del ⚙ de la cabecera «Señales»): encender / apagar,
 // cambiar (✎, abre la ventana; desde ella se borra) y «＋ Nueva señal».
 export function ListaSenales({ senalesWl, estrategias = [], listas = [], ejemplo = 'AAPL' }) {
   const [ventana, setVentana] = useState(null)
@@ -227,5 +231,20 @@ export function ListaSenales({ senalesWl, estrategias = [], listas = [], ejemplo
         </div>))}
       <button type="button" data-nueva-senal onClick={() => setVentana({ inicial: null })} style={{ marginTop: 8, background: 'rgba(76,154,255,0.1)', border: '1px solid #4c9aff', color: '#4c9aff', fontFamily: MONO, fontSize: 11, padding: '3px 10px', borderRadius: 4, cursor: 'pointer' }}>＋ Nueva señal</button>
       {ventana && <VentanaSenal inicial={ventana.inicial} ejemplo={ejemplo} estrategias={estrategias} listas={listas} onGuardar={guardar} onBorrar={borrar} onCerrar={() => setVentana(null)} />}
+    </div>)
+}
+
+// §372: la ventana del ⚙ de «Señales»: todas tus señales (también las apagadas). Esc o pulsar fuera la cierra.
+export function VentanaListaSenales({ onCerrar, ...props }) {
+  useEffect(() => { const k = (e) => { if (e.key === 'Escape' && !document.querySelector('[data-ventana-senal]')) { e.stopPropagation(); onCerrar() } }; window.addEventListener('keydown', k, true); return () => window.removeEventListener('keydown', k, true) }, [onCerrar])
+  return (
+    <div onMouseDown={(e) => { if (e.target === e.currentTarget) onCerrar() }} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 980, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div data-ventana-lista-senales style={{ width: 520, maxWidth: '94vw', maxHeight: '86vh', overflowY: 'auto', background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 8, padding: 14, fontFamily: MONO, boxShadow: '0 10px 40px rgba(0,0,0,0.5)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', marginBottom: 8 }}>
+          <span style={{ flex: 1, fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>Tus señales</span>
+          <button type="button" onClick={onCerrar} title="Cerrar" style={{ background: 'transparent', border: 'none', color: 'var(--text3)', fontSize: 16, cursor: 'pointer' }}>✕</button>
+        </div>
+        <ListaSenales {...props} />
+      </div>
     </div>)
 }

@@ -156,8 +156,6 @@ export default function WatchlistManager({
   rankingRunning,
   rankingProgress,
   rankingStratName,
-  // Notificaciones panel (JSX node)
-  notifPanel,
   // Analizar candidatos props
   candidatesText,
   setCandidatesText,
@@ -205,7 +203,7 @@ export default function WatchlistManager({
   const [saving, setSaving]                 = useState(new Set())
   const [addDropOpen, setAddDropOpen]       = useState(null)
   const [listFilterOpen, setListFilterOpen] = useState(false)
-  const [activeSubPanel, setActiveSubPanel] = useState(null) // 'notif' | 'candidates' | null
+  const [activeSubPanel, setActiveSubPanel] = useState(null) // 'candidates' | null (§372: las señales se gestionan con el ⚙ de su cabecera)
   // List management inside dropdown
   const [dropdownMode, setDropdownMode]   = useState(null)  // null | 'create' | 'rename' | 'delete'
   const [newListName, setNewListName]     = useState('')
@@ -771,11 +769,6 @@ export default function WatchlistManager({
         </span>
 
         {/* ── Botones de herramientas ── */}
-        <button onClick={() => setActiveSubPanel(p => p === 'notif' ? null : 'notif')}
-          title="Ver y gestionar alertas técnicas y de precio para los activos del Watchlist"
-          style={subBtnStyle('notif')}>
-          🔔 Notificaciones
-        </button>
         <button onClick={() => setActiveSubPanel(p => p === 'candidates' ? null : 'candidates')}
           title="Analizar tickers candidatos externos con la estrategia activa para decidir si añadirlos al Watchlist"
           style={subBtnStyle('candidates')}>
@@ -1275,7 +1268,7 @@ export default function WatchlistManager({
         </div>
       </div>
 
-      {/* ── Sub-panel expandible (Notificaciones / Analizar candidatos) ── */}
+      {/* ── Sub-panel expandible (Analizar candidatos) ── */}
       {activeSubPanel && (
         <div style={{
           flexShrink: 0,
@@ -1284,11 +1277,6 @@ export default function WatchlistManager({
           maxHeight: 400,
           overflow: 'auto',
         }}>
-          {activeSubPanel === 'notif' && (
-            <div style={{ padding: '8px 0' }}>
-              {notifPanel}
-            </div>
-          )}
           {activeSubPanel === 'candidates' && (
             <div style={{ padding: '8px 12px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
               {/* Textarea */}
