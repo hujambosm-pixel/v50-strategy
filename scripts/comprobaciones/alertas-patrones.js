@@ -57,6 +57,7 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
   ok(P.nuevosAvisos(cuentan, { ...regla, listas: ['rompe'] }).map(o => o.simbolo).join(',') === 'BETA', 'si solo avisa de «ha roto», solo BETA')
 
   // 4) Las alertas automáticas en la entrada
+  ok(!P.caducada({ ...madre, caduca: '2026-12-14' }, '2026-12-14') && P.caducada({ ...madre, caduca: '2026-12-14' }, '2026-12-15') && !P.caducada(madre, '2030-01-01'), '§365: con «Caduca 14/12» vale el 14 y se apaga el 15; sin fecha, nunca')
   const p1 = P.planHijas(madre, cuentan, [])
   ok(p1.crear.length === 1 && p1.crear[0].simbolo === 'ALFA' && p1.crear[0].regla.nivel === 52.4 && p1.crear[0].regla.sentido === 'sube' && p1.crear[0].padre === 'm1' && p1.crear[0].despues === 'una_vez', 'crea una «toca 52,40 al subir» en ALFA (solo los «a punto»)')
   ok(p1.crear[0].nota === 'Entrada de Bandera alcista (stop 49,80, riesgo 5,0 %)', 'su nota: ' + p1.crear[0].nota)

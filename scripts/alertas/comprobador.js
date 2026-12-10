@@ -157,6 +157,12 @@ async function pasadaPatrones(madres, db, env, M) {
   const P = require(path.join(RAIZ, 'lib', 'alertas', 'patrones.js')), O = require(path.join(RAIZ, 'lib', 'screener', 'oportunidades.js'))
   const avisos = [], velasCache = {}
   for (const m of validas) {
+    if (P.caducada(m, spy.fecha)) {   // §365
+      const hijas = (await db(`alertas?padre=eq.${m.id}&select=id,activa`)).filter(h => h.activa !== false)
+      apunta(`· alerta de ${m.ambito} ${m.ambito_id}: caducada (${m.caduca}), se apaga${hijas.length ? ` y se quitan sus ${hijas.length} alertas en la entrada` : ''}`)
+      if (!ENSAYO) { for (const h of hijas) await db(`alertas?id=eq.${h.id}`, { metodo: 'DELETE' }); await db(`alertas?id=eq.${m.id}`, { metodo: 'PATCH', cuerpo: { activa: false } }) }
+      continue
+    }
     if (estado[m.id] === spy.fecha && !ENSAYO) continue
     let g
     try { g = await valoresDeMadre(m, db, env) } catch (e) { apunta(`⚠ alerta de ${m.ambito} ${m.ambito_id}: ${e.message}`); continue }
