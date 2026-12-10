@@ -16,6 +16,7 @@ import { calcEMA, calcSMA, calcRSI, calcMACD, calcBollinger, calcVolumeAvg } fro
 // añadir un tipo hay que tocar los dos.
 import { CATALOGO_INDICADORES, rotuloIndicador } from '../lib/indicadores'
 import { nivelesCaida, rotuloNivel } from '../lib/nivelesCaida'   // §304
+import { supertrend } from '../lib/condiciones/indicadores'   // §370
 import { planDeclarado, planPaneles, flechasDeOperaciones, marcasRazonamiento, quitaDuplicados, campoEnVela,
          etiquetasDeNiveles, altoPanelDe, ALTO_PANEL_MIN, ALTO_PANEL_MAX, coma, lineaOperacion, COLOR_GANA } from '../lib/graficoPaneles'
 // Dibujar sobre el gráfico (docs/builder.md §208): solo con la prop `dibujar`; sin ella, nada cambia.
@@ -250,6 +251,21 @@ const TIPOS_INDICADOR = {
   // §304: los escalones de caída desde el máximo, una línea escalonada por nivel con su % y su precio en el eje.
   nivelesCaida: { destino: 'precio', calcula: (data, ind) => nivelesCaida(data, { paso: ind.paso, niveles: ind.niveles, velas: ind.historico === false ? Number(ind.velas) : null, conMaximoVela: ind.conMaximoVela !== false })
     .map(n => ({ tipo: 'linea', color: ind.color, lineWidth: ind.grosor ?? 1, puntos: aPuntos(n.valores, data), opcionesExtra: { lineType: 1, lastValueVisible: true, title: rotuloNivel(n.pct) } })) },
+  // §370: el SuperTrend. lightweight-charts no corta una línea (ver tramosDe), así que va UNA línea por tramo de la misma tendencia
+  // (verde alcista, roja bajista) y una más transparente con todos los valores, solo para la barra de arriba.
+  supertrend: { destino: 'precio', calcula: (data, ind) => {
+    const st = supertrend(data, Number(ind.periodo) || 10, Number(ind.multiplicador) || 3)
+    const out = []
+    let cur = null, dir = null
+    for (let i = 0; i < data.length; i++) {
+      const v = st.linea[i], d = st.tendencia[i]
+      if (v == null || !Number.isFinite(v)) { cur = null; continue }
+      if (!cur || d !== dir) { cur = []; dir = d; out.push({ tipo: 'linea', color: d === 1 ? (ind.colorSube || '#26a69a') : (ind.colorBaja || '#ef5350'), puntos: cur }) }
+      cur.push({ time: data[i].date, value: v })
+    }
+    const tramos = out.slice(-2 * MAX_TRAMOS)   // muchísimos tramos (caso raro): solo los últimos
+    return [...tramos, { tipo: 'linea', color: 'rgba(0,0,0,0)', lineWidth: 1, principal: true, puntos: aPuntos(st.linea, data) }]
+  } },
   // El tipo 'volumen' dibuja las BARRAS, y la media solo si se pide. Las barras van primero para que la
   // media quede por encima.
   volumen: { destino: 'volumen', calcula: (data, ind) => {

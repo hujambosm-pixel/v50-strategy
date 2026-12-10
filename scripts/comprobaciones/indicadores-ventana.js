@@ -16,7 +16,7 @@ const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
   // ── Lo puro ──
   ok(igual(V.listaIndicadores(), I.TIPOS_DISPONIBLES), `«Todos»: los ${I.TIPOS_DISPONIBLES.length} del catálogo (${I.TIPOS_DISPONIBLES.join(', ')})`)
-  ok(igual(V.listaIndicadores('precio'), ['medias', 'bollinger', 'nivelesCaida']), '«Sobre el precio»: medias, Bollinger y niveles de caída (§304)')
+  ok(igual(V.listaIndicadores('precio'), ['medias', 'bollinger', 'nivelesCaida', 'supertrend']), '«Sobre el precio»: medias, Bollinger, niveles de caída (§304) y SuperTrend (§370)')
   ok(igual(V.listaIndicadores('todos', 'caida'), ['nivelesCaida']) && igual(V.listaIndicadores('todos', 'drawdown'), ['nivelesCaida']), '«caída» o «drawdown» → niveles de caída desde el máximo')
   ok(igual(V.listaIndicadores('panel'), ['rsi', 'macd', 'volumen']), '«En panel aparte»: RSI, MACD y volumen')
   ok(igual(V.listaIndicadores('todos', 'EMA'), ['medias']) && igual(V.listaIndicadores('todos', 'movil'), ['medias']) && igual(V.listaIndicadores('todos', 'Móvil'), ['medias']), 'buscar «EMA», «movil» o «Móvil» (sin mayúsculas ni acentos): medias')
@@ -85,6 +85,15 @@ const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   const RDS = require(R + '/node_modules/react-dom/server'), CC = require(R + '/components/CandleChart.js').default
   const h = RDS.renderToString(React.createElement(CC, { data: [{ date: '2024-01-02', open: 1, high: 2, low: 0.5, close: 1.5 }], onIndicadores: () => {}, indicadoresUsuario: [] }))
   ok(!h.includes('+ Indicador') && !h.includes('Añadir indicador'), 'la leyenda del gráfico ya no tiene «+ Indicador» (lo hace la ventana)')
+
+  // ── §370: el SuperTrend en la ventana ──
+  const nst = I.nuevoIndicador('supertrend', 0)
+  ok(nst && nst.periodo === 10 && nst.multiplicador === 3 && I.validaIndicador(nst) === null && I.rotuloIndicador(nst) === 'SuperTrend 10, 3', 'SuperTrend: nace 10 velas × 3 ATR, válido, «SuperTrend 10, 3»')
+  ok(V.listaIndicadores('todos', 'super').join() === 'supertrend' && V.listaIndicadores('precio').includes('supertrend') && V.listaIndicadores('todos', 'atr').includes('supertrend'), 'se encuentra buscando «super» o «atr» y va «sobre el precio»')
+  ok(I.validaIndicador({ ...nst, multiplicador: 0 }) !== null, 'un multiplicador 0 no vale')
+  const vst = Array.from({ length: 40 }, (_, k) => { const c = k < 20 ? 100 + k : 120 - 2 * (k - 20); return { date: '2024-01-' + String(k + 1).padStart(2, '0'), open: c, high: c + 1, low: c - 1, close: c } })
+  const hst = RDS.renderToString(React.createElement(CC, { data: vst, indicadoresUsuario: [nst] }))
+  ok(typeof hst === 'string' && hst.length > 0, 'el gráfico se pinta con el SuperTrend puesto')
 
   console.log(fallos ? `\n${fallos} FALLOS` : '\nTodo en verde')
   process.exit(fallos ? 1 : 0)
