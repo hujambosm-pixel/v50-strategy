@@ -526,6 +526,9 @@ export default function ScreenerPanel({ tema = 'oscuro', guardaCifras = guardaCi
                 borderRadius: 4, padding: '1px 3px', cursor: editaNombre ? 'text' : 'default', outline: 'none' }}/>
             {conCambios && <span data-punto-cambios title="Cambios sin guardar" style={{ color: AMARILLO }}>●</span>}
             <span data-editar-nombre role="button" title="Cambiar el nombre" onClick={() => setEditaNombre(true)} style={{ color: B.secundario, cursor: 'pointer', fontSize: 12, padding: '0 2px' }}>✎</span>
+            {/* §380: duplicar y borrar, dentro de la pestaña activa */}
+            <span data-duplicar role="button" onClick={() => nueva('copia')} title="Duplicar esta vista" style={{ color: B.secundario, cursor: 'pointer', fontSize: 14, padding: '0 2px' }}>⧉</span>
+            <span data-borrar-vista role="button" onClick={() => setPregunta({ tipo: 'borrar' })} title="Borrar esta vista" style={{ cursor: 'pointer', padding: '0 2px', display: 'inline-flex' }}><Papelera tamano={14}/></span>
           </span>
         ) : (
           <button key={v.clave} data-pestana-vista={i} onClick={() => conGuardia(() => setIv(i))} style={{ ...pestana, color: B.secundario }}>
@@ -542,8 +545,6 @@ export default function ScreenerPanel({ tema = 'oscuro', guardaCifras = guardaCi
         <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', paddingBottom: 4 }}>
           {avisoVista && <span data-aviso-vista style={{ color: AMARILLO, fontSize: 13 }}>⚠ {avisoVista}</span>}
           {vistasError && <span data-error-vistas style={{ color: ROJO, fontSize: 13 }}>⚠ {vistasError}</span>}
-          <button data-duplicar onClick={() => nueva('copia')} title="Duplicar esta vista" style={{ ...S.boton, padding: '2px 8px', fontSize: 15 }}>⧉</button>
-          <button data-borrar-vista onClick={() => setPregunta({ tipo: 'borrar' })} title="Borrar esta vista" style={{ ...S.boton, padding: '2px 7px', background: 'transparent' }}><Papelera tamano={16}/></button>
           {actual.id != null && <TesisEnlace lista={tesisDe(enlacesTesis, 'vista', actual.id)} onAbrir={onAbrirTesis}/>}
           <button data-guardar-lista disabled={!ev.f2.length} onClick={() => { setHecho(null); setLista({ nombre: nombrePropuesto(nombreLimpio(actual.nombre)), error: null, guardando: false }) }}
             title="Crea una lista de la Watchlist con los valores que pasan (fija: no cambia sola)" style={{ ...S.boton, padding: '4px 10px', fontSize: 13, opacity: ev.f2.length ? 1 : 0.5 }}>☰ Guardar como lista ({ev.f2.length})</button>
