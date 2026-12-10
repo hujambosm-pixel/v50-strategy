@@ -83,7 +83,7 @@ const listaOpciones = (dato, opciones) => <span {...{ [dato]: '' }} style={{ dis
 ))}</span>
 export const AYUDA_OPCIONES_ORDEN = listaOpciones('data-ayuda-opciones-orden', TIPOS_ORDEN)
 export const AYUDA_OPCIONES_STOP = listaOpciones('data-ayuda-opciones-stop', TIPOS_STOP)
-const AYUDA_ORDEN = 'Ejemplo: la vela de la señal tiene máximo en 52 €. Con la orden en el máximo, compro si en las velas siguientes el precio llega a 52 € (si una vela abre ya por encima, compro a la apertura). Si no llega, según lo elegido la orden se queda en 52 €, o baja cada vela al nuevo máximo si es más bajo (por ejemplo, a 51 €). Si se cumple la condición de cancelar (por ejemplo, el cierre queda por debajo de su EMA (20)), la orden se quita sin comprar.'
+const AYUDA_ORDEN = 'La orden de compra se pone en el máximo de la vela de la señal: compra si en las velas siguientes el precio llega ahí (si una vela abre ya por encima, a la apertura). Cada vela que pasa sin comprar puede: no moverse, bajar al máximo de la última vela si es más bajo, o subir si es más alto. Ejemplo: la vela de la señal tiene máximo en 52 € → orden en 52 €. Al día siguiente el máximo es 51 € y no llega → con «no se mueve» sigue en 52 €; con «baja…» pasa a 51 €. Al otro día sube a 53 € → compra a 52 € o a 51 € según lo elegido. Si se cumple la condición de cancelar (p. ej., el cierre queda bajo su EMA 20), la orden se quita sin comprar.'
 
 // Lo que se edita: la definición (copia), los valores, el nombre y la descripción.
 export const estadoDe = (fila) => ({ def: copia(fila.definition), valores: params(fila.params), nombre: fila.name || '', descripcion: fila.description || '' })
@@ -180,6 +180,7 @@ export default function BuilderEditor({ fila, estrategias = [], apiFetch, enlace
   const enl = useMemo(() => { try { return estadoEnlaces(def, valoresEf, sueltos) } catch (_) { return {} } }, [def, valoresEf, sueltos])
   const boton = (id) => <BotonEnlace estado={enl[id]} onClick={() => tocaEnlace(id, enl[id])}/>
   const orden = leeOrden(def), errCancelar = orden.cancelar ? erroresFila(orden.cancelar, valoresEf, esquema) : {}
+  const velasOrdenEf = typeof orden.velas === 'string' && orden.velas.startsWith('$') ? valoresEf[orden.velas.slice(1)] : orden.velas   // §375
   const errVelasOrden = orden.modo === 'maximo' || orden.modo === 'ruptura' ? (v => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 250 ? null : 'El número de velas tiene que ser un número entero de 1 a 250 (por ejemplo, 1).')(typeof orden.velas === 'string' && orden.velas.startsWith('$') ? valoresEf[orden.velas.slice(1)] : orden.velas) : null
   const validacion = useMemo(() => { try { return validaDefinicion(def, valores) } catch (e) { return [`La definición no se puede leer: ${e.message}`] } }, [def, valores])
   // V9.1059: los números de la orden en el último máximo de swing (velas a la izquierda y a la derecha, de 1 a 20).
@@ -551,9 +552,11 @@ export default function BuilderEditor({ fila, estrategias = [], apiFetch, enlace
                 <div style={S.apagado}>Precio: esa línea; si la vela abre ya por encima, a la apertura. Con el SuperTrend alcista (la línea verde, por debajo) no hay orden.</div>
               </div>}
               {orden.modo === 'maximo' && <div data-orden-maximo style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <div style={linea}>Compro solo si el precio sube hasta el máximo de las últimas <Numero valor={typeof orden.velas === 'string' && orden.velas.startsWith('$') ? valoresEf[orden.velas.slice(1)] : orden.velas} error={errVelasOrden} etiqueta="Velas de la orden" onCambia={v => numeroEn(orden.velas, v, d => ponVelasOrden(d, v))}/> velas (1 = la vela de la señal).<Ayuda texto={AYUDA_ORDEN} etiqueta="Orden en el máximo de la vela de la señal"/></div>
-                {errVelasOrden && <div style={{ color: ROJO, fontSize: 13 }}>{errVelasOrden}</div>}
-                <div style={linea}>Si no llega, la orden <select style={mini} aria-label="Si no llega" value={orden.ajuste} onChange={e => setDef(d => ponAjuste(d, e.target.value))}>{AJUSTES.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></div>
+                {/* §375: con 1 vela (todas las estrategias de Sergi) no hay casilla: la orden va en el máximo de la vela de la señal. Solo si una
+                    estrategia guardada trae otro número, sale la casilla para verlo y cambiarlo. */}
+                {velasOrdenEf !== 1 && <><div style={linea}>La orden va en el máximo de las últimas <Numero valor={typeof orden.velas === 'string' && orden.velas.startsWith('$') ? valoresEf[orden.velas.slice(1)] : orden.velas} error={errVelasOrden} etiqueta="Velas de la orden" onCambia={v => numeroEn(orden.velas, v, d => ponVelasOrden(d, v))}/> velas (1 = la vela de la señal).</div>
+                {errVelasOrden && <div style={{ color: ROJO, fontSize: 13 }}>{errVelasOrden}</div>}</>}
+                <div style={linea}>La orden va en el máximo de la vela de la señal y compra si el precio llega ahí. Cada vela que pasa sin comprar, la orden <select style={mini} aria-label="Si no llega" value={orden.ajuste} onChange={e => setDef(d => ponAjuste(d, e.target.value))}>{AJUSTES.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select><Ayuda texto={AYUDA_ORDEN} etiqueta="Orden en el máximo de la vela de la señal"/></div>
                 <div>
                   <label style={{ ...etiquetaCampo, fontWeight: 400, gap: 6 }}><input type="checkbox" style={{ width: 'auto' }} checked={!!orden.cancelar} onChange={e => setDef(d => ponCancelar(d, e.target.checked ? { cond: copia(CANCELAR_DEFECTO), env: null } : null))}/> Cancelar la orden si…</label>
                   {orden.cancelar && <Fila f={orden.cancelar} errores={errCancelar} valores={valoresEf} tarjeta="cancelar" color={AZUL} intervalo={intervalo} onValor={ponValor} onCambia={g => setDef(d => ponCancelar(d, g))} onQuita={() => setDef(d => ponCancelar(d, null))}/>}
