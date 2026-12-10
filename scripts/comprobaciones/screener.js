@@ -200,12 +200,13 @@ const cerca = (a, b, tol = 1e-9) => a != null && b != null && Math.abs(a - b) <=
   const pasos = []
   const fl = (opciones = {}) => ({ url: 'https://base', headers: { Authorization: 'Bearer ' + jwt }, fetch: async (u, o = {}) => {
     const m = o.method || 'GET', b = o.body ? JSON.parse(o.body) : null; pasos.push({ u, m, b })
-    const r = (status, j) => ({ ok: status < 300, status, json: async () => j })
+    // Como la base de verdad: sin cuerpo (j === undefined), json() falla y text() da '' (§379).
+    const r = (status, j) => ({ ok: status < 300, status, json: async () => { if (j === undefined) throw new SyntaxError('Unexpected end of JSON input'); return j }, text: async () => j === undefined ? '' : JSON.stringify(j) })
     if (u.includes('watchlist_lists?select')) return r(200, opciones.listas || [{ id: 'l0', name: 'Degiro' }])
     if (u.includes('watchlist?select')) return r(200, [{ id: 'w1', symbol: 'AAA' }])
     if (u.endsWith('/watchlist_lists') && m === 'POST') return r(201, [{ id: 'l9', name: b.name, user_id: b.user_id }])
     if (u.endsWith('/watchlist') && m === 'POST') return r(201, b.map((x, i) => ({ id: 'n' + i, ...x })))
-    if (u.endsWith('/watchlist_list_members')) return opciones.fallaMiembros ? r(500, { message: 'caída' }) : r(201, null)
+    if (u.endsWith('/watchlist_list_members')) return opciones.fallaMiembros ? r(500, { message: 'caída' }) : r(201, undefined)
     if (m === 'DELETE') return r(204, null)
     return r(404, {})
   } })

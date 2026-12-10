@@ -445,6 +445,7 @@ Pedido por Sergi el 11/11.
 - BASE: sql/screener_tecnico_aguanta.sql (con REVERSIÓN; aplicada en LOCAL el 10/12 con el OK de Sergi): guardar_tecnico_screener acepta y guarda refFecha (el día del máximo del SPY) y cierreRef (el cierre de la empresa ese día). Sin tablas ni columnas nuevas; permisos iguales. screenerSeguridad.js: 4 pruebas nuevas.
 - QUIÉN LO CALCULA: «Actualizar precios» (/api/screener-tecnico: lee una vez las velas del SPY por llamada y pasa fechaRef a tecnicoDe; al SPY le añade su «pico») y «node scripts/cargaScreener.js --tecnico» (las velas del SPY de la caché). La pantalla (leerReferencias) calcula el pico del SPY con sus velas. Solo hay cifra si la empresa y el SPY tienen precios del MISMO día y la empresa se midió desde el MISMO máximo del SPY (si el SPY marca otro, hay que actualizar precios); si no, el tooltip pide «Actualizar precios».
 - Solo HOY: no va en las fotos del pasado (NO_EN_FOTO de lib/screener/enFecha.js): en el Replay y en un plan con vista, «no se aplica».
+- §379 (pedido por Sergi): el desplegable con palabras («Mejor que el SPY», «5 puntos o más mejor que el SPY», «Mejor, o hasta 5 puntos peor», «Peor que el SPY»…), no «≥ −5 puntos».
 - Idea apuntada para después (ADCD): «sin un mínimo más bajo mientras el mercado sí lo hacía».
 - Comprobación: scripts/comprobaciones/screener-aguanta.js (en comunes.sh): máximo del SPY (empate, más de 252 velas), cierre del día, +6 / −2 puntos, sin dato en 4 casos, filtro con 3 % / 8 % / 10 % / 0 %, vista guardada, fotos.
 

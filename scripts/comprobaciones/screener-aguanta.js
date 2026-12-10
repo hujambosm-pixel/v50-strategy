@@ -69,6 +69,12 @@ const cerca = (a, b, e = 1e-9) => a != null && Math.abs(a - b) <= e
   ok(f.titulo(lista[0]).includes('el valor -2,0 %, el SPY -8,0 %') && f.titulo(lista[2]).includes('Actualizar precios'), `tooltip: «${f.titulo(lista[0])}»`)
   ok(f.formula(lista[0]).includes('= 6,0 puntos'), `fórmula: «${f.formula(lista[0])}»`)
 
+  // §379: el desplegable con palabras (y la cifra a mano también).
+  const tx = O.opcionesDe(f).map(o => o.texto).join(' | ')
+  ok(tx === 'Mejor, o hasta 5 puntos peor | Mejor que el SPY | 3 puntos o más mejor que el SPY | 5 puntos o más mejor que el SPY | 10 puntos o más mejor que el SPY | Peor que el SPY', `desplegable con palabras: ${tx}`)
+  ok(O.textoAguanta('≤', -5) === '5 puntos o más peor que el SPY' && O.textoAguanta('≤', 5) === 'Peor, o hasta 5 puntos mejor' && O.textoAguanta('≥', 1) === '1 punto o más mejor que el SPY' && O.textoAguanta('≥', 2.5) === '2,5 puntos o más mejor que el SPY', 'las demás cifras (≤ −5, ≤ 5, 1 punto, 2,5)')
+  ok(O.textoCondicion(F.FILTRO.sector, '≥', 3) === '≥ 3 puntos', 'los demás filtros en puntos, como siempre')
+
   // ── 5 · La vista guardada ──
   const apagada = V.vistaNueva({ sectoresFuera: [] }), vieja = JSON.parse(JSON.stringify(apagada)); delete vieja.filtros.aguanta
   ok(V.normalizaVista(vieja).filtros.aguanta.minCaida === 3 && V.textoVista(vieja) === V.textoVista(apagada), 'una vista vieja (sin el filtro) toma el 3 % y no cuenta como cambio sin guardar')

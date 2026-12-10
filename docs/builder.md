@@ -4572,3 +4572,7 @@ Sergi montó «liquidez → 100 % TQQQ cuando TQQQ cruza su EMA 20» y no entrab
 
 ## §378 · Screener: filtro «Aguanta la corrección» (10/12)
 - Caída del valor desde el último máximo del SPY menos la caída del SPY, en puntos, con segunda casilla «si el SPY cae al menos [3] %» (se guarda con la vista). Cambio en la base: sql/screener_tecnico_aguanta.sql (refFecha y cierreRef en el técnico; con REVERSIÓN; OK de Sergi). Detalle en docs/screener.md §40. Ninguna cifra de planes ni estrategias cambia.
+
+## §379 · «Guardar como lista» del screener funcionaba a medias; desplegable de «Aguanta» con palabras (10/12)
+- Visto por Sergi (captura, 412 valores): «Failed to execute json on Response: Unexpected end of JSON input». Causa: al meter los valores en la lista (watchlist_list_members, Prefer return=minimal) la base responde 201 SIN cuerpo y lib/screener/lista.js solo aceptaba el 204 sin cuerpo (el mismo fallo que §346 en las pestañas de planes). La lista se borraba sola (como está previsto) pero los valores nuevos ya se habían añadido a la Watchlist (369 en el grupo «Screener»; al volver a guardar se reutilizan). Arreglo: jsonDe lee el texto y, vacío, da null. La prueba falsa de screener.js ahora responde como la base de verdad (201 sin cuerpo: json() falla).
+- «Aguanta la corrección»: el desplegable con palabras (textoAguanta en lib/screener/opciones.js): «Mejor que el SPY», «5 puntos o más mejor que el SPY», «Mejor, o hasta 5 puntos peor», «Peor que el SPY»…; el «?» explica cada una con ejemplo.
