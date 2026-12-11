@@ -180,7 +180,7 @@ export function VentanaSenal({ inicial, ejemplo = 'AAPL', estrategias = [], list
           </span>
         </div>
         {tipo === 'catalogo' && <>
-          <div style={{ fontSize: 10.5, color: 'var(--text3)', margin: '2px 0 4px' }}>«Cada valor de la lista» = la condición se mira en cada valor, con sus velas. También puedes elegir un índice (SPY, QQQ…), que vale igual para todos. Los patrones (base ajustada, taza, bandera, pivote) están en el catálogo, en «Rupturas».</div>
+          <div style={{ fontSize: 10.5, color: 'var(--text3)', margin: '2px 0 4px' }}>«Cada valor de la lista» = la condición se mira en cada valor, con sus velas. También puedes elegir un índice (SPY, QQQ…), que vale igual para todos. Los patrones (base ajustada, taza, bandera, retroceso, pivote) están en el catálogo, en «Rupturas».</div>
           <FilasAlerta simbolo={ej} textoValor="Cada valor de la lista" filas={filasPantalla} para="señal" conO onCambia={(fs) => pon({ fuente: { filas: aCadaValor({ tipo: 'condicion', filas: fs }, ej).filas } })} />
         </>}
         {tipo === 'estrategia' && <div style={fila}><span style={lb}>Estrategia</span>

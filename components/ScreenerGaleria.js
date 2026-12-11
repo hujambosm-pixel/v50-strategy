@@ -77,7 +77,7 @@ export default function ScreenerGaleria({ velasDe, GraficoAnotado, porQueSale, c
         {Object.keys(PATRONES).map(k => (
           <div key={k} data-patron={k} data-on={k === patron ? '1' : '0'} onClick={() => elige(k)} style={{ cursor: 'pointer', border: `1px solid ${k === patron ? B.selBorde : B.borde}`, background: k === patron ? B.sel : B.tarjeta, borderRadius: 6, padding: '6px 8px', marginBottom: 6 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}><b style={{ color: B.titulo }}>{PATRONES[k].nombre}</b><span style={{ color: VERDE, fontSize: 11 }}>✓ en Oportunidades</span></div>
-            <Mini velas={ejemploDe(k, 'si').velas.slice(k === 'taza' ? 95 : k === 'bandera' ? 70 : 40, ejemploDe(k, 'si').dia + 1)}/>
+            <Mini velas={ejemploDe(k, 'si').velas.slice(k === 'taza' ? 95 : k === 'bandera' ? 70 : k === 'retroceso' ? 255 : 40, ejemploDe(k, 'si').dia + 1)}/>
           </div>))}
         <div style={{ color: B.apagado, fontSize: 11, letterSpacing: 1, margin: '10px 0 6px' }}>LLEGARÁN (UNO A UNO)</div>
         {LLEGARAN.map(([n, q]) => (
@@ -125,8 +125,8 @@ export default function ScreenerGaleria({ velasDe, GraficoAnotado, porQueSale, c
             {hv && <div style={{ color: B.secundario, marginTop: 4 }}>Ese día: hueco de {pct(hv.hueco)} (mín. 3 %) · volumen ×{fmt(hv.volRel, 1)} lo normal (mín. ×2,5).</div>}</div>
           <div data-recuadro="entrada" style={caja}><div style={h3}>Entrada y stop</div>
             {fila ? <>{fila.lista === 'rompe' ? 'Entrada' : 'Orden de compra para mañana en'} <b style={{ color: VERDE }}>{fmt(fila.entrada)}</b>
-              {fila.lista === 'rompe' && fila.hueco === true ? ' (abrió por encima del techo: se compra a la apertura)' : patron === 'pivote' ? ' (el cierre del día)' : patron === 'base' ? ' (el techo de la caja)' : patron === 'bandera' ? ' (la línea de arriba de la bandera)' : ' (el techo del asa)'}.<br/>
-              Stop <b style={{ color: ROJO }}>{fmt(fila.stop)}</b> ({patron === 'pivote' ? 'el mínimo del día' : patron === 'taza' ? 'el suelo del asa' : patron === 'bandera' ? 'el mínimo de la bandera' : 'el suelo de la caja'}).<br/>
+              {fila.lista === 'rompe' && fila.hueco === true ? ' (abrió por encima del techo: se compra a la apertura)' : patron === 'pivote' ? ' (el cierre del día)' : patron === 'base' ? ' (el techo de la caja)' : patron === 'bandera' ? ' (la línea de arriba de la bandera)' : patron === 'retroceso' ? ' (el máximo de la vela de la señal)' : ' (el techo del asa)'}.<br/>
+              Stop <b style={{ color: ROJO }}>{fmt(fila.stop)}</b> ({patron === 'pivote' ? 'el mínimo del día' : patron === 'taza' ? 'el suelo del asa' : patron === 'bandera' ? 'el mínimo de la bandera' : patron === 'retroceso' ? 'el mínimo de la vela de la señal' : 'el suelo de la caja'}).<br/>
               Riesgo: ({fmt(fila.entrada)} − {fmt(fila.stop)}) ÷ {fmt(fila.entrada)} = <b>{pct(fila.riesgo)}</b>.
               {acc != null && <div style={{ color: B.secundario, marginTop: 4 }}>Ej.: arriesgando 100 € → 100 ÷ {fmt(fila.entrada - fila.stop)} = {acc} acciones ({fmt(acc * fila.entrada, 0)} €).</div>}</>
               : <span style={{ color: B.apagado }}>— (no sale: no hay orden)</span>}</div>

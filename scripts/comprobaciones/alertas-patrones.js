@@ -96,7 +96,7 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
   D.propsDe(q('data-setup-alerta', 'pivote')).onChange(); await D.espera(10); D.propsDe(q('data-lista-alerta', 'aPunto')).onChange(); await D.espera(20)
   const crear = m.raiz.busca(n => n.tagName === 'BUTTON' && n.textContent === 'Crear alerta')
   D.pulsa(crear); await D.espera(30)
-  ok(guardada && guardada.ambito === 'vista' && guardada.ambito_id === '12' && guardada.simbolo === null && guardada.tipo === 'patron' && guardada.regla.setups.join() === 'base,taza,bandera' && guardada.regla.listas.join() === 'rompe' && guardada.regla.entradaAuto === true && !M.validaAlerta(guardada).length, 'guarda la alerta de la vista: sin el pivote, solo «ha roto», con alertas en la entrada')
+  ok(guardada && guardada.ambito === 'vista' && guardada.ambito_id === '12' && guardada.simbolo === null && guardada.tipo === 'patron' && guardada.regla.setups.join() === 'base,taza,bandera,retroceso' && guardada.regla.listas.join() === 'rompe' && guardada.regla.entradaAuto === true && !M.validaAlerta(guardada).length, 'guarda la alerta de la vista: sin el pivote (§382: con el retroceso), solo «ha roto», con alertas en la entrada')
   m.quita()
   const m2 = D.monta(React.createElement(PA.VentanaAlerta, { inicial: Pa.alertaNueva('AAPL', null, 228.4), ahora: 228.4, grupos, onGuardar: async (x) => { guardada = x }, onCerrar: () => {} }), RDC); await D.espera(20)
   const q2 = (k, v) => m2.raiz.busca(n => n.getAttribute(k) != null && (v == null || n.getAttribute(k) === String(v)))

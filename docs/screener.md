@@ -450,6 +450,9 @@ Pedido por Sergi el 11/11.
 - §381 (11/12, visto por Sergi: vista «Aguanta caída» con 0 valores, «−598»): la caché del SPY ya tenía la vela del 10/12 (la trae cualquier gráfico o el comprobador de alertas) y el técnico de las empresas era del 09/12 → fechas distintas → todas «sin dato». Arreglo: leerReferencias guarda en el SPY su técnico de cada una de sus 30 velas anteriores (spy.hasta, tecnicoHasta) y aguantaDe usa el del día de la empresa. Con precios reales (SPY hasta el 10/12, empresas hasta el 09/12): antes sin dato; ahora AAPL +12,56, KO +18,48, MSFT −6,52, NVDA −37,51 (SPY −6,97 %), igual que con el SPY cortado a mano el 09/12. Una empresa con precios de hace más de 30 velas sigue sin dato.
 - Comprobación: scripts/comprobaciones/screener-aguanta.js (en comunes.sh): máximo del SPY (empate, más de 252 velas), cierre del día, +6 / −2 puntos, sin dato en 4 casos, filtro con 3 % / 8 % / 10 % / 0 %, vista guardada, fotos.
 
+## 41. «Rompe el retroceso», 5.º patrón de «Oportunidades» (11/12)
+- Ver docs/builder.md §382. La señal es la vela verde que cierra sobre la línea de los máximos más bajos de un retroceso de una tendencia alcista; «A punto» mientras la orden (en su máximo, viva 5 velas) espera; «Han roto hoy» el día que salta. Stop en el mínimo de la vela de la señal. Sin regla de «posible OPA» y sin filtro «volumen seco dentro».
+
 ## 10. Comprobación
 
 `scripts/comprobaciones/screener.js` (en `comunes.sh`) usa empresas inventadas y cuentas hechas a mano. Cubre:
