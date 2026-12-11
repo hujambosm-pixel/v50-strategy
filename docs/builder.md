@@ -4597,3 +4597,9 @@ Sergi montó «liquidez → 100 % TQQQ cuando TQQQ cruza su EMA 20» y no entrab
 - Pulsar una cabecera de las tablas ordena por esa columna (números, de más a menos; textos, de la A a la Z); otra vez, al revés; una tercera, el orden de siempre (fuerza relativa y riesgo). Sin dato, al final. ordenaFilas y COLUMNAS_OPOR en components/ScreenerOportunidades.js.
 - La línea de arriba («Base ajustada · Taza con asa · Pivote episódico») nombra ya los cinco patrones.
 - Comprobación oportunidades-pantalla.js con pulsaciones de pastillas y cabeceras.
+
+## §384 · «Patrones» en el gráfico (ventana «📈 Indicadores») (11/12)
+- Indicador nuevo «Patrones (base, taza, bandera, retroceso, pivote)» (lib/indicadores.js CATALOGO_INDICADORES.patrones; cálculo en components/CandleChart.js TIPOS_INDICADOR.patrones con lib/patronesGrafico.js, puro). Dibuja cada patrón que encuentra la app con la MISMA regla que «Oportunidades»: la caja de la base, la «U» y el asa de la taza, el mástil y el canal de la bandera, la caída y la línea del retroceso; ▲ con su nombre el día que rompe (el pivote, solo la ▲); con «Entrada y stop», sus rayas verde y roja 5 velas; si en la última vela hay uno «a punto», ○ con su orden. Se puede apagar cada patrón y elegir cuántos (los 30 más recientes por defecto).
+- Nunca mira el futuro: cada patrón se calcula con las velas hasta su día, y en el Replay el gráfico solo tiene las velas hasta hoy.
+- CandleChart: las líneas de tipo «marcas» de un indicador van a las marcas de las velas (porDestino.marcas).
+- Comprobación nueva scripts/comprobaciones/patrones-grafico.js (libro de la galería, sin futuro con TGT y CRL reales, catálogo y ventana) en comunes.sh.

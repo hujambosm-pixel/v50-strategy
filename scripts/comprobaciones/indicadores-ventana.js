@@ -16,7 +16,7 @@ const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
   // ── Lo puro ──
   ok(igual(V.listaIndicadores(), I.TIPOS_DISPONIBLES), `«Todos»: los ${I.TIPOS_DISPONIBLES.length} del catálogo (${I.TIPOS_DISPONIBLES.join(', ')})`)
-  ok(igual(V.listaIndicadores('precio'), ['medias', 'bollinger', 'nivelesCaida', 'supertrend']), '«Sobre el precio»: medias, Bollinger, niveles de caída (§304) y SuperTrend (§370)')
+  ok(igual(V.listaIndicadores('precio'), ['medias', 'bollinger', 'nivelesCaida', 'supertrend', 'patrones']), '«Sobre el precio»: medias, Bollinger, niveles de caída (§304), SuperTrend (§370) y Patrones (§384)')
   ok(igual(V.listaIndicadores('todos', 'caida'), ['nivelesCaida']) && igual(V.listaIndicadores('todos', 'drawdown'), ['nivelesCaida']), '«caída» o «drawdown» → niveles de caída desde el máximo')
   ok(igual(V.listaIndicadores('panel'), ['rsi', 'macd', 'volumen']), '«En panel aparte»: RSI, MACD y volumen')
   ok(igual(V.listaIndicadores('todos', 'EMA'), ['medias']) && igual(V.listaIndicadores('todos', 'movil'), ['medias']) && igual(V.listaIndicadores('todos', 'Móvil'), ['medias']), 'buscar «EMA», «movil» o «Móvil» (sin mayúsculas ni acentos): medias')

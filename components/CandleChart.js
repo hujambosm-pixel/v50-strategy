@@ -16,6 +16,7 @@ import { calcEMA, calcSMA, calcRSI, calcMACD, calcBollinger, calcVolumeAvg } fro
 // añadir un tipo hay que tocar los dos.
 import { CATALOGO_INDICADORES, rotuloIndicador } from '../lib/indicadores'
 import { nivelesCaida, rotuloNivel } from '../lib/nivelesCaida'   // §304
+import { patronesDelGrafico } from '../lib/patronesGrafico'   // §384
 import { supertrend } from '../lib/condiciones/indicadores'   // §370
 import { planDeclarado, planPaneles, flechasDeOperaciones, marcasRazonamiento, quitaDuplicados, campoEnVela,
          etiquetasDeNiveles, altoPanelDe, ALTO_PANEL_MIN, ALTO_PANEL_MAX, coma, lineaOperacion, COLOR_GANA } from '../lib/graficoPaneles'
@@ -266,6 +267,12 @@ const TIPOS_INDICADOR = {
     const tramos = out.slice(-2 * MAX_TRAMOS)   // muchísimos tramos (caso raro): solo los últimos
     return [...tramos, { tipo: 'linea', color: 'rgba(0,0,0,0)', lineWidth: 1, principal: true, puntos: aPuntos(st.linea, data) }]
   } },
+  // §384: los patrones de la app (lib/patronesGrafico.js): una línea de dos puntos por raya y sus ▲ como marcas de las velas.
+  patrones: { destino: 'precio', calcula: (data, ind) => {
+    const p = patronesDelGrafico(data, ind)
+    return [...p.segmentos.map(s => ({ tipo: 'linea', color: s.color, lineWidth: s.grosor, discontinuo: s.discontinuo, puntos: [{ time: s.desde, value: s.y0 }, { time: s.hasta, value: s.y1 }] })),
+      ...(p.marcas.length ? [{ tipo: 'marcas', marcas: p.marcas }] : [])]
+  } },
   // El tipo 'volumen' dibuja las BARRAS, y la media solo si se pide. Las barras van primero para que la
   // media quede por encima.
   volumen: { destino: 'volumen', calcula: (data, ind) => {
@@ -293,7 +300,7 @@ const TIPOS_INDICADOR = {
 const MAX_EN_LEYENDA = 6
 
 function calculaIndicadoresUsuario(data, lista) {
-  const porDestino = { precio: [], rsi: [], macd: [], volumen: [], leyenda: [] }
+  const porDestino = { precio: [], rsi: [], macd: [], volumen: [], leyenda: [], marcas: [] }
   if (!Array.isArray(lista) || !lista.length || !Array.isArray(data) || !data.length) return porDestino
   const cierres = data.map(d => d.close)
   for (const ind of lista) {
@@ -330,6 +337,7 @@ function calculaIndicadoresUsuario(data, lista) {
         }
       }
       for (const linea of lineas) {
+        if (linea?.tipo === 'marcas') { porDestino.marcas.push(...(linea.marcas || [])); continue }   // §384: marcas sobre las velas
         if (!linea?.puntos?.length) continue      // serie vacía: no se dibuja, y no pasa nada
         porDestino[tipo.destino].push({
           tipo: linea.tipo,
@@ -1027,6 +1035,7 @@ function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rule
       oblMarkers.push(..._flechas.oblicuas)
       // Eventos de la estrategia sobre el precio y marcas de cambio de stop. Vacío con el botón apagado.
       allMarkers.push(...marcasRazon.precio)
+      allMarkers.push(...(indicadoresCalculados.marcas || []))   // §384: los ▲ de «Patrones»
       for(let j=1;j<data.length;j++){
         const er=data[j].emaR,el=data[j].emaL,erP=data[j-1].emaR,elP=data[j-1].emaL
         if(er==null||el==null||erP==null||elP==null) continue
