@@ -51,7 +51,7 @@ import { nDeUniverso, reglaDeUniverso, nombreUniverso, FRASE_REGLA, cargaUnivers
 import AvisoUniverso from '../components/AvisoUniverso'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1451'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1452'.replace('Trading Simulator ','')
 // memo: una vez montada, la pantalla 🎯 se queda montada (oculta) al cambiar de sección; así no se vuelve a pintar
 // con cada render de la página mientras sus props no cambien (todas son estables: estado, apiFetch y onProbarOptimiza).
 const OptimizacionPanelMemo = memo(OptimizacionPanel)
@@ -80,7 +80,7 @@ import GanttChart from '../components/GanttChart'
 import MetricRow from '../components/MetricRow'
 import DiagnosticoPanel, { AvisoSinOperaciones } from '../components/DiagnosticoPanel'
 import { destinoDeUrl } from '../lib/alertas/notificacion'
-import { useAlertas, PanelAlertas, VentanaAlerta, useEstiloLineas } from '../components/PanelAlertas'   // §218: las alertas nuevas
+import { useAlertas, PanelAlertas, VentanaAlerta, useEstiloLineas, BandejaAlertas, alertaDeGrupo } from '../components/PanelAlertas'   // §218: las alertas nuevas
 import { lineasDeAlertas, reglaArrastrada, alertaNueva } from '../lib/alertas/pantalla'
 import StrategiesManager from '../components/StrategiesManager'
 import StrategyEditorPanel from '../components/StrategyEditorPanel'
@@ -1087,6 +1087,7 @@ export default function Home() {
   // estas; la 🔔 vieja (tabla alarms) se retiró en §372 (la tabla sigue en la base, sin uso).
   const alertasN=useAlertas({activo:!!session?.access_token})   // sin sesión no se pide nada (si no, un 401 daría «Tu sesión ha caducado»)
   const [ventanaAlerta,setVentanaAlerta]=useState(null) // { inicial } o null
+  const [bandejaAbierta,setBandejaAbierta]=useState(false) // §385: la bandeja de la 🔔 de arriba
   const [estiloLineas,setEstiloLineas]=useEstiloLineas()   // §219: color, grosor y trazo de las líneas de alerta
   const [alertaElegida,setAlertaElegida]=useState(null)    // §219: la línea pulsada en el gráfico (se resalta en la pestaña)
   const [pestanaDer,setPestanaDerS]=useState('resumen') // pestaña del panel derecho: 'resumen' | 'alertas' (se recuerda en el navegador)
@@ -5747,7 +5748,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1451</title>
+        <title>Trading Simulator V9.1452</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -5836,7 +5837,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1451
+            <span className="dot"/>Trading Simulator V9.1452
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}
@@ -5866,8 +5867,8 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
             {/* §220: tus alertas nuevas: en rojo las que saltaron y no has visto; abre la pestaña «Alertas» junto al gráfico */}
             {/* §222: arriba SOLO cuando alguna saltó y no la has visto (para enterarte desde cualquier sección); si no, la 🔔 va junto a la pestaña «Alertas» */}
             {alertasN.disponible&&alertasN.sinVer>0&&(()=>{const enc=(alertasN.alertas||[]).filter(a=>a.activa).length,sv=alertasN.sinVer;return(
-            <button data-campana-alertas onClick={()=>salirDeTesis(()=>{if(['optimiza','editor','builder','tesis','screener','multi','tradelog','fundamentals','risk'].includes(sidePanel))setSidePanel('watchlist');setPestanaDer('alertas')})}
-              title={`Tus alertas: ${enc} encendida${enc===1?'':'s'}${sv?` · ${sv} saltaron y no las has visto`:''}. Pulsa para verlas.`}
+            <button data-campana-alertas onClick={()=>setBandejaAbierta(x=>!x)}
+              title={`Tus alertas: ${enc} encendida${enc===1?'':'s'}${sv?` · ${sv} saltaron y no las has visto`:''}. Pulsa para ver los avisos.`}
               style={{background:sv?'rgba(255,77,109,0.15)':'rgba(0,212,255,0.06)',border:`1px solid ${sv?'#ff4d6d':'rgba(0,212,255,0.25)'}`,color:sv?'#ff4d6d':'#00d4ff',fontFamily:MONO,fontSize:11,padding:'4px 10px',borderRadius:6,cursor:'pointer',display:'flex',alignItems:'center',gap:5,flexShrink:0,fontWeight:sv?700:400}}>
               <span style={{display:'inline-block',transformOrigin:'50% 0',animation:sv?'campanaAlerta 1.6s ease-in-out infinite':'none'}}>🔔</span> {sv?`${sv} sin ver`:enc}
             </button>)})()}
@@ -6267,6 +6268,9 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                                           </span>
                                           <span style={{color:checked?'var(--accent)':'var(--text)'}}>{l.name}</span>
                                         </span>
+                                        <span data-alerta-lista={l.id} onClick={e=>{e.stopPropagation();setListDropOpen(null);setVentanaAlerta({inicial:alertaDeGrupo('lista',l.id)})}}
+                                          title={`Alerta para toda la lista «${l.name}»: cada día, tras el cierre, te avisa de sus valores que rompen o se ponen a punto con los patrones de «Oportunidades»`}
+                                          style={{fontSize:11,cursor:'pointer',padding:'2px 4px',borderRadius:2,flexShrink:0,lineHeight:1}}>🔔</span>
                                         <span onClick={async e=>{
                                             e.stopPropagation()
                                             const n=window.prompt(`Renombrar lista "${l.name}":`,l.name)
@@ -8265,7 +8269,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                 Aislado: no toca el motor ni ninguna cifra del resto de la app. ══ */}
             {(screenerVisitado||sidePanel==='screener')&&(
               <div style={{display:sidePanel==='screener'?'contents':'none'}}>
-                <ProteccionPanel nombre="Screener"><ScreenerPanel tema={temaApp} visible={sidePanel==='screener'} salida={screenerSalida} onListaGuardada={()=>reloadWatchlist()} onIrAValor={(sym,panel)=>salirDeTesis(()=>{setSimbolo(sym);setSidePanel(panel)})} estrategias={strategies} onAbrirTesis={abrirTesis} abrirVista={screenerAbrir} onVistaAbierta={()=>setScreenerAbrir(null)}/></ProteccionPanel>
+                <ProteccionPanel nombre="Screener"><ScreenerPanel tema={temaApp} onAvisarVista={id=>setVentanaAlerta({inicial:alertaDeGrupo('vista',id)})} visible={sidePanel==='screener'} salida={screenerSalida} onListaGuardada={()=>reloadWatchlist()} onIrAValor={(sym,panel)=>salirDeTesis(()=>{setSimbolo(sym);setSidePanel(panel)})} estrategias={strategies} onAbrirTesis={abrirTesis} abrirVista={screenerAbrir} onVistaAbierta={()=>setScreenerAbrir(null)}/></ProteccionPanel>
               </div>
             )}
 
@@ -10458,6 +10462,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
     }} strategies={strategies} initialTab={settingsInitTab} wlData={wlData}/>}
 
     {/* §218: ventana «Nueva alerta» / «Cambiar alerta» (alertas nuevas) */}
+    {bandejaAbierta&&<BandejaAlertas estado={alertasN} onCierra={()=>setBandejaAbierta(false)} onVer={sy=>{setBandejaAbierta(false);salirDeTesis(()=>{if(sidePanel!=='watchlist')setSidePanel('watchlist');setSimbolo(sy);setPestanaDer('alertas')})}} onGestionar={()=>{setBandejaAbierta(false);salirDeTesis(()=>{if(sidePanel!=='watchlist')setSidePanel('watchlist');setPestanaDer('alertas')})}}/>}
     {ventanaAlerta&&<VentanaAlerta inicial={ventanaAlerta.inicial} ahora={ultimoPrecio} grupos={alertasN.grupos} onGuardar={guardaAlertaVentana} onCerrar={()=>setVentanaAlerta(null)}/>}
 
       {/* ══ MODAL CONFIGURAR INDICADOR ══ */}

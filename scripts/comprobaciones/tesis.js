@@ -327,7 +327,7 @@ const cuenta = (html, s) => html.split(s).length - 1
   ok(fuenteIndex.includes(`const abrirVistaEnScreener=(id)=>{ setScreenerAbrir({id:Number(id),n:Date.now()}); setSidePanel('screener') }`) && leer('components', 'TesisPanel.js').includes('onClick={() => conGuardia(() => onAbrirVista(f.id))}'), 'abrir una vista desde una tesis pasa por la guardia de la tesis')
   // §124: el 21.º es «← Atrás» (barra de arriba), que pasa por salirDeTesis.
   // §220: el 22.º es la 🔔 de las alertas de la barra de arriba, que pasa por salirDeTesis.
-  ok(fuenteIndex.includes("<button data-campana-alertas onClick={()=>salirDeTesis(()=>{"), "la 🔔 de las alertas pasa por la guardia de Tesis")
+  ok(fuenteIndex.includes("<button data-campana-alertas onClick={()=>setBandejaAbierta(x=>!x)}") && fuenteIndex.includes("onVer={sy=>{setBandejaAbierta(false);salirDeTesis(()=>{") && fuenteIndex.includes("onGestionar={()=>{setBandejaAbierta(false);salirDeTesis(()=>{"), "la 🔔 abre su bandeja (§385) y «Ver» / «Gestionar» pasan por la guardia de Tesis")
   // §232: el 23.º y el 24.º son «Abrir» de «Mis replays» (el Replay va al gráfico de su valor), los dos por salirDeTesis.
   ok(fuenteIndex.includes("salirDeTesis(()=>{ setSidePanel(p=>['watchlist','risk','fundamentals'].includes(p)?p:'watchlist'); aplicaReplayGuardado(fila) })") && fuenteIndex.includes("salirDeTesis(()=>{ setSimbolo(sym); setSidePanel('watchlist') })"), '«Abrir» de «Mis replays» pasa por la guardia de Tesis')
   // §377: el 25.º abre la Watchlist desde el enlace de la notificación de una alerta (?valor= / ?alertas=1): solo al abrir la app,

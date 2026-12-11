@@ -87,6 +87,43 @@ const AYUDA = 'Cómo funcionan las alertas\n\n' +
   '• 🎯 = alerta de precio (toca, cierra, se mueve un %); ⚡ = alerta técnica (condición del catálogo).\n' +
   '• Las líneas discontinuas del gráfico son tus alertas de precio (su color y grosor, en «Líneas»). Pulsa una (en el gráfico o en esta lista) para elegirla: la puedes mover arrastrándola o con las flechas ↑ ↓ del teclado (cada pulsación, un 0,1 % del precio; con Mayúsculas, un 1 %), Supr la borra y Esc la suelta. Al crear una alerta queda elegida. Pulsar en cualquier otro punto del gráfico vuelve a «Resumen». Doble clic en el gráfico o 🎯 crea una nueva en ese precio.'
 
+// ── §385: la BANDEJA de la 🔔 de arriba (boceto bocetos/alertas-patrones.html, pestaña 4, aceptado el 09/12): los últimos avisos de TODOS
+// los valores sin moverte de donde estás; los que no has visto, arriba y en rojo. «Ver» abre el gráfico del valor con su pestaña
+// «Alertas» y lo marca como visto; «✓ Todos vistos» los marca todos; «Gestionar tus alertas» abre la pestaña. Abajo, la última pasada
+// del comprobador. Se cierra con Esc, con ✕ o pulsando fuera.
+export const MAX_BANDEJA = 30
+export function BandejaAlertas({ estado, onVer, onGestionar, onCierra }) {
+  useEffect(() => { const k = (e) => { if (e.key === 'Escape') onCierra() }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [onCierra])
+  const saltos = [...(estado.saltos || [])].sort((a, b) => (a.visto === b.visto ? String(b.cuando).localeCompare(String(a.cuando)) : a.visto ? 1 : -1)).slice(0, MAX_BANDEJA)
+  const sinVer = (estado.saltos || []).filter(s => !s.visto)
+  const ec = estado.ultimaPasada !== undefined ? estadoComprobador(estado.ultimaPasada, new Date()) : null
+  return <>
+    <div data-bandeja-fondo onClick={onCierra} style={{ position: 'fixed', inset: 0, zIndex: 4000 }}/>
+    <div data-bandeja-alertas style={{ position: 'fixed', top: 44, right: 12, width: 420, maxWidth: '94vw', maxHeight: '75vh', display: 'flex', flexDirection: 'column', zIndex: 4001, background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 8, boxShadow: '0 12px 32px rgba(0,0,0,0.5)', fontFamily: MONO }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderBottom: '1px solid var(--border)' }}>
+        <b style={{ flex: 1, fontSize: 12, color: 'var(--text)' }}>🔔 Avisos{sinVer.length ? <span style={{ color: ROJO }}> · {sinVer.length} sin ver</span> : ''}</b>
+        {sinVer.length > 0 && <button data-bandeja-todos onClick={() => estado.vistos({ ids: sinVer.map(s => s.id) })} style={boton({ color: VERDE, borderColor: VERDE })}>✓ Todos vistos</button>}
+        <button data-bandeja-cierra onClick={onCierra} title="Cerrar (Esc)" style={boton()}>✕</button>
+      </div>
+      <div style={{ overflowY: 'auto', flex: 1 }}>
+        {!saltos.length && <div style={{ padding: 16, fontSize: 11, color: GRIS, textAlign: 'center' }}>Aún no ha saltado ninguna alerta.</div>}
+        {saltos.map(s => <div key={s.id} data-bandeja-salto={s.id} data-visto={s.visto ? '1' : '0'} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '6px 10px', borderBottom: '1px solid var(--border)', background: s.visto ? 'transparent' : 'rgba(255,77,109,0.08)' }}>
+          <span style={{ fontSize: 10, color: GRIS, minWidth: 74, paddingTop: 1 }}>{hora(s.cuando)}</span>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 11.5, color: s.visto ? 'var(--text2)' : ROJO, fontWeight: s.visto ? 400 : 700, overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.detalle?.titulo || s.simbolo}</div>
+            {s.detalle?.texto && <div style={{ fontSize: 10, color: GRIS }}>{s.detalle.texto}</div>}
+          </div>
+          <button data-bandeja-ver={s.simbolo} onClick={() => { if (!s.visto) estado.vistos({ ids: [s.id] }); onVer(s.simbolo) }} title={`Abrir el gráfico de ${s.simbolo}${s.visto ? '' : ' (y marcarlo como visto)'}`} style={boton()}>Ver</button>
+        </div>)}
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', borderTop: '1px solid var(--border)', fontSize: 10 }}>
+        <span data-bandeja-comprobador style={{ flex: 1, color: ec?.aviso ? AMARILLO : GRIS }}>{ec ? ec.texto : ''}</span>
+        <button data-bandeja-gestionar onClick={onGestionar} style={boton()}>Gestionar tus alertas ›</button>
+      </div>
+    </div>
+  </>
+}
+
 // ── La pestaña «Alertas»: TODAS las alertas de la app (§220); las del valor del gráfico, arriba y con lo que les falta ──
 export function PanelAlertas({ simbolo, ahora, estado, onNueva, onEditar, onIrAValor = null, onElegir = null, elegida = null, estiloLineas = null, onEstiloLineas = null }) {
   const sim = String(simbolo || '').toUpperCase()
@@ -202,6 +239,9 @@ const aNumero = (t) => { const s = String(t ?? '').trim(); if (!s) return NaN; c
 
 // §364: grupos = { listas, vistas } (de useAlertas): con ellos sale «De qué valores» (este valor / una lista / una vista).
 const PATRON_DEFECTO = Object.freeze({ setups: SETUPS_PATRON, listas: ['rompe', 'aPunto'], entradaAuto: true })
+// §386: la alerta nueva de una lista de la Watchlist o de una vista del screener, ya rellena (la abren el 🔔 del menú de las listas y
+// «🔔 Avisarme de esta vista» del screener): avisa de los patrones de «Oportunidades», todos, de los que rompen y los que se ponen a punto.
+export const alertaDeGrupo = (ambito, id) => ({ simbolo: null, ambito, ambito_id: String(id), tipo: 'patron', regla: { ...PATRON_DEFECTO, setups: [...PATRON_DEFECTO.setups], listas: [...PATRON_DEFECTO.listas] }, despues: 'cada_vez', activa: true, caduca: null, nota: null })
 export function VentanaAlerta({ inicial, ahora, onGuardar, onCerrar, grupos = null }) {
   const [a, setA] = useState(inicial)
   const g = esDeGrupo(a)

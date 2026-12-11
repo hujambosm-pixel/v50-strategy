@@ -4603,3 +4603,10 @@ Sergi montó «liquidez → 100 % TQQQ cuando TQQQ cruza su EMA 20» y no entrab
 - Nunca mira el futuro: cada patrón se calcula con las velas hasta su día, y en el Replay el gráfico solo tiene las velas hasta hoy.
 - CandleChart: las líneas de tipo «marcas» de un indicador van a las marcas de las velas (porDestino.marcas).
 - Comprobación nueva scripts/comprobaciones/patrones-grafico.js (libro de la galería, sin futuro con TGT y CRL reales, catálogo y ventana) en comunes.sh.
+
+## §385 · Alertas: la bandeja de la 🔔 de arriba (11/12)
+- Boceto bocetos/alertas-patrones.html (pestaña 4, aceptado el 09/12). La 🔔 de arriba (sigue saliendo solo con avisos sin ver, §222) ya no lleva a la pestaña: abre una BANDEJA (BandejaAlertas en components/PanelAlertas.js) con los últimos 30 avisos de todos los valores, los no vistos arriba y en rojo; «Ver» abre el gráfico del valor con la pestaña «Alertas» y lo marca visto; «✓ Todos vistos»; «Gestionar tus alertas ›»; abajo, la última comprobación. Se cierra con Esc, ✕ o pulsando fuera. «Ver» y «Gestionar» pasan por la guardia de Tesis.
+
+## §386 · Alertas: desde el screener y desde una lista de la Watchlist (11/12)
+- «🔔 Avisarme de esta vista» en la barra de la vista guardada del screener y una 🔔 en el menú de cada lista de la Watchlist (junto a ✏ y ✕): abren la ventana «Nueva alerta» ya rellena (alertaDeGrupo: vista o lista, los cinco patrones, rompe y a punto, alertas en la entrada).
+- Comprobación nueva bandeja-alertas.js en comunes.sh. Visto por mí en la app de Sergi (bandeja con sus avisos; ventana desde el screener, cancelada; 16 listas con su 🔔).

@@ -176,6 +176,8 @@ paso alertas node "$DIR/alertas.js" < /dev/null
 paso alertas-comprobador node "$DIR/alertas-comprobador.js" < /dev/null
 paso alertas-patrones node "$DIR/alertas-patrones.js" < /dev/null
 paso alertas-notificacion node "$DIR/alertas-notificacion.js" < /dev/null
+paso bandeja-alertas node "$DIR/bandeja-alertas.js" < /dev/null
+tail -1 "$SAL/bandeja-alertas.txt"
 paso senales-watchlist node "$DIR/senales-watchlist.js" < /dev/null
 paso senales-pantalla node "$DIR/senales-pantalla.js" < /dev/null
 paso velas-seguidas node "$DIR/velas-seguidas.js" < /dev/null

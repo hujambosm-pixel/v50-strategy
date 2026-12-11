@@ -108,7 +108,7 @@ export const AYUDA_CUSTOM = ['Columnas «Custom»', 'Eliges qué cifras ver. Se 
 // refs (inicial.refs): el técnico de SPY y de los ETF de sectores. pideTecnico(símbolos): una tanda de «Actualizar precios» (en las
 // comprobaciones, una falsa).
 export function guardaCifrasEnAjustes(n) { try { saveSettingsRemote({ ...(loadSettings() || {}), screenerCifras: n }) } catch (_) {} }
-export default function ScreenerPanel({ tema = 'oscuro', guardaCifras = guardaCifrasEnAjustes, inicial = {}, salida = null, onIrAValor = null, onListaGuardada = null, visible = true, pideTecnico = pideTecnicoDeVerdad, estrategias = [], pideSenales = pideSenalesDeVerdad, pideOportunidades = pideOportunidadesDeVerdad, creaAlerta = creaAlertaDeVerdad, anadeWatchlist = anadeWatchlistDeVerdad, onAbrirTesis = null, abrirVista = null, onVistaAbierta = null }) {
+export default function ScreenerPanel({ onAvisarVista = null, tema = 'oscuro', guardaCifras = guardaCifrasEnAjustes, inicial = {}, salida = null, onIrAValor = null, onListaGuardada = null, visible = true, pideTecnico = pideTecnicoDeVerdad, estrategias = [], pideSenales = pideSenalesDeVerdad, pideOportunidades = pideOportunidadesDeVerdad, creaAlerta = creaAlertaDeVerdad, anadeWatchlist = anadeWatchlistDeVerdad, onAbrirTesis = null, abrirVista = null, onVistaAbierta = null }) {
   const [estado, setEstado] = useState(() => inicial.empresas ? { cargando: false, error: null, empresas: inicial.empresas } : { cargando: true, error: null, empresas: [] })
   const [refs, setRefs] = useState(inicial.refs || {})
   const [act, setAct] = useState(inicial.act || null)   // «Actualizar precios»: { hechos, total, fallos: [símbolo], fin, parado }
@@ -546,6 +546,8 @@ export default function ScreenerPanel({ tema = 'oscuro', guardaCifras = guardaCi
           {avisoVista && <span data-aviso-vista style={{ color: AMARILLO, fontSize: 13 }}>⚠ {avisoVista}</span>}
           {vistasError && <span data-error-vistas style={{ color: ROJO, fontSize: 13 }}>⚠ {vistasError}</span>}
           {actual.id != null && <TesisEnlace lista={tesisDe(enlacesTesis, 'vista', actual.id)} onAbrir={onAbrirTesis}/>}
+          {actual.id != null && onAvisarVista && <button data-avisar-vista onClick={() => onAvisarVista(actual.id)} title={`Crea una alerta: cada día, tras el cierre, te avisa de los valores de «${nombreLimpio(actual.nombre)}» que rompen o se ponen a punto con los patrones de «Oportunidades» (con la vista tal como está guardada)`}
+            style={{ ...S.boton, padding: '4px 10px', fontSize: 13 }}>🔔 Avisarme de esta vista</button>}
           <button data-guardar-lista disabled={!ev.f2.length} onClick={() => { setHecho(null); setLista({ nombre: nombrePropuesto(nombreLimpio(actual.nombre)), error: null, guardando: false }) }}
             title="Crea una lista de la Watchlist con los valores que pasan (fija: no cambia sola)" style={{ ...S.boton, padding: '4px 10px', fontSize: 13, opacity: ev.f2.length ? 1 : 0.5 }}>☰ Guardar como lista ({ev.f2.length})</button>
           <button data-descartar disabled={!conCambios || guardando} onClick={descarta} style={{ ...S.boton, padding: '4px 10px', fontSize: 13, opacity: conCambios ? 1 : 0.5, cursor: conCambios ? 'pointer' : 'default' }}>Descartar cambios</button>
