@@ -4591,3 +4591,9 @@ Sergi montó «liquidez → 100 % TQQQ cuando TQQQ cruza su EMA 20» y no entrab
 - Galería: ejemplo de libro (señal en la vela 298, salta el 299: entrada 115,20, stop 111,20, riesgo 3,47 %; el «no», con la línea bajo la EMA 50) y casos reales TGT 25/03/2026 y CRL 23/09/2026.
 - Alertas de patrones: claveFila `retroceso|<fecha de la señal>`; la casilla sale sola (SETUPS_PATRON); las alertas ya guardadas siguen con los patrones que tenían.
 - Comprobación nueva scripts/comprobaciones/retroceso.js (a mano, catálogo y los dos casos reales) en comunes.sh; puestas al día galeria-setups.js y alertas-patrones.js.
+
+## §383 · Oportunidades: pulsar un patrón enseña solo ese; columnas ordenables (11/12)
+- Pedido por Sergi (captura): las pastillas de los patrones no filtraban (solo el ⚙ abría sus filtros). Ahora pulsar el NOMBRE de un patrón enseña solo ese en las dos listas y en «Miniaturas» (se pueden marcar varios; «✕ Ver todos» vuelve); no se guarda. El ⚙ sigue abriendo sus filtros.
+- Pulsar una cabecera de las tablas ordena por esa columna (números, de más a menos; textos, de la A a la Z); otra vez, al revés; una tercera, el orden de siempre (fuerza relativa y riesgo). Sin dato, al final. ordenaFilas y COLUMNAS_OPOR en components/ScreenerOportunidades.js.
+- La línea de arriba («Base ajustada · Taza con asa · Pivote episódico») nombra ya los cinco patrones.
+- Comprobación oportunidades-pantalla.js con pulsaciones de pastillas y cabeceras.

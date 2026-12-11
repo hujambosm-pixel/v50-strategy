@@ -98,6 +98,12 @@ export default function ScreenerOportunidades({ empresas, cache, pide, visible =
   const [calc, setCalc] = useState(null)   // { hechos, total } mientras se calcula
   const [parado, setParado] = useState(false)
   const [verQuitados, setVerQuitados] = useState(false)
+  // §383 (pedido por Sergi): pulsar el nombre de un patrón enseña solo ese (se pueden marcar varios; ninguno = todos) y pulsar una
+  // cabecera ordena las tablas por esa columna (otra vez, al revés; una tercera, el orden de siempre: fuerza relativa y riesgo).
+  const [ver, setVer] = useState([])
+  const ponVer = (k) => setVer(v => v.includes(k) ? v.filter(x => x !== k) : [...v, k])
+  const [orden, setOrden] = useState(null)   // { k, dir: 1 | -1 } o null
+  const ponOrden = (k) => setOrden(o => !o || o.k !== k ? { k, dir: COLUMNAS_OPOR[k].tipo === 'num' ? -1 : 1 } : o.dir === (COLUMNAS_OPOR[k].tipo === 'num' ? -1 : 1) ? { k, dir: -o.dir } : null)
   // §360: los filtros de cada patrón (se guardan con la vista). La casilla vieja «solo con volumen ≥ ×1,5» (§354, en el navegador) se
   // convierte, la primera vez, en ese filtro en los tres patrones con ruptura de caja (no en el pivote) y se olvida.
   const [abierto, setAbierto] = useState(inicialFiltroAbierto)   // el setup con su panel de filtros abierto
@@ -136,16 +142,18 @@ export default function ScreenerOportunidades({ empresas, cache, pide, visible =
   const seguir = () => { paraRef.current = false; setParado(false) }
 
   const L = listasDe(empresas, cache, filtrosOpor, mercado)
-  const rompeVer = L.rompe
+  const filtra = (filas) => ordenaFilas(ver.length ? filas.filter(o => ver.includes(o.setup)) : filas, orden)
+  const rompeVer = filtra(L.rompe), aPuntoVer = filtra(L.aPunto)
   const cel = { padding: '5px 8px', borderBottom: `1px solid ${B.borde}`, whiteSpace: 'nowrap', textAlign: 'right' }
   const cab = { ...cel, position: 'sticky', top: 0, background: B.cabecera, color: B.titulo, fontWeight: 600, zIndex: 1 }
   const tabla = (filas, tipo) => (
     <table data-tabla data-lista-opor={tipo} style={{ borderCollapse: 'collapse', fontSize: 13, width: '100%' }}>
       <thead><tr>
-        {[['Valor', 'left'], ['Setup', 'left'], ['Fuerza rel.', 'right', 'Fuerza relativa en percentil (99 = de las que más suben)'],
-          [tipo === 'rompe' ? 'Entrada' : 'Orden de compra', 'right', tipo === 'rompe' ? 'El precio al que habrías entrado hoy' : 'Deja una orden de compra en este precio (el techo): entras solo si lo supera'],
-          ['Stop', 'right'], ['Riesgo', 'right', '(entrada − stop) ÷ entrada'], ['Volumen', 'right', tipo === 'rompe' ? 'El volumen del día frente a la media de 50 sesiones' : 'El volumen dentro de la caja frente a lo normal (menos de 1 = se ha secado)'], ['Detalle', 'left'], ['Sector', 'left']].map(([t, al, tip]) =>
-          <th key={t} title={tip} style={{ ...cab, textAlign: al }}>{t}</th>)}
+        {[['valor', 'Valor', 'left'], ['setup', 'Setup', 'left'], ['fr', 'Fuerza rel.', 'right', 'Fuerza relativa en percentil (99 = de las que más suben)'],
+          ['entrada', tipo === 'rompe' ? 'Entrada' : 'Orden de compra', 'right', tipo === 'rompe' ? 'El precio al que habrías entrado hoy' : 'Deja una orden de compra en este precio (el techo): entras solo si lo supera'],
+          ['stop', 'Stop', 'right'], ['riesgo', 'Riesgo', 'right', '(entrada − stop) ÷ entrada'], ['volumen', 'Volumen', 'right', tipo === 'rompe' ? 'El volumen del día frente a la media de 50 sesiones' : 'El volumen dentro de la caja frente a lo normal (menos de 1 = se ha secado)'], ['detalle', 'Detalle', 'left'], ['sector', 'Sector', 'left']].map(([k, t, al, tip]) =>
+          <th key={k} data-orden-opor={k} data-on={orden?.k === k ? (orden.dir > 0 ? 'sube' : 'baja') : '0'} title={(tip ? tip + '\n' : '') + 'Pulsa para ordenar por esta columna (otra vez, al revés; una tercera, el orden de siempre)'} onClick={() => ponOrden(k)}
+            style={{ ...cab, textAlign: al, cursor: 'pointer', userSelect: 'none' }}>{t}{orden?.k === k ? (orden.dir > 0 ? ' ▲' : ' ▼') : ''}</th>)}
       </tr></thead>
       <tbody>
         {filas.map(o => (
@@ -206,11 +214,11 @@ export default function ScreenerOportunidades({ empresas, cache, pide, visible =
       </div>
       {modo === 'galeria' && <ScreenerGaleria velasDe={velasDe} GraficoAnotado={GraficoAnotado} porQueSale={porQueSale} celdaVolumen={celdaVolumen} inicial={inicialGaleria}/>}
       {modo !== 'galeria' && <>
-      <FiltrosPatrones L={L} filtrosOpor={filtrosOpor} abierto={abierto} setAbierto={setAbierto} ponFiltro={onFiltrosOpor ? ponFiltro : null} mercado={mercado}/>
+      <FiltrosPatrones L={L} ver={ver} ponVer={ponVer} filtrosOpor={filtrosOpor} abierto={abierto} setAbierto={setAbierto} ponFiltro={onFiltrosOpor ? ponFiltro : null} mercado={mercado}/>
       {titulo(LISTAS.rompe, rompeVer.length, <Pregunta a={AYUDA_VOLUMEN}/>)}
       {modo === 'miniaturas' ? rejilla(rompeVer, 'rompe') : tabla(rompeVer, 'rompe')}
-      {titulo('A punto: pon la orden para mañana', L.aPunto.length)}
-      {modo === 'miniaturas' ? rejilla(L.aPunto, 'aPunto') : tabla(L.aPunto, 'aPunto')}
+      {titulo('A punto: pon la orden para mañana', aPuntoVer.length)}
+      {modo === 'miniaturas' ? rejilla(aPuntoVer, 'aPunto') : tabla(aPuntoVer, 'aPunto')}
       <div style={{ padding: '12px 12px 6px', fontSize: 13, display: 'flex', gap: 8, alignItems: 'center' }}>
         <button data-ver-quitados onClick={() => setVerQuitados(x => !x)} disabled={!L.quitados.length}
           style={{ ...S.enlace, fontSize: 13, color: L.quitados.length ? B.enlace : B.apagado, cursor: L.quitados.length ? 'pointer' : 'default' }}>
@@ -230,6 +238,20 @@ export default function ScreenerOportunidades({ empresas, cache, pide, visible =
     </div>)
 }
 
+// §383: las columnas que se pueden ordenar y su valor (sin dato, siempre al final).
+export const COLUMNAS_OPOR = Object.freeze({
+  valor: { tipo: 'texto', de: o => o.simbolo }, setup: { tipo: 'texto', de: o => SETUPS[o.setup] }, fr: { tipo: 'num', de: o => o.frPct },
+  entrada: { tipo: 'num', de: o => o.entrada }, stop: { tipo: 'num', de: o => o.stop }, riesgo: { tipo: 'num', de: o => o.riesgo },
+  volumen: { tipo: 'num', de: o => o.lista === 'rompe' ? o.vol?.ruptura : o.vol?.sequia }, detalle: { tipo: 'texto', de: o => textoDetalle(o) }, sector: { tipo: 'texto', de: o => o.sector },
+})
+export function ordenaFilas(filas, orden) {
+  if (!orden || !COLUMNAS_OPOR[orden.k]) return filas
+  const c = COLUMNAS_OPOR[orden.k], vale = (x) => x != null && x !== '' && (c.tipo !== 'num' || Number.isFinite(x))
+  return [...filas].sort((a, b) => { const x = c.de(a), y = c.de(b)
+    if (!vale(x) || !vale(y)) return vale(x) ? -1 : vale(y) ? 1 : 0
+    return orden.dir * (c.tipo === 'num' ? x - y : String(x).localeCompare(String(y), 'es', { sensitivity: 'base' })) })
+}
+
 // §360: «3 quitados · 2 sin volumen al romper · 1 posible OPA» (una fila con dos motivos cuenta en los dos).
 export function textoQuitados(q) {
   if (!q.length) return '0 quitados'
@@ -247,7 +269,7 @@ export const AYUDA_FILTROS_OPOR = {
   cerca: ['Cerca de máximos', 'A cuánto está el cierre del máximo de las últimas 52 semanas. Los patrones que rompen cerca de máximos no tienen vendedores atrapados más arriba.', 'Máximo 100 y cierre 94 → a un 6 %: pasa con «10 % o menos».'],
 }
 // §360: la fila de patrones con su ⚙ y el panel de filtros del abierto (boceto bocetos/oportunidades-filtros.html, opción A).
-function FiltrosPatrones({ L, filtrosOpor, abierto, setAbierto, ponFiltro, mercado }) {
+function FiltrosPatrones({ L, ver = [], ponVer = () => {}, filtrosOpor, abierto, setAbierto, ponFiltro, mercado }) {
   const caja = { width: 58, fontFamily: B.letra, fontSize: 13, background: B.cabecera, color: B.texto, border: `1px solid ${B.borde}`, borderRadius: 4, padding: '1px 4px' }
   const f = abierto ? filtrosDeSetup(filtrosOpor?.[abierto]) : null
   const cambia = (k, campo, valor) => ponFiltro(abierto, (g) => ({ ...g, [k]: { ...g[k], [campo]: valor } }))
@@ -263,11 +285,14 @@ function FiltrosPatrones({ L, filtrosOpor, abierto, setAbierto, ponFiltro, merca
   ].filter(([k]) => filtroValeEn(abierto, k)) : []
   return <div data-filtros-patrones style={{ padding: '4px 12px 2px' }}>
     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', fontSize: 13 }}>
-      <span style={{ color: B.apagado, fontSize: 12 }} title="Cada patrón con sus filtros: así la lista enseña solo los mejores. Se guardan con la vista.">Filtros de cada patrón:</span>
+      <span style={{ color: B.apagado, fontSize: 12 }} title="Pulsa el nombre de un patrón para ver solo ese (puedes marcar varios). Con ⚙, sus filtros: así la lista enseña solo los mejores; se guardan con la vista.">Patrones:</span>
+      {ver.length > 0 && <button data-ver-todos onClick={() => ver.forEach(ponVer)} title="Volver a ver todos los patrones" style={{ ...S.enlace, fontSize: 12 }}>✕ Ver todos</button>}
       {Object.keys(SETUPS).map(k => { const n = cuantosFiltrosOpor(filtrosOpor, k), c = L.porSetup?.[k] || { total: 0, pasan: 0 }
-        return <span key={k} data-patron={k} style={{ display: 'inline-flex', gap: 6, alignItems: 'center', border: `1px solid ${abierto === k ? B.selBorde : B.borde}`, borderRadius: 999, padding: '1px 4px 1px 10px', background: B.cabecera }}>
-          <span style={{ color: COLOR_SETUP[k] }}>●</span><span style={{ color: B.texto }}>{SETUPS[k]}</span>
-          <span data-patron-cuenta={k} style={{ color: B.apagado }} title="Pasan sus filtros, de los que da hoy este patrón">{c.pasan} de {c.total}</span>
+        const on = ver.includes(k), apagado = ver.length > 0 && !on
+        return <span key={k} data-patron={k} data-ver={on ? '1' : '0'} style={{ display: 'inline-flex', gap: 6, alignItems: 'center', border: `1px solid ${on ? COLOR_SETUP[k] : abierto === k ? B.selBorde : B.borde}`, borderRadius: 999, padding: '1px 4px 1px 10px', background: on ? B.sel : B.cabecera, opacity: apagado ? 0.55 : 1 }}>
+          <span data-ver-patron={k} onClick={() => ponVer(k)} title={on ? `Quitar «${SETUPS[k]}» de lo que se ve` : `Ver solo «${SETUPS[k]}» (pulsa otros para añadirlos)`} style={{ display: 'inline-flex', gap: 6, alignItems: 'center', cursor: 'pointer' }}>
+            <span style={{ color: COLOR_SETUP[k] }}>●</span><span style={{ color: B.texto, fontWeight: on ? 700 : 400 }}>{SETUPS[k]}</span>
+            <span data-patron-cuenta={k} style={{ color: B.apagado }} title="Pasan sus filtros, de los que da hoy este patrón">{c.pasan} de {c.total}</span></span>
           <button data-patron-filtros={k} data-on={n ? '1' : '0'} title={`Filtros de «${SETUPS[k]}»`} onClick={() => setAbierto(abierto === k ? null : k)}
             style={{ ...S.boton, padding: '0 8px', fontSize: 12, color: n ? B.enlace : B.secundario, borderColor: n ? B.enlace : B.borde }}>⚙{n ? ' ' + n : ''}</button></span> })}
     </div>

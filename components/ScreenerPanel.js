@@ -658,7 +658,7 @@ export default function ScreenerPanel({ tema = 'oscuro', guardaCifras = guardaCi
               <AyudaFiltro a={AYUDA_CHARTS}/>
               {menuCols && menuGrupos(cifrasCharts, ponCifras, 'Debajo de cada gráfico, en este orden', 'Las de los filtros encendidos (y vuelven a cambiar al encender o apagar un filtro)')}
             </> : resultados === 'oportunidades' ? <>
-              <span style={{ color: B.secundario }}>Base ajustada · Taza con asa · Pivote episódico</span>
+              <span style={{ color: B.secundario }}>{Object.values(SETUPS).join(' · ')}</span>
               <AyudaFiltro a={AYUDA_OPORTUNIDADES}/>
             </> : <>
             <label style={{ ...etiqueta, display: 'inline-flex', gap: 5, alignItems: 'center', cursor: 'pointer', color: B.secundario }}>
