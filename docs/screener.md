@@ -447,6 +447,7 @@ Pedido por Sergi el 11/11.
 - Solo HOY: no va en las fotos del pasado (NO_EN_FOTO de lib/screener/enFecha.js): en el Replay y en un plan con vista, «no se aplica».
 - §379 (pedido por Sergi): el desplegable con palabras («Mejor que el SPY», «5 puntos o más mejor que el SPY», «Mejor, o hasta 5 puntos peor», «Peor que el SPY»…), no «≥ −5 puntos».
 - Idea apuntada para después (ADCD): «sin un mínimo más bajo mientras el mercado sí lo hacía».
+- §381 (11/12, visto por Sergi: vista «Aguanta caída» con 0 valores, «−598»): la caché del SPY ya tenía la vela del 10/12 (la trae cualquier gráfico o el comprobador de alertas) y el técnico de las empresas era del 09/12 → fechas distintas → todas «sin dato». Arreglo: leerReferencias guarda en el SPY su técnico de cada una de sus 30 velas anteriores (spy.hasta, tecnicoHasta) y aguantaDe usa el del día de la empresa. Con precios reales (SPY hasta el 10/12, empresas hasta el 09/12): antes sin dato; ahora AAPL +12,56, KO +18,48, MSFT −6,52, NVDA −37,51 (SPY −6,97 %), igual que con el SPY cortado a mano el 09/12. Una empresa con precios de hace más de 30 velas sigue sin dato.
 - Comprobación: scripts/comprobaciones/screener-aguanta.js (en comunes.sh): máximo del SPY (empate, más de 252 velas), cierre del día, +6 / −2 puntos, sin dato en 4 casos, filtro con 3 % / 8 % / 10 % / 0 %, vista guardada, fotos.
 
 ## 10. Comprobación

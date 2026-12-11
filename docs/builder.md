@@ -4579,3 +4579,6 @@ Sergi montó «liquidez → 100 % TQQQ cuando TQQQ cruza su EMA 20» y no entrab
 
 ## §380 · Screener: duplicar y borrar, dentro de la pestaña activa (11/12)
 - Pedido por Sergi (captura): los botones ⧉ y 🗑 de la vista pasan de la derecha de la línea a la pestaña ACTIVA, junto a ✎ (components/ScreenerPanel.js; mismos data-duplicar y data-borrar-vista). Visto por mí en la app: al cambiar de pestaña, los iconos van con la activa.
+
+## §381 · Screener: «Aguanta la corrección» ya no se queda vacío con un día de desfase (11/12)
+- Visto por Sergi (captura de la vista «Aguanta caída»: 0 valores). Causa: los precios del SPY de la caché llegaban a un día más que el técnico de las empresas y el filtro exige el mismo día. Ahora se usa el SPY medido hasta el día de cada empresa (lib/screener/tecnico.js tecnicoHasta, lib/screener/datos.js leerReferencias). Detalle y cifras en docs/screener.md §40. Ninguna cifra de planes ni estrategias cambia.

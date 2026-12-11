@@ -45,6 +45,15 @@ const cerca = (a, b, e = 1e-9) => a != null && Math.abs(a - b) <= e
   ok(T.aguantaDe({ ...tA, fecha: dia(258) }, spy) === null, 'el valor con precios de otro día que el SPY: sin dato')
   ok(T.aguantaDe({ ...tA, refFecha: dia(150) }, spy) === null, 'medido desde otro máximo del SPY (el SPY ha marcado uno nuevo): sin dato')
   ok(T.aguantaDe(tA, { ...spy, pico: null }) === null, 'sin el máximo del SPY: sin dato')
+  // §381: la caché del SPY ya tiene la vela del día siguiente (260, a 105) y el valor se midió hasta el 259: se usa el SPY hasta el 259.
+  const spyV2 = [...spyV, { date: dia(260), open: 105, high: 106, low: 104, close: 105, volume: 1000 }]
+  const spy2 = T.tecnicoDe(spyV2, { pico: true })
+  ok(T.aguantaDe(tA, spy2) === null, 'sin la historia del SPY, un día de desfase deja sin dato (lo de antes)')
+  spy2.hasta = T.tecnicoHasta(spyV2)
+  ok(Object.keys(spy2.hasta).length === T.DIAS_HASTA && !spy2.hasta[dia(260)] && spy2.hasta[dia(259)].pico.fecha === dia(200), `tecnicoHasta: los ${T.DIAS_HASTA} días anteriores a la última vela, con su máximo`)
+  const a2 = T.aguantaDe(tA, spy2)
+  ok(a2 && cerca(a2.caidaSpy, -8) && cerca(a2.aguanta, 6), `con un día de desfase: el SPY hasta el día del valor (−8 %) → +6 puntos (${a2 && a2.aguanta})`)
+  ok(T.aguantaDe({ ...tA, fecha: dia(100) }, spy2) === null, 'un valor de hace más de 30 días: sigue sin dato')
 
   // ── 4 · El filtro en una vista ──
   const f = F.FILTRO.aguanta
