@@ -73,12 +73,37 @@ const velas = (xs) => [...planas(PRE), ...xs].map(([open, high, low, close], i) 
   const React = require('react'), RDS = require('react-dom/server')
   const PA = require(path.join(C0.RAIZ, 'components/PanelAlertas.js'))
   const lista = [EST, { id: 8, name: 'Semanal de prueba', definition: def(), params: { intervalo: 'semanal' } }, { id: 9, name: 'De código', definition: null, code_js: 'x' }]
-  ok(PA.estrategiasParaAlerta(lista).map(e => e.id).join(',') === '7', 'el desplegable: solo las de tarjetas diarias (fuera la semanal y la de código)')
+  ok(PA.estrategiasParaAlerta(lista).map(e => e.id).join(',') === '7,8', '§392: el buscador: las de tarjetas, diarias y semanales (fuera la de código)')
   const h = RDS.renderToString(React.createElement(PA.VentanaAlerta, { inicial: alerta(), ahora: 105, estrategias: lista, onGuardar: async () => {}, onCerrar: () => {} })).split('<!-- -->').join('')
-  ok(h.includes('Señal de una estrategia') && h.includes('data-estrategia-alerta') && h.includes('Rompe el máximo de 2') && !h.includes('Semanal de prueba') && h.includes('Avisa al cierre del día en que EMPIECE la señal de compra de «Rompe el máximo de 2» en XYZ'), 'la ventana: opción, desplegable y «Así se lee»')
+  ok(h.includes('Señal de una estrategia') && h.includes('data-estrategia-alerta') && h.includes('data-buscar="estrategia-alerta"') && h.includes('value="Rompe el máximo de 2"') && h.includes('Avisa al cierre del día en que EMPIECE la señal de compra de «Rompe el máximo de 2» en XYZ'), 'la ventana: opción, desplegable y «Así se lee»')
   ok(Pt.resumenAlerta(alerta()) === 'Señal de compra de «Rompe el máximo de 2»', 'el resumen corto de la lista')
   const hg = RDS.renderToString(React.createElement(PA.VentanaAlerta, { inicial: alerta({ regla: { estrategia: 99, nombre: 'Borrada' } }), ahora: 105, estrategias: lista, onGuardar: async () => {}, onCerrar: () => {} })).split('<!-- -->').join('')
-  ok(hg.includes('Borrada (ya no está)'), 'una estrategia que ya no está se sigue viendo, marcada')
+  ok(hg.includes('data-estrategia-borrada') && hg.includes('«Borrada» ya no está entre tus estrategias'), 'una estrategia que ya no está lo dice')
+
+  // ── §392: estrategia SEMANAL ──
+  // Velas diarias de lunes a viernes desde el lunes 06/01/2020, planas, 300 semanas; luego la semana final a medida.
+  const dias = []; { let d = Date.UTC(2020, 0, 6); while (dias.length < 300 * 5) { const w = new Date(d).getUTCDay(); if (w >= 1 && w <= 5) dias.push(new Date(d).toISOString().slice(0, 10)); d += 864e5 } }
+  const masDias = (desde, k) => { const out = []; let d = Date.parse(desde + 'T00:00:00Z') + 864e5; while (out.length < k) { const w = new Date(d).getUTCDay(); if (w >= 1 && w <= 5) out.push(new Date(d).toISOString().slice(0, 10)); d += 864e5 } return out }
+  const base = dias.map(date => ({ date, open: 100, high: 101, low: 99, close: 100, volume: 1000 }))
+  const fin = masDias(dias[dias.length - 1], 6)   // lun … vie de la semana final y el lunes siguiente
+  const dia = (date, o) => ({ date, open: 100, high: 101, low: 99, close: 100, volume: 1000, ...o })
+  const ESTS = { 7: { ...EST, params: { intervalo: 'semanal' } } }
+  const ctxS = (v) => { const u = v[v.length - 1]; return { fecha: u.date, dia: { abre: u.open, maximo: u.high, minimo: u.low, ahora: u.close }, cerrada: true, cierreAyer: v[v.length - 2].close, velasDe: (s) => (s === 'XYZ' ? v : null), estrategias: ESTS } }
+  ok(new Date(fin[4] + 'T00:00:00Z').getUTCDay() === 5 && new Date(fin[5] + 'T00:00:00Z').getUTCDay() === 1, 'las fechas: la semana final acaba en viernes y sigue un lunes')
+  // a) Semana normal: el viernes cierra 105 (máximo 106) → la vela semanal cierra 105 > máximo de las 2 semanas anteriores (101) → señal.
+  const semana = [dia(fin[0]), dia(fin[1]), dia(fin[2]), dia(fin[3]), dia(fin[4], { high: 106, close: 105 })]
+  ok(M.seCumple(alerta(), ctxS([...base, ...semana.slice(0, 4)])).cumple === false, 'semanal: el jueves no cierra la semana → no salta')
+  r = M.seCumple(alerta(), ctxS([...base, ...semana]))
+  ok(r.cumple === true && r.precio === 105 && r.semanal === true, `semanal: el viernes cierra la semana con señal → salta a 105 (${JSON.stringify(r)})`)
+  ok(M.fraseSalto(alerta(), r, ctxS([...base, ...semana])).titulo === 'XYZ: señal de compra de «Rompe el máximo de 2» (semanal)' && M.fraseSalto(alerta(), r, ctxS([...base, ...semana])).texto === 'Al cierre de la semana · cierre 105,00', 'el aviso dice «(semanal)» y «Al cierre de la semana»')
+  ok(M.seCumple(alerta(), ctxS([...base, ...semana, dia(fin[5])])).cumple === false, 'el lunes siguiente (la semana pasada sí acabó en viernes) → no repite')
+  // b) Viernes festivo: la semana acaba el jueves con cierre 105; se sabe el lunes.
+  const corta = [dia(fin[0]), dia(fin[1]), dia(fin[2]), dia(fin[3], { high: 106, close: 105 })]
+  ok(M.seCumple(alerta(), ctxS([...base, ...corta])).cumple === false, 'viernes festivo: el jueves aún no se sabe que la semana acaba → no salta')
+  r = M.seCumple(alerta(), ctxS([...base, ...corta, dia(fin[5])]))
+  ok(r.cumple === true && r.precio === 105, `viernes festivo: el lunes salta con el cierre del jueves, 105 (${JSON.stringify(r)})`)
+  ok(M.seCumple(alerta(), ctxS([...base, ...corta, dia(fin[5]), dia(masDias(fin[5], 1)[0])])).cumple === false, '… y el martes ya no')
+  ok(M.cierreSemanal([...base, ...corta], fin[3]) === null && M.cierreSemanal([...base, ...corta, dia(fin[5])], fin[5]).ultimo === fin[3], 'cierreSemanal: jueves de semana corta null; el lunes dice que cerró el jueves')
 
   console.log(fallos ? `\n${fallos} FALLOS de ${n}` : `\nTODO BIEN (${n})`)
   process.exit(fallos ? 1 : 0)

@@ -235,9 +235,10 @@ export function PanelAlertas({ simbolo, ahora, estado, onNueva, onEditar, onIrAV
 
 // ── La ventana «Nueva alerta» ──
 const TIPOS_VENTANA = [['toca', 'Toca el precio'], ['cierra', 'Cierra por encima / por debajo'], ['movimiento', 'Se mueve un %'], ['condicion', 'Condición del catálogo'], ['estrategia', 'Señal de una estrategia'], ['patron', 'Un patrón (los de «Oportunidades»)']]
-// §387: las estrategias que se pueden elegir: las de tarjetas con velas diarias (las semanales, más adelante).
-const esDiaria = (e) => { try { const p = typeof e.params === 'string' ? JSON.parse(e.params || '{}') : (e.params || {}); return p.intervalo !== 'semanal' } catch (_) { return true } }
-export const estrategiasParaAlerta = (estrategias) => (estrategias || []).filter(e => e?.definition?.tipo === 'editor' && esDiaria(e))
+// §387: las estrategias que se pueden elegir: las de tarjetas. §392: también las semanales (se miran al cierre de la semana).
+export const esSemanalE = (e) => { try { const p = typeof e.params === 'string' ? JSON.parse(e.params || '{}') : (e.params || {}); return p.intervalo === 'semanal' } catch (_) { return false } }
+export const estrategiasParaAlerta = (estrategias) => (estrategias || []).filter(e => e?.definition?.tipo === 'editor')
+const gruposEstrategias = (xs) => [{ titulo: 'Velas diarias', estrategias: xs.filter(e => !esSemanalE(e)) }, { titulo: 'Velas semanales (avisa al cierre de la semana)', estrategias: xs.filter(esSemanalE) }].filter(g => g.estrategias.length)
 const campo = { background: 'var(--bg3)', border: '1px solid var(--border)', color: 'var(--text)', fontFamily: MONO, fontSize: 12, padding: '5px 8px', borderRadius: 4 }
 const etiqueta = { fontSize: 10, color: '#7a9bc0', marginBottom: 3, display: 'block' }
 const aNumero = (t) => { const s = String(t ?? '').trim(); if (!s) return NaN; const n = Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s); return Number.isFinite(n) ? n : NaN }
@@ -249,6 +250,7 @@ const PATRON_DEFECTO = Object.freeze({ setups: SETUPS_PATRON, listas: ['rompe', 
 export const alertaDeGrupo = (ambito, id) => ({ simbolo: null, ambito, ambito_id: String(id), tipo: 'patron', regla: { ...PATRON_DEFECTO, setups: [...PATRON_DEFECTO.setups], listas: [...PATRON_DEFECTO.listas] }, despues: 'cada_vez', activa: true, caduca: null, nota: null })
 export function VentanaAlerta({ inicial, ahora, onGuardar, onCerrar, grupos = null, estrategias = [] }) {
   const elegibles = useMemo(() => estrategiasParaAlerta(estrategias), [estrategias])
+  const [textoEst, setTextoEst] = useState(inicial?.regla?.nombre || '')
   const [a, setA] = useState(inicial)
   const g = esDeGrupo(a)
   const simboloValor = useRef(inicial?.simbolo || null)
@@ -380,13 +382,11 @@ export function VentanaAlerta({ inicial, ahora, onGuardar, onCerrar, grupos = nu
           </div>)}
         {a.tipo === 'estrategia' && (
           <div data-estrategia-alerta style={{ marginBottom: 10 }}>
-            <label style={etiqueta}>La estrategia (de tarjetas, velas diarias)</label>
-            <select data-campo="estrategia" value={a.regla?.estrategia ?? ''} onChange={e => { const x = elegibles.find(y => String(y.id) === e.target.value); ponRegla(x ? { estrategia: x.id, nombre: x.name } : { estrategia: null, nombre: null }) }} style={{ ...campo, width: '100%' }}>
-              <option value="">{elegibles.length ? 'Elige…' : 'No tienes estrategias de tarjetas diarias'}</option>
-              {a.regla?.estrategia != null && !elegibles.some(y => String(y.id) === String(a.regla.estrategia)) && <option value={String(a.regla.estrategia)}>{a.regla.nombre || 'La estrategia'} (ya no está)</option>}
-              {elegibles.map(x => <option key={x.id} value={String(x.id)}>{x.name}</option>)}
-            </select>
-            <div style={{ fontSize: 10, color: GRIS, marginTop: 4 }}>Se mira al cierre, con la estrategia tal como esté guardada ese día. Las de velas semanales, más adelante.</div>
+            <label style={etiqueta}>La estrategia (de tarjetas)</label>
+            {elegibles.length ? <BuscadorEstrategia grupos={gruposEstrategias(elegibles)} texto={textoEst} onTexto={setTextoEst} elegida={a.regla?.estrategia} onElige={x => ponRegla({ estrategia: x.id, nombre: x.name })} etiqueta="La estrategia" dato="estrategia-alerta"/>
+              : <div style={{ fontSize: 12, color: GRIS }}>No tienes estrategias de tarjetas.</div>}
+            {a.regla?.estrategia != null && !elegibles.some(y => String(y.id) === String(a.regla.estrategia)) && <div data-estrategia-borrada style={{ fontSize: 11, color: ROJO, marginTop: 4 }}>«{a.regla.nombre || 'La estrategia'}» ya no está entre tus estrategias: elige otra.</div>}
+            <div style={{ fontSize: 10, color: GRIS, marginTop: 4 }}>Se mira al cierre, con la estrategia tal como esté guardada ese día, y con sus propias velas: las semanales, al cierre de la semana.</div>
           </div>)}
         {a.tipo === 'patron' && <div data-patron-alerta style={{ marginBottom: 10 }}>{opcionesPatron}</div>}
         {a.tipo !== 'patron' && <>

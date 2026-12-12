@@ -11,7 +11,8 @@
 // QUÉ HACE EN CADA PASADA:
 //   1) lee las alertas encendidas (public.alertas, con la clave de servicio LOCAL de .env.local);
 //   2) pide a Yahoo, una vez por símbolo, las velas diarias (la de hoy, con el máximo y el mínimo HASTA AHORA) y el precio de ahora;
-//      con «Condición del catálogo», toda la historia (range=max) de cada símbolo que miran sus filas;
+//      con «Condición del catálogo» o una estrategia, toda la historia DIARIA (period1=0: con range=max Yahoo da velas trimestrales, §392)
+//      de cada símbolo que miran;
 //   3) el motor (lib/alertas/motor.js) dice si cada una se cumple y qué cambia; la vela está «cerrada» si su sesión ya terminó;
 //   4) si salta: apunta el salto en public.alertas_saltos, cambia la alerta (apagada / desarmada / último salto) y te avisa con una
 //      notificación de Windows (como mucho 3; si saltan más, una que lo resume).
@@ -61,7 +62,8 @@ function base(env) {
 // ── Yahoo: lo que se sabe hoy de un símbolo ──
 // → { zona, fecha, cerrada, dia: { abre, maximo, minimo, ahora }, cierreAyer, velas: [{ date, open, high, low, close, volume }] }
 async function deYahoo(simbolo, conHistoria, M) {
-  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(simbolo)}?interval=1d&range=${conHistoria ? 'max' : '5d'}`
+  // §392: «range=max» con interval=1d devuelve velas de 3 MESES: para toda la historia diaria, period1=0 hasta mañana.
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(simbolo)}?interval=1d&${conHistoria ? `period1=0&period2=${Math.floor(AHORA.getTime() / 1000) + 86400}` : 'range=5d'}`
   const r = await fetch(url, { signal: AbortSignal.timeout(15000), headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36', Accept: 'application/json' } })
   if (!r.ok) throw new Error(`Yahoo HTTP ${r.status}`)
   const j = (await r.json())?.chart?.result?.[0]
