@@ -251,8 +251,16 @@ async function enTandas(xs, n, fn) { let i = 0; await Promise.all(Array.from({ l
     alertas = alertas.filter(a => !madres.includes(a))
     const listas = alertas.filter(a => M.TIPOS_LISTOS.includes(a.tipo) && !M.validaAlerta(a).length)
     for (const a of alertas) if (!listas.includes(a)) apunta(`· ${a.simbolo} (${a.tipo}): no se mira (${M.validaAlerta(a).join(' ') || 'tipo aún no disponible'})`)
-    // Los símbolos: los de las alertas y los que miran las condiciones (con toda su historia).
-    const conHistoria = new Set(listas.filter(a => a.tipo === 'condicion').flatMap(a => [a.simbolo, ...M.filasDe(a).map(f => f.quien)]))
+    // §387: las estrategias de las alertas «Señal de una estrategia», tal como están ahora en la base (de su dueño).
+    const estrategias = {}
+    const idsEst = [...new Set(listas.filter(a => a.tipo === 'estrategia').map(a => String(a.regla.estrategia)))]
+    if (idsEst.length) {
+      for (const e of await db(`strategies?id=in.(${idsEst.map(encodeURIComponent).join(',')})&select=id,name,definition,params,user_id`)) estrategias[String(e.id)] = e
+    }
+    const tickersEst = (a) => { const e = estrategias[String(a.regla.estrategia)]; if (!e || e.user_id !== a.user_id) return []; try { return require(path.join(RAIZ, 'lib', 'pruebaAzar.js')).tickersDe(e.definition) } catch (_) { return [] } }
+    // Los símbolos: los de las alertas y los que miran las condiciones y las estrategias (con toda su historia).
+    const conHistoria = new Set([...listas.filter(a => a.tipo === 'condicion').flatMap(a => [a.simbolo, ...M.filasDe(a).map(f => f.quien)]),
+      ...listas.filter(a => a.tipo === 'estrategia').flatMap(a => [a.simbolo, ...tickersEst(a)])])
     const simbolos = [...new Set([...listas.map(a => a.simbolo), ...conHistoria])]
     const datos = {}, fallos = {}
     if (PRECIOS) {
@@ -268,7 +276,9 @@ async function enTandas(xs, n, fn) { let i = 0; await Promise.all(Array.from({ l
     for (const a of listas) {
       const d = datos[a.simbolo]
       if (!d) continue
-      const ctx = { fecha: d.fecha, zona: d.zona, dia: d.dia, cerrada: d.cerrada, cierreAyer: d.cierreAyer, velasDe }
+      const est = a.tipo === 'estrategia' ? estrategias[String(a.regla.estrategia)] : null
+      const ctx = { fecha: d.fecha, zona: d.zona, dia: d.dia, cerrada: d.cerrada, cierreAyer: d.cierreAyer, velasDe,
+        estrategias: est && est.user_id === a.user_id ? { [String(est.id)]: est } : {} }
       const p = M.pasada(a, ctx, AHORA)
       const frase = p.salta ? M.fraseSalto(a, p.resultado, ctx) : null
       if (p.salta) {

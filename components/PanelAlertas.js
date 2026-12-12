@@ -158,7 +158,7 @@ export function PanelAlertas({ simbolo, ahora, estado, onNueva, onEditar, onIrAV
           {g ? <span data-grupo-alerta style={{ color: 'var(--accent)', fontSize: 11, fontWeight: 700, flexShrink: 0, maxWidth: '45%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={nombreGrupo(a, grupos)}>{nombreGrupo(a, grupos)}</span> : conValor && nombreValor(a.simbolo)}
           <span data-resumen-alerta style={{ flex: 1, fontSize: 12, color: 'var(--text)', fontWeight: 600, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={asiSeLee(a, grupos)}>{resumenAlerta(a)}</span>
           <button onClick={() => prueba(estado.cambiar(a.id, a.activa ? { activa: false } : { activa: true, armada: true }))} title={a.activa ? 'Apagar (no avisa hasta que la enciendas)' : 'Volver a encender'} style={boton()}>{a.activa ? '⏸' : '↻'}</button>
-          <button onClick={() => onEditar(a)} title={sen ? 'Se cambia en la señal: Watchlist › doble clic en su pastilla' : 'Cambiar'} style={boton()} disabled={a.tipo === 'estrategia' || sen}>✎</button>
+          <button onClick={() => onEditar(a)} title={sen ? 'Se cambia en la señal: Watchlist › doble clic en su pastilla' : 'Cambiar'} style={boton()} disabled={sen}>✎</button>
           <button data-borrar-alerta={a.id} onClick={() => prueba(estado.borrar(a.id))} title="Borrar la alerta (sin preguntar)" style={boton({ color: ROJO })}>🗑</button>
         </div>
         <div style={{ fontSize: 10, color: GRIS, marginTop: 2, paddingLeft: 18 }}>
@@ -232,7 +232,10 @@ export function PanelAlertas({ simbolo, ahora, estado, onNueva, onEditar, onIrAV
 }
 
 // ── La ventana «Nueva alerta» ──
-const TIPOS_VENTANA = [['toca', 'Toca el precio'], ['cierra', 'Cierra por encima / por debajo'], ['movimiento', 'Se mueve un %'], ['condicion', 'Condición del catálogo']]
+const TIPOS_VENTANA = [['toca', 'Toca el precio'], ['cierra', 'Cierra por encima / por debajo'], ['movimiento', 'Se mueve un %'], ['condicion', 'Condición del catálogo'], ['estrategia', 'Señal de una estrategia']]
+// §387: las estrategias que se pueden elegir: las de tarjetas con velas diarias (las semanales, más adelante).
+const esDiaria = (e) => { try { const p = typeof e.params === 'string' ? JSON.parse(e.params || '{}') : (e.params || {}); return p.intervalo !== 'semanal' } catch (_) { return true } }
+export const estrategiasParaAlerta = (estrategias) => (estrategias || []).filter(e => e?.definition?.tipo === 'editor' && esDiaria(e))
 const campo = { background: 'var(--bg3)', border: '1px solid var(--border)', color: 'var(--text)', fontFamily: MONO, fontSize: 12, padding: '5px 8px', borderRadius: 4 }
 const etiqueta = { fontSize: 10, color: '#7a9bc0', marginBottom: 3, display: 'block' }
 const aNumero = (t) => { const s = String(t ?? '').trim(); if (!s) return NaN; const n = Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s); return Number.isFinite(n) ? n : NaN }
@@ -242,7 +245,8 @@ const PATRON_DEFECTO = Object.freeze({ setups: SETUPS_PATRON, listas: ['rompe', 
 // §386: la alerta nueva de una lista de la Watchlist o de una vista del screener, ya rellena (la abren el 🔔 del menú de las listas y
 // «🔔 Avisarme de esta vista» del screener): avisa de los patrones de «Oportunidades», todos, de los que rompen y los que se ponen a punto.
 export const alertaDeGrupo = (ambito, id) => ({ simbolo: null, ambito, ambito_id: String(id), tipo: 'patron', regla: { ...PATRON_DEFECTO, setups: [...PATRON_DEFECTO.setups], listas: [...PATRON_DEFECTO.listas] }, despues: 'cada_vez', activa: true, caduca: null, nota: null })
-export function VentanaAlerta({ inicial, ahora, onGuardar, onCerrar, grupos = null }) {
+export function VentanaAlerta({ inicial, ahora, onGuardar, onCerrar, grupos = null, estrategias = [] }) {
+  const elegibles = useMemo(() => estrategiasParaAlerta(estrategias), [estrategias])
   const [a, setA] = useState(inicial)
   const g = esDeGrupo(a)
   const simboloValor = useRef(inicial?.simbolo || null)
@@ -323,7 +327,7 @@ export function VentanaAlerta({ inicial, ahora, onGuardar, onCerrar, grupos = nu
         {!g && typeof ahora === 'number' && <div style={{ fontSize: 11, color: 'var(--text2)', marginBottom: 10 }}>Valor ahora: <b style={{ color: 'var(--text)' }}>{fmt(ahora)}</b></div>}
         {!g && <>
         <label style={etiqueta}>Cuándo</label>
-        <select value={a.tipo} onChange={e => { const t = e.target.value; pon({ tipo: t, regla: t === 'condicion' ? { filas: [] } : {} }) }} style={{ ...campo, width: '100%', marginBottom: 10 }}>
+        <select data-campo="tipo" value={a.tipo} onChange={e => { const t = e.target.value; pon({ tipo: t, regla: t === 'condicion' ? { filas: [] } : {}, ...(t === 'estrategia' ? { despues: 'cada_vez' } : {}) }) }} style={{ ...campo, width: '100%', marginBottom: 10 }}>
           {TIPOS_VENTANA.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
         </select>
         {(a.tipo === 'toca' || a.tipo === 'cierra') && (
@@ -354,6 +358,16 @@ export function VentanaAlerta({ inicial, ahora, onGuardar, onCerrar, grupos = nu
           <div style={{ marginBottom: 10 }}>
             <label style={etiqueta}>Avisa al cierre del día en que se cumpla todo esto</label>
             <FilasAlerta simbolo={a.simbolo} filas={a.regla?.filas || []} onCambia={filas => ponRegla({ filas })}/>
+          </div>)}
+        {a.tipo === 'estrategia' && (
+          <div data-estrategia-alerta style={{ marginBottom: 10 }}>
+            <label style={etiqueta}>La estrategia (de tarjetas, velas diarias)</label>
+            <select data-campo="estrategia" value={a.regla?.estrategia ?? ''} onChange={e => { const x = elegibles.find(y => String(y.id) === e.target.value); ponRegla(x ? { estrategia: x.id, nombre: x.name } : { estrategia: null, nombre: null }) }} style={{ ...campo, width: '100%' }}>
+              <option value="">{elegibles.length ? 'Elige…' : 'No tienes estrategias de tarjetas diarias'}</option>
+              {a.regla?.estrategia != null && !elegibles.some(y => String(y.id) === String(a.regla.estrategia)) && <option value={String(a.regla.estrategia)}>{a.regla.nombre || 'La estrategia'} (ya no está)</option>}
+              {elegibles.map(x => <option key={x.id} value={String(x.id)}>{x.name}</option>)}
+            </select>
+            <div style={{ fontSize: 10, color: GRIS, marginTop: 4 }}>Se mira al cierre, con la estrategia tal como esté guardada ese día. Las de velas semanales, más adelante.</div>
           </div>)}
         <label style={etiqueta}>Después de saltar</label>
         <div style={{ marginBottom: 10 }}>

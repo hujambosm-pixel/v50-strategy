@@ -4610,3 +4610,9 @@ Sergi montó «liquidez → 100 % TQQQ cuando TQQQ cruza su EMA 20» y no entrab
 ## §386 · Alertas: desde el screener y desde una lista de la Watchlist (11/12)
 - «🔔 Avisarme de esta vista» en la barra de la vista guardada del screener y una 🔔 en el menú de cada lista de la Watchlist (junto a ✏ y ✕): abren la ventana «Nueva alerta» ya rellena (alertaDeGrupo: vista o lista, los cinco patrones, rompe y a punto, alertas en la entrada).
 - Comprobación nueva bandeja-alertas.js en comunes.sh. Visto por mí en la app de Sergi (bandeja con sus avisos; ventana desde el screener, cancelada; 16 listas con su 🔔).
+
+## §387 · Alertas: «Señal de una estrategia» en un valor (12/12)
+- En la ventana «Nueva alerta», «Cuándo» ofrece «Señal de una estrategia»: un desplegable con tus estrategias de TARJETAS de velas DIARIAS (las semanales, más adelante: el motor de la señal mira velas diarias). La regla guarda solo { estrategia: id, nombre }: el comprobador lee la estrategia de la base en cada pasada (si la cambias, la alerta la sigue; si la borras, «la estrategia ya no existe» y no salta). La base no cambia (el tipo «estrategia» ya estaba permitido).
+- Motor (lib/alertas/motor.js): solo al cierre, con el MISMO cálculo que «Señales de la Watchlist» y el screener (lib/screener/senales.js senalDe): salta el día en que la señal EMPIEZA (hace 0 velas). Con una orden que se decide al cierre, el aviso dice el cierre; con una orden en un nivel (ruptura, swing…), el día en que la estrategia compra y a qué precio. Por defecto «Cada vez» (se rearma al día siguiente si ya no empieza).
+- Comprobador: lee las estrategias de esas alertas (solo las de su dueño) y pide toda la historia del símbolo y de los índices que mira la estrategia.
+- Comprobación nueva alertas-estrategia.js (velas inventadas, a mano) en comunes.sh. Con precios reales (1 V50 EMA10/11, AAPL y NVDA, últimas 60 velas) salta los mismos días que la Watchlist da «hace 0»: AAPL 04/11 y 08/12/2026, NVDA 21/09/2026.

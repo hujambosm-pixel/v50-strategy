@@ -26,7 +26,7 @@ const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   ok(M.validaAlerta(alerta({ regla: { nivel: 0, sentido: 'sube' } })).length === 1 && M.validaAlerta(alerta({ regla: { nivel: 100 } })).length === 1, 'sin precio o sin sentido, un aviso cada uno')
   ok(M.validaAlerta(alerta({ simbolo: 'aapl' })).length === 1 && M.validaAlerta(alerta({ despues: 'siempre' })).length === 1 && M.validaAlerta(alerta({ caduca: '20/11' })).length === 1, 'símbolo en minúsculas, «después» raro y fecha mal escrita: no valen')
   ok(M.validaAlerta(alerta({ tipo: 'movimiento', regla: { pct: 5, sentido: 'ambos' } })).length === 0 && M.validaAlerta(alerta({ tipo: 'movimiento', regla: { pct: 100, sentido: 'baja' } })).length === 1, '«Se mueve un 5 %» vale; un 100 % no')
-  ok(M.validaAlerta(alerta({ tipo: 'estrategia', regla: {} })).length === 1, '«Señal de una estrategia», todavía no')
+  ok(M.validaAlerta(alerta({ tipo: 'estrategia', regla: {} })).length === 1, '«Señal de una estrategia» sin elegir la estrategia: un aviso')
   // La alerta de ALAB tal como la copió sql/alertas.sql (EMA 10 cruza por debajo de la EMA 11).
   const ALAB = alerta({ simbolo: 'ALAB', tipo: 'condicion', despues: 'cada_vez', regla: { filas: [{ quien: 'valor', velas: 'diarias', si: { c: 'cruza', de: { c: 'mediaVsMedia', p: { tipoRapida: 'EMA', periodoRapida: 10, tipoLenta: 'EMA', periodoLenta: 11, lado: 'debajo' } } } }] } })
   ok(igual(M.validaAlerta(ALAB), []), `la alerta de ALAB copiada de la tabla vieja es válida (${M.validaAlerta(ALAB).join(' | ') || 'sin avisos'})`)
