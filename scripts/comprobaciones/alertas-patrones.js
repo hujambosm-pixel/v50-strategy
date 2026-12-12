@@ -27,7 +27,7 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
   ok(M.validaAlerta({ ...madre, ambito_id: null }).join(' ').includes('Elige la vista'), 'sin decir qué vista, no')
   ok(M.validaAlerta({ ...madre, regla: { ...regla, setups: [] } }).join(' ').includes('al menos un patrón'), 'sin patrones, no')
   ok(M.validaAlerta({ ...madre, regla: { ...regla, listas: [] } }).join(' ').includes('de qué avisa'), 'sin «de qué avisa», no')
-  ok(M.validaAlerta({ ...madre, ambito: 'valor', simbolo: 'AAPL' }).join(' ').includes('lista o una vista'), 'un patrón de un solo valor, no')
+  ok(M.validaAlerta({ ...madre, ambito: 'valor', ambito_id: null, simbolo: 'AAPL' }).length === 0, '§391: un patrón de un solo valor, ahora sí')
   ok(!M.validaAlerta({ simbolo: 'AAPL', tipo: 'toca', regla: { nivel: 1, sentido: 'sube' } }).length, 'las de un valor siguen igual')
 
   // 2) Qué cuenta: sus patrones, sin las quitadas
@@ -103,6 +103,23 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
   D.pulsa(q2('data-ambito', 'lista')); await D.espera(20); D.pulsa(q2('data-ambito', 'valor')); await D.espera(20)
   ok(!q2('data-patron-alerta') && m2.raiz.textContent.includes('Valor ahora') && m2.raiz.textContent.includes('Nueva alerta · AAPL'), 'ida y vuelta a «Solo AAPL»: vuelve la alerta de AAPL de siempre')
   m2.quita()
+  // §391: «Un patrón» con «Solo AAPL».
+  const m3 = D.monta(React.createElement(PA.VentanaAlerta, { inicial: Pa.alertaNueva('AAPL', null, 228.4), ahora: 228.4, grupos, onGuardar: async (x) => { guardada = x }, onCerrar: () => {} }), RDC); await D.espera(20)
+  const q3 = (k, v) => m3.raiz.busca(n => n.getAttribute(k) != null && (v == null || n.getAttribute(k) === String(v)))
+  D.propsDe(q3('data-campo', 'tipo')).onChange({ target: { value: 'patron' } }); await D.espera(20)
+  ok(!!q3('data-patron-alerta') && !!q3('data-setup-alerta', 'bandera') && !m3.raiz.textContent.includes('Después de saltar') && m3.raiz.textContent.includes('Nueva alerta · AAPL'), '«Un patrón» en AAPL: sus casillas, sin «Después de saltar»')
+  ok(/mira AAPL y avisa si se pone a punto o rompe un patrón de estos/.test(q3('data-asi-se-lee').textContent), '«Así se lee» del patrón en un valor')
+  guardada = null
+  D.pulsa(m3.raiz.busca(n => n.tagName === 'BUTTON' && n.textContent === 'Crear alerta')); await D.espera(30)
+  ok(guardada && guardada.tipo === 'patron' && guardada.simbolo === 'AAPL' && (guardada.ambito || 'valor') === 'valor' && guardada.despues === 'cada_vez' && guardada.regla.listas.length === 2 && !M.validaAlerta(guardada).length, 'guarda el patrón de AAPL (cada vez, rompe y a punto)')
+  m3.quita()
+  // §391: la lista se elige con un buscador (escribir filtra).
+  const m4 = D.monta(React.createElement(PA.VentanaAlerta, { inicial: Pa.alertaNueva('AAPL', null, 228.4), ahora: 228.4, grupos, onGuardar: async (x) => { guardada = x }, onCerrar: () => {} }), RDC); await D.espera(20)
+  const q4 = (k, v) => m4.raiz.busca(n => n.getAttribute(k) != null && (v == null || n.getAttribute(k) === String(v)))
+  D.pulsa(q4('data-ambito', 'lista')); await D.espera(20)
+  const caja = q4('data-buscar', 'grupo-alerta')
+  ok(!!caja && caja.value === grupos.listas[0].name, `la lista, con buscador y la primera ya escrita («${caja && caja.value}»)`)
+  m4.quita()
 
   console.log(fallos ? `\n${fallos} FALLOS` : '\nTODO BIEN')
   process.exit(fallos ? 1 : 0)

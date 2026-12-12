@@ -117,6 +117,7 @@ async function velasYahoo(simbolo, M, rango = '2y') {   // §369: las señales, 
 }
 async function valoresDeMadre(m, db, env) {
   const P = require(path.join(RAIZ, 'lib', 'alertas', 'patrones.js'))
+  if (m.tipo === 'patron' && m.simbolo) return { nombre: m.simbolo, simbolos: [m.simbolo], filtros: null, ctxDe: () => ({}) }   // §391: un solo valor
   if (m.ambito === 'lista') {
     const l = (await db(`watchlist_lists?id=eq.${encodeURIComponent(m.ambito_id)}&user_id=eq.${m.user_id}&select=id,name`))[0]
     if (!l) throw new Error('la lista ya no existe')
@@ -146,7 +147,7 @@ async function valoresDeMadre(m, db, env) {
     ctxDe: (s) => ({ mercado, frPct: porSim[s]?.t?.frPct ?? null, dist52: porSim[s]?.t?.dist52 ?? null }), frDe: (s) => porSim[s]?.t?.frPct ?? null }
 }
 async function pasadaPatrones(madres, db, env, M) {
-  const validas = madres.filter(m => { const e = M.validaAlerta(m); if (e.length) apunta(`· alerta de ${m.ambito} ${m.ambito_id}: no se mira (${e.join(' ')})`); return !e.length })
+  const validas = madres.filter(m => { const e = M.validaAlerta(m); if (e.length) apunta(`· alerta de ${m.simbolo || m.ambito + ' ' + m.ambito_id}: no se mira (${e.join(' ')})`); return !e.length })
   if (!validas.length) return []
   let spy
   try { spy = await deYahoo('SPY', false, M) } catch (e) { apunta(`⚠ patrones: sin el SPY de Yahoo (${e.message})`); return [] }
@@ -247,7 +248,7 @@ async function enTandas(xs, n, fn) { let i = 0; await Promise.all(Array.from({ l
     if (!alertas.length) { apunta('Sin alertas encendidas.'); return }
     let madresAvisos = []
     // §364: las de una lista o una vista (patrones) van aparte, tras el cierre (pasadaPatrones).
-    const madres = alertas.filter(a => a.ambito === 'lista' || a.ambito === 'vista')
+    const madres = alertas.filter(a => a.ambito === 'lista' || a.ambito === 'vista' || a.tipo === 'patron')   // §391: también el patrón de un solo valor
     alertas = alertas.filter(a => !madres.includes(a))
     const listas = alertas.filter(a => M.TIPOS_LISTOS.includes(a.tipo) && !M.validaAlerta(a).length)
     for (const a of alertas) if (!listas.includes(a)) apunta(`· ${a.simbolo} (${a.tipo}): no se mira (${M.validaAlerta(a).join(' ') || 'tipo aún no disponible'})`)

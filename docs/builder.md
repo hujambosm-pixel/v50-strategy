@@ -4631,3 +4631,8 @@ Sergi montó «liquidez → 100 % TQQQ cuando TQQQ cruza su EMA 20» y no entrab
 ## §390 · Alerta de una línea: «toca» o «cierra al otro lado» (12/12)
 - Pedido por Sergi al ver §388 (creía que avisaba al llegar a la punta de la línea). La ventana de la alerta de una línea deja elegir: «El precio TOCA la línea» (el máximo o el mínimo del día llega a ella; lo de §388) o «El precio CIERRA al otro lado de la línea» (ruptura confirmada, solo al cierre). La segunda es una alerta tipo cierra con regla { nivel, lado, dibujo, firma } (lado: encima si la línea está por encima del precio de ahora; si se mueve, se vuelve a decidir). Textos más claros: la línea cuenta alargada y no espera a la punta dibujada.
 - lib/alertas/dibujo.js (ladoDibujo, cambiaFormaDibujo); comprobación alertas-dibujo.js ampliada.
+
+## §391 · Alertas: «Un patrón» en un solo valor y desplegables con buscador (12/12)
+- Pedido por Sergi: en «Cuándo» de la ventana «Nueva alerta» (con «Solo X») sale «Un patrón (los de «Oportunidades»)», con las mismas casillas que en una lista o una vista (patrones, «se pone a punto» / «ha roto hoy», alerta sola en la entrada). Es una alerta tipo patron con ambito valor (la base ya lo admitía); el comprobador la trata como las de lista y vista, tras el cierre, con una lista de un solo valor (velas diarias).
+- NORMA NUEVA de Sergi (12/12): todo desplegable de la app tiene que poder buscar por texto. En la ventana de alertas, la lista o la vista se eligen con el buscador de siempre (components/BuscadorEstrategia.js, que acepta ahora placeholder, etiqueta y dato, y no pinta el título de un grupo vacío).
+- Comprobación alertas-patrones.js ampliada.

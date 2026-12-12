@@ -15,6 +15,7 @@ import { SETUPS_PATRON } from '../lib/alertas/patrones'
 import { SETUPS } from '../lib/screener/oportunidades'
 import { listarVistas } from '../lib/screener/vistasBase'
 import { cambiaFormaDibujo } from '../lib/alertas/dibujo'
+import BuscadorEstrategia from './BuscadorEstrategia'
 import Ayuda from './BuilderAyuda'
 import FilasAlerta from './FilasAlerta'
 
@@ -155,7 +156,7 @@ export function PanelAlertas({ simbolo, ahora, estado, onNueva, onEditar, onIrAV
       <div key={a.id} data-alerta={a.id} data-elegida={elegida === a.id ? '1' : undefined} onClick={g ? (e) => { if (!sen && !e.target.closest('button')) onEditar(a) } : onElegir ? (e) => { if (!e.target.closest('button')) onElegir(a) } : undefined} title={onElegir ? (a.simbolo === sim ? 'Elegir su línea en el gráfico (↑ ↓ la mueven, Supr la borra)' : `Abrir el gráfico de ${a.simbolo} con esta alerta`) : undefined} style={{ cursor: onElegir ? 'pointer' : 'default', padding: '5px 10px', borderBottom: '1px solid var(--border)', opacity: a.activa ? 1 : 0.55, background: elegida === a.id ? 'rgba(255,209,102,0.12)' : 'transparent', animation: conAviso.has(a.id) ? 'alertaParpadeo 1s ease-in-out infinite alternate' : 'none', borderLeft: elegida === a.id ? '2px solid #ffd166' : '2px solid transparent' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           {/* §222: los iconos de la 🔔 de siempre: 🎯 alerta de precio (toca, cierra, se mueve un %), ⚡ alerta técnica (condición) */}
-          <span title={g ? 'Alerta de patrones de una lista o una vista' : a.tipo === 'condicion' || a.tipo === 'estrategia' ? 'Alerta técnica' : `Alerta de precio${a.tipo === 'movimiento' ? '' : baja ? ' · avisa al bajar' : ' · avisa al subir'}`} style={{ width: 18, flexShrink: 0, fontSize: 14, lineHeight: 1 }}>{sen ? '●' : g ? '🔎' : a.tipo === 'condicion' || a.tipo === 'estrategia' ? '⚡' : '🎯'}</span>
+          <span title={g ? 'Alerta de patrones de una lista o una vista' : a.tipo === 'condicion' || a.tipo === 'estrategia' ? 'Alerta técnica' : `Alerta de precio${a.tipo === 'movimiento' ? '' : baja ? ' · avisa al bajar' : ' · avisa al subir'}`} style={{ width: 18, flexShrink: 0, fontSize: 14, lineHeight: 1 }}>{sen ? '●' : g || a.tipo === 'patron' ? '🔎' : a.tipo === 'condicion' || a.tipo === 'estrategia' ? '⚡' : '🎯'}</span>
           {g ? <span data-grupo-alerta style={{ color: 'var(--accent)', fontSize: 11, fontWeight: 700, flexShrink: 0, maxWidth: '45%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={nombreGrupo(a, grupos)}>{nombreGrupo(a, grupos)}</span> : conValor && nombreValor(a.simbolo)}
           <span data-resumen-alerta style={{ flex: 1, fontSize: 12, color: 'var(--text)', fontWeight: 600, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={asiSeLee(a, grupos)}>{resumenAlerta(a)}</span>
           <button onClick={() => prueba(estado.cambiar(a.id, a.activa ? { activa: false } : { activa: true, armada: true }))} title={a.activa ? 'Apagar (no avisa hasta que la enciendas)' : 'Volver a encender'} style={boton()}>{a.activa ? '⏸' : '↻'}</button>
@@ -233,7 +234,7 @@ export function PanelAlertas({ simbolo, ahora, estado, onNueva, onEditar, onIrAV
 }
 
 // ── La ventana «Nueva alerta» ──
-const TIPOS_VENTANA = [['toca', 'Toca el precio'], ['cierra', 'Cierra por encima / por debajo'], ['movimiento', 'Se mueve un %'], ['condicion', 'Condición del catálogo'], ['estrategia', 'Señal de una estrategia']]
+const TIPOS_VENTANA = [['toca', 'Toca el precio'], ['cierra', 'Cierra por encima / por debajo'], ['movimiento', 'Se mueve un %'], ['condicion', 'Condición del catálogo'], ['estrategia', 'Señal de una estrategia'], ['patron', 'Un patrón (los de «Oportunidades»)']]
 // §387: las estrategias que se pueden elegir: las de tarjetas con velas diarias (las semanales, más adelante).
 const esDiaria = (e) => { try { const p = typeof e.params === 'string' ? JSON.parse(e.params || '{}') : (e.params || {}); return p.intervalo !== 'semanal' } catch (_) { return true } }
 export const estrategiasParaAlerta = (estrategias) => (estrategias || []).filter(e => e?.definition?.tipo === 'editor' && esDiaria(e))
@@ -254,6 +255,7 @@ export function VentanaAlerta({ inicial, ahora, onGuardar, onCerrar, grupos = nu
   const ponAmbito = (ambito) => {
     if (ambito === 'valor') { setA(x => ({ ...x, ambito: 'valor', ambito_id: null, simbolo: simboloValor.current, tipo: 'toca', regla: {}, despues: 'una_vez' })); return }
     const de = ambito === 'lista' ? (grupos?.listas || []) : (grupos?.vistas || [])
+    setTextoGrupo(de[0] ? (ambito === 'lista' ? de[0].name : de[0].nombre) : '')
     setA(x => ({ ...x, ambito, ambito_id: de[0] ? String(de[0].id) : null, simbolo: null, tipo: 'patron', regla: { ...PATRON_DEFECTO, setups: [...PATRON_DEFECTO.setups], listas: [...PATRON_DEFECTO.listas] }, despues: 'cada_vez' }))
   }
   const [nivelTxt, setNivelTxt] = useState(inicial?.regla?.nivel != null ? String(inicial.regla.nivel).replace('.', ',') : '')
@@ -280,6 +282,31 @@ export function VentanaAlerta({ inicial, ahora, onGuardar, onCerrar, grupos = nu
     setGuardando(true); setFallo(null)
     try { await onGuardar(final); onCerrar() } catch (e) { setFallo(e.message); setGuardando(false) }
   }
+  // §391: lo de los patrones, igual en un valor, una lista o una vista.
+  const opcionesPatron = (<>
+            <label style={etiqueta}>Avisa de estos patrones (los de «Oportunidades»)</label>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
+              {SETUPS_PATRON.map(s => { const on = (a.regla?.setups || []).includes(s); return (
+                <label key={s} style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 5, fontSize: 12, color: 'var(--text)', cursor: 'pointer' }}>
+                  <input type="checkbox" data-setup-alerta={s} checked={on} onChange={() => ponRegla({ setups: on ? a.regla.setups.filter(x => x !== s) : SETUPS_PATRON.filter(x => x === s || (a.regla?.setups || []).includes(x)) })} style={{ margin: 0, width: 'auto' }}/>{SETUPS[s]}
+                </label>) })}
+            </div>
+            <label style={etiqueta}>Cuándo</label>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
+              {[['aPunto', 'Se pone a punto'], ['rompe', 'Ha roto hoy']].map(([l, t]) => { const on = (a.regla?.listas || []).includes(l); return (
+                <label key={l} style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 5, fontSize: 12, color: 'var(--text)', cursor: 'pointer' }}>
+                  <input type="checkbox" data-lista-alerta={l} checked={on} onChange={() => ponRegla({ listas: on ? a.regla.listas.filter(x => x !== l) : ['rompe', 'aPunto'].filter(x => x === l || (a.regla?.listas || []).includes(x)) })} style={{ margin: 0, width: 'auto' }}/>{t}
+                </label>) })}
+            </div>
+            <label style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text)', cursor: 'pointer' }}>
+              <input type="checkbox" data-entrada-auto checked={!!a.regla?.entradaAuto} onChange={() => ponRegla({ entradaAuto: !a.regla?.entradaAuto })} style={{ margin: 0, width: 'auto' }}/>
+              Poner sola una alerta en la orden de entrada de cada «a punto»
+            </label>
+            {a.ambito === 'vista' && <div style={{ fontSize: 10, color: GRIS, marginTop: 6 }}>Mira los valores que pasan la vista ese día, con los filtros ⚙ que tenga en «Oportunidades».</div>}
+  </>)
+  // §391: el desplegable de la lista o la vista, con buscador (norma: todo desplegable busca por texto).
+  const deGrupoLista = (a.ambito === 'lista' ? grupos?.listas || [] : grupos?.vistas || []).map(x => ({ id: x.id, name: a.ambito === 'lista' ? x.name : x.nombre }))
+  const [textoGrupo, setTextoGrupo] = useState(() => deGrupoLista.find(x => String(x.id) === String(inicial?.ambito_id))?.name || '')
   const radio = (valor, actual, texto, onSel) => (
     <label key={valor} style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text)', cursor: 'pointer', marginBottom: 3 }}>
       <input type="radio" checked={actual === valor} onChange={() => onSel(valor)} style={{ margin: 0, width: 'auto' }}/>{texto}
@@ -302,29 +329,10 @@ export function VentanaAlerta({ inicial, ahora, onGuardar, onCerrar, grupos = nu
         {g && (
           <div data-patron-alerta style={{ marginBottom: 10 }}>
             <label style={etiqueta}>{a.ambito === 'lista' ? 'La lista' : 'La vista'}</label>
-            <select data-campo="ambito_id" value={a.ambito_id ?? ''} disabled={editando} onChange={e => pon({ ambito_id: e.target.value || null })} style={{ ...campo, width: '100%', marginBottom: 10 }}>
-              {!(a.ambito === 'lista' ? grupos?.listas : grupos?.vistas)?.length && <option value="">{a.ambito === 'lista' ? 'No tienes listas' : 'No tienes vistas'}</option>}
-              {(a.ambito === 'lista' ? grupos?.listas || [] : grupos?.vistas || []).map(x => <option key={x.id} value={String(x.id)}>{a.ambito === 'lista' ? x.name : x.nombre}</option>)}
-            </select>
-            <label style={etiqueta}>Avisa de estos patrones (los de «Oportunidades»)</label>
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
-              {SETUPS_PATRON.map(s => { const on = (a.regla?.setups || []).includes(s); return (
-                <label key={s} style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 5, fontSize: 12, color: 'var(--text)', cursor: 'pointer' }}>
-                  <input type="checkbox" data-setup-alerta={s} checked={on} onChange={() => ponRegla({ setups: on ? a.regla.setups.filter(x => x !== s) : SETUPS_PATRON.filter(x => x === s || (a.regla?.setups || []).includes(x)) })} style={{ margin: 0, width: 'auto' }}/>{SETUPS[s]}
-                </label>) })}
-            </div>
-            <label style={etiqueta}>Cuándo</label>
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
-              {[['aPunto', 'Se pone a punto'], ['rompe', 'Ha roto hoy']].map(([l, t]) => { const on = (a.regla?.listas || []).includes(l); return (
-                <label key={l} style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 5, fontSize: 12, color: 'var(--text)', cursor: 'pointer' }}>
-                  <input type="checkbox" data-lista-alerta={l} checked={on} onChange={() => ponRegla({ listas: on ? a.regla.listas.filter(x => x !== l) : ['rompe', 'aPunto'].filter(x => x === l || (a.regla?.listas || []).includes(x)) })} style={{ margin: 0, width: 'auto' }}/>{t}
-                </label>) })}
-            </div>
-            <label style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text)', cursor: 'pointer' }}>
-              <input type="checkbox" data-entrada-auto checked={!!a.regla?.entradaAuto} onChange={() => ponRegla({ entradaAuto: !a.regla?.entradaAuto })} style={{ margin: 0, width: 'auto' }}/>
-              Poner sola una alerta en la orden de entrada de cada «a punto»
-            </label>
-            {a.ambito === 'vista' && <div style={{ fontSize: 10, color: GRIS, marginTop: 6 }}>Mira los valores que pasan la vista ese día, con los filtros ⚙ que tenga en «Oportunidades».</div>}
+            {editando ? <div data-campo="ambito_id" style={{ fontSize: 12, color: 'var(--text)', marginBottom: 10 }}>{deGrupoLista.find(x => String(x.id) === String(a.ambito_id))?.name || '—'}</div>
+              : !deGrupoLista.length ? <div data-campo="ambito_id" style={{ fontSize: 12, color: GRIS, marginBottom: 10 }}>{a.ambito === 'lista' ? 'No tienes listas' : 'No tienes vistas'}</div>
+              : <BuscadorEstrategia key={a.ambito} grupos={[{ titulo: '', estrategias: deGrupoLista }]} texto={textoGrupo} onTexto={setTextoGrupo} elegida={a.ambito_id} onElige={x => pon({ ambito_id: String(x.id) })} placeholder={a.ambito === 'lista' ? 'Escribe el nombre de una lista…' : 'Escribe el nombre de una vista…'} etiqueta={a.ambito === 'lista' ? 'La lista' : 'La vista'} dato="grupo-alerta" style={{ marginBottom: 10 }}/>}
+            {opcionesPatron}
           </div>)}
         {!g && typeof ahora === 'number' && <div style={{ fontSize: 11, color: 'var(--text2)', marginBottom: 10 }}>Valor ahora: <b style={{ color: 'var(--text)' }}>{fmt(ahora)}</b></div>}
         {!g && <>
@@ -337,7 +345,7 @@ export function VentanaAlerta({ inicial, ahora, onGuardar, onCerrar, grupos = nu
             <div style={{ fontSize: 10, color: GRIS, marginTop: 4 }}>La línea cuenta alargada (no espera a la punta que dibujaste) y se mira dónde está cada día. Si la mueves, la sigue; si la borras, se apaga.</div>
           </div>) : <>
         <label style={etiqueta}>Cuándo</label>
-        <select data-campo="tipo" value={a.tipo} onChange={e => { const t = e.target.value; pon({ tipo: t, regla: t === 'condicion' ? { filas: [] } : {}, ...(t === 'estrategia' ? { despues: 'cada_vez' } : {}) }) }} style={{ ...campo, width: '100%', marginBottom: 10 }}>
+        <select data-campo="tipo" value={a.tipo} onChange={e => { const t = e.target.value; pon({ tipo: t, regla: t === 'condicion' ? { filas: [] } : t === 'patron' ? { ...PATRON_DEFECTO, setups: [...PATRON_DEFECTO.setups], listas: [...PATRON_DEFECTO.listas] } : {}, ...(t === 'estrategia' || t === 'patron' ? { despues: 'cada_vez' } : {}) }) }} style={{ ...campo, width: '100%', marginBottom: 10 }}>
           {TIPOS_VENTANA.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
         </select>
         </>}
@@ -380,12 +388,15 @@ export function VentanaAlerta({ inicial, ahora, onGuardar, onCerrar, grupos = nu
             </select>
             <div style={{ fontSize: 10, color: GRIS, marginTop: 4 }}>Se mira al cierre, con la estrategia tal como esté guardada ese día. Las de velas semanales, más adelante.</div>
           </div>)}
+        {a.tipo === 'patron' && <div data-patron-alerta style={{ marginBottom: 10 }}>{opcionesPatron}</div>}
+        {a.tipo !== 'patron' && <>
         <label style={etiqueta}>Después de saltar</label>
         <div style={{ marginBottom: 10 }}>
           {radio('una_vez', a.despues, 'Una vez (se apaga)', v => pon({ despues: v }))}
           {radio('una_al_dia', a.despues, 'Una vez al día', v => pon({ despues: v }))}
           {radio('cada_vez', a.despues, 'Cada vez que vuelva a pasar', v => pon({ despues: v }))}
         </div>
+        </>}
         </>}
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 10 }}>
           <span style={{ ...etiqueta, marginBottom: 0 }}>Caduca</span>
