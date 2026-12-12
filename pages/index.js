@@ -51,7 +51,7 @@ import { nDeUniverso, reglaDeUniverso, nombreUniverso, FRASE_REGLA, cargaUnivers
 import AvisoUniverso from '../components/AvisoUniverso'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1453'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1454'.replace('Trading Simulator ','')
 // memo: una vez montada, la pantalla 🎯 se queda montada (oculta) al cambiar de sección; así no se vuelve a pintar
 // con cada render de la página mientras sus props no cambien (todas son estables: estado, apiFetch y onProbarOptimiza).
 const OptimizacionPanelMemo = memo(OptimizacionPanel)
@@ -82,6 +82,7 @@ import DiagnosticoPanel, { AvisoSinOperaciones } from '../components/Diagnostico
 import { destinoDeUrl } from '../lib/alertas/notificacion'
 import { useAlertas, PanelAlertas, VentanaAlerta, useEstiloLineas, BandejaAlertas, alertaDeGrupo } from '../components/PanelAlertas'   // §218: las alertas nuevas
 import { lineasDeAlertas, reglaArrastrada, alertaNueva } from '../lib/alertas/pantalla'
+import { alertaDeDibujo, esAlertaDibujo } from '../lib/alertas/dibujo'   // §388: la 🔔 de la barrita de una línea
 import StrategiesManager from '../components/StrategiesManager'
 import StrategyEditorPanel from '../components/StrategyEditorPanel'
 import EditorPanel from '../components/EditorPanel'
@@ -5174,6 +5175,9 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   const hayResumenDer=!replay&&!!result&&!result.isBareChart&&(metricsLayout==='panel'||metricsLayout==='multi')&&!!metricsResumen
   const pesDer=replay?'replay':hayResumenDer?pestanaDer:'alertas'
   const abreNuevaAlerta=(price,ultimo)=>setVentanaAlerta({inicial:alertaNueva(simbolo,price,ultimo??ultimoPrecio)})
+  // §388: la 🔔 de una línea: si ya tiene una alerta encendida, se abre para cambiarla; si no, una nueva «toca tu línea».
+  const alertasDeDibujos=useMemo(()=>(alertasN.alertas||[]).filter(a=>a.activa&&esAlertaDibujo(a)&&String(a.simbolo).toUpperCase()===String(simbolo||'').toUpperCase()).map(a=>a.regla.dibujo),[alertasN.alertas,simbolo])
+  const abreAlertaDibujo=(d,fechas,ultimo)=>{const ya=(alertasN.alertas||[]).find(a=>a.activa&&esAlertaDibujo(a)&&a.regla.dibujo===d.id&&String(a.simbolo).toUpperCase()===String(simbolo||'').toUpperCase());setVentanaAlerta({inicial:ya||alertaDeDibujo(simbolo,d,fechas,ultimo??ultimoPrecio)})}
   // §221: pulsar una línea la elige y abre «Alertas»; pulsar en cualquier otro punto del gráfico vuelve a «Resumen». Supr la borra.
   const eligeAlertaGrafico=id=>{setAlertaElegida(id||null);setPestanaDer(id?'alertas':'resumen')}
   const borraAlertaGrafico=id=>{setAlertaElegida(null);alertasN.borrar(id).catch(()=>{})}
@@ -5748,7 +5752,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1453</title>
+        <title>Trading Simulator V9.1454</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -5837,7 +5841,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1453
+            <span className="dot"/>Trading Simulator V9.1454
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}
@@ -7763,7 +7767,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                         pendingOrders={pendingOrdersForSym}
                         simbolo={simbolo}
                         dibujar dibujarArriba={30} arriesgoDefecto={(()=>{const _a=(contributions||[]).reduce((s,c)=>s+(c.type==='aportacion'?1:c.type==='retirada'?-1:0)*Number(c.amount||0),0)+(tlFifo.closedTrades||[]).reduce((s,t)=>s+(t.pnl_eur||t._pnl_eur||0),0)+(tlFifo.openPositions||[]).reduce((s,p)=>s+(p._pnl_float_eur||0),0);const _v=riskActiveProfile?.risk_per_trade_value;if(_v==null)return null;return (riskActiveProfile?.risk_per_trade_type||'%')==='%'?_a*_v/100:Number(_v)})()}
-                        onAlertaPrecio={(price,ultimo)=>abreNuevaAlerta(price,ultimo)}
+                        onAlertaPrecio={(price,ultimo)=>abreNuevaAlerta(price,ultimo)} onAlertaDibujo={abreAlertaDibujo} alertasDibujo={alertasDeDibujos}
                         trades={result.isBareChart?[]:result.trades||[]}
                         isBareChart={result.isBareChart??false}
                         chartHeight={result.isBareChart?bareChartHeight:candleH}
@@ -7937,7 +7941,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                         pendingOrders={pendingOrdersForSym}
                         simbolo={simbolo}
                         dibujar arriesgoDefecto={(()=>{const _a=(contributions||[]).reduce((s,c)=>s+(c.type==='aportacion'?1:c.type==='retirada'?-1:0)*Number(c.amount||0),0)+(tlFifo.closedTrades||[]).reduce((s,t)=>s+(t.pnl_eur||t._pnl_eur||0),0)+(tlFifo.openPositions||[]).reduce((s,p)=>s+(p._pnl_float_eur||0),0);const _v=riskActiveProfile?.risk_per_trade_value;if(_v==null)return null;return (riskActiveProfile?.risk_per_trade_type||'%')==='%'?_a*_v/100:Number(_v)})()}
-                        onAlertaPrecio={(price,ultimo)=>abreNuevaAlerta(price,ultimo)}
+                        onAlertaPrecio={(price,ultimo)=>abreNuevaAlerta(price,ultimo)} onAlertaDibujo={abreAlertaDibujo} alertasDibujo={alertasDeDibujos}
                           trades={result.isBareChart?[]:result.trades||[]}
                           isBareChart={result.isBareChart??false}
                           fillHeight={true}

@@ -264,6 +264,7 @@ export function VentanaAlerta({ inicial, ahora, onGuardar, onCerrar, grupos = nu
   // La alerta tal como quedaría con lo escrito.
   const final = useMemo(() => {
     const r = a.regla || {}, nivel = aNumero(nivelTxt), pct = aNumero(pctTxt)
+    if (a.tipo === 'toca' && r.dibujo != null) return a   // §388: la de un dibujo lleva su nivel y su sentido (los pone la línea)
     if (a.tipo === 'toca') return { ...a, regla: { nivel, sentido: sentidoToca(nivel, ahora) || r.sentido || 'sube' } }
     if (a.tipo === 'cierra') return { ...a, regla: { nivel, lado: r.lado || (Number.isFinite(nivel) && typeof ahora === 'number' && nivel < ahora ? 'debajo' : 'encima') } }
     if (a.tipo === 'movimiento') return { ...a, regla: { pct, sentido: r.sentido || 'baja' } }
@@ -326,11 +327,18 @@ export function VentanaAlerta({ inicial, ahora, onGuardar, onCerrar, grupos = nu
           </div>)}
         {!g && typeof ahora === 'number' && <div style={{ fontSize: 11, color: 'var(--text2)', marginBottom: 10 }}>Valor ahora: <b style={{ color: 'var(--text)' }}>{fmt(ahora)}</b></div>}
         {!g && <>
+        {a.regla?.dibujo != null ? (
+          <div data-alerta-dibujo style={{ marginBottom: 10 }}>
+            <label style={etiqueta}>Cuándo</label>
+            <div style={{ fontSize: 12, color: 'var(--text)' }}>El precio toca tu línea del gráfico{Number.isFinite(a.regla.nivel) ? <> (hoy está en <b>{fmt(a.regla.nivel)}</b>; avisa al {a.regla.sentido === 'baja' ? 'BAJAR' : 'SUBIR'} hasta ella)</> : ''}.</div>
+            <div style={{ fontSize: 10, color: GRIS, marginTop: 4 }}>Se mira cada 15 minutos dónde está la línea ese día. Si la mueves, la sigue; si la borras, se apaga.</div>
+          </div>) : <>
         <label style={etiqueta}>Cuándo</label>
         <select data-campo="tipo" value={a.tipo} onChange={e => { const t = e.target.value; pon({ tipo: t, regla: t === 'condicion' ? { filas: [] } : {}, ...(t === 'estrategia' ? { despues: 'cada_vez' } : {}) }) }} style={{ ...campo, width: '100%', marginBottom: 10 }}>
           {TIPOS_VENTANA.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
         </select>
-        {(a.tipo === 'toca' || a.tipo === 'cierra') && (
+        </>}
+        {(a.tipo === 'toca' || a.tipo === 'cierra') && a.regla?.dibujo == null && (
           <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', marginBottom: 10 }}>
             {a.tipo === 'cierra' && (
               <div><label style={etiqueta}>Cierra por</label>
@@ -340,7 +348,7 @@ export function VentanaAlerta({ inicial, ahora, onGuardar, onCerrar, grupos = nu
             <div style={{ flex: 1 }}><label style={etiqueta}>Precio</label>
               <input data-campo="nivel" value={nivelTxt} onChange={e => setNivelTxt(e.target.value)} inputMode="decimal" style={{ ...campo, width: '100%', fontWeight: 700, border: '1px solid var(--accent)' }}/></div>
           </div>)}
-        {a.tipo === 'toca' && Number.isFinite(final.regla.nivel) && typeof ahora === 'number' && (
+        {a.tipo === 'toca' && a.regla?.dibujo == null && Number.isFinite(final.regla.nivel) && typeof ahora === 'number' && (
           <div style={{ fontSize: 10, color: GRIS, marginTop: -6, marginBottom: 10 }}>
             {final.regla.sentido === 'sube' ? 'Está por encima del precio de ahora: avisará al SUBIR hasta él.' : 'Está por debajo del precio de ahora: avisará al BAJAR hasta él.'} {textoDistancia(distancia(final, ahora))} del precio.
           </div>)}

@@ -18,6 +18,7 @@ import { createPortal } from 'react-dom'
 import { escala, fechaDeIndice, indiceDeFecha, iman, PUNTOS_DE } from '../lib/dibujos/geometria'
 import { HERRAMIENTAS, ATAJOS, COLORES, TAMANOS_TEXTO, necesita, colocaPosicion, formasMedir, formas, provisional, creaDibujo, mueve, mueveAsa, duplica, colorDe, grosorDe, tamDe, pasoFlecha, estiloRecordado } from '../lib/dibujos/pantalla'
 import Ayuda from './BuilderAyuda'
+import { conAlerta } from '../lib/alertas/dibujo'
 import { leerDibujos, guardarDibujos, simboloDe, resumenDibujos, borrarTodosLosDibujos } from '../lib/dibujos/guardados'
 import { hayConfigSupabase, ctxConSesion } from '../lib/supabase'
 
@@ -82,7 +83,9 @@ const AYUDA = 'Herramientas para dibujar encima de las velas, como en TradingVie
   + '• Ejemplo de Fibonacci: de un mínimo en 100 a un máximo en 150, el nivel 0,618 queda en 150 − 50 × 0,618 = 119,10.\n\n'
   + 'Los dibujos se guardan solos con cada valor (un momento después de cada cambio) y valen igual en velas diarias y semanales: cada punto va por su fecha y su precio.'
 
-export default function DibujosGrafico({ chartRef, seriesRef, containerRef, wrapRef, barraRef, data, simbolo, ctx: ctxProp = undefined, arriba = 0, onAlerta = null, arriesgoDefecto = null, sinEstrategia = false, onSinEstrategia = null, onApuntando = null }) {
+export default function DibujosGrafico({ chartRef, seriesRef, containerRef, wrapRef, barraRef, data, simbolo, ctx: ctxProp = undefined, arriba = 0, onAlerta = null, arriesgoDefecto = null, sinEstrategia = false, onSinEstrategia = null, onApuntando = null, onAlertaDibujo = null, alertasDibujo = null }) {
+  // §388: onAlertaDibujo(dibujo, fechas de las velas, último cierre): con él sale la 🔔 en la barrita de las líneas (tendencia, rayo,
+  // horizontal); alertasDibujo = los ids de los dibujos que ya tienen una alerta encendida (su 🔔 sale amarilla).
   // sinEstrategia / onSinEstrategia (§213): el ojo de la barra oculta lo que pinta la estrategia (lo lleva CandleChart).
   // arriesgoDefecto: € que se arriesgan por operación según el perfil de riesgo (lo pone pages/index.js); la posición nueva sale con él
   // (o con el último que se escribió en una posición).
@@ -485,6 +488,9 @@ export default function DibujosGrafico({ chartRef, seriesRef, containerRef, wrap
         </span>
       )}
       {del.tipo === 'texto' && <span title="Cambiar el texto" onClick={() => setTexto({ id: del.id, fecha: del.puntos[0].fecha, precio: del.puntos[0].precio, valor: del.texto || '' })} style={{ cursor: 'pointer', padding: '0 3px' }}>✎</span>}
+      {onAlertaDibujo && conAlerta(del) && (() => { const tiene = (alertasDibujo || []).includes(del.id); return (
+        <span data-alerta-dibujo-boton="" title={tiene ? 'Esta línea tiene una alerta: pulsa para cambiarla' : 'Avisarme cuando el precio toque esta línea'} onClick={() => onAlertaDibujo(del, (data || []).map(x => x.date), ultimoCierre)}
+          style={{ cursor: 'pointer', fontSize: 13, lineHeight: 1, padding: '0 3px', filter: tiene ? 'none' : 'grayscale(1) brightness(1.6)', opacity: tiene ? 1 : 0.85 }}>🔔</span>) })()}
       <span title="Duplicar" onClick={() => { const n = duplica(del, esc); cambia([...dibujos, n]); setElegido(n.id) }} style={{ cursor: 'pointer', color: '#9fb6cf' }}><Icono n="duplicar" /></span>
       <span title="Borrar este dibujo (Supr)" onClick={() => borra(del.id)} style={{ cursor: 'pointer', color: '#ff4d6d' }}><Icono n="papelera" /></span>
     </div>

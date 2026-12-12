@@ -260,7 +260,15 @@ async function enTandas(xs, n, fn) { let i = 0; await Promise.all(Array.from({ l
     const tickersEst = (a) => { const e = estrategias[String(a.regla.estrategia)]; if (!e || e.user_id !== a.user_id) return []; try { return require(path.join(RAIZ, 'lib', 'pruebaAzar.js')).tickersDe(e.definition) } catch (_) { return [] } }
     // Los símbolos: los de las alertas y los que miran las condiciones y las estrategias (con toda su historia).
     const conHistoria = new Set([...listas.filter(a => a.tipo === 'condicion').flatMap(a => [a.simbolo, ...M.filasDe(a).map(f => f.quien)]),
-      ...listas.filter(a => a.tipo === 'estrategia').flatMap(a => [a.simbolo, ...tickersEst(a)])])
+      ...listas.filter(a => a.tipo === 'estrategia').flatMap(a => [a.simbolo, ...tickersEst(a)]),
+      ...listas.filter(a => a.regla?.dibujo != null).map(a => a.simbolo)])   // §388: las fechas de las velas, para situar la línea
+    // §388: los dibujos de los valores con alertas «toca un dibujo» (de su dueño).
+    const Dj = require(path.join(RAIZ, 'lib', 'alertas', 'dibujo.js')), Gm = require(path.join(RAIZ, 'lib', 'dibujos', 'geometria.js'))
+    const dibujosDe = {}
+    for (const a of listas.filter(x => x.regla?.dibujo != null)) {
+      const k = a.user_id + '|' + a.simbolo
+      if (!(k in dibujosDe)) dibujosDe[k] = Gm.limpiaDibujos((await db(`dibujos_grafico?user_id=eq.${a.user_id}&simbolo=eq.${encodeURIComponent(a.simbolo)}&select=dibujos`))[0]?.dibujos || [])
+    }
     const simbolos = [...new Set([...listas.map(a => a.simbolo), ...conHistoria])]
     const datos = {}, fallos = {}
     if (PRECIOS) {
@@ -273,9 +281,16 @@ async function enTandas(xs, n, fn) { let i = 0; await Promise.all(Array.from({ l
     const velasDe = (s) => datos[s]?.velas || null
     const avisos = []
     let saltos = 0
-    for (const a of listas) {
+    for (let a of listas) {
       const d = datos[a.simbolo]
       if (!d) continue
+      if (a.regla?.dibujo != null) {   // §388: la línea, en el precio de hoy
+        const pr = Dj.preparaAlertaDibujo(a, dibujosDe[a.user_id + '|' + a.simbolo], d.velas.map(v => v.date), d.fecha, d.dia.ahora, AHORA)
+        if (pr.apagar) { apunta(`· ${a.simbolo} (toca un dibujo): la línea ya no está, se apaga`); if (!ENSAYO) await db(`alertas?id=eq.${a.id}`, { metodo: 'PATCH', cuerpo: { activa: false } }); continue }
+        if (Object.keys(pr.cambios).length && !ENSAYO) await db(`alertas?id=eq.${a.id}`, { metodo: 'PATCH', cuerpo: pr.cambios })
+        if (!pr.alerta) { apunta(`· ${a.simbolo} (toca un dibujo): la línea no tiene precio hoy`); continue }
+        a = pr.alerta
+      }
       const est = a.tipo === 'estrategia' ? estrategias[String(a.regla.estrategia)] : null
       const ctx = { fecha: d.fecha, zona: d.zona, dia: d.dia, cerrada: d.cerrada, cierreAyer: d.cierreAyer, velasDe,
         estrategias: est && est.user_id === a.user_id ? { [String(est.id)]: est } : {} }
