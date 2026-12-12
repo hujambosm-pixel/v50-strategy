@@ -470,6 +470,29 @@ const VELAS = F.map((date, k) => ({ date, open: 100 + k, high: 104 + k, low: 98 
     tecla('Escape'); await D.espera(20)
     ok(!/rgba\(76, ?154, ?255/.test(boton('tendencia').style.background), 'Esc vuelve al cursor')
     m7.quita()
+    // §388: la 🔔 de la barrita (solo en líneas de tendencia, rayos y horizontales, y solo con onAlertaDibujo).
+    localStorage.removeItem('dibujos.seguir')
+    const esperaBarra = async () => { for (let k = 0; k < 100 && !boton('tendencia'); k++) await D.espera(20) }
+    DG._memoriaDibujos.clear(); DG._leidosDibujos.clear()
+    const pedidos = []
+    const m11 = D.monta(React.createElement(Dib, { ...props('MSFT'), onAlertaDibujo: (d, fs2, u) => pedidos.push([d, fs2, u]), alertasDibujo: [] }), RDC); await D.espera(40); await esperaBarra()
+    const mem11 = () => DG._memoriaDibujos.get('MSFT') || []
+    const campana = () => m11.raiz.busca(n => n.hasAttribute('data-alerta-dibujo-boton'))
+    D.pulsa(boton('tendencia')); await D.espera(20); lanza('mousedown', ev(0, 100)); lanza('mousedown', ev(20, 80)); await D.espera(20)
+    ok(!!campana() && /Avisarme cuando el precio toque esta línea/.test(campana().getAttribute('title')), 'una línea de tendencia elegida: su barrita lleva la 🔔')
+    D.pulsa(campana()); await D.espera(20)
+    ok(pedidos.length === 1 && pedidos[0][0].id === mem11()[0].id && pedidos[0][1].length === VELAS.length && pedidos[0][2] === VELAS[VELAS.length - 1].close, 'pulsarla pide la alerta de ESA línea, con las fechas de las velas y el último cierre')
+    D.pulsa(boton('rectangulo')); await D.espera(20); lanza('mousedown', ev(30, 100)); lanza('mousedown', ev(50, 80)); await D.espera(20)
+    ok(!!m11.raiz.busca(n => n.hasAttribute('data-barrita')) && !campana(), 'un rectángulo no lleva 🔔')
+    m11.quita()
+    const m12 = D.monta(React.createElement(Dib, { ...props('MSFT'), onAlertaDibujo: () => {}, alertasDibujo: [mem11()[0].id] }), RDC); await D.espera(40); await esperaBarra()
+    D.pulsa(boton('tendencia')); await D.espera(20); D.pulsa(boton('tendencia')); tecla('Escape'); await D.espera(20)
+    const sinCampana = !m12.raiz.busca(n => n.hasAttribute('data-alerta-dibujo-boton'))
+    m12.quita()
+    const m13 = D.monta(React.createElement(Dib, { ...props('INTC') }), RDC); await D.espera(40); await esperaBarra()
+    D.pulsa(boton('horizontal')); await D.espera(20); lanza('mousedown', ev(30, 50)); await D.espera(20)
+    ok(!!m13.raiz.busca(n => n.hasAttribute('data-barrita')) && !m13.raiz.busca(n => n.hasAttribute('data-alerta-dibujo-boton')) && sinCampana, 'sin onAlertaDibujo no hay 🔔 (y sin nada elegido, tampoco)')
+    m13.quita()
   }
 
   console.log(fallos ? `\n${fallos} FALLOS` : '\nTodo en verde')

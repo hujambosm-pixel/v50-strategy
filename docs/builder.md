@@ -4621,4 +4621,9 @@ Sergi montó «liquidez → 100 % TQQQ cuando TQQQ cruza su EMA 20» y no entrab
 - En la barrita del dibujo elegido de una línea de tendencia, un rayo o una horizontal sale una 🔔 (gris; amarilla si esa línea ya tiene una alerta encendida, y entonces abre esa para cambiarla). Abre «Nueva alerta» con «El precio toca tu línea del gráfico (hoy está en X; avisa al SUBIR/BAJAR)», sin campo de precio.
 - Es una alerta «Toca el precio» (tipo toca: la base no cambia) con regla { nivel, sentido, dibujo: id, firma, movida? } (lib/alertas/dibujo.js). En cada pasada el comprobador lee los dibujos del valor (dibujos_grafico) y pone en nivel el precio de la línea en la vela de hoy (las inclinadas, alargadas a los dos lados). Si la línea ya no está, la alerta se apaga sin saltar. Si se ha movido (firma distinta), el sentido se decide otra vez con el precio de ahora y ese día solo cuenta el precio de ahora (como una alerta recién creada).
 - No pinta otra línea en el gráfico (la línea es el dibujo). El aviso dice «AAPL tocó tu línea (109,00)».
-- Comprobación nueva alertas-dibujo.js (cuentas a mano) en comunes.sh. Ensayo del comprobador con las alertas reales de Sergi: sin errores.
+- Comprobación nueva alertas-dibujo.js (cuentas a mano) en comunes.sh; dibujos-pantalla.js comprueba la 🔔 de la barrita (solo en tendencia, rayo y horizontal; pide la alerta de esa línea). Ensayo del comprobador con las alertas reales de Sergi: sin errores.
+
+## §389 · Borrada la tabla vieja «alarms» (12/12)
+- Con el OK de Sergi (12/12). Desde §372 nada la usaba; sus 3 filas (CNL, CRDO, ALAB) ya estaban copiadas en public.alertas desde §215. Nada de la base dependía de ella.
+- Copia antes de borrar en backups/alarms_borrada_20261212.json (fuera de git: filas exactas, columnas, restricciones, índices, política y permisos). SQL y REVERSIÓN en sql/alarms_borrar.sql (aplicado en la base local). sql/security_setup.sql y sql/alertas.sql la nombran todavía: son la historia de cómo se montó.
+- Con esto las ALERTAS quedan terminadas (partes a–e del boceto bocetos/alertas-patrones.html).

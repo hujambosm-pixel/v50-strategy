@@ -51,7 +51,7 @@ import { nDeUniverso, reglaDeUniverso, nombreUniverso, FRASE_REGLA, cargaUnivers
 import AvisoUniverso from '../components/AvisoUniverso'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1454'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1455'.replace('Trading Simulator ','')
 // memo: una vez montada, la pantalla 🎯 se queda montada (oculta) al cambiar de sección; así no se vuelve a pintar
 // con cada render de la página mientras sus props no cambien (todas son estables: estado, apiFetch y onProbarOptimiza).
 const OptimizacionPanelMemo = memo(OptimizacionPanel)
@@ -1085,7 +1085,7 @@ export default function Home() {
   // ── Auth ───────────────────────────────────────────────────
   const [session,setSession]=useState(undefined)  // undefined=loading, null=no sesión, obj=autenticado
   // §218: las alertas NUEVAS (tablas alertas y alertas_saltos). Las líneas del gráfico, 🎯, doble clic y la pestaña «Alertas» ya usan
-  // estas; la 🔔 vieja (tabla alarms) se retiró en §372 (la tabla sigue en la base, sin uso).
+  // estas; la 🔔 vieja se retiró en §372 y su tabla «alarms» se borró en §389.
   const alertasN=useAlertas({activo:!!session?.access_token})   // sin sesión no se pide nada (si no, un 401 daría «Tu sesión ha caducado»)
   const [ventanaAlerta,setVentanaAlerta]=useState(null) // { inicial } o null
   const [bandejaAbierta,setBandejaAbierta]=useState(false) // §385: la bandeja de la 🔔 de arriba
@@ -5752,7 +5752,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1454</title>
+        <title>Trading Simulator V9.1455</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -5841,7 +5841,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1454
+            <span className="dot"/>Trading Simulator V9.1455
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}

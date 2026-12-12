@@ -1,0 +1,35 @@
+-- sql/alarms_borrar.sql — BORRAR la tabla vieja «alarms» (la 🔔 de antes; docs/builder.md §389). Aplicado en la base LOCAL el 12/12/2026
+-- con el OK de Sergi (12/12: «Sí, las tres», parte e de las alertas).
+--
+-- POR QUÉ: desde §372 ninguna parte de la app la lee ni la escribe (las alertas viven en public.alertas, sql/alertas.sql, que en
+-- noviembre copió sus 3 filas: CNL toca 19,16 · CRDO toca 111,12 · ALAB EMA 10 cruza por debajo de la EMA 11). Nada de la base
+-- depende de ella (sin claves ajenas que la miren, sin vistas, sin disparadores).
+-- COPIA ANTES DE BORRAR: backups/alarms_borrada_20261212.json (fuera de git: filas exactas, columnas, restricciones, índices,
+-- política y permisos).
+
+DROP TABLE public.alarms;
+
+-- ── REVERSIÓN (la deja exactamente como estaba; las filas, de la copia) ──
+-- CREATE TABLE public.alarms (
+--   id uuid NOT NULL DEFAULT gen_random_uuid(),
+--   symbol text NOT NULL,
+--   name text DEFAULT ''::text,
+--   condition text NOT NULL DEFAULT 'ema_cross_up'::text,
+--   ema_r integer NOT NULL DEFAULT 10,
+--   ema_l integer NOT NULL DEFAULT 11,
+--   active boolean DEFAULT true,
+--   notes text DEFAULT ''::text,
+--   created_at timestamp with time zone DEFAULT now(),
+--   condition_detail text DEFAULT ''::text,
+--   price_level numeric,
+--   condition_id uuid,
+--   user_id uuid DEFAULT auth.uid(),
+--   CONSTRAINT alarms_pkey PRIMARY KEY (id),
+--   CONSTRAINT alarms_condition_id_fkey FOREIGN KEY (condition_id) REFERENCES public.conditions(id) ON DELETE SET NULL,
+--   CONSTRAINT alarms_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id)
+-- );
+-- CREATE INDEX idx_alarms_user ON public.alarms USING btree (user_id);
+-- ALTER TABLE public.alarms ENABLE ROW LEVEL SECURITY;
+-- CREATE POLICY owner_alarms ON public.alarms AS PERMISSIVE FOR ALL TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+-- GRANT ALL ON public.alarms TO anon, authenticated, service_role;
+-- INSERT INTO public.alarms SELECT * FROM json_populate_recordset(NULL::public.alarms, '<el array «filas» de backups/alarms_borrada_20261212.json>');

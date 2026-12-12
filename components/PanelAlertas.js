@@ -3,7 +3,7 @@
 //                     (el comprobador de Windows, scripts/alertas/, escribe los saltos en la base).
 //   PanelAlertas      la pestaña «Alertas» junto a «Resumen»: las alertas de ESTE valor, cuánto les falta, y «Saltaron».
 //   VentanaAlerta     la ventana «Nueva alerta» / «Cambiar alerta» con la frase «Así se lee».
-// La 🔔 de siempre (tabla alarms) sigue igual hasta que lo nuevo lo tenga todo (norma del mapa).
+// La 🔔 vieja se retiró en §372 y su tabla «alarms» se borró en §389 (copia en backups/alarms_borrada_20261212.json).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MONO } from '../lib/utils'
 import { hayConfigSupabase, ctxConSesion, fetchConSesion } from '../lib/supabase'
