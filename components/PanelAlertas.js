@@ -14,6 +14,7 @@ import { resumenAlerta, asiSeLee, distancia, textoDistancia, TEXTO_DESPUES, CUAN
 import { SETUPS_PATRON } from '../lib/alertas/patrones'
 import { SETUPS } from '../lib/screener/oportunidades'
 import { listarVistas } from '../lib/screener/vistasBase'
+import { cambiaFormaDibujo } from '../lib/alertas/dibujo'
 import Ayuda from './BuilderAyuda'
 import FilasAlerta from './FilasAlerta'
 
@@ -264,7 +265,7 @@ export function VentanaAlerta({ inicial, ahora, onGuardar, onCerrar, grupos = nu
   // La alerta tal como quedaría con lo escrito.
   const final = useMemo(() => {
     const r = a.regla || {}, nivel = aNumero(nivelTxt), pct = aNumero(pctTxt)
-    if (a.tipo === 'toca' && r.dibujo != null) return a   // §388: la de un dibujo lleva su nivel y su sentido (los pone la línea)
+    if (r.dibujo != null) return a   // §388: la de un dibujo lleva su nivel y su sentido o lado (los pone la línea)
     if (a.tipo === 'toca') return { ...a, regla: { nivel, sentido: sentidoToca(nivel, ahora) || r.sentido || 'sube' } }
     if (a.tipo === 'cierra') return { ...a, regla: { nivel, lado: r.lado || (Number.isFinite(nivel) && typeof ahora === 'number' && nivel < ahora ? 'debajo' : 'encima') } }
     if (a.tipo === 'movimiento') return { ...a, regla: { pct, sentido: r.sentido || 'baja' } }
@@ -330,8 +331,10 @@ export function VentanaAlerta({ inicial, ahora, onGuardar, onCerrar, grupos = nu
         {a.regla?.dibujo != null ? (
           <div data-alerta-dibujo style={{ marginBottom: 10 }}>
             <label style={etiqueta}>Cuándo</label>
-            <div style={{ fontSize: 12, color: 'var(--text)' }}>El precio toca tu línea del gráfico{Number.isFinite(a.regla.nivel) ? <> (hoy está en <b>{fmt(a.regla.nivel)}</b>; avisa al {a.regla.sentido === 'baja' ? 'BAJAR' : 'SUBIR'} hasta ella)</> : ''}.</div>
-            <div style={{ fontSize: 10, color: GRIS, marginTop: 4 }}>Se mira cada 15 minutos dónde está la línea ese día. Si la mueves, la sigue; si la borras, se apaga.</div>
+            {radio('toca', a.tipo, 'El precio TOCA la línea (el máximo o el mínimo del día llega a ella)', v => setA(x => cambiaFormaDibujo(x, v, ahora)))}
+            {radio('cierra', a.tipo, 'El precio CIERRA al otro lado de la línea (ruptura confirmada)', v => setA(x => cambiaFormaDibujo(x, v, ahora)))}
+            {Number.isFinite(a.regla.nivel) && <div style={{ fontSize: 11, color: 'var(--text2)', marginTop: 4 }}>Hoy la línea está en <b style={{ color: 'var(--text)' }}>{fmt(a.regla.nivel)}</b>, {typeof ahora === 'number' && a.regla.nivel < ahora ? 'por debajo' : 'por encima'} del precio: {a.tipo === 'cierra' ? `avisa si cierra por ${a.regla.lado === 'debajo' ? 'debajo' : 'encima'} de ella.` : `avisa si el precio ${a.regla.sentido === 'baja' ? 'baja' : 'sube'} hasta tocarla.`}</div>}
+            <div style={{ fontSize: 10, color: GRIS, marginTop: 4 }}>La línea cuenta alargada (no espera a la punta que dibujaste) y se mira dónde está cada día. Si la mueves, la sigue; si la borras, se apaga.</div>
           </div>) : <>
         <label style={etiqueta}>Cuándo</label>
         <select data-campo="tipo" value={a.tipo} onChange={e => { const t = e.target.value; pon({ tipo: t, regla: t === 'condicion' ? { filas: [] } : {}, ...(t === 'estrategia' ? { despues: 'cada_vez' } : {}) }) }} style={{ ...campo, width: '100%', marginBottom: 10 }}>

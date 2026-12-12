@@ -4627,3 +4627,7 @@ Sergi montó «liquidez → 100 % TQQQ cuando TQQQ cruza su EMA 20» y no entrab
 - Con el OK de Sergi (12/12). Desde §372 nada la usaba; sus 3 filas (CNL, CRDO, ALAB) ya estaban copiadas en public.alertas desde §215. Nada de la base dependía de ella.
 - Copia antes de borrar en backups/alarms_borrada_20261212.json (fuera de git: filas exactas, columnas, restricciones, índices, política y permisos). SQL y REVERSIÓN en sql/alarms_borrar.sql (aplicado en la base local). sql/security_setup.sql y sql/alertas.sql la nombran todavía: son la historia de cómo se montó.
 - Con esto las ALERTAS quedan terminadas (partes a–e del boceto bocetos/alertas-patrones.html).
+
+## §390 · Alerta de una línea: «toca» o «cierra al otro lado» (12/12)
+- Pedido por Sergi al ver §388 (creía que avisaba al llegar a la punta de la línea). La ventana de la alerta de una línea deja elegir: «El precio TOCA la línea» (el máximo o el mínimo del día llega a ella; lo de §388) o «El precio CIERRA al otro lado de la línea» (ruptura confirmada, solo al cierre). La segunda es una alerta tipo cierra con regla { nivel, lado, dibujo, firma } (lado: encima si la línea está por encima del precio de ahora; si se mueve, se vuelve a decidir). Textos más claros: la línea cuenta alargada y no espera a la punta dibujada.
+- lib/alertas/dibujo.js (ladoDibujo, cambiaFormaDibujo); comprobación alertas-dibujo.js ampliada.

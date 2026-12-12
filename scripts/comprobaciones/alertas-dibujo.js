@@ -63,12 +63,29 @@ const ok = (c, t) => { n++; console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) 
 
   // ── Pantalla ──
   ok(Pt.resumenAlerta(guardada) === 'Toca tu línea (hoy 108,00)', 'el resumen corto')
-  ok(/hasta tu línea del gráfico \(hoy está en 108,00/.test(Pt.asiSeLee(guardada)) && /si la borras, se apaga/.test(Pt.asiSeLee(guardada)), '«Así se lee»')
+  ok(/TOQUE tu línea/.test(Pt.asiSeLee(guardada)) && /hoy la línea está en 108,00, por encima/.test(Pt.asiSeLee(guardada)) && /No espera a la punta que dibujaste/.test(Pt.asiSeLee(guardada)) && /si la borras, se apaga/.test(Pt.asiSeLee(guardada)), '«Así se lee»: toca, alargada, no espera a la punta')
   ok(Pt.lineasDeAlertas([guardada, { ...guardada, id: 'a2', regla: { nivel: 120, sentido: 'sube' } }], 'AAPL').map(x => x.id).join() === 'a2', 'la de un dibujo no pinta otra línea en el gráfico (la línea es el dibujo)')
   const React = require('react'), RDS = require('react-dom/server')
   const PA = require(path.join(C0.RAIZ, 'components/PanelAlertas.js'))
   const h = RDS.renderToString(React.createElement(PA.VentanaAlerta, { inicial: nueva, ahora: 105, onGuardar: async () => {}, onCerrar: () => {} })).split('<!-- -->').join('')
-  ok(h.includes('data-alerta-dibujo') && h.includes('El precio toca tu línea del gráfico') && h.includes('109,00') && !h.includes('data-campo="nivel"') && !h.includes('data-campo="tipo"') && h.includes('Crear alerta'), 'la ventana: «toca tu línea», sin campo de precio ni de tipo')
+  ok(h.includes('data-alerta-dibujo') && h.includes('El precio TOCA la línea') && h.includes('El precio CIERRA al otro lado de la línea') && h.includes('109,00') && !h.includes('data-campo="nivel"') && !h.includes('data-campo="tipo"') && h.includes('Crear alerta'), 'la ventana: «toca tu línea», sin campo de precio ni de tipo')
+
+  // ── §390: «Cierra al otro lado de la línea» ──
+  const cierra = Dj.cambiaFormaDibujo(nueva, 'cierra', 105)
+  ok(cierra.tipo === 'cierra' && cierra.regla.lado === 'encima' && cierra.regla.nivel === 109 && cierra.regla.dibujo === 'L1' && cierra.regla.sentido === undefined && M.validaAlerta(cierra).length === 0, 'pasar a «cierra»: la línea (109) está por encima del precio (105) → avisa si CIERRA por encima')
+  ok(Dj.cambiaFormaDibujo(cierra, 'toca', 105).regla.sentido === 'sube' && Dj.cambiaFormaDibujo(cierra, 'toca', 105).regla.lado === undefined, 'y volver a «toca»')
+  ok(Dj.alertaDeDibujo('AAPL', horiz, FECHAS, 105, 'cierra').regla.lado === 'debajo', 'horizontal en 95 con el precio a 105: avisa si cierra por debajo')
+  const cG = { ...cierra, id: 'c1', creada: '2026-11-01T12:00:00Z' }
+  const prc = Dj.preparaAlertaDibujo(cG, [linea], FECHAS, HOY, 105, '2026-11-13T22:15:00Z')
+  const ctxC = (ahora) => ({ fecha: HOY, dia: { abre: 104, maximo: 111, minimo: 103, ahora }, cerrada: true, cierreAyer: 104 })
+  ok(M.seCumple(prc.alerta, ctxC(108)).cumple === false, 'el máximo pasa de la línea (111 > 109) pero cierra en 108: no salta')
+  const rc = M.seCumple(prc.alerta, ctxC(110))
+  ok(rc.cumple === true && rc.precio === 110 && M.fraseSalto(prc.alerta, rc, ctxC(110)).titulo === 'AAPL cerró por encima de tu línea (109,00)', 'cierra en 110 > 109: salta («AAPL cerró por encima de tu línea (109,00)»)')
+  ok(M.seCumple(prc.alerta, { ...ctxC(110), cerrada: false }).cumple === null, 'sin cerrar, no se mira')
+  const prcM = Dj.preparaAlertaDibujo(cG, [movida], FECHAS, HOY, 105, '2026-11-13T22:15:00Z')
+  ok(prcM.alerta.regla.nivel === 91 && prcM.alerta.regla.lado === 'debajo' && prcM.alerta.regla.movida === undefined, 'movida a 91 (por debajo del precio): ahora avisa si cierra por debajo')
+  ok(Pt.resumenAlerta(cG) === 'Cierra por encima de tu línea (hoy 109,00)' && /CIERRE por encima de tu línea/.test(Pt.asiSeLee(cG)) && /si la cruza durante el día pero cierra al mismo lado, no salta/.test(Pt.asiSeLee(cG)), 'resumen y «Así se lee» de «cierra»')
+  ok(Pt.lineasDeAlertas([cG], 'AAPL').length === 0 && Dj.esAlertaDibujo(cG), 'tampoco pinta otra línea')
 
   console.log(fallos ? `\n${fallos} FALLOS de ${n}` : `\nTODO BIEN (${n})`)
   process.exit(fallos ? 1 : 0)
