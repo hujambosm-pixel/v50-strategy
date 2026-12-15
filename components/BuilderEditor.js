@@ -71,7 +71,6 @@ const fechaCorta = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(
 const AYUDA_FILTRO = 'Cada fila dice de quién es: un índice (QQQ, SPY…) o «Este valor». Se tienen que cumplir todas. Si no se cumplen, no compro nada, aunque se cumpla «Compro cuando…». No obligan a vender lo que ya tengo.'
 // La línea de ejecución dice lo que esté elegido en «Cómo compro» y en la vigilancia de los stops.
 // V9.1067: las velas semanales funcionan en el paso 1, pero no en el paso 2.
-export const AVISO_SEMANAL_PASO2 = 'El paso 2 (prueba contra el azar) aún no admite velas semanales: puedes guardarla y probarla en «Señales en el gráfico», pero no pasar al paso 2 mientras sea semanal.'
 // V9.1067: el «?» de la orden en la línea del SuperTrend.
 export const AYUDA_ORDEN_ST = 'Con el SuperTrend bajista, su línea va POR ENCIMA del precio (la roja). Esta orden compra en cuanto el máximo de una vela toca esa línea, sin esperar al cierre: a ese precio, o a la apertura si la vela abre ya por encima. Con el SuperTrend alcista no hay orden (su línea va por debajo). Ejemplo: con SuperTrend (10, 3), la línea roja al cierre de ayer está en 105 €; hoy el precio sube a 105,30 € → compro a 105 €; si hoy abre a 106 €, compro a 106 €. Las filas de «Compro cuando…» pasan a ser opcionales.'
 export const lineaEjecucion = (def) => `La señal se mira al cierre de cada vela. ${leeOrden(def).modo === 'maximo' ? 'Se compra con la orden en el máximo de «Cómo compro»' : leeOrden(def).modo === 'ruptura' ? 'Se compra en cuanto el precio supera el nivel de ruptura de «Cómo compro» (sin esperar al cierre)' : leeOrden(def).modo === 'swing' ? 'Se compra en cuanto el precio supera el último máximo de swing confirmado de «Cómo compro» (sin esperar al cierre)' : leeOrden(def).modo === 'supertrend' ? 'Se compra en cuanto el precio toca la línea del SuperTrend de «Cómo compro» (sin esperar al cierre)' : leeOrden(def).modo === 'lineaBajista' ? 'Se compra en cuanto el precio supera la línea de tendencia bajista de «Cómo compro» (sin esperar al cierre)' : 'Se compra a la apertura de la vela siguiente'} y se vende a la apertura de la vela siguiente a la señal de venta (los stops y el objetivo, en cuanto el precio llega). Los stops y las salidas se vigilan ${vigilaDesdeLaCompra(def) ? 'ya en la vela de la compra' : 'desde la vela siguiente a la compra'}. Opciones poco habituales (orden límite, compra al cierre, optimizador): `
@@ -386,7 +385,7 @@ export default function BuilderEditor({ fila, estrategias = [], apiFetch, enlace
           <span aria-hidden="true" title="Pulsa el nombre para cambiarlo" style={{ color: B.apagado, fontSize: 15 }}>✎</span>
         </span>
         <select style={{ ...entrada, padding: '4px 8px', fontSize: 13 }} aria-label="Velas" value={intervalo} onChange={e => setEst(x => ({ ...x, valores: { ...x.valores, intervalo: e.target.value } }))}
-          title={intervalo === 'semanal' ? AVISO_SEMANAL_PASO2 : 'La validación contra el azar solo admite velas diarias; «Señales en el gráfico» y sus cifras, diarias o semanales.'}>
+          title="Las velas de la estrategia, diarias o semanales: con ellas salen «Señales en el gráfico», la prueba contra el azar y los planes (un plan puede usar otras).">
           <option value="diario">Velas diarias</option><option value="semanal">Velas semanales</option>
         </select>
         <span data-estado style={{ ...S.secundario, fontSize: 13 }}>{estado}</span>
@@ -666,11 +665,7 @@ export default function BuilderEditor({ fila, estrategias = [], apiFetch, enlace
             </ul>
           </Tarjeta>
           {plan.version && <div data-aviso="version" style={{ background: C.avisoFondo, border: `1px solid ${AMARILLO}`, borderRadius: B.radioBoton, padding: 12, marginBottom: 12, color: B.texto }}>{avisoVersion(plan.version)}</div>}
-          {intervalo === 'semanal' ? <div data-semanal-paso2 style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-            <button style={S.botonDesactivado} disabled title={AVISO_SEMANAL_PASO2}>Guardar y validar ›</button>
-            <span data-aviso="semanal" style={{ color: AMARILLO, fontSize: 13 }}>{AVISO_SEMANAL_PASO2}</span>
-          </div>
-          : <button style={hayErrores || guardando ? S.botonDesactivado : S.botonVerde} disabled={hayErrores || guardando} onClick={guarda}>{guardando ? 'Guardando…' : 'Guardar y validar ›'}</button>}
+          {<button style={hayErrores || guardando ? S.botonDesactivado : S.botonVerde} disabled={hayErrores || guardando} onClick={guarda}>{guardando ? 'Guardando…' : 'Guardar y validar ›'}</button>}
           {hayErrores && <div data-aviso="corrige" style={{ ...S.secundario, marginTop: 6 }}>Corrige lo que está en rojo para continuar.</div>}
           {msg && <div style={{ color: ROJO, marginTop: 6 }}>{msg}</div>}
         </div>

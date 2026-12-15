@@ -4642,3 +4642,10 @@ Sergi montó «liquidez → 100 % TQQQ cuando TQQQ cruza su EMA 20» y no entrab
 - La estrategia se elige con el buscador (BuscadorEstrategia), en dos grupos: «Velas diarias» y «Velas semanales». Si la estrategia guardada ya no existe, lo dice en rojo.
 - ARREGLO del comprobador (fallo desde §217): para toda la historia pedía a Yahoo range=max con interval=1d, que devuelve velas de 3 MESES. Con eso, la última vela nunca era la de hoy y las alertas «Condición del catálogo» (y las de estrategia) no podían saltar nunca. Ahora pide period1=0 hasta mañana (velas diarias desde el principio).
 - Comprobación alertas-estrategia.js ampliada (semana normal y viernes festivo, con fechas reales).
+
+## §393 · Velas semanales en toda la app, parte 1: la prueba contra el azar también para las semanales (15/12)
+- Inventario (12/12): el paso 2 (BuilderAzar + lib/pruebaAzar.js) ya admitía velas semanales (botones «Diarias / Semanales», semanas hechas con las diarias; prueba-azar.js lo comprueba), pero quedaban textos y un botón de cuando no las admitía.
+- components/BuilderEditor.js: fuera AVISO_SEMANAL_PASO2; con una estrategia semanal, «Guardar y validar ›» ya no sale apagado con el aviso amarillo (funciona igual que con una diaria). El tooltip de «Velas» dice que con ellas salen «Señales en el gráfico», la prueba contra el azar y los planes.
+- components/BuilderSenales.js: fuera la línea amarilla «El paso 2 (prueba contra el azar) aún no admite velas semanales.».
+- lib/builder/misListas.js: a una semanal sin prueba le toca «Probarla contra el azar», como a una diaria (antes «Usar en un plan» con la nota «solo admite velas diarias», que era falsa).
+- Ninguna cifra cambia (solo textos y un botón). Comprobación planes-montaje.js puesta al día (semanal sin prueba = probarla; ya no queda ningún «no admite semanales»).

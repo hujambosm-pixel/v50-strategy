@@ -553,7 +553,6 @@ export default function BuilderSenales({ def, valores, guardado = null, interval
             <option value="diario">diarias</option><option value="semanal">semanales</option>
           </select>
           {velasCambiadas && <span data-guardado style={{ fontSize: 12, color: C.cambioTexto }}>(guardado: {intervaloGuardado === 'semanal' ? 'semanales' : 'diarias'})</span>}</span>
-        {intervalo === 'semanal' && <span data-aviso-semanal style={{ color: AMARILLO, fontSize: 13 }}>El paso 2 (prueba contra el azar) aún no admite velas semanales.</span>}
         {filasCampos.length > 0 && <span style={{ width: 1, height: 26, background: B.borde }}/>}
         {filasCampos.map((x, k) => (
           <span key={k} data-casillas={x.nombre} title={x.nombre} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '3px 8px', border: `1px solid ${x.partes.some(y => typeof y === 'object' && distintos.includes(y)) ? C.cambioBorde : B.borde}`, borderRadius: 8, background: B.fondo, fontSize: 13, color: B.secundario, whiteSpace: 'nowrap' }}>
