@@ -189,6 +189,7 @@ paso replay-grafico node "$DIR/replay-grafico.js" < /dev/null
 paso replay-operar node "$DIR/replay-operar.js" < /dev/null
 paso replay-marcar node "$DIR/replay-marcar.js" < /dev/null
 paso replay-senales node "$DIR/replay-senales.js" < /dev/null
+paso barra-grafico node "$DIR/barra-grafico.js" < /dev/null
 paso replay-guardar node "$DIR/replay-guardar.js" < /dev/null
 paso replay-varios node "$DIR/replay-varios.js" < /dev/null
 paso replay-vista node "$DIR/replay-vista.js" < /dev/null

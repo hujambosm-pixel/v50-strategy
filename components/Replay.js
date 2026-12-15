@@ -11,6 +11,7 @@ import { inicioHace, inicioAlAzar, velaDeInicio, posicion, anosCargados } from '
 import FilasAlerta from './FilasAlerta'
 import EditorConPasos from './EditorConPasos'
 import MiniGraficoPasos from './MiniGraficoPasos'
+import { BotonBarra, FilaVelas } from './BarraGrafico'   // §395
 import { validaConPasos } from '../lib/condiciones/conPasos'
 import { conPasosNueva } from '../lib/replay/conPasosPantalla'
 import { unionSemanas, MAX_VALORES_VISTA, avisoNoSeAplica } from '../lib/replay/vistaReplay'
@@ -31,13 +32,9 @@ export const AYUDA_REPLAY = 'El Replay te pone en un día del pasado: el gráfic
   'Ejemplo: empiezas el 02/01/2020 con una media de 20 velas. El 02/01 la media es la de las 20 velas hasta el 02/01; al avanzar al 03/01 entra la vela del 03/01 y la media cambia con ella, nunca antes.\n\n' +
   'Volver atrás cuenta como «retroceso» (cuando puedas operar, deshará lo que hiciste en las velas que vuelven a ocultarse).'
 
+// §395: con el estilo de la barra nueva (cian; encendido, más marcado).
 export function BotonReplay({ activo, onClick }) {
-  return (
-    <button onClick={onClick} data-boton-replay="" title={activo ? 'Salir del Replay' : 'Replay: vuelve a un día del pasado y descubre el gráfico vela a vela'}
-      style={{ pointerEvents: 'all', background: activo ? 'rgba(255,209,102,0.18)' : 'rgba(0,212,255,0.08)', border: `1px solid ${activo ? 'rgba(255,209,102,0.6)' : '#2f5b85'}`,
-        color: activo ? '#ffd166' : '#e2eaf5', fontFamily: MONO, fontSize: 10, padding: '2px 7px', borderRadius: 3, cursor: 'pointer', lineHeight: 1, flexShrink: 0, height: 18 }}>
-      ⏪ Replay
-    </button>)
+  return <BotonBarra tipo="rep" activo={activo} onClick={onClick} data-boton-replay="" title={activo ? 'Salir del Replay' : 'Replay: vuelve a un día del pasado y descubre el gráfico vela a vela'}>Replay</BotonBarra>
 }
 
 // §229: 🎯 junto a «⏪ Replay»: marcar Entrada, Stop y Objetivo con tres clics en el gráfico (pulsado otra vez, cancela).
@@ -358,6 +355,8 @@ export function BarraReplay({ velas, estado, onIr, onSalir, onIndicadores, ver =
           <option value="">Señal: elige…</option>
           {senal.opciones.map(o => <option key={o.valor} value={o.valor}>{o.texto}</option>)}
         </select>
+        {senal.velas && <span data-velas-senal="" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }} title="Con qué velas se calcula la estrategia. ★ = sus velas por defecto; en ámbar, otras."><span style={{ color: BZ.gris }}>calcular con</span>
+          <FilaVelas mini valor={senal.velas.valor} porDefecto={senal.velas.porDefecto} nombre={senal.velas.nombre} onCambia={senal.velas.onCambia} data="velas-senal"/></span>}
         {senal.estado === 'cargando' && <span style={{ color: BZ.gris }}>buscando señales…</span>}
         {senal.tipos && <select value={senal.tipos.valor} onChange={e => senal.tipos.onCambia(e.target.value)} data-tipo-salto="" title="A qué saltan «Señal ⏭» y «⏮ Señal»" style={caja}>
           {TIPOS_SALTO.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>}

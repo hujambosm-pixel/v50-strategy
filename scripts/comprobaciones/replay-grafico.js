@@ -125,7 +125,7 @@ const VELAS = F.map((date, i) => ({ date, open: 10 + i, high: 11 + i, low: 9 + i
 
   // ── El botón de arriba ──
   const RDS = require(R + '/node_modules/react-dom/server')
-  ok(/⏪ Replay/.test(RDS.renderToString(React.createElement(RP.BotonReplay, { activo: false, onClick() {} }))) && /Salir del Replay/.test(RDS.renderToString(React.createElement(RP.BotonReplay, { activo: true, onClick() {} }))), 'botón «⏪ Replay»; encendido, su ayuda dice «Salir del Replay»')
+  ok(/>Replay</.test(RDS.renderToString(React.createElement(RP.BotonReplay, { activo: false, onClick() {} }))) && /Salir del Replay/.test(RDS.renderToString(React.createElement(RP.BotonReplay, { activo: true, onClick() {} }))), 'botón «⏪ Replay»; encendido, su ayuda dice «Salir del Replay»')
 
   // §257: el Replay es de la Watchlist: sus botones solo allí (las dos barras del gráfico) y se cierra al ir a otra sección.
   {
