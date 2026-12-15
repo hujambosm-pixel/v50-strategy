@@ -358,16 +358,18 @@ const cerca = (a, b, tol = 1e-9) => a != null && b != null && Math.abs(a - b) <=
 
   // ── Parte 2 · «Da señal de compra con…» (fase 2b, §11; el cálculo, en screener-senales.js) ─────────────────────────────────
   {
-    const { estrategiasSenal, claveSenal } = require('../../components/ScreenerPanel')
+    const { estrategiasSenal, claveSenal, velasSenal } = require('../../components/ScreenerPanel')
     const DEF = { tipo: 'editor', formato: 1, motor: 1, nombre: 'x', parametros: { version: 1, lista: [] },
       entrada: { senal: { c: 'nuevoMaximo', p: { n: 2 } }, orden: { tipo: 'apertura' } }, stops: [], salidas: [{ tipo: 'tope', velas: 3, motivo: 'tiempo' }] }
     const ESTR = [{ id: 5, name: 'Cruce de medias 50/200', definition: DEF, params: '{}' }, { id: 6, name: 'Semanal', definition: DEF, params: { intervalo: 'semanal' } },
       { id: 7, name: 'De código', definition: null, code_js: 'x', params: {} }]
     const es = estrategiasSenal(ESTR)
-    ok(es.length === 1 && es[0].id === 5 && es[0].name === 'Cruce de medias 50/200' && claveSenal(es[0]).startsWith('5|') && claveSenal(null) === null, 'solo las de tarjetas y de velas diarias (1 de 3)')
+    ok(es.length === 2 && es[0].id === 5 && es[1].id === 6 && es[0].name === 'Cruce de medias 50/200' && claveSenal(es[0]).startsWith('5|') && claveSenal(null) === null, '§399: las de tarjetas, diarias y semanales (2 de 3)')
+    ok(velasSenal(es[0]) === 'diario' && velasSenal(es[1]) === 'semanal' && velasSenal(es[1], 'diario') === 'diario' && claveSenal(es[0], 'semanal') !== claveSenal(es[0], 'diario'), '§399: velas = las elegidas o las de la estrategia; la clave cambia con las velas')
     // Vistas: el id de la estrategia se guarda; una vista vieja (sin «senal») lo completa con null.
     const v9 = vistaNueva({ on: ['senal'], valores: { senal: 3 }, sectoresFuera: [] }); v9.filtros.senal.estrategia = '5'
     ok(normalizaVista(v9).filtros.senal.estrategia === '5' && normalizaVista({ filtros: { roce: { on: true } } }).filtros.senal.estrategia === null, 'la vista guarda la estrategia (las viejas, null)')
+    ok(normalizaVista(v9).filtros.senal.velas === null && normalizaVista({ filtros: { senal: { on: true, estrategia: '5', velas: 'semanal' } } }).filtros.senal.velas === 'semanal' && normalizaVista({ filtros: { senal: { velas: 'raro' } } }).filtros.senal.velas === null, '§399: la vista guarda las velas (null = las de la estrategia; lo raro, null)')
     ok(textoVista(v9) === textoVista(JSON.parse(JSON.stringify(v9))) && textoVista(v9) !== textoVista({ ...v9, filtros: { ...v9.filtros, senal: { ...v9.filtros.senal, estrategia: '6' } } }), 'cambiar la estrategia cuenta como cambio sin guardar')
     // Filtro: AAA señal en la última, BBB hace 2 (compró a 12,5 en el nivel), CCC hace 5, DDD sin calcular.
     const sen = (hace, extra = {}) => ({ hace, fecha: '2026-11-0' + (9 - (hace || 0)), tipo: 'cierre', precio: null, ultima: '2026-11-09', velas: 1260, ...extra })
@@ -383,19 +385,22 @@ const cerca = (a, b, tol = 1e-9) => a != null && b != null && Math.abs(a - b) <=
     // La pantalla con estado: la estrategia elegida y una petición falsa. Se pide solo para los 4 que pasan los fundamentales.
     const RDC = require('react-dom/client')
     const pedidas = []
-    const falsa = async (est, simbolos) => { pedidas.push({ est, simbolos }); return { resultados: simbolos.map(s => {
+    const falsa = async (est, simbolos, intervalo) => { pedidas.push({ est, simbolos, intervalo }); return { resultados: simbolos.map(s => {
       const x = E9.find(e => e.simbolo === s); return x.senal ? { simbolo: s, senal: x.senal } : { simbolo: s, senal: null, error: 'sin velas' } }) } }
     const m = D.monta(React.createElement(P, { inicial: { empresas: E, vistas: [pestanaDe({ id: 1, nombre: 'S', vista: v9 })], piso: 'T' }, estrategias: ESTR, pideSenales: falsa }), RDC)
     await D.espera(700)
     const uno = (k, v) => m.raiz.conAtributo(k, v)[0]
-    ok(pedidas.length === 1 && pedidas[0].simbolos.join() === 'AAA,BBB,CCC,DDD' && JSON.stringify(pedidas[0].est.definition) === JSON.stringify(DEF) && Object.keys(pedidas[0].est).join() === 'definition,params', `se piden los 4 que pasan los fundamentales, con la regla (${pedidas.length} peticiones)`)
+    ok(pedidas.length === 1 && pedidas[0].simbolos.join() === 'AAA,BBB,CCC,DDD' && JSON.stringify(pedidas[0].est.definition) === JSON.stringify(DEF) && Object.keys(pedidas[0].est).join() === 'definition,params' && pedidas[0].intervalo === 'diario', `se piden los 4 que pasan los fundamentales, con la regla (${pedidas.length} peticiones)`)
     ok(uno('data-senal-estado')?.textContent === 'Calculado para 4 · última vela del 09/11/2026 · 1 sin calcular', `estado: «${uno('data-senal-estado')?.textContent}»`)
     ok(uno('data-embudo-n', 2)?.textContent === '2' && uno('data-cuenta', 'senal')?.textContent === '−2', 'pasan 2; el filtro quita 2')
     const celdas = m.raiz.conAtributo('data-celda', 'senal').map(n => n.textContent).join('|')
     ok(celdas === 'la última|hace 2 velas', `celdas: ${celdas}`)
-    ok(m.raiz.conAtributo('data-estrategia-senal')[0] && m.raiz.conAtributo('data-col', 'senal')[0]?.textContent.startsWith('Señal de compra'), 'selector de estrategia y columna «Señal de compra»')
+    ok(m.raiz.conAtributo('data-estrategia-senal')[0] && m.raiz.conAtributo('data-buscar', 'estrategia-senal')[0] && m.raiz.conAtributo('data-col', 'senal')[0]?.textContent.startsWith('Señal de compra'), 'selector de estrategia (con buscador) y columna «Señal de compra»')
     await D.espera(700)
     ok(pedidas.length === 1, 'no se vuelve a pedir lo ya calculado')
+    ok(uno('data-velas', 'diario')?.getAttribute('data-elegida') === 'suya', '§399: «… con velas»: D elegida (las suyas)')
+    D.pulsa(uno('data-velas', 'semanal')); await D.espera(700)
+    ok(pedidas.length === 2 && pedidas[1].intervalo === 'semanal' && uno('data-velas', 'semanal')?.getAttribute('data-elegida') === 'otra', `§399: con W se pide otra vez con semanales (W en ámbar) (\${pedidas.length} peticiones)`)
     m.quita()
   }
 

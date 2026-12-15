@@ -30,6 +30,9 @@ import { alertaNueva } from '../lib/alertas/pantalla'
 import { SETUPS } from '../lib/screener/oportunidades'
 import { esDeTarjetas, fotoDe } from '../lib/pruebaAzar'
 import TesisEnlace from './TesisEnlace'
+import BuscadorEstrategia from './BuscadorEstrategia'
+import { FilaVelas } from './BarraGrafico'
+import { velasPorDefecto } from '../lib/condicionesSimulacion'
 import { listarEnlacesTesis, tesisDe } from '../lib/tesis'
 
 const copia = (x) => JSON.parse(JSON.stringify(x))
@@ -55,8 +58,8 @@ export async function pideTecnicoDeVerdad(simbolos) {
 // «Da señal de compra con…» (§11): una tanda de símbolos a /api/screener-senales (como mucho 10) con la estrategia { definition,
 // params }. Devuelve { resultados: [{ simbolo, senal, error }] }.
 export const TANDA_SENALES = 10, TANDAS_SENALES_A_LA_VEZ = 2
-export async function pideSenalesDeVerdad(estrategia, simbolos) {
-  const r = await fetchConSesion('/api/screener-senales', { method: 'POST', body: JSON.stringify({ estrategia, simbolos }) },
+export async function pideSenalesDeVerdad(estrategia, simbolos, intervalo = null) {
+  const r = await fetchConSesion('/api/screener-senales', { method: 'POST', body: JSON.stringify({ estrategia, simbolos, ...(intervalo ? { intervalo } : {}) }) },
     (jwt) => ({ 'Content-Type': 'application/json', ...(jwt ? { 'x-supa-jwt': jwt } : {}) }))
   if (!r.ok) throw new Error(`HTTP ${r.status}`)
   return r.json()
@@ -73,9 +76,12 @@ export async function pideOportunidadesDeVerdad(simbolos) {
 export const creaAlertaDeVerdad = (o, ultimo) => guardarAlerta(ctxConSesion(), { ...alertaNueva(o.simbolo, o.entrada, ultimo), nota: `Oportunidades: ${SETUPS[o.setup]}, stop ${String(Math.round(o.stop * 100) / 100).replace('.', ',')}` })
 export const anadeWatchlistDeVerdad = (simbolo, nombre) => anadirAWatchlist(ctxConSesion(), { simbolo, nombre })
 // Las estrategias que sirven: de tarjetas y de velas diarias (fotoDe: { id, name, definition, params }).
-export const estrategiasSenal = (lista) => (lista || []).filter(esDeTarjetas).map(fotoDe).filter(x => x.params.intervalo !== 'semanal')
-// La clave de los resultados: el id y la regla (si se cambia la estrategia, se calcula otra vez).
-export const claveSenal = (x) => x ? `${x.id}|${JSON.stringify([x.definition, x.params])}` : null
+// §399: también las semanales (se calculan con las velas elegidas en el filtro; sin elegir, las suyas).
+export const estrategiasSenal = (lista) => (lista || []).filter(esDeTarjetas).map(fotoDe)
+// Las velas con que se calcula: las elegidas en el filtro o las de la estrategia (sin velas por defecto, diarias).
+export const velasSenal = (x, elegidas = null) => elegidas || (x && velasPorDefecto(x) === 'semanal' ? 'semanal' : 'diario')
+// La clave de los resultados: el id, la regla y las velas (si cambia algo, se calcula otra vez).
+export const claveSenal = (x, velas = 'diario') => x ? `${x.id}|${JSON.stringify([x.definition, x.params])}|${velas}` : null
 
 // Un «?» con título, explicación y ejemplo (los textos del catálogo).
 export const AyudaFiltro = ({ a, etiqueta, contenido, estiloBoton, soloClic }) => !a ? null : (
@@ -264,7 +270,10 @@ export default function ScreenerPanel({ onAvisarVista = null, tema = 'oscuro', g
   const conSenal = vista.filtros.senal
   const estSenales = useMemo(() => estrategiasSenal(estrategias), [estrategias])
   const estSenal = conSenal?.estrategia != null ? estSenales.find(x => String(x.id) === String(conSenal.estrategia)) || null : null
-  const clave = claveSenal(estSenal)
+  const velasSen = velasSenal(estSenal, conSenal?.velas)
+  const clave = claveSenal(estSenal, velasSen)
+  const [textoSenal, setTextoSenal] = useState(estSenal?.name || '')
+  useEffect(() => { setTextoSenal(estSenal?.name || '') }, [estSenal?.id])   // al cambiar de vista o de estrategia
   const mapa = clave ? senales[clave] : null
   const tecnicas = useMemo(() => conTecnico(estado.empresas, refs), [estado.empresas, refs])
   const enElUniverso = useMemo(() => estado.empresas.filter(e => enUniverso(e, vista)), [estado.empresas, JSON.stringify(vista.universo)])
@@ -288,7 +297,7 @@ export default function ScreenerPanel({ onAvisarVista = null, tema = 'oscuro', g
       setCalcSenal({ clave: k, hechos: 0, total: lista.length })
       const una = async (tanda) => {
         let res
-        try { res = (await pideSenales(est, tanda)).resultados || [] } catch (e) { res = tanda.map(simbolo => ({ simbolo, senal: null, error: e?.message || 'fallo' })) }
+        try { res = (await pideSenales(est, tanda, velasSen)).resultados || [] } catch (e) { res = tanda.map(simbolo => ({ simbolo, senal: null, error: e?.message || 'fallo' })) }
         const nuevos = Object.fromEntries(res.map(x => [x.simbolo, { senal: x.senal || null, error: x.error || null }]))
         setSenales(sn => ({ ...sn, [k]: { ...(sn[k] || {}), ...nuevos } }))
         hechos += tanda.length
@@ -438,12 +447,11 @@ export default function ScreenerPanel({ onAvisarVista = null, tema = 'oscuro', g
       <div key={f.id} data-filtro={f.id} style={celdaRejilla}>
         <span style={{ textAlign: 'right' }}>{nombreFiltro(f, on, 'Da señal de compra con')}</span>
         {estSenales.length
-          ? <select data-estrategia-senal value={on && c.estrategia != null ? String(c.estrategia) : ''} title={estSenal ? estSenal.name : undefined}
-              onChange={e => cambiaFiltro(f.id, e.target.value === '' ? { on: false } : { on: true, estrategia: e.target.value })} style={{ ...desplegable, ...(on ? encendido : {}) }}>
-              <option value="">Cualquiera</option>
-              {estSenales.map(x => <option key={x.id} value={String(x.id)}>{x.name}</option>)}
-            </select>
-          : <span style={S.apagado} title="No tienes estrategias de tarjetas de velas diarias">(sin estrategias)</span>}
+          ? <span data-estrategia-senal title={estSenal ? estSenal.name : 'Escribe para buscar; vacía (✕) = cualquiera (el filtro se apaga)'}>
+              <BuscadorEstrategia grupos={[{ titulo: '', estrategias: estSenales }]} texto={on ? textoSenal : ''} placeholder="Cualquiera"
+                onTexto={t => { setTextoSenal(t); if (!t && on) cambiaFiltro(f.id, { on: false }) }} elegida={on ? c.estrategia : null}
+                onElige={x => cambiaFiltro(f.id, { on: true, estrategia: String(x.id), velas: null })} etiqueta="Da señal de compra con" dato="estrategia-senal" style={{ width: 148 }}/></span>
+          : <span style={S.apagado} title="No tienes estrategias de tarjetas">(sin estrategias)</span>}
         {cuenta}
       </div>,
       <div key={f.id + '-velas'} data-filtro={f.id + '-velas'} style={{ ...celdaRejilla, opacity: on ? 1 : 0.6 }}>
@@ -454,6 +462,12 @@ export default function ScreenerPanel({ onAvisarVista = null, tema = 'oscuro', g
           {opcionElegida(f, { ...c, on: true }) < 0 && <option value="tuya">{textoCondicion(f, f.op, c.valor)}</option>}
         </select>
         <span/>
+      </div>,
+      <div key={f.id + '-con-velas'} data-filtro={f.id + '-con-velas'} style={{ ...celdaRejilla, opacity: on && estSenal ? 1 : 0.6 }}>
+        <span style={{ textAlign: 'right', color: on ? B.titulo : B.secundario }} title="★ = las velas por defecto de la estrategia; en ámbar, otras. Con semanales, solo semanas ya cerradas.">… con velas</span>
+        <span style={{ gridColumn: '2 / 4', pointerEvents: on && estSenal ? 'auto' : 'none' }}>
+          <FilaVelas mini valor={velasSen} porDefecto={estSenal ? velasPorDefecto(estSenal) : null} nombre={estSenal?.name || ''} data="velas-filtro-senal"
+            onCambia={k => cambiaFiltro(f.id, { velas: k === velasSenal(estSenal) ? null : k })}/></span>
       </div>]
     const celda = (
       <div key={f.id} data-filtro={f.id} style={celdaRejilla}>
@@ -599,7 +613,7 @@ export default function ScreenerPanel({ onAvisarVista = null, tema = 'oscuro', g
             {vista.sectoresFuera.length > 0 && <span style={chipResumen}>Sin {vista.sectoresFuera.length} sector{vista.sectoresFuera.length === 1 ? '' : 'es'}
               <span data-quitar="sectores" title="Volver a poner todos los sectores" onClick={() => cambia(v => ({ ...v, sectoresFuera: [] }))} style={equis}>✕</span></span>}
             {encendidos.map(f => { const c = vista.filtros[f.id], n = ev.cuantos[f.id]
-              return <span key={f.id} data-encendido={f.id} style={chipResumen}>{f.columna || f.nombre} {f.conEstrategia ? `(${estSenal ? estSenal.name : 'sin estrategia'}) en ${textoEncendido(f, c)}` : textoEncendido(f, c)}{f.extra && c?.[f.extra.clave] !== '' && c?.[f.extra.clave] != null ? ` (si el SPY cae ≥ ${String(c[f.extra.clave]).replace('.', ',')} ${f.extra.unidad})` : ''}
+              return <span key={f.id} data-encendido={f.id} style={chipResumen}>{f.columna || f.nombre} {f.conEstrategia ? `(${estSenal ? estSenal.name : 'sin estrategia'}${velasSen === 'semanal' ? ' · semanales' : ''}) en ${textoEncendido(f, c)}` : textoEncendido(f, c)}{f.extra && c?.[f.extra.clave] !== '' && c?.[f.extra.clave] != null ? ` (si el SPY cae ≥ ${String(c[f.extra.clave]).replace('.', ',')} ${f.extra.unidad})` : ''}
                 {n ? <b style={{ color: ROJO, fontWeight: 400 }}> −{n}</b> : null}
                 <span data-quitar={f.id} title="Quitar este filtro" onClick={() => cambiaFiltro(f.id, { on: false })} style={equis}>✕</span></span> })}
             {!encendidos.length && !vista.sectoresFuera.length && <span style={S.apagado}>Ningún filtro encendido</span>}
@@ -610,7 +624,7 @@ export default function ScreenerPanel({ onAvisarVista = null, tema = 'oscuro', g
             {piso !== 'U' && rejilla(piso === 'todos' ? ['F', 'T'] : [piso])}
             {(piso === 'T' || piso === 'todos') && <div style={{ ...S.apagado, marginTop: 6 }}>Con velas diarias, cierre del {fechaCorta(fechaPrecios)} (piso Técnico). Un valor sin precios no pasa un filtro encendido.</div>}
             {(piso === 'T' || piso === 'todos') && conSenal?.on && <div style={{ ...S.apagado, marginTop: 4 }}>
-              {conSenal.estrategia != null && !estSenal && estSenales.length > 0 && <span data-senal-sin style={{ color: AMARILLO }}>⚠ La estrategia de «Da señal de compra» ya no está (o es de velas semanales): elige otra. </span>}
+              {conSenal.estrategia != null && !estSenal && estSenales.length > 0 && <span data-senal-sin style={{ color: AMARILLO }}>⚠ La estrategia de «Da señal de compra» ya no está: elige otra. </span>}
               {conSenal.estrategia == null && estSenales.length > 0 && <span data-senal-elige>«Da señal de compra»: sin estrategia elegida, el filtro no quita nada. </span>}
               {estSenal && <span data-senal-estado>
                 {calcSenal && calcSenal.clave === clave ? `Calculando ${calcSenal.hechos} de ${calcSenal.total}…`

@@ -71,7 +71,7 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
 
   // 5) La ventana «Nueva señal»
   let guardada = null
-  const estrategias = [{ id: 23, name: 'Sigue la tendencia', definition: { entrada: {} }, params: {} }]
+  const estrategias = [{ id: 23, name: 'Sigue la tendencia', definition: { entrada: {} }, params: {} }, { id: 24, name: 'Cruce semanal', definition: { entrada: {} }, params: { intervalo: 'semanal' } }]
   const v = D.monta(React.createElement(SW.VentanaSenal, { ejemplo: 'MSFT', estrategias, listas: [{ id: 7, name: 'Tecnología' }], onGuardar: async (x) => { guardada = x }, onCerrar: () => {} }), RDC)
   await D.espera(20)
   const q = (a, val) => v.raiz.busca(n => n.getAttribute(a) != null && (val == null || n.getAttribute(a) === String(val)))
@@ -80,11 +80,21 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
   D.escribe(q('data-nombre-senal'), 'Mi señal'); await D.espera(10)
   ok(D.propsDe(guardar()).disabled === true && /condiciones/.test(q('data-errores-senal').textContent), 'con nombre pero sin condiciones: aún no')
   D.pulsa(q('data-tipo-senal', 'estrategia')); await D.espera(10)
-  D.propsDe(q('data-estrategia-senal')).onChange({ target: { value: '23' } }); await D.espera(10)
+  const caja = q('data-buscar', 'estrategia-senal')
+  ok(!!caja && !v.raiz.busca(n => n.tagName === 'SELECT' && n.getAttribute('data-estrategia-senal') != null), '§399: la estrategia se elige con buscador (no con un desplegable largo)')
+  D.propsDe(caja).onClick(); await D.espera(10)
+  D.escribe(caja, 'semanal'); await D.espera(10)
+  D.propsDe(caja).onKeyDown({ key: 'Enter', preventDefault() {} }); await D.espera(10)
+  ok(q('data-fila', 'velas-senal') && q('data-velas', 'semanal').getAttribute('data-elegida') === 'suya' && q('data-velas', 'semanal').getAttribute('data-por-defecto') === '', '§399: con una estrategia semanal salen sus velas (W, con ★)')
+  D.pulsa(q('data-velas', 'diario')); await D.espera(10)
+  ok(q('data-velas', 'diario').getAttribute('data-elegida') === 'otra', '§399: y se pueden cambiar a diarias (D en ámbar: no son las suyas)')
+  D.propsDe(caja).onClick(); await D.espera(10)
+  D.escribe(caja, 'tendencia'); await D.espera(10)
+  D.propsDe(caja).onKeyDown({ key: 'Enter', preventDefault() {} }); await D.espera(10)
+  ok(q('data-velas', 'diario').getAttribute('data-elegida') === 'suya', '§399: al elegir otra estrategia (diaria) vuelven sus velas: D')
   D.propsDe(q('data-listas-senal')).onChange({ target: { value: '7' } }); await D.espera(10)
   D.pulsa(q('data-color-senal', '#ff7eb3')); await D.espera(10)
   ok(q('data-asi-se-lee-senal').textContent.includes('en la lista «Tecnología»') && q('data-asi-se-lee-senal').textContent.includes('«Sigue la tendencia»'), '«Así se lee» con la lista y la estrategia: ' + q('data-asi-se-lee-senal').textContent)
-  ok(D.propsDe(q('data-velas-senal', 'semanales')).disabled === true, 'con una estrategia, solo diarias (por ahora)')
   // La estrategia inventada no tiene una definición válida: la validación lo dice y no deja guardar.
   ok(D.propsDe(guardar()).disabled === true && /estrategia/i.test(q('data-errores-senal').textContent), 'una estrategia que no es válida no se puede guardar: ' + q('data-errores-senal').textContent)
   v.quita()

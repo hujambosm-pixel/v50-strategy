@@ -479,3 +479,6 @@ Pedido por Sergi el 11/11.
 - Balance anual que no tapa el 10-Q.
 - El universo y los tramos SIC.
 - La tabla de Wikipedia, y que esté vacía si cambia la página.
+
+## 42. «Da señal de compra con…» con velas semanales (15/12)
+Entran también las estrategias semanales. Debajo de «… en las últimas», «… con velas»: la fila del gráfico (★ = las de la estrategia; ámbar = otras). Con semanales se calcula con semanas ya cerradas (hechas con las diarias) y «hace N velas» cuenta semanas. Se guarda con la vista (filtros.senal.velas; null = las de la estrategia). La estrategia se elige con buscador. Detalle en docs/builder.md §399.

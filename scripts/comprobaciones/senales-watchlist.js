@@ -94,6 +94,21 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
   ok(Av.nuevosDeSenal(res, '2026-12-10', new Set(['ALFA|2026-12-10|senal'])).join() === 'EPSI', 'lo ya avisado ese día no se repite')
   ok(Av.fraseAvisoSenal('Sobre su SMA 200', 'tus listas', ['ALFA', 'EPSI']).titulo === 'Señal «Sobre su SMA 200» · empieza hoy en 2: ALFA, EPSI', 'el aviso: título con cuántos')
 
+  // §399: la señal de una estrategia también con velas semanales (semanas cerradas; la fecha = la última sesión de la semana).
+  {
+    const def = { tipo: 'editor', formato: 1, motor: 1, nombre: 'prueba', parametros: { version: 1, lista: [] },
+      entrada: { senal: { c: 'nuevoMaximo', p: { n: 2 } }, orden: { tipo: 'apertura' } },
+      stops: [{ id: 'porcentaje1', tipo: 'porcentaje', motivo: 'stop', pct: 5 }], salidas: [{ tipo: 'tope', velas: 3, motivo: 'tiempo' }] }
+    const dias = []; { let d = Date.UTC(2020, 0, 6); while (dias.length < 300 * 5 + 5) { const w = new Date(d).getUTCDay(); if (w >= 1 && w <= 5) dias.push(new Date(d).toISOString().slice(0, 10)); d += 864e5 } }
+    const vv = dias.map((date, i) => ({ date, open: 100, high: i === dias.length - 1 ? 106 : 101, low: 99, close: i === dias.length - 1 ? 105 : 100, volume: 1000 }))
+    const est = (velas) => ({ nombre: 'E', color: '#00e5a0', velas, parpadea: 3, listas: null, avisar: false, fuente: { estrategia: { definition: def, params: {} } } })
+    ok(W.validaSenal(est('semanales')).length === 0, '§399: estrategia con velas semanales: válida')
+    const rs = W.senalEnValor(est('semanales'), 'XYZ', () => vv), rd = W.senalEnValor(est('diarias'), 'XYZ', () => vv)
+    ok(rs && rs.hace === 0 && rs.fecha === dias[dias.length - 1] && new Date(rs.fecha + 'T00:00:00Z').getUTCDay() === 5, `§399: semanales: hace 0 la semana que acaba hoy, viernes ${rs?.fecha}`)
+    ok(rd && rd.hace === 0 && rd.fecha === dias[dias.length - 1], '§399: diarias: hace 0 hoy (como siempre)')
+    const vm = vv.slice(0, -2)   // hasta el miércoles: la semana no ha cerrado → se mira la anterior, sin señal
+    ok(W.senalEnValor(est('semanales'), 'XYZ', () => vm) === null, '§399: a media semana, semanales mira la semana anterior (sin señal)')
+  }
   console.log(fallos ? `\n${fallos} FALLOS` : '\nTODO BIEN')
   process.exit(fallos ? 1 : 0)
 })().catch(e => { console.error(e); process.exit(1) })

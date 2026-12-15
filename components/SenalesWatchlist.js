@@ -13,6 +13,9 @@ import { validaSenal, valeEnLista } from '../lib/senales/watchlist'
 import { aCadaValor, deCadaValor } from '../lib/replay/varios'
 import FilasAlerta from './FilasAlerta'
 import Ayuda from './BuilderAyuda'
+import BuscadorEstrategia from './BuscadorEstrategia'
+import { FilaVelas } from './BarraGrafico'
+import { velasPorDefecto } from '../lib/condicionesSimulacion'
 
 export const COLORES_SENAL = ['#00e5a0', '#ffd166', '#00d4ff', '#ff7eb3', '#9b72ff', '#ff4d6d', '#ff9a3c', '#7ec8e3']
 const TANDA = 10, A_LA_VEZ = 2
@@ -149,6 +152,7 @@ export function VentanaSenal({ inicial, ejemplo = 'AAPL', estrategias = [], list
   const [s, setS] = useState(() => ({ ...SENAL_NUEVA, ...(inicial || {}) }))
   const [guardando, setGuardando] = useState(false)
   const [fallo, setFallo] = useState(null)
+  const [textoEst, setTextoEst] = useState(() => estrategias.find(e => String(e.id) === String(inicial?.fuente?.estrategia?.id))?.name || '')
   const tipo = s.fuente?.estrategia ? 'estrategia' : 'catalogo'
   const pon = (c) => setS(x => ({ ...x, ...c }))
   useEffect(() => { const k = (e) => { if (e.key === 'Escape' && !document.querySelector('[data-catalogo-alerta]')) { e.stopPropagation(); onCerrar() } }; window.addEventListener('keydown', k, true); return () => window.removeEventListener('keydown', k, true) }, [onCerrar])
@@ -156,7 +160,8 @@ export function VentanaSenal({ inicial, ejemplo = 'AAPL', estrategias = [], list
   const errores = validaSenal(s)
   const guarda = async () => { if (errores.length) return; setGuardando(true); setFallo(null); try { await onGuardar(s); onCerrar() } catch (e) { setFallo(e.message); setGuardando(false) } }
   const est = estrategias.find(e => String(e.id) === String(s.fuente?.estrategia?.id))
-  const ponEstrategia = (id) => { const e = estrategias.find(x => String(x.id) === String(id)); pon({ velas: 'diarias', fuente: e ? { estrategia: { id: e.id, definition: e.definition, params: e.params } } : { estrategia: {} } }) }
+  // §399: al elegir una estrategia, sus velas por defecto (sin ellas, diarias); luego se pueden cambiar.
+  const ponEstrategia = (id) => { const e = estrategias.find(x => String(x.id) === String(id)); pon({ velas: e && velasPorDefecto(e) === 'semanal' ? 'semanales' : 'diarias', fuente: e ? { estrategia: { id: e.id, definition: e.definition, params: e.params } } : { estrategia: {} } }) }
   const lb = { fontSize: 11, color: 'var(--text3)', minWidth: 130 }
   const fila = { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', margin: '7px 0' }
   const seg = (on) => ({ background: on ? 'rgba(76,154,255,0.18)' : 'var(--bg3)', border: `1px solid ${on ? '#4c9aff' : 'var(--border)'}`, color: on ? '#4c9aff' : 'var(--text2)', fontFamily: MONO, fontSize: 11, padding: '2px 10px', cursor: 'pointer' })
@@ -184,16 +189,15 @@ export function VentanaSenal({ inicial, ejemplo = 'AAPL', estrategias = [], list
           <FilasAlerta simbolo={ej} textoValor="Cada valor de la lista" filas={filasPantalla} para="señal" conO onCambia={(fs) => pon({ fuente: { filas: aCadaValor({ tipo: 'condicion', filas: fs }, ej).filas } })} />
         </>}
         {tipo === 'estrategia' && <div style={fila}><span style={lb}>Estrategia</span>
-          <select data-estrategia-senal value={s.fuente?.estrategia?.id ?? ''} onChange={e => ponEstrategia(e.target.value)} style={{ background: 'var(--bg3)', border: '1px solid var(--border)', color: 'var(--text)', fontFamily: MONO, fontSize: 12, padding: '3px 6px', borderRadius: 3 }}>
-            <option value="">Elige una…</option>
-            {estrategias.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
-          </select>
-          <span style={{ fontSize: 10.5, color: 'var(--text3)' }}>(de tarjetas, con velas diarias)</span></div>}
+          <BuscadorEstrategia grupos={[{ titulo: '', estrategias }]} texto={textoEst} onTexto={setTextoEst} elegida={s.fuente?.estrategia?.id ?? null} onElige={x => ponEstrategia(x.id)} etiqueta="La estrategia" dato="estrategia-senal" style={{ flex: 1, minWidth: 220 }}/>
+          <span style={{ fontSize: 10.5, color: 'var(--text3)' }}>(de tarjetas)</span></div>}
         <div style={fila}><span style={lb}>Velas</span>
           <span style={{ display: 'inline-flex' }}>
-            {[['diarias', 'Diarias'], ['semanales', 'Semanales']].map(([v, t], k) => <button key={v} type="button" data-velas-senal={v} disabled={tipo === 'estrategia' && v !== 'diarias'} style={{ ...seg(s.velas === v), borderRadius: k ? '0 4px 4px 0' : '4px 0 0 4px', opacity: tipo === 'estrategia' && v !== 'diarias' ? 0.4 : 1 }} onClick={() => pon({ velas: v })}>{t}</button>)}
+            {tipo === 'estrategia' && est
+              ? <FilaVelas valor={s.velas === 'semanales' ? 'semanal' : 'diario'} porDefecto={velasPorDefecto(est)} nombre={est.name} data="velas-senal" onCambia={k => pon({ velas: k === 'semanal' ? 'semanales' : 'diarias' })}/>
+              : [['diarias', 'Diarias'], ['semanales', 'Semanales']].map(([v, t], k) => <button key={v} type="button" data-velas-senal={v} style={{ ...seg(s.velas === v), borderRadius: k ? '0 4px 4px 0' : '4px 0 0 4px' }} onClick={() => pon({ velas: v })}>{t}</button>)}
           </span>
-          <span style={{ fontSize: 10.5, color: 'var(--text3)' }}>en las que se cuenta «hace N velas»</span></div>
+          <span style={{ fontSize: 10.5, color: 'var(--text3)' }}>{tipo === 'estrategia' ? 'con las que se calcula la estrategia y se cuenta «hace N velas» (★ = las suyas; con semanales, solo semanas ya cerradas)' : 'en las que se cuenta «hace N velas»'}</span></div>
         <div style={fila}><span style={lb}>Parpadea si empezó hace</span>
           <input data-parpadea type="number" min={0} max={50} value={s.parpadea} onChange={e => { const n = parseInt(e.target.value, 10); if (Number.isFinite(n)) pon({ parpadea: Math.max(0, Math.min(50, n)) }) }} style={{ width: 50, background: 'var(--bg3)', border: '1px solid var(--border)', color: 'var(--text)', fontFamily: MONO, fontSize: 12, padding: '2px 4px', borderRadius: 3, textAlign: 'center' }} />
           <span style={{ fontSize: 11, color: 'var(--text2)' }}>velas o menos</span></div>

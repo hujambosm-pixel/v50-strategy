@@ -16,6 +16,8 @@ import { SETUPS } from '../lib/screener/oportunidades'
 import { listarVistas } from '../lib/screener/vistasBase'
 import { cambiaFormaDibujo } from '../lib/alertas/dibujo'
 import BuscadorEstrategia from './BuscadorEstrategia'
+import { FilaVelas } from './BarraGrafico'
+import { velasPorDefecto } from '../lib/condicionesSimulacion'
 import Ayuda from './BuilderAyuda'
 import FilasAlerta from './FilasAlerta'
 
@@ -383,10 +385,19 @@ export function VentanaAlerta({ inicial, ahora, onGuardar, onCerrar, grupos = nu
         {a.tipo === 'estrategia' && (
           <div data-estrategia-alerta style={{ marginBottom: 10 }}>
             <label style={etiqueta}>La estrategia (de tarjetas)</label>
-            {elegibles.length ? <BuscadorEstrategia grupos={gruposEstrategias(elegibles)} texto={textoEst} onTexto={setTextoEst} elegida={a.regla?.estrategia} onElige={x => ponRegla({ estrategia: x.id, nombre: x.name })} etiqueta="La estrategia" dato="estrategia-alerta"/>
+            {elegibles.length ? <BuscadorEstrategia grupos={gruposEstrategias(elegibles)} texto={textoEst} onTexto={setTextoEst} elegida={a.regla?.estrategia} onElige={x => ponRegla({ estrategia: x.id, nombre: x.name, velas: undefined })} etiqueta="La estrategia" dato="estrategia-alerta"/>
               : <div style={{ fontSize: 12, color: GRIS }}>No tienes estrategias de tarjetas.</div>}
             {a.regla?.estrategia != null && !elegibles.some(y => String(y.id) === String(a.regla.estrategia)) && <div data-estrategia-borrada style={{ fontSize: 11, color: ROJO, marginTop: 4 }}>«{a.regla.nombre || 'La estrategia'}» ya no está entre tus estrategias: elige otra.</div>}
-            <div style={{ fontSize: 10, color: GRIS, marginTop: 4 }}>Se mira al cierre, con la estrategia tal como esté guardada ese día, y con sus propias velas: las semanales, al cierre de la semana.</div>
+            {(() => {   // §399: con qué velas se mira (★ = las suyas por defecto; ámbar = otras). Elegir las suyas guarda «las de la estrategia».
+              const est = elegibles.find(y => String(y.id) === String(a.regla?.estrategia))
+              if (!est) return null
+              const suya = velasPorDefecto(est), usa = a.regla?.velas || suya || 'diario'
+              return <div data-velas-alerta style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
+                <span style={{ ...etiqueta, marginBottom: 0 }}>Con qué velas</span>
+                <FilaVelas valor={usa} porDefecto={suya} nombre={est.name} data="velas-alerta" onCambia={k => ponRegla({ velas: k === (suya || 'diario') ? undefined : k })}/>
+              </div>
+            })()}
+            <div style={{ fontSize: 10, color: GRIS, marginTop: 4 }}>Se mira al cierre, con la estrategia tal como esté guardada ese día. Con velas semanales, al cierre de la semana.</div>
           </div>)}
         {a.tipo === 'patron' && <div data-patron-alerta style={{ marginBottom: 10 }}>{opcionesPatron}</div>}
         {a.tipo !== 'patron' && <>
