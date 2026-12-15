@@ -39,7 +39,7 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
   const bi = RDS.renderToString(React.createElement(B.BotonBarra, { tipo: 'ind', onClick() {} }, 'Indicadores'))
   ok(/Indicadores/.test(bi) && /#c9a7ff/.test(bi), '«Indicadores» en morado')
   const idx = require('fs').readFileSync(R + '/pages/index.js', 'utf8')
-  ok(idx.split('<FilaVelas valor={estrategiaIntervalo} porDefecto={velasBarra.porDefecto}').length - 1 === 2 && /const velasBarra=replay\?\{porDefecto:_estrSenal\?temporalidadDeEstrategia\(_estrSenal\):null/.test(idx), 'las dos barras de arriba llevan la fila de velas; la ★, la de la estrategia activa (en el Replay, la de la estrategia de la señal)')
+  ok(idx.split('<FilaVelas valor={estrategiaIntervalo} porDefecto={velasBarra.porDefecto}').length - 1 === 2 && /const velasBarra=replay\?\{porDefecto:_estrSenal\?velasPorDefecto\(_estrSenal\):null/.test(idx), 'las dos barras de arriba llevan la fila de velas; la ★, la de la estrategia activa (en el Replay, la de la estrategia de la señal)')
   ok(idx.split('<BotonBarra tipo="ind"').length - 1 === 2 && idx.split('<BotonBarra tipo="ale"').length - 1 === 2 && !idx.includes('📈 Indicadores\n'), 'y «Indicadores» y «Alerta» con color (fuera «📈 Indicadores»)')
   ok(!idx.includes('{/* Timeframe activo (D/W) — clic alterna'), 'fuera el distintivo D/W de la derecha (ahora es la fila de velas)')
   // §396: la estrategia activa, botón con buscador a la izquierda de «Indicadores» (no en el Replay); fuera de la cabecera y sin repetirse.
@@ -55,7 +55,28 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
     'el buscador del desplegable: sin acentos ni mayúsculas («linea» → «Línea…»), también por grupo, y vacío = todas')
   const hb = RDS.renderToString(React.createElement(B.DesplegableBuscador, { opciones: ops, elegida: 1, etiqueta: '23 EMA20 breakouts', tipo: 'est', data: 'x' }))
   ok(/23 EMA20 breakouts/.test(hb) && /data-boton-desplegable="x"/.test(hb) && !/data-lista-desplegable/.test(hb), 'el botón dice la estrategia activa; la lista solo sale al pulsarlo')
+  // §397: pantalla de 930 px. Botón arriba (bottom 58) → la lista debajo, 380 de alto. Botón en la barra del Replay (top 872, bottom 894):
+  // debajo quedan 930 − 894 − 8 = 28 px y arriba 872 − 8 = 864 → se abre hacia ARRIBA, pegada al botón: bottom = 930 − 872 + 4 = 62.
+  const s1 = B.sitioLista({ top: 36, bottom: 58, left: 535 }, 1900, 930), s2 = B.sitioLista({ top: 872, bottom: 894, left: 693 }, 1900, 930)
+  ok(s1.top === 62 && s1.bottom === undefined && s1.alto === 380 && s2.bottom === 62 && s2.top === undefined && s2.alto === 380 && B.sitioLista({ top: 10, bottom: 30, left: 1800 }, 1900, 930).left === 1552,
+    'la lista se abre debajo si cabe y hacia arriba si no (la señal del Replay, abajo del todo); nunca se sale por la derecha')
 
+  // §397: «Sin velas por defecto» = params.sinVelas; para calcular sigue siendo diaria (ninguna cifra cambia).
+  const CS = require(R + '/lib/condicionesSimulacion.js')
+  const sd = { params: { intervalo: 'diario' } }, ss = { params: JSON.stringify({ intervalo: 'semanal' }) }, sn = { params: { intervalo: 'diario', sinVelas: true } }
+  ok(CS.velasPorDefecto(sd) === 'diario' && CS.velasPorDefecto(ss) === 'semanal' && CS.velasPorDefecto(sn) === null && CS.temporalidadDeEstrategia(sn) === 'diario' && CS.velasPorDefecto({}) === 'diario',
+    'velas por defecto: diaria, semanal, o ninguna (y sin ellas se sigue calculando en diarias)')
+  const tp = B.textoPastillaVelas
+  ok(tp(null, 'semanal').texto === 'Semanales' && tp(null, 'semanal').clase === 'suya' && tp('diario', 'semanal').texto === 'Diarias · la suya: semanales' && tp('diario', 'semanal').clase === 'otra'
+    && tp(null, null).texto === 'Sin velas por defecto' && tp('diario', null).texto === 'Diarias · sin velas por defecto' && tp('diario', null).clase === 'ninguna',
+    'la pastilla: gris con las suyas, ámbar con otras («Diarias · la suya: semanales»), punteada sin velas por defecto')
+  ok(/data-pastilla-velas="ninguna"/.test(RDS.renderToString(React.createElement(B.PastillaVelas, { porDefecto: null }))), 'la pastilla sin velas por defecto se pinta con su clase')
+  const hn = html({ valor: 'diario', porDefecto: null, nombre: 'X' })
+  ok(cuenta(hn, /data-por-defecto=""/g) === 0 && /data-velas="diario"[^>]*data-elegida="suya"/.test(hn), 'sin velas por defecto: ninguna ★ y la elegida en azul')
+  const ed = require('fs').readFileSync(R + '/components/BuilderEditor.js', 'utf8'), pa = require('fs').readFileSync(R + '/components/BuilderPanel.js', 'utf8')
+  ok(/<option value="ninguna">Sin velas por defecto<\/option>/.test(ed) && /intervalo: 'diario', sinVelas: true/.test(ed), 'el creador ofrece «Sin velas por defecto» (guarda sinVelas y calcula en diarias)')
+  ok(/\['Velas', AYUDA_MI_TRABAJO\.velas\]/.test(pa) && /<PastillaVelas porDefecto=\{velasPorDefecto\(f\.estrategia\)\}\/>/.test(pa), 'la lista de Estrategias tiene la columna «Velas» con la pastilla')
+  ok(/if\(_v\) setEstrategiaIntervalo\(_v\)/.test(idx), 'al elegir una estrategia sin velas por defecto, el gráfico se queda con las suyas')
   console.log(fallos ? `\n${fallos} FALLOS` : '\nTodo en verde')
   process.exit(fallos ? 1 : 0)
 })().catch(e => { console.error(e); process.exit(1) })

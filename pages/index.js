@@ -14,7 +14,7 @@ import { rangoDePeriodo, periodoInicial } from '../components/SelectorPeriodo'
 import CondicionesSimulacion from '../components/CondicionesSimulacion'
 import { COMISIONES_DEFECTO, comisionesDeAjustes, comisionesDelRanking } from '../lib/comisiones'
 import { condicionesDelRanking, condicionesGuardadas, conCondiciones, conComisiones } from '../lib/condicionesSimulacion'
-import { temporalidadDeEstrategia, notaTemporalidad } from '../lib/condicionesSimulacion'
+import { temporalidadDeEstrategia, notaTemporalidad, velasPorDefecto } from '../lib/condicionesSimulacion'
 import { filtrosDelRanking, tandaDelRanking, diasToleranciaDelRanking, activosPendientes, enTandas } from '../lib/rankingRecalculo'
 import { supabase } from '../lib/supabaseClient'
 import { fetchConditions, lsGetConds, lsSaveConds, COND_LS_KEY } from '../lib/conditions'
@@ -52,7 +52,7 @@ import { nDeUniverso, reglaDeUniverso, nombreUniverso, FRASE_REGLA, cargaUnivers
 import AvisoUniverso from '../components/AvisoUniverso'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1462'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1463'.replace('Trading Simulator ','')
 // memo: una vez montada, la pantalla 🎯 se queda montada (oculta) al cambiar de sección; así no se vuelve a pintar
 // con cada render de la página mientras sus props no cambien (todas son estables: estado, apiFetch y onProbarOptimiza).
 const OptimizacionPanelMemo = memo(OptimizacionPanel)
@@ -1003,7 +1003,7 @@ export default function Home() {
   // La temporalidad que DECLARA la estrategia activa: su valor por defecto y el que usa el
   // ranking. Solo sirve para avisar de que la simulacion esta explorando otra distinta.
   const _estrActiva = currentStratId ? strategies.find(st=>st.id===currentStratId) : null
-  const temporalidadEstrategia = _estrActiva ? temporalidadDeEstrategia(_estrActiva) : null
+  const temporalidadEstrategia = _estrActiva ? velasPorDefecto(_estrActiva) : null   // §397: null si no tiene velas por defecto
   const explorandoTemporalidad = !!(temporalidadEstrategia && temporalidadEstrategia !== estrategiaIntervalo)
   const [stratMsg, setStratMsg]       = useState(null)
   // Alertas
@@ -2016,9 +2016,9 @@ export default function Home() {
     if(v.startsWith('e:')) setSenalReplay({tipo:'estrategia',id:v.slice(2)}) }
   // §396: la ★ de la fila de velas de arriba: en el Replay, la de la estrategia de la SEÑAL (sin estrategia, ninguna); fuera, la de la activa.
   const _estrSenal=replay&&senalReplay?.tipo==='estrategia'?estrategiasSenalReplay.find(x=>String(x.id)===String(senalReplay.id)):null
-  const velasBarra=replay?{porDefecto:_estrSenal?temporalidadDeEstrategia(_estrSenal):null,nombre:_estrSenal?.name||''}:{porDefecto:temporalidadEstrategia,nombre:_estrActiva?.name||''}
+  const velasBarra=replay?{porDefecto:_estrSenal?velasPorDefecto(_estrSenal):null,nombre:_estrSenal?.name||''}:{porDefecto:temporalidadEstrategia,nombre:_estrActiva?.name||''}
   const opcionesEstrategiaActiva=useMemo(()=>{ const xs=(strategies||[]).filter(s=>s.enabled!==false), tj=xs.filter(s=>esDefinicionEditor(s.definition)), cd=xs.filter(s=>!esDefinicionEditor(s.definition))
-    const op=(s,g)=>({valor:s.id,texto:s.name||'—',grupo:g,nota:temporalidadDeEstrategia(s)==='semanal'?'semanales':'diarias',apagada:g==='De código'})
+    const op=(s,g)=>({valor:s.id,texto:s.name||'—',grupo:g,nota:({diario:'diarias',semanal:'semanales'})[velasPorDefecto(s)]||'sin velas por defecto',apagada:g==='De código'})
     return [...tj.map(s=>op(s,'De tarjetas')),...cd.map(s=>op(s,'De código'))] },[strategies])
   const barraSenalReplay=(()=>{ const ff=fechasSenalReplay, err=ff&&!Array.isArray(ff)?ff.error:null
     const cond=senalReplay?.tipo==='condicion'||senalReplay?.tipo==='pasos'
@@ -3485,7 +3485,7 @@ export default function Home() {
     setStratName(s.name||'')
     setCurrentStratId(s.id||null)
     refreshWlData()
-    setEstrategiaIntervalo(temporalidadDeEstrategia(s))
+    { const _v=velasPorDefecto(s); if(_v) setEstrategiaIntervalo(_v) }   // §397: sin velas por defecto, el gráfico se queda con las suyas
     if(navigateToConfig) setSidePanel('config')
     setRankingData({});setRankingStratId(null);setRankingStratName('')
     if(s.id){
@@ -4174,7 +4174,7 @@ export default function Home() {
     setStratColor(strat.color||'#00d4ff')
     setCurrentStratId(strat.id)
     refreshWlData()
-    setEstrategiaIntervalo(temporalidadDeEstrategia(strat))
+    { const _v=velasPorDefecto(strat); if(_v) setEstrategiaIntervalo(_v) }   // §397
     // symbol intentionally not stored in strategy (apply to any asset separately)
     setStratMsg({type:'ok',text:`Cargada: ${strat.name}`})
     // Persist default strategy so it restores on reload
@@ -5762,7 +5762,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1462</title>
+        <title>Trading Simulator V9.1463</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -5851,7 +5851,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1462
+            <span className="dot"/>Trading Simulator V9.1463
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}

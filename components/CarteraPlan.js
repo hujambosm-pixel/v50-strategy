@@ -27,7 +27,7 @@ import PanelPesos from './backtesting/PanelPesos'
 import PanelUniverso from './backtesting/PanelUniverso'
 import SelectorValores from './backtesting/SelectorValores'
 import { COLORES_BLOQUE } from './PlanDetalle'
-import { AYUDA_PLAN, ETIQUETA_PRUEBA, OCIOSOS_FIJOS, esSemanal, velasDeEstrategia, velasDelPlan, estrategiaBloque, euros } from '../lib/builder/planPantalla'
+import { AYUDA_PLAN, ETIQUETA_PRUEBA, OCIOSOS_FIJOS, esSemanal, sinVelasDe, velasDeEstrategia, velasDelPlan, estrategiaBloque, euros } from '../lib/builder/planPantalla'
 import { ETIQUETA_BORRADA } from '../lib/builder/planesGuardados'
 import { esUniversoVista, universoDeVista } from '../lib/planes/vistaUniverso'
 import { AYUDA_VISTA, avisoVista, cuentaVista, lineaFiltros, textoCuenta } from '../lib/builder/vistaPlan'
@@ -138,7 +138,7 @@ export default function CarteraPlan({ c, onCambia, capital = 0, conAportaciones 
           <div data-velas-pieza={vPlan}>
             <Etiqueta texto="Velas" ayuda={AYUDA_PLAN.velas}/>
             <Segmentos etiquetaGrupo={`Velas de la pieza ${k + 1}`} valor={vPlan} onCambia={v => pon(p.id, { velas: v === vEst ? null : v })}
-              opciones={[['diarias', vEst === 'diarias' ? 'Diarias · las de la estrategia' : 'Diarias'], ['semanales', vEst === 'semanales' ? 'Semanales · las de la estrategia' : 'Semanales']]}/>
+              opciones={[['diarias', vEst === 'diarias' && !sinVelasDe(est) ? 'Diarias · las de la estrategia' : 'Diarias'], ['semanales', vEst === 'semanales' ? 'Semanales · las de la estrategia' : 'Semanales']]}/>
           </div>
           <div>
             <Etiqueta texto="Valores · dónde se aplica" ayuda={AYUDA_PLAN.dondeSeAplica}/>

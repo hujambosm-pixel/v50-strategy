@@ -28,6 +28,8 @@ import Resaltado from './Resaltado'
 import ConLimpiar from './LimpiarBusqueda'
 import ProteccionPanel from './ProteccionPanel'
 import Ayuda from './BuilderAyuda'
+import { PastillaVelas } from './BarraGrafico'   // §397
+import { velasPorDefecto } from '../lib/condicionesSimulacion'
 import { IconoDuplicar } from './BuilderPestanas'
 import { Papelera } from './VentanaPregunta'
 import { VentanaBorrarEstrategia, VentanaBorrarPrueba } from './BorrarPrueba'
@@ -476,7 +478,7 @@ function PanelDelBuilder({ estrategias = [], salida = null, onAbrirEstrategia, o
           </div>
           <div style={{ overflowX: 'auto', maxHeight: 560, overflowY: 'auto' }}>
             <table style={{ borderCollapse: 'collapse', width: '100%' }} data-tabla="estrategias">
-              <thead><tr>{[['Estrategia'], ['Versión'], ['Prueba contra el azar', AYUDA_MI_TRABAJO.azar], ['Planes', AYUDA_MI_TRABAJO.planes], ['Tesis', AYUDA_MI_TRABAJO.tesis], ['Qué toca ahora'], ['']].map(([h, a]) => <th key={h} style={{ ...cabecera, verticalAlign: 'middle', padding: '7px 12px', whiteSpace: 'nowrap' }}>{a ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>{h}<Ayuda texto={a} etiqueta={h}/></span> : h}</th>)}</tr></thead>
+              <thead><tr>{[['Estrategia'], ['Versión'], ['Velas', AYUDA_MI_TRABAJO.velas], ['Prueba contra el azar', AYUDA_MI_TRABAJO.azar], ['Planes', AYUDA_MI_TRABAJO.planes], ['Tesis', AYUDA_MI_TRABAJO.tesis], ['Qué toca ahora'], ['']].map(([h, a]) => <th key={h} style={{ ...cabecera, verticalAlign: 'middle', padding: '7px 12px', whiteSpace: 'nowrap' }}>{a ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>{h}<Ayuda texto={a} etiqueta={h}/></span> : h}</th>)}</tr></thead>
               <tbody>
                 {visiblesE.map(f => (
                   <tr key={f.clave} data-fila-estrategia={f.estrategia.id}>
@@ -485,6 +487,7 @@ function PanelDelBuilder({ estrategias = [], salida = null, onAbrirEstrategia, o
                         title={f.subtitulo || (f.origen === 'editor' ? 'Abrir en el editor por tarjetas' : 'Abrir: sus parámetros y su código')}>{f.origen === 'código' && <span data-icono-codigo title="Estrategia de código: no entra en los pasos 2 y 3" aria-label="De código" style={{ fontFamily: 'monospace', fontSize: 12, fontWeight: 400, color: B.apagado, marginRight: 6 }}>{'</>'}</span>}<Resaltado texto={f.nombre} consulta={buscar}/>{f.desactivada && <span style={{ ...S.apagado, fontWeight: 400 }}> · desactivada</span>}</button>
                     </td>
                     <td style={{ ...fila, color: B.secundario }}>{f.version}</td>
+                    <td data-celda-velas style={fila}><PastillaVelas porDefecto={velasPorDefecto(f.estrategia)}/></td>
                     <td style={fila}><CeldaAzar f={f} onVer={() => abreAzar(f.estrategia.id)} onBorrar={() => { setFalloBorrar(null); setBorrandoP(f.azar.fila) }}/></td>
                     <td style={fila}><CeldaPlanes planes={f.planes || []} onAbrir={id => setPlan({ planId: id, n: Date.now() })}/></td>
                     <td data-celda-tesis style={{ ...fila, maxWidth: 200 }}><TesisEnlace lista={tesisDe(datos.tesis, 'estrategia', f.estrategia.id)} onAbrir={onAbrirTesis} corto/></td>
@@ -495,8 +498,8 @@ function PanelDelBuilder({ estrategias = [], salida = null, onAbrirEstrategia, o
                     </td>
                   </tr>
                 ))}
-                {filasE && !visiblesE.length && <tr><td colSpan={7} style={{ ...celda, color: B.secundario }}>{!filasE.length ? 'Todavía no hay estrategias. Empieza en blanco o desde una plantilla.' : `Nada con «${buscar.trim()}».`}</td></tr>}
-                {!filasE && <tr><td colSpan={7} style={{ ...celda, color: B.secundario }}>Cargando…</td></tr>}
+                {filasE && !visiblesE.length && <tr><td colSpan={8} style={{ ...celda, color: B.secundario }}>{!filasE.length ? 'Todavía no hay estrategias. Empieza en blanco o desde una plantilla.' : `Nada con «${buscar.trim()}».`}</td></tr>}
+                {!filasE && <tr><td colSpan={8} style={{ ...celda, color: B.secundario }}>Cargando…</td></tr>}
               </tbody>
             </table>
           </div>

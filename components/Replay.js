@@ -356,7 +356,7 @@ export function BarraReplay({ velas, estado, onIr, onSalir, onIndicadores, ver =
           <DesplegableBuscador tipo="senal" data="senal" prefijo="Señal:" vacio="elige…" elegida={senal.elegida || null} onElige={senal.onElige} ancho={300}
             etiqueta={(() => { const o = senal.opciones.find(x => x.valor === senal.elegida); return o ? o.texto.replace(/^Estrategia «(.*)»$/, '$1') : '' })()}
             title="Qué señal buscan «Señal ⏭» y «⏮ Señal»: una condición o una estrategia (se calcula con las velas del gráfico)" placeholder="Escribe para buscar…"
-            opciones={senal.opciones.map(o => ({ ...o, grupo: o.valor.startsWith('e:') ? 'Estrategias' : 'Condición' }))}/>
+            opciones={senal.opciones.map(o => o.valor.startsWith('e:') ? { ...o, texto: o.texto.replace(/^Estrategia «(.*)»$/, '$1'), grupo: 'Estrategias' } : { ...o, grupo: 'Condición' })}/>
         </span>
         {senal.estado === 'cargando' && <span style={{ color: BZ.gris }}>buscando señales…</span>}
         {senal.tipos && <select value={senal.tipos.valor} onChange={e => senal.tipos.onCambia(e.target.value)} data-tipo-salto="" title="A qué saltan «Señal ⏭» y «⏮ Señal»" style={caja}>

@@ -83,11 +83,18 @@ export const filtraOpciones = (opciones, q) => {
   const ps = sinAcentos(q).split(/\s+/).filter(Boolean)
   return (opciones || []).filter(o => { const t = sinAcentos(`${o.texto} ${o.grupo || ''} ${o.nota || ''}`); return ps.every(p => t.includes(p)) })
 }
+// §397: dónde se abre la lista: debajo del botón si cabe; si no (p. ej. la barra del Replay, abajo del todo), hacia ARRIBA.
+export const sitioLista = (b, ancho, alto) => {
+  const left = Math.max(4, Math.min(b.left, ancho - 348))
+  const abajo = alto - b.bottom - 8, arriba = b.top - 8
+  if (abajo >= 380 || abajo >= arriba) return { top: b.bottom + 4, left, alto: Math.max(120, Math.min(380, abajo)) }
+  return { bottom: alto - b.top + 4, left, alto: Math.max(120, Math.min(380, arriba)) }
+}
 export function DesplegableBuscador({ opciones = [], elegida = null, onElige, etiqueta = '', prefijo = '', vacio = 'Elige…', tipo = 'est', title = '', placeholder = 'Escribe para buscar…', data = 'desplegable', ancho = 240 }) {
   const [abierto, setAbierto] = useState(false)
   const [q, setQ] = useState('')
   const entrada = useRef(null), boton = useRef(null)
-  const [pos, setPos] = useState({ top: 0, left: 0 })
+  const [pos, setPos] = useState({ top: 0, left: 0, alto: 380 })
   const c = COLORES_DESPLEGABLE[tipo] || COLORES_DESPLEGABLE.est
   useEffect(() => { if (abierto) { setQ(''); setTimeout(() => entrada.current?.focus({ preventScroll: true }), 0) } }, [abierto])
   const vis = filtraOpciones(opciones, q)
@@ -96,7 +103,7 @@ export function DesplegableBuscador({ opciones = [], elegida = null, onElige, et
   const elige = (v) => { setAbierto(false); onElige?.(v) }
   return (
     <span style={{ position: 'relative', flexShrink: 0, pointerEvents: 'all' }} data-desplegable={data}>
-      <button type="button" ref={boton} onClick={() => { const b = boton.current?.getBoundingClientRect(); if (b) setPos({ top: b.bottom + 4, left: Math.max(4, Math.min(b.left, window.innerWidth - 348)) }); setAbierto(a => !a) }} title={title} data-boton-desplegable={data}
+      <button type="button" ref={boton} onClick={() => { const b = boton.current?.getBoundingClientRect(); if (b) setPos(sitioLista(b, window.innerWidth, window.innerHeight)); setAbierto(a => !a) }} title={title} data-boton-desplegable={data}
         style={{ display: 'inline-flex', alignItems: 'center', gap: 5, height: 22, maxWidth: ancho, padding: '0 9px', borderRadius: 6, cursor: 'pointer',
           background: abierto ? c.act : c.fondo, border: `1px solid ${c.borde}`, color: c.color, fontSize: 12, fontWeight: 600, lineHeight: 1 }}>
         {tipo === 'est' && <span style={{ width: 7, height: 7, borderRadius: '50%', background: c.marca, boxShadow: `0 0 4px ${c.marca}`, flexShrink: 0 }}/>}
@@ -106,7 +113,7 @@ export function DesplegableBuscador({ opciones = [], elegida = null, onElige, et
       </button>
       {abierto && typeof document !== 'undefined' && createPortal(<>
         <div onClick={() => setAbierto(false)} style={{ position: 'fixed', inset: 0, zIndex: 1990 }}/>
-        <div data-lista-desplegable={data} style={{ position: 'fixed', top: pos.top, left: pos.left, zIndex: 2000, width: 340, maxHeight: 380, overflowY: 'auto',
+        <div data-lista-desplegable={data} style={{ position: 'fixed', top: pos.top, bottom: pos.bottom, left: pos.left, zIndex: 2000, width: 340, maxHeight: pos.alto, overflowY: 'auto',
           background: '#1b1e26', border: '1px solid #4c5263', borderRadius: 8, boxShadow: '0 10px 30px rgba(0,0,0,0.6)', padding: 6 }}
           onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setAbierto(false) } if (e.key === 'Enter' && vis[0]) elige(vis[0].valor) }}>
           <span style={{ position: 'relative', display: 'block', marginBottom: 4 }}>
@@ -133,4 +140,24 @@ export function DesplegableBuscador({ opciones = [], elegida = null, onElige, et
         </div>
       </>, document.body)}
     </span>)
+}
+
+// §397: la PASTILLA de velas, donde no hay fila de velas (lista de Estrategias…). usa = con qué velas va ahí (sin usa: sus velas por defecto);
+// porDefecto = las suyas o null (sin velas por defecto). Gris = las suyas; ámbar = otras («Diarias · la suya: semanales»); punteada = no tiene.
+const NOMBRE_VELAS = { '15m': '15 min', '1h': '1 hora', '4h': '4 horas', diario: 'Diarias', semanal: 'Semanales', mensual: 'Mensuales' }
+export const textoPastillaVelas = (usa, porDefecto) => {
+  const u = usa || porDefecto
+  if (!porDefecto) return { texto: u ? `${NOMBRE_VELAS[u]} · sin velas por defecto` : 'Sin velas por defecto', clase: 'ninguna' }
+  if (u === porDefecto) return { texto: NOMBRE_VELAS[u], clase: 'suya' }
+  return { texto: `${NOMBRE_VELAS[u]} · la suya: ${NOMBRE_VELAS[porDefecto].toLowerCase()}`, clase: 'otra' }
+}
+export function PastillaVelas({ usa = null, porDefecto = null, title }) {
+  const { texto, clase } = textoPastillaVelas(usa, porDefecto)
+  const st = clase === 'otra' ? { color: '#ffd27a', background: 'rgba(245,185,74,0.12)', border: '1px solid rgba(245,185,74,0.55)' }
+    : clase === 'ninguna' ? { color: '#b6bac6', background: 'transparent', border: '1px dashed #6a7080' }
+    : { color: '#c8ccd6', background: 'rgba(255,255,255,0.05)', border: '1px solid #4c5263' }
+  const ayuda = title || (clase === 'otra' ? `Aquí va con velas ${NOMBRE_VELAS[usa].toLowerCase()}; las suyas por defecto son ${NOMBRE_VELAS[porDefecto].toLowerCase()}.`
+    : clase === 'ninguna' ? 'La estrategia no tiene velas por defecto: en cada sitio usa las de ese sitio (las del gráfico, las del plan…).'
+    : 'Sus velas por defecto (se cambian al editar la estrategia, en «Velas»).')
+  return <span data-pastilla-velas={clase} title={ayuda} style={{ ...st, display: 'inline-block', borderRadius: 10, padding: '1px 8px', fontSize: 11.5, whiteSpace: 'nowrap', lineHeight: '16px' }}>{texto}</span>
 }
