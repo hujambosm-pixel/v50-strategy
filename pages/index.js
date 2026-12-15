@@ -51,7 +51,7 @@ import { nDeUniverso, reglaDeUniverso, nombreUniverso, FRASE_REGLA, cargaUnivers
 import AvisoUniverso from '../components/AvisoUniverso'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1459'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1460'.replace('Trading Simulator ','')
 // memo: una vez montada, la pantalla 🎯 se queda montada (oculta) al cambiar de sección; así no se vuelve a pintar
 // con cada render de la página mientras sus props no cambien (todas son estables: estado, apiFetch y onProbarOptimiza).
 const OptimizacionPanelMemo = memo(OptimizacionPanel)
@@ -1898,11 +1898,11 @@ export default function Home() {
   const anchoReplayCambia=(w)=>setReplayVer(v=>v===w?v:0)   // un zoom tuyo distinto de «Ver N» pasa a «Libre» (y se queda tu zoom)
   useEffect(()=>{ if(replay&&replay.valores[0]!==simbolo){ guardaReplay(replay,calcReplay); setReplay(null); isNewResultRef.current=true } },[simbolo])   // eslint-disable-line
   // §242: el Replay usa TODA la historia guardada del valor (/api/velas), no solo el periodo del gráfico; mientras llega, la del gráfico.
-  const [historiaRep,setHistoriaRep]=useState(null)   // { sym, intervalo, velas }
+  const [historiaRep,setHistoriaRep]=useState(null)   // { sym, intervalo, velas, diarias } (§394: las diarias, para una estrategia diaria en un Replay semanal)
   const [nuevoTrasCambioVelas,setNuevoTrasCambioVelas]=useState(null)   // §263: { fecha, aj, intervalo } mientras llegan las velas nuevas
   const symHistRep=replay?replay.valores[0]:((ventanaReplay||nuevoTrasCambioVelas)?simbolo:null)
   useEffect(()=>{ if(!symHistRep||(historiaRep?.sym===symHistRep&&historiaRep?.intervalo===estrategiaIntervalo)) return; let vivo=true
-    apiFetch(`/api/velas?simbolo=${encodeURIComponent(symHistRep)}`).then(r=>r.ok?r.json():null).then(j=>{ if(vivo) setHistoriaRep({sym:symHistRep,intervalo:estrategiaIntervalo,velas:j?.velas?.length?historiaReplay(j.velas,estrategiaIntervalo,j.semanaAbierta):[]}) }).catch(()=>{ if(vivo) setHistoriaRep({sym:symHistRep,intervalo:estrategiaIntervalo,velas:[]}) })   // sin historia: la del gráfico
+    apiFetch(`/api/velas?simbolo=${encodeURIComponent(symHistRep)}`).then(r=>r.ok?r.json():null).then(j=>{ if(vivo) setHistoriaRep({sym:symHistRep,intervalo:estrategiaIntervalo,velas:j?.velas?.length?historiaReplay(j.velas,estrategiaIntervalo,j.semanaAbierta):[],diarias:j?.velas?.length?historiaReplay(j.velas,'diario'):[]}) }).catch(()=>{ if(vivo) setHistoriaRep({sym:symHistRep,intervalo:estrategiaIntervalo,velas:[]}) })   // sin historia: la del gráfico
     return ()=>{ vivo=false } },[symHistRep,estrategiaIntervalo])   // eslint-disable-line
   const baseReplay=useMemo(()=>{ const s=replay?replay.valores[0]:simbolo; return (historiaRep?.sym===s&&historiaRep?.intervalo===estrategiaIntervalo&&historiaRep.velas.length>2)?historiaRep.velas:(result?.chartData||[]) },[historiaRep,replay?.valores?.[0],simbolo,estrategiaIntervalo,result?.chartData])   // eslint-disable-line
   const historiaRepLista=historiaRep?.sym===simbolo&&historiaRep?.intervalo===estrategiaIntervalo
@@ -1945,8 +1945,8 @@ export default function Home() {
       if(senalConDefReplay.tipo==='condicion'){ const velasDe=q=>(q===sym||q==='valor')?velas:(velasExtraReplay[q]||[]); return {[sym]:{entradas:senalesCondicion(senalConDefReplay.filas,velasDe,fechas)}} }
       if(senalConDefReplay.tipo==='pasos'){ const velasDe=q=>(q===sym||q==='valor')?cerradas:(velasExtraReplay[q]||[]); return {[sym]:{entradas:senalesConPasos(senalConDefReplay.def,velasDe,fechas,{simbolo:sym,compras:[]}).senales}} }
       const refs=Object.fromEntries(tickersDeReplay(senalConDefReplay.def).map(q=>[q,velasExtraReplay[q]||[]]))
-      const r=entradasYSalidasEstrategia({def:senalConDefReplay.def,params:senalConDefReplay.params||{},velas,referencias:refs}); return {[sym]:{entradas:r.entradas||[],salidas:r.salidas||[],operaciones:r.operaciones||[]}}
-    }catch(_){ return null } },[!!(replay?.auto||[]).length,senalConDefReplay,faltanVelasSenal.length,velasExtraReplay,baseReplay,replay?.valores?.[0]])   // eslint-disable-line
+      const r=entradasYSalidasEstrategia({def:senalConDefReplay.def,params:senalConDefReplay.params||{},velas,referencias:refs,intervalo:estrategiaIntervalo,diarias:historiaRep?.sym===sym?historiaRep.diarias:null}); return {[sym]:{entradas:r.entradas||[],salidas:r.salidas||[],operaciones:r.operaciones||[]}}
+    }catch(_){ return null } },[!!(replay?.auto||[]).length,senalConDefReplay,faltanVelasSenal.length,velasExtraReplay,baseReplay,replay?.valores?.[0],estrategiaIntervalo,historiaRep])   // eslint-disable-line
   const calcReplay=useMemo(()=>replay&&velasMotorReplay?replayCalcula(replay,velasMotorReplay,senalesAutoReplay?{senales:senalesAutoReplay}:{}):null,[replay,velasMotorReplay,senalesAutoReplay])
   // §244: «tu última compra» de la «Condición con pasos»: las compras del Replay (misma lista mientras no cambien).
   const firmaComprasReplay=calcReplay&&replay?JSON.stringify(calcReplay.marcas.filter(m=>m.tipo==='compra'&&m.simbolo===replay.valores[0]).map(m=>({fecha:m.fecha,precio:m.precio}))):'[]'
@@ -1963,8 +1963,8 @@ export default function Home() {
       if(senalConDefReplay.tipo==='condicion'){ const velasDe=q=>(q===sym||q==='valor')?velas:(velasExtraReplay[q]||[]); return senalesCondicion(senalConDefReplay.filas,velasDe,velas.filter(v=>!v.enCurso).map(v=>v.date)) }
       if(senalConDefReplay.tipo==='pasos'){ const velasDe=q=>(q===sym||q==='valor')?velas.filter(v=>!v.enCurso):(velasExtraReplay[q]||[]); return senalesConPasos(senalConDefReplay.def,velasDe,velas.filter(v=>!v.enCurso).map(v=>v.date),{simbolo:sym,compras:comprasReplay}).senales }
       const refs=Object.fromEntries(tickersDeReplay(senalConDefReplay.def).map(t=>[t,velasExtraReplay[t]||[]]))
-      return entradasYSalidasEstrategia({def:senalConDefReplay.def,params:senalConDefReplay.params||{},velas,referencias:refs})
-    }catch(e){ return { error:String(e?.message||e) } } },[senalConDefReplay,faltanVelasSenal.length,velasExtraReplay,baseReplay,replay?.valores?.[0],senalReplay?.tipo==='pasos'?firmaComprasReplay:''])   // eslint-disable-line
+      return entradasYSalidasEstrategia({def:senalConDefReplay.def,params:senalConDefReplay.params||{},velas,referencias:refs,intervalo:estrategiaIntervalo,diarias:historiaRep?.sym===sym?historiaRep.diarias:null})   // §394: con sus velas
+    }catch(e){ return { error:String(e?.message||e) } } },[senalConDefReplay,faltanVelasSenal.length,velasExtraReplay,baseReplay,replay?.valores?.[0],senalReplay?.tipo==='pasos'?firmaComprasReplay:'',estrategiaIntervalo,historiaRep])   // eslint-disable-line
   const fechasSenalReplay=useMemo(()=>{ const r=resSenalReplay; if(!r||Array.isArray(r)||r.error) return r; return fechasDeSalto(r,tipoSaltoReplay) },[resSenalReplay,tipoSaltoReplay])
   // El gráfico pone sus marcas solo al rehacerse: una copia nueva de las velas cuando cambian las señales lo rehace (los ▲ salen sin avanzar).
   const velasGraficoReplay=useMemo(()=>velasReplay?[...velasReplay]:null,[velasReplay,fechasSenalReplay])   // eslint-disable-line
@@ -2081,7 +2081,7 @@ export default function Home() {
     setPendienteReplay(null); aplicaReplayGuardado(p) },[pendienteReplay,displayedSimbolo,result,simbolo])   // eslint-disable-line
   // §231: ▲ morado en las velas con señal que ya se ven.
   // §234: los indicadores de la señal elegida (p. ej. las dos EMA del cruce), calculados solo con las velas que ya se ven.
-  const graficoReplay=useMemo(()=>replay&&senalConDefReplay&&velasReplay?graficoSenal(senalConDefReplay,velasReplay,replay.valores[0],velasExtraReplay):null,[senalConDefReplay,velasReplay,velasExtraReplay,replay?.valores?.[0]])   // eslint-disable-line
+  const graficoReplay=useMemo(()=>replay&&senalConDefReplay&&velasReplay?graficoSenal(senalConDefReplay,velasReplay,replay.valores[0],velasExtraReplay,{intervalo:estrategiaIntervalo,diarias:historiaRep?.sym===replay.valores[0]?historiaRep.diarias:null}):null,[senalConDefReplay,velasReplay,velasExtraReplay,replay?.valores?.[0],estrategiaIntervalo,historiaRep])   // eslint-disable-line
   // §248: con una estrategia, ▲ en sus entradas y ▼ en sus salidas (las dos siempre, salte a lo que salte).
   const marcasTodasReplay=useMemo(()=>{ const r=resSenalReplay, ent=r&&r.entradas?r.entradas:(Array.isArray(fechasSenalReplay)?fechasSenalReplay:[])
     const m=replay?[...marcasSenal(ent,replay.hoy),...marcasSalida(r&&r.salidas,replay.hoy)]:[]
@@ -5752,7 +5752,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1459</title>
+        <title>Trading Simulator V9.1460</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -5841,7 +5841,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1459
+            <span className="dot"/>Trading Simulator V9.1460
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}

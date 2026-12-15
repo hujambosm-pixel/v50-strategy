@@ -69,7 +69,7 @@ export function GraficoValor({ Grafico = CandleChart, simbolo: s, velas, estado,
   const marcas = useMemo(() => {
     const m = [...marcasDe({ operaciones: (r?.operaciones || []).filter(o => o.simbolo === s), posiciones: pos ? { [s]: pos } : {} }), ...marcasSenal(senalS?.entradas, hoy), ...marcasSalida(senalS?.salidas, hoy)]
     return m.length ? m.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)) : VACIO }, [r, s, senalS, hoy])   // eslint-disable-line
-  const grafico = useMemo(() => (senalDef ? graficoSenal(senalDef, data, s, referencias) : null), [senalDef, data, s, referencias])
+  const grafico = useMemo(() => (senalDef ? graficoSenal(senalDef, data, s, referencias, { intervalo: estado.intervalo === 'semanal' ? 'semanal' : 'diario' }) : null), [senalDef, data, s, referencias, estado.intervalo])
   const f = captura ? form : VACIA
   const marcando = !!captura
   const lineas = useMemo(() => lineasDe(r, s, f, ahora, terminada, marcando).map(l => ({ ...l, grosor: l.id === elegida ? (l.grosor || 1) + 2 : 1, soloEje: true })), [r, s, f, ahora, terminada, marcando, elegida])
@@ -148,7 +148,7 @@ export default function ReplayVarios({ inicial, cargaVelas, estrategias = [], ti
     Promise.all(faltanRefs.map(t => cargaDiarias(t).then(v => [t, (v || []).filter(x => x && !x.enCurso)]).catch(() => [t, []]))).then(l => setRefs(x => ({ ...x, ...Object.fromEntries(l) }))) }, [faltanRefs.join(',')])   // eslint-disable-line
   const velasDe = useMemo(() => (q) => (motorVelas?.[q] || refs[q] || (velas || {})[q] || VACIO), [motorVelas, refs, velas])
   const referencias = useMemo(() => (est ? Object.fromEntries(tickersDe(est.definition).map(t => [t, velasDe(t)])) : {}), [est, velasDe])   // eslint-disable-line
-  const motores = { tickersDe, deCondicion: senalesCondicion, deEstrategia: entradasYSalidasEstrategia, dePasos: senalesConPasos }
+  const motores = { tickersDe, deCondicion: senalesCondicion, deEstrategia: entradasYSalidasEstrategia, dePasos: senalesConPasos, intervalo }   // §394
   // Para el motor (y «Ejecutar solo»), la condición con pasos va sin «tu última compra», como en el de un valor.
   // §270: con una vista del screener, solo las señales de un valor en los días en que está en la lista de esa semana.
   const senalesMotor = useMemo(() => (!senalDef || !motorVelas || faltanRefs.length ? null : filtraSenalesVista(senalesVarios(senalDef, estado.valores, velasDe, motores), estado.fuente)), [senalDef, motorVelas, velasDe, faltanRefs.length])   // eslint-disable-line

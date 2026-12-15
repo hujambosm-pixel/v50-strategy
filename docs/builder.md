@@ -4649,3 +4649,12 @@ Sergi montó «liquidez → 100 % TQQQ cuando TQQQ cruza su EMA 20» y no entrab
 - components/BuilderSenales.js: fuera la línea amarilla «El paso 2 (prueba contra el azar) aún no admite velas semanales.».
 - lib/builder/misListas.js: a una semanal sin prueba le toca «Probarla contra el azar», como a una diaria (antes «Usar en un plan» con la nota «solo admite velas diarias», que era falsa).
 - Ninguna cifra cambia (solo textos y un botón). Comprobación planes-montaje.js puesta al día (semanal sin prueba = probarla; ya no queda ningún «no admite semanales»).
+
+## §394 · Velas semanales en toda la app, parte 2: el Replay calcula cada estrategia con SUS velas (15/12)
+- Antes, «Señal: una estrategia» del Replay calculaba la estrategia con las velas DEL REPLAY: una semanal en un Replay diario daba señales falsas (con precios reales, «23 EMA20 breakouts» en AAPL: 305 operaciones en vez de 56), sin aviso; y una diaria en un Replay semanal, igual al revés.
+- lib/replay/senales.js entradasYSalidasEstrategia({ …, intervalo, diarias }): intervalo = las velas del Replay (sin él, las de la estrategia: lo de antes).
+  - Semanal en un Replay diario: semanas hechas con las diarias (también las referencias del filtro) y cada operación en su DÍA con enSuDia de los planes (lib/planes/estrategia.js: apertura = 1.ª sesión, un nivel = 1.ª sesión que lo toca, en un hueco la apertura de ese día, «al cierre» = última sesión). La señal de una orden al cierre o a la apertura siguiente se marca en la ÚLTIMA sesión de su semana (cuando se sabe). Con precios reales (AAPL, NVDA, MSFT, 23 EMA20): mismas operaciones que en semanales, cada una en su semana (56, 50 y 57).
+  - Diaria en un Replay semanal: se calcula con las diarias del valor (pages/index.js guarda historiaRep.diarias) y cada fecha va a su semana. Sin las diarias, error que lo dice.
+- Las líneas de la estrategia (graficoSenal, opción { intervalo, diarias }) se calculan también con sus velas y se llevan a las del Replay sin mirar al futuro (proyectaSeries: cada día, la última semana CERRADA; cada semana, lo de su último día).
+- Varios valores (ReplayVarios, senalesVarios con intervalo): la semanal en diarias, igual. La diaria en un Replay semanal de varios valores no tiene las diarias: se queda sin señales (pendiente, si hace falta).
+- Comprobación replay-senales.js ampliada (velas inventadas con su cuenta a mano). Ninguna cifra de planes, Backtesting ni paso 2 cambia; sí las marcas del Replay cuando la estrategia y el gráfico tienen velas distintas.

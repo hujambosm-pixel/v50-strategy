@@ -121,6 +121,48 @@ const F = (k) => VELAS[PRE + k].date
   ok(igual(S.simbolosSenal({ tipo: 'condicion', filas: [{ quien: 'A' }, { quien: 'QQQ' }] }, 'A', () => []), ['QQQ']) &&
      igual(S.simbolosSenal({ tipo: 'estrategia', def: {} }, 'A', () => ['^GSPC', 'A']), ['^GSPC']), 'las velas que hay que pedir aparte: las de otros símbolos')
 
+  // ── §394: cada estrategia con SUS velas aunque el Replay vaya con otras ──
+  // Días de diario (lunes a viernes) desde el lunes 06/01/2020: 60 semanas planas [100, 101, 99, 100]; en la semana W = 60, el
+  // miércoles [100, 106, 99, 105] y el jueves y el viernes [105, 106, 104, 105]: la semana W cierra a 105 > 101 (máximo de las 2 semanas
+  // de antes) → señal SEMANAL, que se sabe al cierre del VIERNES de W. Compra a la apertura de la semana W+1 (lunes, 100), stop 5 %
+  // (95: nunca), venta por tiempo 3 velas → a la apertura de la semana W+4 (lunes, 100). Después, 8 semanas planas.
+  {
+    const dias = [], d0 = Date.UTC(2020, 0, 6), W = 60
+    for (let s = 0; s < W + 9; s++) for (let k = 0; k < 5; k++) {
+      const x = s === W && k === 2 ? [100, 106, 99, 105] : s === W && k > 2 ? [105, 106, 104, 105] : PLANA
+      dias.push({ date: new Date(d0 + (s * 7 + k) * 864e5).toISOString().slice(0, 10), open: x[0], high: x[1], low: x[2], close: x[3], volume: 1000 })
+    }
+    const dia = (s, k) => dias[s * 5 + k].date
+    const { semanalesDesdeDiarias } = require(R + '/lib/velasSemanales.js')
+    const sem = semanalesDesdeDiarias(dias)
+    const pS = { intervalo: 'semanal' }, pD = { intervalo: 'diario' }
+    // La semanal en su Replay semanal: lo de siempre (fechas en el lunes de cada semana).
+    const enSem = S.entradasYSalidasEstrategia({ def, params: pS, velas: sem, intervalo: 'semanal' })
+    ok(igual({ e: enSem.entradas, s: enSem.salidas }, { e: [dia(W, 0)], s: [dia(W + 4, 0)] }), `§394: semanal en un Replay semanal: señal la semana W y venta la W+4 (${JSON.stringify({ e: enSem.entradas, s: enSem.salidas })})`)
+    ok(igual(S.entradasYSalidasEstrategia({ def, params: pS, velas: sem }), enSem), '§394: sin decir las velas del Replay, las de la estrategia (lo de antes)')
+    // La semanal en un Replay DIARIO: señal el viernes de W; compra el lunes de W+1 a 100; venta el lunes de W+4 a 100.
+    const enDia = S.entradasYSalidasEstrategia({ def, params: pS, velas: dias, intervalo: 'diario' })
+    ok(igual(enDia.entradas, [dia(W, 4)]), `§394: semanal en un Replay diario: la señal, el VIERNES en que cierra su semana (${JSON.stringify(enDia.entradas)})`)
+    ok(enDia.operaciones.length === 1 && enDia.operaciones[0].entrada === dia(W + 1, 0) && enDia.operaciones[0].pEntrada === 100 && enDia.operaciones[0].salida === dia(W + 4, 0) && enDia.operaciones[0].pSalida === 100 && igual(enDia.salidas, [dia(W + 4, 0)]),
+      `§394: su operación en su día: compra el lunes de W+1 a 100 y vende el lunes de W+4 a 100 (${JSON.stringify(enDia.operaciones)})`)
+    const mal = S.entradasYSalidasEstrategia({ def, params: pD, velas: dias })
+    ok(!igual(mal.entradas, enDia.entradas), `§394: calculada con las velas diarias (lo de antes) daba otra cosa (${JSON.stringify(mal.entradas)}): por eso se calcula con sus semanas`)
+    // La DIARIA en un Replay SEMANAL: con las diarias, señal el miércoles de W → su semana (lunes de W); y sin las diarias, error.
+    const dEnSem = S.entradasYSalidasEstrategia({ def, params: pD, velas: sem, intervalo: 'semanal', diarias: dias })
+    const soloD = S.entradasYSalidasEstrategia({ def, params: pD, velas: dias })
+    ok(igual(soloD.entradas, [dia(W, 2)]) && igual(dEnSem.entradas, [dia(W, 0)]) && dEnSem.operaciones.length === soloD.operaciones.length && dEnSem.operaciones.every(o => sem.some(b => b.date === o.entrada)),
+      `§394: diaria en un Replay semanal: la señal del miércoles va a su semana (${JSON.stringify(dEnSem.entradas)}); sus operaciones, en sus semanas`)
+    let error = ''; try { S.entradasYSalidasEstrategia({ def, params: pD, velas: sem, intervalo: 'semanal' }) } catch (e) { error = e.message }
+    ok(/diarias/.test(error), `§394: diaria en semanales sin las diarias: lo dice (${error})`)
+    // Las líneas de la estrategia, llevadas a las velas del Replay sin mirar al futuro.
+    const g = { series: [{ clave: 'x', valores: [10, 20] }] }
+    const aD = [dia(0, 0), dia(0, 1), dia(0, 4), dia(1, 0), dia(1, 4)]
+    ok(igual(S.proyectaSeries(g, [dia(0, 0), dia(1, 0)], aD, 'semanal').series[0].valores, [null, null, 10, 10, 10]),
+      '§394: de semanas a días: cada día, la última semana CERRADA (el viernes, la suya; el último día visible, la anterior)')
+    ok(igual(S.proyectaSeries({ series: [{ clave: 'x', valores: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }] }, dias.slice(0, 10).map(b => b.date), [dia(0, 0), dia(1, 0)], 'diario').series[0].valores, [5, 10]),
+      '§394: de días a semanas: cada semana, lo de su último día')
+  }
+
   console.log(fallos ? `\n${fallos} FALLOS` : '\nTodo en verde')
   process.exit(fallos ? 1 : 0)
 })().catch(e => { console.error(e); process.exit(1) })
