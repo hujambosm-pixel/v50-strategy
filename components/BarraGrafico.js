@@ -30,7 +30,7 @@ const AZUL = 'linear-gradient(180deg,#3d8ef5,#2563c9)', AMBAR = 'linear-gradient
 export function FilaVelas({ valor, porDefecto = null, nombre = '', onCambia, mini = false, data = 'fila-velas' }) {
   const alto = mini ? 20 : 22
   return (
-    <span data-fila={data} style={{ display: 'inline-flex', gap: 1, background: '#10131a', border: '1px solid #2f3444', borderRadius: 7, padding: 2, flexShrink: 0, pointerEvents: 'all' }}>
+    <span data-fila={data} style={{ display: 'inline-flex', gap: 1, background: 'var(--bd-cabecera, #10131a)', border: '1px solid var(--bd-borde, #2f3444)', borderRadius: 7, padding: 2, flexShrink: 0, pointerEvents: 'all' }}>
       {TEMPORALIDADES.map(([k, t, hay]) => {
         const on = k === valor, otra = on && claseVelas(k, porDefecto) === 'otra', def = k === porDefecto
         return (
@@ -39,7 +39,7 @@ export function FilaVelas({ valor, porDefecto = null, nombre = '', onCambia, min
             title={!hay ? `${NOMBRE[k]}: llegará más adelante` : tituloVelas(k, porDefecto, nombre)}
             style={{ position: 'relative', minWidth: mini ? 24 : 28, height: alto, padding: mini ? '0 5px' : '0 7px', border: 'none', borderRadius: 5,
               fontSize: mini ? 11 : 12, fontWeight: 600, lineHeight: `${alto}px`, cursor: hay ? 'pointer' : 'not-allowed',
-              background: on ? (otra ? AMBAR : AZUL) : 'transparent', color: on ? (otra ? '#1d1606' : '#fff') : hay ? '#d1d4dc' : '#5d6273',
+              background: on ? (otra ? AMBAR : AZUL) : 'transparent', color: on ? (otra ? '#1d1606' : '#fff') : hay ? 'var(--bd-texto, #d1d4dc)' : 'var(--bd-apagado, #5d6273)', opacity: hay ? 1 : 0.55,
               boxShadow: on ? `0 0 0 1px ${otra ? '#ffd27a' : '#5aa5ff'} inset` : 'none' }}>
             {t}
             {def && <span aria-hidden="true" style={{ position: 'absolute', top: -6, right: -3, fontSize: mini ? 9 : 10, color: '#ffd166', textShadow: '0 0 3px #000', lineHeight: 1 }}>★</span>}
@@ -153,11 +153,27 @@ export const textoPastillaVelas = (usa, porDefecto) => {
 }
 export function PastillaVelas({ usa = null, porDefecto = null, title }) {
   const { texto, clase } = textoPastillaVelas(usa, porDefecto)
-  const st = clase === 'otra' ? { color: '#ffd27a', background: 'rgba(245,185,74,0.12)', border: '1px solid rgba(245,185,74,0.55)' }
-    : clase === 'ninguna' ? { color: '#b6bac6', background: 'transparent', border: '1px dashed #6a7080' }
-    : { color: '#c8ccd6', background: 'rgba(255,255,255,0.05)', border: '1px solid #4c5263' }
+  // §398: con los colores del tono (se leían mal en el claro).
+  const st = clase === 'otra' ? { color: 'var(--bd-cAmarillo, #ffd27a)', background: 'rgba(245,185,74,0.12)', border: '1px solid var(--bd-cAmarillo, rgba(245,185,74,0.55))' }
+    : clase === 'ninguna' ? { color: 'var(--bd-secundario, #b6bac6)', background: 'transparent', border: '1px dashed var(--bd-apagado, #6a7080)' }
+    : { color: 'var(--bd-texto, #c8ccd6)', background: 'var(--bd-cabecera, rgba(255,255,255,0.05))', border: '1px solid var(--bd-borde, #4c5263)' }
   const ayuda = title || (clase === 'otra' ? `Aquí va con velas ${NOMBRE_VELAS[usa].toLowerCase()}; las suyas por defecto son ${NOMBRE_VELAS[porDefecto].toLowerCase()}.`
     : clase === 'ninguna' ? 'La estrategia no tiene velas por defecto: en cada sitio usa las de ese sitio (las del gráfico, las del plan…).'
     : 'Sus velas por defecto (se cambian al editar la estrategia, en «Velas»).')
   return <span data-pastilla-velas={clase} title={ayuda} style={{ ...st, display: 'inline-block', borderRadius: 10, padding: '1px 8px', fontSize: 11.5, whiteSpace: 'nowrap', lineHeight: '16px' }}>{texto}</span>
+}
+
+// §398: el selector de las velas POR DEFECTO del creador: la misma fila (15m 1h 4h D W M; las que aún no existen, apagadas) + «Sin velas
+// por defecto». valor: 'diario' | 'semanal' | … o null (sin velas por defecto). Aquí no hay ★: lo que eliges ES lo de por defecto.
+export function SelectorVelasDefecto({ valor, onCambia }) {
+  const sin = !valor
+  return (
+    <span data-selector-velas="" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+      <FilaVelas valor={valor} porDefecto={null} onCambia={onCambia} data="velas-defecto"/>
+      <button type="button" data-sin-velas={sin ? 'si' : 'no'} onClick={() => { if (!sin) onCambia?.(null) }}
+        title="La estrategia no tiene velas por defecto: en cada sitio usa las de ese sitio (las del gráfico, las del plan…). Aquí, en «Señales en el gráfico», las diarias."
+        style={{ height: 26, padding: '0 10px', borderRadius: 7, cursor: 'pointer', fontSize: 12, fontWeight: 600,
+          background: sin ? AZUL : 'var(--bd-cabecera, #10131a)', color: sin ? '#fff' : 'var(--bd-texto, #d1d4dc)',
+          border: sin ? '1px solid #5aa5ff' : '1px dashed var(--bd-apagado, #6a7080)' }}>Sin velas por defecto</button>
+    </span>)
 }

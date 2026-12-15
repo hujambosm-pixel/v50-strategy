@@ -33,6 +33,7 @@ import { respondeSalida } from '../lib/tesis'
 import { Pregunta } from './VentanaPregunta'
 import { PERIODOS_DEFECTO } from '../lib/editor/lotes'
 import Ayuda from './BuilderAyuda'
+import { SelectorVelasDefecto } from './BarraGrafico'   // §398
 import BuilderGuia from './BuilderGuia'
 import BuilderDibujo from './BuilderDibujo'
 import BuilderSenales from './BuilderSenales'
@@ -384,12 +385,11 @@ export default function BuilderEditor({ fila, estrategias = [], apiFetch, enlace
             style={{ fontFamily: B.letra, fontSize: 22, fontWeight: 700, color: B.titulo, background: 'transparent', border: 'none', borderBottom: `1px dashed ${errNombre ? ROJO : B.borde}`, borderRadius: 0, padding: '0 2px', minWidth: 0, maxWidth: '100%', outline: 'none' }}/>
           <span aria-hidden="true" title="Pulsa el nombre para cambiarlo" style={{ color: B.apagado, fontSize: 15 }}>✎</span>
         </span>
-        <select style={{ ...entrada, padding: '4px 8px', fontSize: 13 }} aria-label="Velas" value={valores.sinVelas === true ? 'ninguna' : intervalo} onChange={e => { const v = e.target.value
-            // §397: «Sin velas por defecto» = params.sinVelas; para calcular aquí (señales, prueba, planes) se usan las diarias.
-            setEst(x => { const { sinVelas: _s, ...resto } = x.valores; return { ...x, valores: v === 'ninguna' ? { ...resto, intervalo: 'diario', sinVelas: true } : { ...resto, intervalo: v } } }) }}
-          title="Las velas POR DEFECTO de la estrategia: en toda la app se calcula con ellas salvo que allí elijas otras (la fila de velas lo marca con ★). «Sin velas por defecto»: en cada sitio usa las de ese sitio; aquí, en «Señales en el gráfico», las diarias.">
-          <option value="diario">Velas diarias</option><option value="semanal">Velas semanales</option><option value="ninguna">Sin velas por defecto</option>
-        </select>
+        {/* §398: las velas POR DEFECTO con la misma fila del gráfico (15m 1h 4h D W M) + «Sin velas por defecto» (params.sinVelas: calcula en diarias). */}
+        <span title="Las velas POR DEFECTO de la estrategia: en toda la app se calcula con ellas salvo que allí elijas otras (la fila de velas lo marca con ★). 15m, 1h, 4h y M llegarán más adelante.">
+          <SelectorVelasDefecto valor={valores.sinVelas === true ? null : intervalo}
+            onCambia={v => setEst(x => { const { sinVelas: _s, ...resto } = x.valores; return { ...x, valores: v ? { ...resto, intervalo: v } : { ...resto, intervalo: 'diario', sinVelas: true } } })}/>
+        </span>
         <span data-estado style={{ ...S.secundario, fontSize: 13 }}>{estado}</span>
         {errNombre && <span data-error-nombre style={{ color: ROJO, fontSize: 13 }}>{errNombre}</span>}
         <span data-barra-cambios={cambiado ? 'cambios' : nueva ? 'nueva' : 'sin-cambios'} style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', justifyContent: 'flex-end' }}>

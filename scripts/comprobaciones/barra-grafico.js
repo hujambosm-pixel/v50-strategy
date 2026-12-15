@@ -74,7 +74,11 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
   const hn = html({ valor: 'diario', porDefecto: null, nombre: 'X' })
   ok(cuenta(hn, /data-por-defecto=""/g) === 0 && /data-velas="diario"[^>]*data-elegida="suya"/.test(hn), 'sin velas por defecto: ninguna ★ y la elegida en azul')
   const ed = require('fs').readFileSync(R + '/components/BuilderEditor.js', 'utf8'), pa = require('fs').readFileSync(R + '/components/BuilderPanel.js', 'utf8')
-  ok(/<option value="ninguna">Sin velas por defecto<\/option>/.test(ed) && /intervalo: 'diario', sinVelas: true/.test(ed), 'el creador ofrece «Sin velas por defecto» (guarda sinVelas y calcula en diarias)')
+  ok(/<SelectorVelasDefecto valor=\{valores\.sinVelas === true \? null : intervalo\}/.test(ed) && /intervalo: 'diario', sinVelas: true/.test(ed) && !/aria-label="Velas"/.test(ed), 'el creador elige las velas por defecto con la fila del gráfico + «Sin velas por defecto» (guarda sinVelas y calcula en diarias)')
+  { const hs = RDS.renderToString(React.createElement(B.SelectorVelasDefecto, { valor: 'semanal' })), hn2 = RDS.renderToString(React.createElement(B.SelectorVelasDefecto, { valor: null }))
+    ok(/data-velas="semanal"[^>]*data-elegida="suya"/.test(hs) && /data-sin-velas="no"/.test(hs) && cuenta(hs, /data-por-defecto=""/g) === 0 && !/data-elegida/.test(hn2) && /data-sin-velas="si"/.test(hn2) && cuenta(hs, /disabled=""/g) === 4,
+      'el selector del creador: 6 velas (4 aún apagadas) sin ★; «Sin velas por defecto» se enciende cuando no tiene') }
+  ok(/var\(--bd-texto, #d1d4dc\)/.test(html({ valor: 'diario' })) && /var\(--bd-texto/.test(RDS.renderToString(React.createElement(B.PastillaVelas, { porDefecto: 'diario' }))), 'fila y pastilla siguen el tono del Builder (se leen en el claro)')
   ok(/\['Velas', AYUDA_MI_TRABAJO\.velas\]/.test(pa) && /<PastillaVelas porDefecto=\{velasPorDefecto\(f\.estrategia\)\}\/>/.test(pa), 'la lista de Estrategias tiene la columna «Velas» con la pastilla')
   ok(/if\(_v\) setEstrategiaIntervalo\(_v\)/.test(idx), 'al elegir una estrategia sin velas por defecto, el gráfico se queda con las suyas')
   console.log(fallos ? `\n${fallos} FALLOS` : '\nTodo en verde')

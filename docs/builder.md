@@ -4682,3 +4682,9 @@ Pedido por Sergi al ver la §395 (captura de BTC-USD y del Backtest de un valor;
 - PastillaVelas (components/BarraGrafico.js): gris = sus velas; ámbar = otras («Diarias · la suya: semanales»); raya de puntos = sin velas por defecto. Columna «Velas» en la lista de Estrategias, con su «?». En el plan, una estrategia sin velas por defecto ya no dice «Diarias · las de la estrategia».
 - Las pastillas de alertas, Señales de la Watchlist y screener van con su selector de velas (siguiente paso), cuando allí se puedan elegir.
 - Comprobado en la app (1900×930): la lista de la señal, de 508 a 888 px sobre el botón (892); la columna «Velas» (23 EMA20 → Semanales, el resto Diarias); «Sin velas por defecto» en «Swings 2/2» y «Descartar cambios» lo deja como estaba. barra-grafico.js (+8) y planes-montaje.js (columna nueva) al día.
+
+## §398 — Velas por defecto con la fila del gráfico y pastilla legible en claro (V9.1464)
+Pedido por Sergi al ver la §397 (captura de la lista de Estrategias en claro).
+- El creador elige las velas POR DEFECTO con SelectorVelasDefecto (components/BarraGrafico.js): la misma fila del gráfico (15m 1h 4h D W M; 15m, 1h, 4h y M apagadas hasta que existan) + botón «Sin velas por defecto» (params.sinVelas, calcula en diarias). Sin ★: lo que se elige ES lo de por defecto. Fuera el desplegable «Velas diarias / semanales».
+- Fila de velas y pastilla con los colores del tono del Builder (variables --bd-…): en claro se leían mal. Fuera del Builder (la barra del gráfico) siguen los de siempre.
+- Comprobado en la app: lista de Estrategias legible en claro y en oscuro; «23 EMA20 breakouts» con W en azul y «Sin velas por defecto» al lado; tono de Sergi dejado en oscuro. barra-grafico.js (+2). Ninguna cifra cambia.
