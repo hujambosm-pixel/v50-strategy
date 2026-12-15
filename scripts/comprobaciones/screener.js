@@ -402,6 +402,14 @@ const cerca = (a, b, tol = 1e-9) => a != null && b != null && Math.abs(a - b) <=
     D.pulsa(uno('data-velas', 'semanal')); await D.espera(700)
     ok(pedidas.length === 2 && pedidas[1].intervalo === 'semanal' && uno('data-velas', 'semanal')?.getAttribute('data-elegida') === 'otra', `§399: con W se pide otra vez con semanales (W en ámbar) (\${pedidas.length} peticiones)`)
     m.quita()
+    // §399 (visto en la app): con el filtro apagado, el buscador deja escribir (antes se quedaba vacío).
+    const vOff = vistaNueva({ on: [], sectoresFuera: [] })
+    const m3 = D.monta(React.createElement(P, { inicial: { empresas: E, vistas: [pestanaDe({ id: 2, nombre: 'Apagado', vista: vOff })], piso: 'T' }, estrategias: ESTR, pideSenales: falsa }), RDC)
+    await D.espera(50)
+    const caja3 = m3.raiz.conAtributo('data-buscar', 'estrategia-senal')[0]
+    D.escribe(caja3, 'cruce'); await D.espera(20)
+    ok(m3.raiz.conAtributo('data-buscar', 'estrategia-senal')[0]?.value === 'cruce', '§399: con el filtro apagado se puede escribir en el buscador («cruce»)')
+    m3.quita()
   }
 
   // ── §13 · Vista ↔ tesis: «💡 …» junto al nombre y abrir una vista por su id ──────────────────────────────────────────────

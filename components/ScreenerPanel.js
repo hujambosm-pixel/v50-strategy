@@ -272,8 +272,8 @@ export default function ScreenerPanel({ onAvisarVista = null, tema = 'oscuro', g
   const estSenal = conSenal?.estrategia != null ? estSenales.find(x => String(x.id) === String(conSenal.estrategia)) || null : null
   const velasSen = velasSenal(estSenal, conSenal?.velas)
   const clave = claveSenal(estSenal, velasSen)
-  const [textoSenal, setTextoSenal] = useState(estSenal?.name || '')
-  useEffect(() => { setTextoSenal(estSenal?.name || '') }, [estSenal?.id])   // al cambiar de vista o de estrategia
+  const [textoSenal, setTextoSenal] = useState(conSenal?.on ? estSenal?.name || '' : '')
+  useEffect(() => { setTextoSenal(conSenal?.on ? estSenal?.name || '' : '') }, [estSenal?.id, !!conSenal?.on])   // al cambiar de vista, de estrategia o al apagarlo
   const mapa = clave ? senales[clave] : null
   const tecnicas = useMemo(() => conTecnico(estado.empresas, refs), [estado.empresas, refs])
   const enElUniverso = useMemo(() => estado.empresas.filter(e => enUniverso(e, vista)), [estado.empresas, JSON.stringify(vista.universo)])
@@ -448,7 +448,7 @@ export default function ScreenerPanel({ onAvisarVista = null, tema = 'oscuro', g
         <span style={{ textAlign: 'right' }}>{nombreFiltro(f, on, 'Da señal de compra con')}</span>
         {estSenales.length
           ? <span data-estrategia-senal title={estSenal ? estSenal.name : 'Escribe para buscar; vacía (✕) = cualquiera (el filtro se apaga)'}>
-              <BuscadorEstrategia grupos={[{ titulo: '', estrategias: estSenales }]} texto={on ? textoSenal : ''} placeholder="Cualquiera"
+              <BuscadorEstrategia grupos={[{ titulo: '', estrategias: estSenales }]} texto={textoSenal} placeholder="Cualquiera"
                 onTexto={t => { setTextoSenal(t); if (!t && on) cambiaFiltro(f.id, { on: false }) }} elegida={on ? c.estrategia : null}
                 onElige={x => cambiaFiltro(f.id, { on: true, estrategia: String(x.id), velas: null })} etiqueta="Da señal de compra con" dato="estrategia-senal" style={{ width: 148 }}/></span>
           : <span style={S.apagado} title="No tienes estrategias de tarjetas">(sin estrategias)</span>}
