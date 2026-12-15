@@ -83,9 +83,12 @@ const VELAS = {
     DF.pulsa(m.raiz.busca(n => n.hasAttribute('data-atras'))); await DF.espera(30)
     ok(/08\/01\/2024/.test(txt('data-hoy-replay')) && /1 retroceso/.test(m.raiz.textContent), '«|◀» vuelve una vela y cuenta el retroceso')
     // §260: la señal puede ser también una condición (del catálogo o con pasos): la misma ventana del de un valor, con una nota.
-    const sel = m.raiz.busca(n => n.hasAttribute('data-elige-senal'))
-    ok(/Una condición \(del catálogo o con pasos\)/.test(sel?.textContent || ''), 'el selector de la señal ofrece «Una condición (del catálogo o con pasos)…» además de las estrategias')
-    DF.escribe(sel, 'cond'); await DF.espera(30)
+    // §396: la señal es un desplegable con buscador; se abre y se pulsa la opción.
+    DF.pulsa(m.raiz.busca(n => n.getAttribute('data-boton-desplegable') === 'senal')); await DF.espera(30)
+    const lista = m.raiz.parentNode.busca(n => n.getAttribute && n.getAttribute('data-lista-desplegable') === 'senal')   // va por portal a document.body
+    const opCond = lista && lista.busca(n => n.getAttribute('data-opcion') === 'cond')
+    ok(/Una condición \(del catálogo o con pasos\)/.test(opCond?.textContent || '') && !!m.raiz.busca(n => n.getAttribute('data-boton-desplegable') === 'senal'), 'el selector de la señal (botón con buscador) ofrece «Una condición (del catálogo o con pasos)…»')
+    if (opCond) DF.pulsa(opCond); await DF.espera(30)
     ok(!!m.raiz.busca(n => n.hasAttribute('data-ventana-senal')) && /lo que pongas en «A» se mira en CADA valor de la lista \(3\)/.test(txt('data-nota-senal')), `abre la ventana de la señal con la nota de «cada valor» (${txt('data-nota-senal')})`)
     DF.pulsa(m.raiz.busca(n => n.hasAttribute('data-ventana-senal')).busca(n => n.tagName === 'BUTTON' && n.textContent === 'Cancelar')); await DF.espera(20)
     ok(!m.raiz.busca(n => n.hasAttribute('data-ventana-senal')), '«Cancelar» la cierra sin elegir nada')

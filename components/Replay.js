@@ -11,7 +11,7 @@ import { inicioHace, inicioAlAzar, velaDeInicio, posicion, anosCargados } from '
 import FilasAlerta from './FilasAlerta'
 import EditorConPasos from './EditorConPasos'
 import MiniGraficoPasos from './MiniGraficoPasos'
-import { BotonBarra, FilaVelas } from './BarraGrafico'   // §395
+import { BotonBarra, DesplegableBuscador } from './BarraGrafico'   // §395, §396
 import { validaConPasos } from '../lib/condiciones/conPasos'
 import { conPasosNueva } from '../lib/replay/conPasosPantalla'
 import { unionSemanas, MAX_VALORES_VISTA, avisoNoSeAplica } from '../lib/replay/vistaReplay'
@@ -351,12 +351,13 @@ export function BarraReplay({ velas, estado, onIr, onSalir, onIndicadores, ver =
         {sep}
         {b('⏮ Señal', 'Volver a la señal anterior (cuenta como retroceso)', () => { setJugando(false); senal.onAnterior() }, senal.estado === 'lista', {}, { 'data-senal-anterior': '' })}
         {b('Señal ⏭', 'Avanzar hasta la próxima vela con la señal elegida', () => { setJugando(false); senal.onSiguiente() }, senal.estado === 'lista' && !fin, {}, { 'data-senal-siguiente': '' })}
-        <select value={senal.elegida || ''} onChange={e => senal.onElige(e.target.value)} data-elige-senal="" title={(senal.opciones.find(o => o.valor === senal.elegida)?.texto || 'Qué señal buscan «Señal ⏭» y «⏮ Señal»')} style={{ ...caja, maxWidth: 300 }}>
-          <option value="">Señal: elige…</option>
-          {senal.opciones.map(o => <option key={o.valor} value={o.valor}>{o.texto}</option>)}
-        </select>
-        {senal.velas && <span data-velas-senal="" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }} title="Con qué velas se calcula la estrategia. ★ = sus velas por defecto; en ámbar, otras."><span style={{ color: BZ.gris }}>calcular con</span>
-          <FilaVelas mini valor={senal.velas.valor} porDefecto={senal.velas.porDefecto} nombre={senal.velas.nombre} onCambia={senal.velas.onCambia} data="velas-senal"/></span>}
+        {/* §396: la señal con buscador (las estrategias, agrupadas); con velas, las del gráfico (la fila de arriba). */}
+        <span data-elige-senal="">
+          <DesplegableBuscador tipo="senal" data="senal" prefijo="Señal:" vacio="elige…" elegida={senal.elegida || null} onElige={senal.onElige} ancho={300}
+            etiqueta={(() => { const o = senal.opciones.find(x => x.valor === senal.elegida); return o ? o.texto.replace(/^Estrategia «(.*)»$/, '$1') : '' })()}
+            title="Qué señal buscan «Señal ⏭» y «⏮ Señal»: una condición o una estrategia (se calcula con las velas del gráfico)" placeholder="Escribe para buscar…"
+            opciones={senal.opciones.map(o => ({ ...o, grupo: o.valor.startsWith('e:') ? 'Estrategias' : 'Condición' }))}/>
+        </span>
         {senal.estado === 'cargando' && <span style={{ color: BZ.gris }}>buscando señales…</span>}
         {senal.tipos && <select value={senal.tipos.valor} onChange={e => senal.tipos.onCambia(e.target.value)} data-tipo-salto="" title="A qué saltan «Señal ⏭» y «⏮ Señal»" style={caja}>
           {TIPOS_SALTO.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>}

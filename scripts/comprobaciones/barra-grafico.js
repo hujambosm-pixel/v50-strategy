@@ -39,10 +39,22 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
   const bi = RDS.renderToString(React.createElement(B.BotonBarra, { tipo: 'ind', onClick() {} }, 'Indicadores'))
   ok(/Indicadores/.test(bi) && /#c9a7ff/.test(bi), '«Indicadores» en morado')
   const idx = require('fs').readFileSync(R + '/pages/index.js', 'utf8')
-  ok(idx.split('<FilaVelas valor={estrategiaIntervalo} porDefecto={temporalidadEstrategia}').length - 1 === 2, 'las dos barras de arriba (normal y pantalla completa) llevan la fila de velas con la ★ de la estrategia activa')
+  ok(idx.split('<FilaVelas valor={estrategiaIntervalo} porDefecto={velasBarra.porDefecto}').length - 1 === 2 && /const velasBarra=replay\?\{porDefecto:_estrSenal\?temporalidadDeEstrategia\(_estrSenal\):null/.test(idx), 'las dos barras de arriba llevan la fila de velas; la ★, la de la estrategia activa (en el Replay, la de la estrategia de la señal)')
   ok(idx.split('<BotonBarra tipo="ind"').length - 1 === 2 && idx.split('<BotonBarra tipo="ale"').length - 1 === 2 && !idx.includes('📈 Indicadores\n'), 'y «Indicadores» y «Alerta» con color (fuera «📈 Indicadores»)')
   ok(!idx.includes('{/* Timeframe activo (D/W) — clic alterna'), 'fuera el distintivo D/W de la derecha (ahora es la fila de velas)')
-  ok(/velas:\{ valor:senalReplay\.velas\|\|def, porDefecto:def/.test(idx), 'en el Replay, la estrategia de la señal lleva su fila de velas («calcular con»), con la ★ en las suyas')
+  // §396: la estrategia activa, botón con buscador a la izquierda de «Indicadores» (no en el Replay); fuera de la cabecera y sin repetirse.
+  ok(idx.split('{!replay&&<DesplegableBuscador tipo="est" data="estrategia-activa"').length - 1 === 2 && idx.indexOf('data="estrategia-activa"') < idx.indexOf('<BotonBarra tipo="ind"'), 'las dos barras llevan el botón de la estrategia activa, a la izquierda de «Indicadores», y no sale en el Replay')
+  ok(!idx.includes('title="Estrategia activa. Haz clic para cambiar de estrategia"') && !idx.includes("<span style={{overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{stratName}</span>"), 'fuera el selector de la cabecera y la copia del nombre en la barra')
+  ok(!idx.includes('externalLegendRef={chartLegendRef}') && !idx.includes("height:'calc(100vh - 64px)'"), 'las cifras de la vela, dentro del gráfico; y el gráfico a todo el alto (ya no asoma «EQUITY»)')
+  ok(!idx.includes('calcular con') && idx.split(' onIndicadores={()=>setVentanaInd(true)} ver={replayVer}').length === 1 && /intervalo:estrategiaIntervalo\} \}catch/.test(idx), 'en el Replay: fuera «calcular con» y «Indicadores» de su barra; la estrategia de la señal, con las velas del gráfico')
+  const cc = require('fs').readFileSync(R + '/components/CandleChart.js', 'utf8')
+  ok(/leg\.style\.display=leg\.innerHTML\?'block':'none'/.test(cc), 'la cajita de las cifras de la vela solo se ve con el ratón sobre una vela')
+  // El desplegable con buscador: sin mayúsculas ni acentos, todas las palabras.
+  const ops = [{ valor: 1, texto: '23 EMA20 breakouts', grupo: 'De tarjetas' }, { valor: 2, texto: 'Línea bajista + EMA10', grupo: 'De tarjetas' }, { valor: 3, texto: '27 Impulse MCAD', grupo: 'De código' }]
+  ok(JSON.stringify(B.filtraOpciones(ops, 'linea').map(o => o.valor)) === '[2]' && JSON.stringify(B.filtraOpciones(ops, 'EMA').map(o => o.valor)) === '[1,2]' && JSON.stringify(B.filtraOpciones(ops, 'codigo').map(o => o.valor)) === '[3]' && B.filtraOpciones(ops, '').length === 3,
+    'el buscador del desplegable: sin acentos ni mayúsculas («linea» → «Línea…»), también por grupo, y vacío = todas')
+  const hb = RDS.renderToString(React.createElement(B.DesplegableBuscador, { opciones: ops, elegida: 1, etiqueta: '23 EMA20 breakouts', tipo: 'est', data: 'x' }))
+  ok(/23 EMA20 breakouts/.test(hb) && /data-boton-desplegable="x"/.test(hb) && !/data-lista-desplegable/.test(hb), 'el botón dice la estrategia activa; la lista solo sale al pulsarlo')
 
   console.log(fallos ? `\n${fallos} FALLOS` : '\nTodo en verde')
   process.exit(fallos ? 1 : 0)

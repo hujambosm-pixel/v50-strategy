@@ -1719,6 +1719,8 @@ function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rule
                 (sobranLeyenda>0?`<span style="color:#3d5a7a">+${sobranLeyenda}</span>`:'')
             }
           } else leg.innerHTML=''
+          // §396: la cajita de las cifras de la vela (arriba a la izquierda, dentro del gráfico) solo se ve con algo dentro.
+          if(!externalLegendRef&&!mini) leg.style.display=leg.innerHTML?'block':'none'
         }
         // Tooltip de trade (solo cuando etiquetas OFF)
         const tt=tooltipRef.current
@@ -2531,7 +2533,7 @@ function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rule
     <div style={{display:'flex',flexDirection:'column',...(fillHeight?{flex:1,minHeight:0}:{})}}>
     <div ref={wrapRef} style={{position:'relative',...(fillHeight?{flex:1,minHeight:0}:{})}} data-mini={mini?(ruedaActiva?'rueda':'quieto'):undefined}
       onMouseDown={()=>{ if(!ruedaRef.current) ponRueda(true) }} onMouseLeave={()=>{ if(ruedaRef.current) ponRueda(false) }}>
-      <div ref={legendRef} style={{position:'absolute',top:8,left:8,zIndex:10,fontFamily:MONO,fontSize:12,color:'#7a9bc0',background:'rgba(8,12,20,0.82)',padding:'4px 10px',borderRadius:4,pointerEvents:'none',whiteSpace:'nowrap',display:(externalLegendRef||mini)?'none':'block'}}/>
+      <div ref={legendRef} style={{position:'absolute',top:8+(externalLegendRef?0:dibujarArriba),left:8,zIndex:12,fontFamily:MONO,fontSize:12,color:'#7a9bc0',background:'rgba(8,12,20,0.82)',padding:'4px 10px',borderRadius:4,pointerEvents:'none',whiteSpace:'nowrap',display:'none'}} data-cifras-vela=""/>
       {ruedaActiva&&<span data-rueda-mini="" style={{position:'absolute',left:6,bottom:30,zIndex:6,pointerEvents:'none',fontSize:10,padding:'1px 5px',borderRadius:4,background:'rgba(0,229,160,0.15)',color:'#00e5a0',border:'1px solid #1a2d45'}}>rueda: acercar</span>}
       {/* ── Lista de indicadores del usuario, al estilo de TradingView ──────────────
           Va DEBAJO de la leyenda de OHLC, que ocupa la esquina de arriba del todo. Solo se monta si
@@ -2540,7 +2542,7 @@ function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rule
           fontSize 10: el mismo de las filas de la estrategia, que van más abajo. Antes iban a 11 y las
           dos listas no se leían como una sola cosa. */}
       {onIndicadores&&!mini&&(
-        <div style={{position:'absolute',top:38,left:8,zIndex:11,fontFamily:MONO,fontSize:10,
+        <div style={{position:'absolute',top:38+(externalLegendRef?0:dibujarArriba),left:8,zIndex:11,fontFamily:MONO,fontSize:10,
           display:'flex',flexDirection:'column',gap:2,alignItems:'flex-start',userSelect:'none'}}>
           {/* Se filtra lo que no sea un indicador reconocible ANTES de pintar: una entrada corrupta en
               localStorage —un null, un tipo que ya no existe— no puede tumbar el gráfico entero. El

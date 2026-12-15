@@ -5,6 +5,9 @@
 //     La elegida va en AZUL si son las suyas (o si no tiene) y en ÁMBAR si son otras: así se ve en toda la app si la estrategia
 //     se está calculando con sus velas o con otras.
 //   · BotonBarra: «Indicadores» (morado), «Alerta» (ámbar) y «Replay» (cian), con su icono.
+import { useState, useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
+
 const TEMPORALIDADES = Object.freeze([
   ['15m', '15m', false], ['1h', '1h', false], ['4h', '4h', false],
   ['diario', 'D', true], ['semanal', 'W', true], ['mensual', 'M', false],
@@ -65,4 +68,69 @@ export function BotonBarra({ tipo, activo = false, onClick, title, children, ...
         background: activo ? e.hover : e.fondo, border: `1px solid ${activo ? e.color : e.borde}`, color: e.color, fontSize: 12, fontWeight: 600, lineHeight: 1 }}>
       <span style={{ color: e.icono, display: 'inline-flex' }}>{ICONOS[tipo]}</span>{children}
     </button>)
+}
+
+// §396: un desplegable con BUSCADOR (norma de la app: todo desplegable busca por texto, sin distinguir mayúsculas ni acentos, con ✕
+// para limpiar). Se usa para la estrategia activa de la barra del gráfico (verde) y para la «Señal» del Replay (cian).
+//   opciones: [{ valor, texto, grupo?, nota? }] (los grupos salen en el orden en que aparecen); elegida: valor; onElige(valor).
+//   etiqueta: lo que dice el botón (sin elegida: vacio); prefijo: delante («Señal:»).
+const sinAcentos = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+const COLORES_DESPLEGABLE = Object.freeze({
+  est: { color: '#7ee2a0', fondo: 'rgba(52,163,65,0.10)', borde: 'rgba(52,163,65,0.55)', marca: '#00e5a0', act: 'rgba(52,163,65,0.18)' },
+  senal: { color: '#7fe3ef', fondo: 'rgba(38,198,218,0.10)', borde: 'rgba(38,198,218,0.55)', marca: '#26c6da', act: 'rgba(38,198,218,0.18)' },
+})
+export const filtraOpciones = (opciones, q) => {
+  const ps = sinAcentos(q).split(/\s+/).filter(Boolean)
+  return (opciones || []).filter(o => { const t = sinAcentos(`${o.texto} ${o.grupo || ''} ${o.nota || ''}`); return ps.every(p => t.includes(p)) })
+}
+export function DesplegableBuscador({ opciones = [], elegida = null, onElige, etiqueta = '', prefijo = '', vacio = 'Elige…', tipo = 'est', title = '', placeholder = 'Escribe para buscar…', data = 'desplegable', ancho = 240 }) {
+  const [abierto, setAbierto] = useState(false)
+  const [q, setQ] = useState('')
+  const entrada = useRef(null), boton = useRef(null)
+  const [pos, setPos] = useState({ top: 0, left: 0 })
+  const c = COLORES_DESPLEGABLE[tipo] || COLORES_DESPLEGABLE.est
+  useEffect(() => { if (abierto) { setQ(''); setTimeout(() => entrada.current?.focus({ preventScroll: true }), 0) } }, [abierto])
+  const vis = filtraOpciones(opciones, q)
+  const grupos = []
+  for (const o of vis) { const g = o.grupo || ''; let x = grupos.find(y => y.g === g); if (!x) grupos.push(x = { g, os: [] }); x.os.push(o) }
+  const elige = (v) => { setAbierto(false); onElige?.(v) }
+  return (
+    <span style={{ position: 'relative', flexShrink: 0, pointerEvents: 'all' }} data-desplegable={data}>
+      <button type="button" ref={boton} onClick={() => { const b = boton.current?.getBoundingClientRect(); if (b) setPos({ top: b.bottom + 4, left: Math.max(4, Math.min(b.left, window.innerWidth - 348)) }); setAbierto(a => !a) }} title={title} data-boton-desplegable={data}
+        style={{ display: 'inline-flex', alignItems: 'center', gap: 5, height: 22, maxWidth: ancho, padding: '0 9px', borderRadius: 6, cursor: 'pointer',
+          background: abierto ? c.act : c.fondo, border: `1px solid ${c.borde}`, color: c.color, fontSize: 12, fontWeight: 600, lineHeight: 1 }}>
+        {tipo === 'est' && <span style={{ width: 7, height: 7, borderRadius: '50%', background: c.marca, boxShadow: `0 0 4px ${c.marca}`, flexShrink: 0 }}/>}
+        {prefijo && <span style={{ fontWeight: 400, opacity: 0.85 }}>{prefijo}</span>}
+        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{etiqueta || vacio}</span>
+        <span style={{ fontSize: 9, opacity: 0.8 }}>▾</span>
+      </button>
+      {abierto && typeof document !== 'undefined' && createPortal(<>
+        <div onClick={() => setAbierto(false)} style={{ position: 'fixed', inset: 0, zIndex: 1990 }}/>
+        <div data-lista-desplegable={data} style={{ position: 'fixed', top: pos.top, left: pos.left, zIndex: 2000, width: 340, maxHeight: 380, overflowY: 'auto',
+          background: '#1b1e26', border: '1px solid #4c5263', borderRadius: 8, boxShadow: '0 10px 30px rgba(0,0,0,0.6)', padding: 6 }}
+          onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setAbierto(false) } if (e.key === 'Enter' && vis[0]) elige(vis[0].valor) }}>
+          <span style={{ position: 'relative', display: 'block', marginBottom: 4 }}>
+            <input ref={entrada} value={q} onChange={e => setQ(e.target.value)} placeholder={placeholder} data-buscar-desplegable={data}
+              style={{ width: '100%', boxSizing: 'border-box', background: '#10131a', color: '#fff', border: '1px solid #3a3f4d', borderRadius: 6, padding: '6px 26px 6px 8px', fontSize: 13 }}/>
+            {q && <button type="button" onClick={() => { setQ(''); entrada.current?.focus({ preventScroll: true }) }} title="Limpiar la búsqueda" data-limpiar-desplegable=""
+              style={{ position: 'absolute', right: 4, top: '50%', transform: 'translateY(-50%)', background: 'transparent', border: 'none', color: '#9a9eab', cursor: 'pointer', fontSize: 13 }}>✕</button>}
+          </span>
+          {!vis.length && <div style={{ color: '#9a9eab', fontSize: 12, padding: '6px 4px' }}>Nada con «{q}».</div>}
+          {grupos.map(({ g, os }) => <div key={g}>
+            {g && <div style={{ fontSize: 11, color: '#9a9eab', margin: '6px 4px 2px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{g}</div>}
+            {os.map(o => {
+              const act = o.valor === elegida
+              return <div key={o.valor} onClick={() => elige(o.valor)} data-opcion={o.valor} title={o.texto}
+                onMouseOver={e => { if (!act) e.currentTarget.style.background = '#2a2e39' }} onMouseOut={e => { e.currentTarget.style.background = act ? c.act : 'transparent' }}
+                style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '5px 6px', borderRadius: 5, cursor: 'pointer', fontSize: 13,
+                  background: act ? c.act : 'transparent', color: act ? c.color : (o.apagada ? '#9a9eab' : '#e2e5ec') }}>
+                <span style={{ width: 10, color: c.marca, flexShrink: 0 }}>{act ? '✓' : ''}</span>
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{o.texto}</span>
+                {o.nota && <span style={{ fontSize: 11, color: '#9a9eab', flexShrink: 0 }}>{o.nota}</span>}
+              </div>
+            })}
+          </div>)}
+        </div>
+      </>, document.body)}
+    </span>)
 }
