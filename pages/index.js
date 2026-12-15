@@ -52,7 +52,7 @@ import { nDeUniverso, reglaDeUniverso, nombreUniverso, FRASE_REGLA, cargaUnivers
 import AvisoUniverso from '../components/AvisoUniverso'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1465'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1466'.replace('Trading Simulator ','')
 // memo: una vez montada, la pantalla 🎯 se queda montada (oculta) al cambiar de sección; así no se vuelve a pintar
 // con cada render de la página mientras sus props no cambien (todas son estables: estado, apiFetch y onProbarOptimiza).
 const OptimizacionPanelMemo = memo(OptimizacionPanel)
@@ -1324,6 +1324,9 @@ export default function Home() {
   // rellenan en el montaje desde localStorage; leerlos en el useState inicial rompería el render del
   // servidor, donde no existe localStorage.
   const [indicadores,setIndicadores]=useState([])
+  // §400: con el gráfico en SEMANALES y el indicador «Patrones» encendido, las velas DIARIAS del valor (los patrones se buscan en ellas;
+  // lib/patronesGrafico.js patronesDelGraficoSemanal). En el Replay, las de su historia; si no, se piden a /api/velas (una vez por valor).
+  const [diariasPat,setDiariasPat]=useState(null)   // { sym, velas }
   useEffect(()=>{ setIndicadores(cargarIndicadores()) },[])
   // ── Botón «Razonamiento» del gráfico ──
   // Muestra u oculta los eventos de la estrategia y las marcas deducidas de sus operaciones (cambios de
@@ -1907,6 +1910,13 @@ export default function Home() {
     return ()=>{ vivo=false } },[symHistRep,estrategiaIntervalo])   // eslint-disable-line
   const baseReplay=useMemo(()=>{ const s=replay?replay.valores[0]:simbolo; return (historiaRep?.sym===s&&historiaRep?.intervalo===estrategiaIntervalo&&historiaRep.velas.length>2)?historiaRep.velas:(result?.chartData||[]) },[historiaRep,replay?.valores?.[0],simbolo,estrategiaIntervalo,result?.chartData])   // eslint-disable-line
   const historiaRepLista=historiaRep?.sym===simbolo&&historiaRep?.intervalo===estrategiaIntervalo
+  const conPatronesSemanal=estrategiaIntervalo==='semanal'&&(indicadores||[]).some(i=>i?.tipo==='patrones'&&i.visible!==false)
+  const symPat=conPatronesSemanal?(replay?replay.valores[0]:simbolo):null
+  const diariasRepPat=symPat&&replay&&historiaRep?.sym===symPat&&historiaRep.diarias?.length?historiaRep.diarias:null
+  useEffect(()=>{ if(!symPat||diariasRepPat||diariasPat?.sym===symPat) return; let vivo=true
+    apiFetch(`/api/velas?simbolo=${encodeURIComponent(symPat)}`).then(r=>r.ok?r.json():null).then(j=>{ if(vivo) setDiariasPat({sym:symPat,velas:j?.velas?.length?historiaReplay(j.velas,'diario'):[]}) }).catch(()=>{ if(vivo) setDiariasPat({sym:symPat,velas:[]}) })
+    return ()=>{ vivo=false } },[symPat,!!diariasRepPat])   // eslint-disable-line
+  const diariasPatrones=symPat?(diariasRepPat||(diariasPat?.sym===symPat&&diariasPat.velas.length?diariasPat.velas:null)):null
   const velasReplay=useMemo(()=>replay?recortaVelas(baseReplay,replay.hoy):null,[replay?.hoy,baseReplay])   // eslint-disable-line
   // §229: el formulario de la orden vive aquí para que el gráfico lo rellene (🎯 / doble clic) y sus líneas se arrastren (lib/replay/borrador.js).
   // §234: el tamaño, «Stop a X %» y el R:R se recuerdan en el navegador (replay.orden) para el siguiente Replay.
@@ -5762,7 +5772,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1465</title>
+        <title>Trading Simulator V9.1466</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -5851,7 +5861,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1465
+            <span className="dot"/>Trading Simulator V9.1466
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}
@@ -7706,7 +7716,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                           suyos con alto propio, el reparto flex lo recalcula solo.
                           En modo bare no se toca: ahí manda bareChartHeight, como hasta ahora. */}
                       <CandleChart
-                        data={result.chartData} emaRPeriod={emaR} emaLPeriod={emaL} definition={null}
+                        data={result.chartData} emaRPeriod={emaR} emaLPeriod={emaL} definition={null} diariasPatrones={diariasPatrones}
                         indicadoresUsuario={indicadores} onIndicadores={ponIndicadores} onConfigurarIndicador={abrirIndicador}
                         nombresIndicadores={nombresIndicadoresEstrategia}
                         visuals={result.visuals??null}
@@ -7874,7 +7884,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                       <div style={{flex:1,minHeight:0,position:'relative'}}>
                         {replay&&calcReplay&&<PanelGrafico estado={replay} simbolo={replay.valores[0]} r={calcReplay} ahora={ahoraReplay} total={cifReplay?.final} form={formReplay} captura={capturaReplay==='listo'?null:capturaReplay} capturaLinea={capturaLineaReplay} onMarcar={marcaReplay} onMarcarLinea={marcaLineaReplay} onCancelaMarca={limpiaMarcaReplay} onAccion={accionReplay} formMercado={formMercadoReplay} onMover={moverReplay} arrastre={arrastreReplay} onCfg={v=>setCfgReplay(v)} cfgAbierta={cfgReplay} autoActivo={autoActivoReplay} aviso={avisoLineaReplay} style={{position:'absolute',top:6,right:72,zIndex:12}}/>}
                         <CandleChart
-                          data={result.chartData} emaRPeriod={emaR} emaLPeriod={emaL} definition={null}
+                          data={result.chartData} emaRPeriod={emaR} emaLPeriod={emaL} definition={null} diariasPatrones={diariasPatrones}
                           indicadoresUsuario={indicadores} onIndicadores={ponIndicadores} onConfigurarIndicador={abrirIndicador}
                           nombresIndicadores={nombresIndicadoresEstrategia}
                           visuals={result.visuals??null}

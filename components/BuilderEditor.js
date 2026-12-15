@@ -18,6 +18,7 @@
 //   Para las pruebas de montaje: estadoInicial (lo editado: { def, valores, nombre, descripcion }), enPruebaInicial (los nombres
 //   de las pruebas donde está; si no, se buscan por la huella) y buscarInicial.
 import { useState, useEffect, useMemo, useRef } from 'react'
+import { patronesDeRegla } from '../lib/patronesGrafico'   // §400
 import { B, C, S } from '../lib/builder/estilo'
 import { CabeceraPasos } from './BuilderPanel'
 import { validaDefinicion, valoresDe, esquemaDe, paraHuella } from '../lib/editor/definicion'
@@ -390,6 +391,7 @@ export default function BuilderEditor({ fila, estrategias = [], apiFetch, enlace
           <SelectorVelasDefecto valor={valores.sinVelas === true ? null : intervalo}
             onCambia={v => setEst(x => { const { sinVelas: _s, ...resto } = x.valores; return { ...x, valores: v ? { ...resto, intervalo: v } : { ...resto, intervalo: 'diario', sinVelas: true } } })}/>
         </span>
+        {intervalo === 'semanal' && valores.sinVelas !== true && patronesDeRegla(def).length > 0 && <span data-aviso-patrones-semanal style={{ color: AMARILLO, fontSize: 12.5 }} title="Los patrones del catálogo («Rupturas») tienen sus números pensados para velas diarias (p. ej. «cerca del máximo de 52 semanas» son 252 velas). Con velas semanales se miran sobre semanas: 252 velas serían casi 5 años. Funciona, pero no es el mismo patrón.">⚠ {patronesDeRegla(def).join(', ')}: pensado para velas diarias</span>}
         <span data-estado style={{ ...S.secundario, fontSize: 13 }}>{estado}</span>
         {errNombre && <span data-error-nombre style={{ color: ROJO, fontSize: 13 }}>{errNombre}</span>}
         <span data-barra-cambios={cambiado ? 'cambios' : nueva ? 'nueva' : 'sin-cambios'} style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', justifyContent: 'flex-end' }}>

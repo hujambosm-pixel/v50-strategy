@@ -16,7 +16,7 @@ import { calcEMA, calcSMA, calcRSI, calcMACD, calcBollinger, calcVolumeAvg } fro
 // añadir un tipo hay que tocar los dos.
 import { CATALOGO_INDICADORES, rotuloIndicador } from '../lib/indicadores'
 import { nivelesCaida, rotuloNivel } from '../lib/nivelesCaida'   // §304
-import { patronesDelGrafico } from '../lib/patronesGrafico'   // §384
+import { patronesDelGrafico, patronesDelGraficoSemanal } from '../lib/patronesGrafico'   // §384 · §400
 import { supertrend } from '../lib/condiciones/indicadores'   // §370
 import { planDeclarado, planPaneles, flechasDeOperaciones, marcasRazonamiento, quitaDuplicados, campoEnVela,
          etiquetasDeNiveles, altoPanelDe, ALTO_PANEL_MIN, ALTO_PANEL_MAX, coma, lineaOperacion, COLOR_GANA } from '../lib/graficoPaneles'
@@ -268,8 +268,9 @@ const TIPOS_INDICADOR = {
     return [...tramos, { tipo: 'linea', color: 'rgba(0,0,0,0)', lineWidth: 1, principal: true, puntos: aPuntos(st.linea, data) }]
   } },
   // §384: los patrones de la app (lib/patronesGrafico.js): una línea de dos puntos por raya y sus ▲ como marcas de las velas.
-  patrones: { destino: 'precio', calcula: (data, ind) => {
-    const p = patronesDelGrafico(data, ind)
+  // §400: con el gráfico en semanales llegan las diarias del valor (ctx.diarias): los patrones se buscan en ellas y se dibujan en su semana.
+  patrones: { destino: 'precio', calcula: (data, ind, _cierres, ctx) => {
+    const p = ctx?.diarias ? patronesDelGraficoSemanal(data, ctx.diarias, ind) : patronesDelGrafico(data, ind)
     return [...p.segmentos.map(s => ({ tipo: 'linea', color: s.color, lineWidth: s.grosor, discontinuo: s.discontinuo, puntos: [{ time: s.desde, value: s.y0 }, { time: s.hasta, value: s.y1 }] })),
       ...(p.marcas.length ? [{ tipo: 'marcas', marcas: p.marcas }] : [])]
   } },
@@ -299,7 +300,7 @@ const TIPOS_INDICADOR = {
 // las velas, que es lo que se está mirando. Pasado el tope se resume con un "+N".
 const MAX_EN_LEYENDA = 6
 
-function calculaIndicadoresUsuario(data, lista) {
+function calculaIndicadoresUsuario(data, lista, ctx = {}) {
   const porDestino = { precio: [], rsi: [], macd: [], volumen: [], leyenda: [], marcas: [] }
   if (!Array.isArray(lista) || !lista.length || !Array.isArray(data) || !data.length) return porDestino
   const cierres = data.map(d => d.close)
@@ -310,7 +311,7 @@ function calculaIndicadoresUsuario(data, lista) {
       if (ind?.visible === false) continue
       const tipo = TIPOS_INDICADOR[ind?.tipo]
       if (!tipo) continue
-      const lineas = tipo.calcula(data, ind, cierres) || []
+      const lineas = tipo.calcula(data, ind, cierres, ctx) || []
       // Valores en la barra superior. Por defecto SÍ para los de precio y NO para los de panel: los de
       // precio comparten escala con las velas y su valor se compara de un vistazo con el cierre, mientras
       // que un RSI o un MACD ya tienen su propio eje a la vista en su panel. Se puede cambiar por
@@ -584,7 +585,7 @@ export function propsDelGrafico(props,sinEstrategia,ponSin,apuntando=false,ponAp
   if((sinEstrategia||apuntando)&&!props.lineasReplay) Object.assign(p,{trades:VACIO,customMarkers:VACIO,slopeChanges:VACIO,filterZones:VACIO,razonamiento:false})
   return p
 }
-function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rulerActive, onChartReady, onPriceAlarm, onAlarmPriceDrag, syncRef, savedRangeRef, isNewResultRef=null, chartHeight=480, priceAlarms=[], tlOpenTrades=[], ackedAlarms, externalLegendRef, riskMode=null, onRiskPrice, riskLevels=null, riskLineActive=null, onRiskLevelChange, fillHeight=false, definition=null, isBareChart=false, visuals=null, filterZones=[], slopeChanges=[], customMarkers=[], pendingOrders=[], simbolo=null, riskPanelOpen=false, onRiskLineFocus=null, indicadoresUsuario=[], onIndicadores=null, onConfigurarIndicador=null, nombresIndicadores=null, grafico=null, razonamiento=true, dibujar=false, dibujarArriba=0, onAlertaPrecio=null, arriesgoDefecto=null, sinEstrategia=false, onSinEstrategia=null, onApuntando=null, onAlarmaElegida=null, estiloAlertas=null, alarmaElegidaId, onAlarmaBorrar=null, lineasReplay=null, onLineaReplay=null, textoCaptura=null, margenDerecha=0, anchoReplayRef=null, onAnchoReplay=null, cajasReplay=null, mini=false, onAlertaDibujo=null, alertasDibujo=null }) {
+function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rulerActive, onChartReady, onPriceAlarm, onAlarmPriceDrag, syncRef, savedRangeRef, isNewResultRef=null, chartHeight=480, priceAlarms=[], tlOpenTrades=[], ackedAlarms, externalLegendRef, riskMode=null, onRiskPrice, riskLevels=null, riskLineActive=null, onRiskLevelChange, fillHeight=false, definition=null, isBareChart=false, visuals=null, filterZones=[], slopeChanges=[], customMarkers=[], pendingOrders=[], simbolo=null, riskPanelOpen=false, onRiskLineFocus=null, indicadoresUsuario=[], onIndicadores=null, onConfigurarIndicador=null, nombresIndicadores=null, grafico=null, razonamiento=true, dibujar=false, dibujarArriba=0, onAlertaPrecio=null, arriesgoDefecto=null, sinEstrategia=false, onSinEstrategia=null, onApuntando=null, onAlarmaElegida=null, estiloAlertas=null, alarmaElegidaId, onAlarmaBorrar=null, lineasReplay=null, onLineaReplay=null, textoCaptura=null, margenDerecha=0, anchoReplayRef=null, onAnchoReplay=null, cajasReplay=null, mini=false, onAlertaDibujo=null, alertasDibujo=null, diariasPatrones=null }) {
   const containerRef=useRef(null), svgRef=useRef(null), legendRef=useRef(null), tooltipRef=useRef(null)
   // Dibujar (§208): el contenedor de las velas (para los clics) y el hueco de la izquierda donde va su barra lateral.
   const wrapRef=useRef(null), barraDibujosRef=useRef(null)
@@ -665,9 +666,9 @@ function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rule
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [data,firmaIndicadores,grafico])
   const indicadoresCalculados=useMemo(
-    ()=>calculaIndicadoresUsuario(data,duplicados.lista),
+    ()=>calculaIndicadoresUsuario(data,duplicados.lista,{diarias:diariasPatrones}),   // §400
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [data,firmaIndicadores,duplicados])
+    [data,firmaIndicadores,duplicados,diariasPatrones])
   // Series que declara la estrategia en `grafico`, ya repartidas por panel (ver lib/graficoPaneles.js).
   // `grafico` llega con el resultado y no cambia de identidad mientras no cambie el resultado. Sin él, el
   // plan sale vacío y nada de lo que sigue cambia.

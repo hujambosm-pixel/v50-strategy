@@ -38,6 +38,20 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
   const ind = I.nuevoIndicador('patrones')
   ok(ind && ind.base === true && ind.retroceso === true && ind.ultimos === 30 && I.rotuloIndicador(ind) === 'Patrones · todos' && I.validaIndicador(ind) === null, 'catálogo: «Patrones», todos encendidos, 30 los más recientes')
   ok(IV.listaIndicadores('todos', 'bandera').includes('patrones') && IV.listaIndicadores('precio', '').includes('patrones'), 'la ventana lo encuentra («bandera») y va sobre el precio')
+  // §400 · En el gráfico SEMANAL: se buscan en las diarias y se dibujan en su semana (la del lunes).
+  {
+    const { semanalesDesdeDiarias, lunesDeSemana } = require(R + '/lib/velasSemanales.js')
+    const v = await sql(`select fecha::text as date, open::float8 as open, high::float8 as high, low::float8 as low, close::float8 as close, volumen::float8 as volume from precios_diarios where simbolo = 'TGT' and fecha >= '2022-01-01' order by fecha`)
+    const w = semanalesDesdeDiarias(v), lun = lunesDeSemana('2026-03-25'), hay = new Set(w.map(b => b.date))
+    const ps = PG.patronesDelGraficoSemanal(w, v, { ultimos: 200 })
+    ok(lun === '2026-03-23' && ps.marcas.some(m => m.time === lun && m.text === 'Retroceso'), `§400: TGT semanal: ▲ «Retroceso» en la semana del ${lun} (rompió el miércoles 25/03)`)
+    ok(ps.marcas.every(m => hay.has(m.time)) && ps.segmentos.every(x => x.desde < x.hasta && hay.has(x.desde) && hay.has(x.hasta)), '§400: todas las marcas y rayas caen en semanas del gráfico, de una semana a otra posterior')
+    const wc = w.filter(b => b.date <= lun), pc = PG.patronesDelGraficoSemanal(wc, v, { ultimos: 200 })
+    const fl = (x) => x.marcas.filter(m => m.shape === 'arrowUp').map(m => m.time + m.text).join()
+    ok(fl(pc) !== '' && fl(pc) === fl({ marcas: ps.marcas.filter(m => m.time <= lun) }), '§400: con el gráfico cortado en esa semana, las ▲ hasta ahí son las mismas (las diarias de después no cuentan)')
+    ok(PG.patronesDelGraficoSemanal(w, null).marcas.length === 0 && PG.patronesDelGraficoSemanal([], v).segmentos.length === 0, '§400: sin diarias o sin semanas, nada')
+    ok(PG.patronesDeRegla({ entrada: { senal: { todas: [{ c: 'precioVsMedia' }, { c: 'rompeRetroceso', p: {} }, { c: 'baseAjustada' }] } } }).join() === 'base ajustada,rompe el retroceso' && PG.patronesDeRegla({ entrada: { senal: { c: 'precioVsMedia' } } }).length === 0, '§400: patronesDeRegla dice qué patrones usa la regla')
+  }
   console.log(fallos ? `patrones-grafico: ${fallos} fallo(s)` : 'patrones-grafico: todo bien')
   process.exit(fallos ? 1 : 0)
 })().catch(e => { console.error(e); process.exit(1) })
