@@ -25,7 +25,8 @@ const pc = (x) => (x * 100).toFixed(1) + ' %'
     if (G.PATRONES[p].conVispera) {
       const ant = G.loQueVeLaRegla(si.velas, r - 1, p)
       ok(ant.some(o => o.lista === 'aPunto' && !o.quitado) && !ant.some(o => o.lista === 'rompe'), `${p} · de libro: la víspera «A punto» (orden ${ant[0]?.entrada})`)
-      if (p === 'triangulo') ok(ant[0] && rompe && ant[0].triangulo.fechaSenal === rompe.triangulo.fechaSenal && ant[0].entrada === rompe.entrada && ant[0].stop === rompe.stop, `${p} · la orden de la víspera (ya bajada) es la que salta (señal ${ant[0]?.triangulo.fechaSenal}, orden ${ant[0]?.entrada}, stop ${ant[0]?.stop})`)   // §404: sin caja
+      if (p === 'estructura') ok(ant[0] && rompe && ant[0].estructura.fechaSenal === rompe.estructura.fechaSenal && ant[0].entrada === rompe.entrada && ant[0].stop === rompe.stop, `${p} · la orden de la víspera (ya bajada) es la que salta (señal ${ant[0]?.estructura.fechaSenal}, orden ${ant[0]?.entrada}, stop ${ant[0]?.stop})`)   // §406
+      else if (p === 'triangulo') ok(ant[0] && rompe && ant[0].triangulo.fechaSenal === rompe.triangulo.fechaSenal && ant[0].entrada === rompe.entrada && ant[0].stop === rompe.stop, `${p} · la orden de la víspera (ya bajada) es la que salta (señal ${ant[0]?.triangulo.fechaSenal}, orden ${ant[0]?.entrada}, stop ${ant[0]?.stop})`)   // §404: sin caja
       else if (p === 'retroceso') ok(ant[0] && rompe && ant[0].retroceso.fechaSenal === rompe.retroceso.fechaSenal && ant[0].entrada === rompe.entrada && ant[0].stop === rompe.stop, `${p} · la orden de la víspera es la que salta (señal ${ant[0]?.retroceso.fechaSenal}, orden ${ant[0]?.entrada}, stop ${ant[0]?.stop})`)   // §382: sin caja
       else ok(ant[0] && rompe && ant[0].caja.techo === rompe.caja.techo && ant[0].caja.suelo === rompe.caja.suelo, `${p} · la caja de la víspera es la que rompe (${ant[0]?.caja.suelo}–${ant[0]?.caja.techo})`)
     }
@@ -61,8 +62,8 @@ const pc = (x) => (x * 100).toFixed(1) + ' %'
   const props = (inicial) => ({ velasDe: (s) => velasDe[s] ? { velas: velasDe[s] } : { cargando: true }, GraficoAnotado: SO.GraficoAnotado, porQueSale: SO.porQueSale, celdaVolumen: SO.celdaVolumen, inicial })
   const pinta = (inicial) => renderToString(React.createElement(Gal, props(inicial)))
   const h1 = pinta(null)
-  ok(h1.includes('data-galeria-patron="base"') && h1.includes('data-veredicto="bien"') && (h1.match(/data-llegara/g) || []).length === 7 && (h1.match(/data-patron=/g) || []).length === 6,
-    'galería: empieza en la base de libro, veredicto bien, 6 patrones y 7 «llegará» (§359 bandera, §382 retroceso, §404 triángulo)')
+  ok(h1.includes('data-galeria-patron="base"') && h1.includes('data-veredicto="bien"') && (h1.match(/data-llegara/g) || []).length === 6 && (h1.match(/data-patron=/g) || []).length === 7,
+    'galería: empieza en la base de libro, veredicto bien, 7 patrones y 6 «llegará» (§359 bandera, §382 retroceso, §404 triángulo, §406 estructura)')
   ok(h1.includes('La regla de la app lo marca ese día') && h1.includes('Han roto hoy') && h1.includes('Entrada') && h1.includes('Stop'), 'base de libro: «lo marca ese día como Han roto hoy», con entrada y stop')
   for (const p of Object.keys(G.PATRONES)) for (const caso of ['si', 'no']) for (const dia of G.PATRONES[p].conVispera ? ['antes', 'rompe'] : ['rompe']) {
     const h = pinta({ patron: p, caso, dia })

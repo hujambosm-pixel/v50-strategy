@@ -485,3 +485,6 @@ Entran también las estrategias semanales. Debajo de «… en las últimas», «
 
 ## 43. «Triángulo o cuña alcista», 6.º patrón de «Oportunidades» (16/12)
 Regla, casos y decisiones de Sergi en docs/builder.md §404. «A punto»: la vela cerró sobre la línea de arriba y la orden (en su máximo, bajando con cada vela de máximo más bajo) sigue viva; «Han roto hoy»: ha saltado. No se quita por riesgo bajo («posible OPA»).
+
+## 44. «Cambio de estructura alcista», 7.º patrón de «Oportunidades» (16/12)
+Regla, casos y decisiones de Sergi en docs/builder.md §406. «A punto»: la vela cerró sobre el último máximo más bajo y la orden (en su máximo, bajando con cada vela de máximo más bajo) sigue viva; «Han roto hoy»: ha saltado.

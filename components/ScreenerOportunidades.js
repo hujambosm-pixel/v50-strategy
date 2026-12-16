@@ -19,13 +19,13 @@ import ScreenerGaleria from './ScreenerGaleria'
 import { LISTAS, MOTIVOS, SETUPS, VOLUMEN_FUERTE, ordenaOportunidades, FILTROS_OPOR, NOMBRES_FILTRO_OPOR, cuantosFiltrosOpor, filtroValeEn, filtrosDeSetup, motivosFiltro, recomendadosOpor } from '../lib/screener/oportunidades'
 
 export const TANDA_OPOR = 10, TANDAS_OPOR_A_LA_VEZ = 2, VELAS_A_LA_VEZ = 4
-export const COLOR_SETUP = { base: AMARILLO, taza: B.enlace, bandera: '#3fb9a8', retroceso: '#f0883e', triangulo: '#e87ac4', pivote: '#a371f7' }
+export const COLOR_SETUP = { base: AMARILLO, taza: B.enlace, bandera: '#3fb9a8', retroceso: '#f0883e', triangulo: '#e87ac4', estructura: '#c6d84a', pivote: '#a371f7' }
 const fmt = (x, d = 2) => x == null || !Number.isFinite(x) ? '—' : x.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d })
 const pct = (x, d = 1) => x == null ? '—' : fmt(x * 100, d) + ' %'
 const fechaCorta = (iso) => iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '—'
 
 const Pregunta = ({ a }) => <Ayuda etiqueta={a[0]} texto={<><b>{a[0]}</b><br/>{a[1]}{a[2] ? <><br/><span style={{ color: BA.secundario }}>Ejemplo: {a[2]}</span></> : null}</>}/>
-export const AYUDA_OPORTUNIDADES = ['Oportunidades', 'La app mira cada valor que pasa TODOS los filtros de esta vista con los setups del catálogo, en su última vela cerrada. «Han roto hoy»: la base ajustada, el asa de la taza o la línea de arriba de una bandera alcista rompen por arriba, salta la orden de un retroceso (en el máximo de la vela verde que cerró sobre la línea de sus máximos más bajos), salta la orden de un triángulo o una cuña (en el máximo de la vela que cerró sobre su línea de arriba, bajando con cada vela de máximo más bajo) o salta un pivote episódico (una noticia: hueco, mucho volumen y máximos de un año). «A punto (pon la orden para mañana)»: la base, la taza o la bandera están formadas, o un retroceso, un triángulo o una cuña ya dieron su señal; si dejas una orden de compra en el techo (en la bandera, en su línea de arriba llevada a mañana; en el retroceso, en el máximo de la vela de la señal) y el stop en el suelo (en el retroceso, el mínimo de esa vela), entras solo si rompe. Se ordenan por fuerza relativa (de 99 a 0) y, con la misma, por menos riesgo. Riesgo = (entrada − stop) ÷ entrada. Pulsa una fila para ver el detalle del valor.', 'Caja entre 100 y 108: orden de compra en 108, stop en 100, riesgo 8 ÷ 108 = 7,4 %. Si al día siguiente abre a 109, entras a 109 y el riesgo sube a 9 ÷ 109 = 8,3 %.']
+export const AYUDA_OPORTUNIDADES = ['Oportunidades', 'La app mira cada valor que pasa TODOS los filtros de esta vista con los setups del catálogo, en su última vela cerrada. «Han roto hoy»: la base ajustada, el asa de la taza o la línea de arriba de una bandera alcista rompen por arriba, salta la orden de un retroceso (en el máximo de la vela verde que cerró sobre la línea de sus máximos más bajos), salta la orden de un triángulo, una cuña o un cambio de estructura (en el máximo de la vela que cerró sobre su línea de arriba o sobre el último máximo más bajo, bajando con cada vela de máximo más bajo) o salta un pivote episódico (una noticia: hueco, mucho volumen y máximos de un año). «A punto (pon la orden para mañana)»: la base, la taza o la bandera están formadas, o un retroceso, un triángulo, una cuña o un cambio de estructura ya dieron su señal; si dejas una orden de compra en el techo (en la bandera, en su línea de arriba llevada a mañana; en el retroceso, en el máximo de la vela de la señal) y el stop en el suelo (en el retroceso, el mínimo de esa vela), entras solo si rompe. Se ordenan por fuerza relativa (de 99 a 0) y, con la misma, por menos riesgo. Riesgo = (entrada − stop) ÷ entrada. Pulsa una fila para ver el detalle del valor.', 'Caja entre 100 y 108: orden de compra en 108, stop en 100, riesgo 8 ÷ 108 = 7,4 %. Si al día siguiente abre a 109, entras a 109 y el riesgo sube a 9 ÷ 109 = 8,3 %.']
 export const AYUDA_QUITADOS = ['Quitados', 'Los que no pasan los filtros de su patrón (botón ⚙ de cada uno) no desaparecen: salen aquí con cada motivo. También los de riesgo de menos del 3 %: si el stop queda tan cerca de la entrada, casi siempre es una empresa que va a ser comprada (una OPA): el precio se queda quieto junto al de la oferta y parece una caja estrechísima, pero no va a romper.', 'Una empresa recibe una oferta a 50 $ y cotiza entre 49,60 y 50,00 durante semanas: caja de 0,40 $, riesgo 0,40 ÷ 50 = 0,8 %.']
 
 // Lo que se ve en la columna «Detalle»: la caja, el asa y la taza, o el hueco y el volumen del pivote.
@@ -34,6 +34,7 @@ export function textoDetalle(o) {
   if (o.setup === 'base') return `caja de ${o.caja?.n} velas${o.lista === 'rompe' ? hueco : ''}`
   if (o.setup === 'taza') return `asa de ${o.caja?.n} velas · taza −${fmt((1 - o.taza.fondo / o.taza.borde) * 100, 0)} %${o.lista === 'rompe' ? hueco : ''}`
   if (o.setup === 'bandera') return `${o.bandera?.banderin ? 'banderín' : 'bandera'} de ${o.caja?.n} velas · mástil +${fmt((o.bandera.pico / o.bandera.arranque - 1) * 100, 0)} %${o.lista === 'rompe' ? hueco : ''}`
+  if (o.setup === 'estructura') { const x = o.estructura; return `bajada −${fmt(x.caida * 100, 0)} % · señal ${x.haceVelas ? `hace ${x.haceVelas} ${x.haceVelas === 1 ? 'vela' : 'velas'}` : 'hoy'}${o.lista === 'rompe' ? hueco : ''}` }   // §406
   if (o.setup === 'triangulo') { const x = o.triangulo; return `${x.nombre} de ${x.n} velas · señal ${x.haceVelas ? `hace ${x.haceVelas} ${x.haceVelas === 1 ? 'vela' : 'velas'}` : 'hoy'}${o.lista === 'rompe' ? hueco : ''}` }   // §404
   if (o.setup === 'retroceso') { const r = o.retroceso; return `retroceso −${fmt(r.ret * 100, 0)} % · señal ${r.haceVelas ? `hace ${r.haceVelas} ${r.haceVelas === 1 ? 'vela' : 'velas'}` : 'hoy'}${o.lista === 'rompe' ? hueco : ''}` }
   return `hueco +${fmt(o.hueco * 100, 1)} %`
@@ -326,6 +327,9 @@ export function anotaDe(o) {
   if (o.retroceso) { const r = o.retroceso   // §382: la caída del techo al mínimo y la línea de los máximos más bajos (de Q a la vela de la señal)
     return { lineas: [{ desde: r.fechaTecho, y0: r.techo, hasta: r.fechaSuelo, y1: r.suelo, color: ROJO, texto: `Retroceso −${fmt(r.ret * 100, 0)} %`, grosor: 1.2 },
       { desde: r.fechaQ, y0: r.q, hasta: r.fechaSenal, y1: r.linea, extra: 1, color: col, texto: 'Línea', grosor: 2 }], niveles, desdeNiveles: r.fechaSenal } }
+  if (o.estructura) { const x = o.estructura   // §406: el zigzag y el nivel que rompe
+    return { lineas: [{ desde: x.fechaA, y0: x.techoA, hasta: x.fechaX, y1: x.sueloX, color: col, grosor: 1.2 }, { desde: x.fechaX, y0: x.sueloX, hasta: x.fechaB, y1: x.nivel, color: col, grosor: 1.2 },
+      { desde: x.fechaB, y0: x.nivel, hasta: x.fechaY, y1: x.sueloY, color: col, grosor: 1.2 }, { desde: x.fechaB, y0: x.nivel, hasta: x.fechaSenal, y1: x.nivel, color: col, texto: 'Máximo más bajo', grosor: 2 }], niveles, desdeNiveles: x.fechaSenal } }
   if (o.triangulo) { const x = o.triangulo   // §404: sus dos líneas, del techo a la vela de la señal
     return { lineas: [{ desde: x.fechaTecho, y0: x.arriba.y0, hasta: x.fechaSenal, y1: x.arriba.y1, color: col, texto: x.nombre[0].toUpperCase() + x.nombre.slice(1), grosor: 2 },
       { desde: x.fechaAbajo, y0: x.abajo.y0, hasta: x.fechaSenal, y1: x.abajo.y1, color: col, grosor: 2 }], niveles, desdeNiveles: x.fechaSenal } }
@@ -336,10 +340,10 @@ export function anotaDe(o) {
 // Cuántas velas diarias enseñar: desde 25 antes del borde de la taza o de la caja, como poco 126 (6 meses) y como mucho 260. §359: en la
 // bandera, desde 25 antes del arranque del mástil y como poco 60 (con 6 meses, la bandera quedaba aplastada contra el borde derecho).
 export function cuantasVelas(diarias, o) {
-  const desde = o?.taza?.fechaBorde || o?.bandera?.fechaArranque || o?.retroceso?.fechaTecho || o?.triangulo?.fechaTecho || o?.caja?.desde
+  const desde = o?.taza?.fechaBorde || o?.bandera?.fechaArranque || o?.retroceso?.fechaTecho || o?.triangulo?.fechaTecho || o?.estructura?.fechaA || o?.caja?.desde
   if (!desde || !diarias?.length) return 126
   const k = diarias.findIndex(v => v.date >= desde)
-  const minimo = o?.bandera || o?.retroceso || o?.triangulo ? 60 : 126
+  const minimo = o?.bandera || o?.retroceso || o?.triangulo || o?.estructura ? 60 : 126
   return Math.max(minimo, Math.min(260, k < 0 ? minimo : diarias.length - k + 25))
 }
 // §358: con `o` vacío (la galería, cuando la regla no ve nada), el gráfico sin anotaciones.
@@ -367,6 +371,8 @@ export function porQueSale(o) {
   if (o.setup === 'taza') return `Cayó un ${fmt((1 - o.taza.fondo / o.taza.borde) * 100, 0)} % desde ${fmt(o.taza.borde)} hasta ${fmt(o.taza.fondo)}, volvió arriba dibujando una «U» y hace un asa de ${o.caja.n} velas entre ${fmt(o.caja.suelo)} y ${fmt(o.caja.techo)}${o.lista === 'rompe' ? '; hoy ha roto el asa' : '; si supera el techo del asa, rompe'}. ${cuenta}`
   if (o.setup === 'bandera') { const b = o.bandera
     return `Subió un ${fmt((b.pico / b.arranque - 1) * 100, 0)} % (de ${fmt(b.arranque)} a ${fmt(b.pico)}: el mástil) y descansa ${o.caja.n} velas en un ${b.banderin ? 'banderín (líneas que se juntan)' : 'canal plano o hacia abajo'}, con las líneas apoyadas en las mechas${o.lista === 'rompe' ? `; hoy ha superado la línea de arriba${o.hueco ? ' (abrió ya por encima)' : ''}` : '; si mañana supera la línea de arriba, rompe'}. Stop en el mínimo de la bandera. Objetivo de referencia (la altura del mástil): ${fmt(b.objetivo)}. ${cuenta}` }
+  if (o.setup === 'estructura') { const x = o.estructura   // §406
+    return `Venía bajando: desde ${fmt(x.techoA)} hizo un mínimo más bajo en ${fmt(x.sueloX)} (−${fmt(x.caida * 100, 0)} %) y un máximo más bajo en ${fmt(x.nivel)}; después, un mínimo más alto en ${fmt(x.sueloY)}. El ${fechaCorta(x.fechaSenal)} una vela cerró por encima de ${fmt(x.nivel)}: la estructura ha cambiado${o.lista === 'rompe' ? `; hoy ha llegado a la orden${o.hueco ? ' (abrió ya por encima)' : ''}` : `; la orden va en ${fmt(o.entrada)} (el máximo de esa vela${x.bajadas ? `, bajado ${x.bajadas} ${x.bajadas === 1 ? 'vez' : 'veces'} con velas de máximo más bajo` : ''}) y se cancela si toca el stop`}. Stop en el mínimo más alto. ${cuenta}` }
   if (o.setup === 'triangulo') { const x = o.triangulo   // §404
     return `Sobre su EMA 50, hizo techo en ${fmt(x.techo)} y las velas se han ido estrechando ${x.n} velas entre dos líneas apoyadas en las mechas (${x.nombre}). El ${fechaCorta(x.fechaSenal)} una vela cerró por encima de la línea de arriba: es la señal${o.lista === 'rompe' ? `; hoy ha llegado a la orden${o.hueco ? ' (abrió ya por encima)' : ''}` : `; la orden va en ${fmt(o.entrada)} (el máximo de esa vela${x.bajadas ? `, bajado ${x.bajadas} ${x.bajadas === 1 ? 'vez' : 'veces'} con velas de máximo más bajo` : ''}) y se cancela si cierra bajo la EMA 50 o toca el stop`}. Stop en el último mínimo apoyado en la línea de abajo. ${cuenta}` }
   if (o.setup === 'retroceso') { const r = o.retroceso
