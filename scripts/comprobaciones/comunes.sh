@@ -66,6 +66,8 @@ paso retroceso node "$DIR/retroceso.js" < /dev/null
 tail -1 "$SAL/retroceso.txt"
 paso patrones-grafico node "$DIR/patrones-grafico.js" < /dev/null
 tail -1 "$SAL/patrones-grafico.txt"
+paso orden-patron node "$DIR/orden-patron.js" < /dev/null
+tail -1 "$SAL/orden-patron.txt"
 paso oportunidades node "$DIR/oportunidades.js" < /dev/null
 tail -1 "$SAL/oportunidades.txt"
 paso screener-fuerza node "$DIR/screener-fuerza.js" < /dev/null
