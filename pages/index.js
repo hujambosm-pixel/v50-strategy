@@ -52,7 +52,7 @@ import { nDeUniverso, reglaDeUniverso, nombreUniverso, FRASE_REGLA, cargaUnivers
 import AvisoUniverso from '../components/AvisoUniverso'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1470'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1471'.replace('Trading Simulator ','')
 // memo: una vez montada, la pantalla 🎯 se queda montada (oculta) al cambiar de sección; así no se vuelve a pintar
 // con cada render de la página mientras sus props no cambien (todas son estables: estado, apiFetch y onProbarOptimiza).
 const OptimizacionPanelMemo = memo(OptimizacionPanel)
@@ -4171,7 +4171,9 @@ export default function Home() {
       isNewResultRef.current=true  // tell CandleChart to ignore savedRange on first mount
       setChartViewFull(false)
       condBacktestRef.current={comisiones:body.comisiones??null,allocationPct:Number(body.allocation_pct)||100}
-      setResult(json)
+      // §405: con qué velas se calculó (el aviso «Faltan velas» mira estas, no las elegidas: al pasar de W a D hay un momento en que se
+      // ven aún las semanales, con la fecha de su lunes, y daba un aviso falso).
+      setResult({...json,_intervalo:body.intervalo||null})
       setDisplayedSimbolo(sym) // sync display name only once chart data is ready
     }catch(e){setError(e.message)}finally{setLoading(false)}
   },[])
@@ -5772,7 +5774,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1470</title>
+        <title>Trading Simulator V9.1471</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -5861,7 +5863,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1470
+            <span className="dot"/>Trading Simulator V9.1471
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}
@@ -7537,9 +7539,9 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                   <div className="chart-wrap" ref={chartWrapRef} onContextMenu={e=>openCtx(e,'chart')} style={{padding:0,borderBottom:'1px solid var(--border)',...((result.isBareChart||sidePanel==='risk')?{flex:1,minHeight:0,display:'flex',flexDirection:'column',overflow:'hidden'}:{height:'100%',minHeight:0,display:'flex',flexDirection:'column',overflow:'hidden'})}}>
                     {/* V9.1071: el aviso ámbar de la fecha final (lib/avisoFechaFinal.js): «Fechas» con el final antes de la última
                         sesión, o velas que no llegan a ella. Solo avisa. Con «Probar en backtest» (fechas de la optimización), no. */}
-                    {!result.isBareChart&&!(pruebaParams&&pruebaParams.estrategiaId===currentStratId)&&(()=>{
+                    {!result.isBareChart&&!(pruebaParams&&pruebaParams.estrategiaId===currentStratId)&&!(result._intervalo&&result._intervalo!==estrategiaIntervalo)&&(()=>{
                       const _cd=result.chartData||[]
-                      const _a=avisoFechaFinal({simbolo,modo:indPeriodMode==='range'?'fechas':'hoy',hasta:indHasta,intervalo:estrategiaIntervalo,
+                      const _a=avisoFechaFinal({simbolo,modo:indPeriodMode==='range'?'fechas':'hoy',hasta:indHasta,intervalo:result._intervalo||estrategiaIntervalo,
                         ultima:_cd.length?_cd[_cd.length-1].date:null})
                       return _a?<div data-aviso-fecha-final={_a.tipo} style={{flexShrink:0,display:'flex',alignItems:'center',gap:6,padding:'4px 10px',
                         background:'rgba(242,204,96,0.08)',borderBottom:'1px solid rgba(242,204,96,0.35)',color:'#f2cc60',fontFamily:MONO,fontSize:12}}>
