@@ -35,15 +35,15 @@ const EMA = { tipo: 'editor', motor: 1, formato: 1, nombre: 'EMA', stops: [{ id:
   // ── 2 · Toda pieza se puede elegir en su desplegable ──
   const opciones = (n) => n.todos(x => x.nodeName === 'OPTION').map(o => [o.getAttribute('value') ?? D.propsDe(o).value, texto(o)])
   const op = opciones(select(m, 'Cómo compro'))
-  ok(op.map(o => o[0]).join() === T.TIPOS_ORDEN.map(o => o.modo).join() && op.every(([v, t]) => t.startsWith(T.TIPOS_ORDEN.find(o => o.modo === v).nombre)), 'las 6 opciones de «Cómo compro», con el mismo nombre en su «?»')
+  ok(op.map(o => o[0]).join() === T.TIPOS_ORDEN.map(o => o.modo).join() && op.every(([v, t]) => t.startsWith(T.TIPOS_ORDEN.find(o => o.modo === v).nombre)), 'las 7 opciones de «Cómo compro», con el mismo nombre en su «?»')
   const tiposStop = T.TIPOS_STOP.map(t => t.tipo)
   ok(T.PIEZAS.length === 9 && T.PIEZAS.every(p => tiposStop.includes(p.id) || T.TIPOS_ORDEN.some(o => o.modo === p.id)), 'las 9 piezas (las 8 que salieron del catálogo y el stop de §301) están en un desplegable')
   m.quita(); await D.espera(5)
 
   // ── 3 · Los «?» de los desplegables: todas las opciones, con una línea y un ejemplo ──
   const htmlO = renderToStaticMarkup(Ed.AYUDA_OPCIONES_ORDEN), htmlS = renderToStaticMarkup(Ed.AYUDA_OPCIONES_STOP)
-  ok(T.TIPOS_ORDEN.every(o => o.nombre && o.linea && o.ejemplo && htmlO.includes(o.nombre) && htmlO.includes(o.linea)) && htmlO.split('Ejemplo: ').length - 1 === 6, '«?» de «Cómo compro»: 6 opciones y 6 ejemplos')
-  ok(T.TIPOS_STOP.every(o => o.nombre && o.linea && o.ejemplo && htmlS.includes(o.nombre) && htmlS.includes(o.linea)) && htmlS.split('Ejemplo: ').length - 1 === 11, '«?» de «Stop de pérdidas»: 11 opciones y 11 ejemplos (§301)')
+  ok(T.TIPOS_ORDEN.every(o => o.nombre && o.linea && o.ejemplo && htmlO.includes(o.nombre) && htmlO.includes(o.linea)) && htmlO.split('Ejemplo: ').length - 1 === 7, '«?» de «Cómo compro»: 7 opciones y 7 ejemplos (§403)')
+  ok(T.TIPOS_STOP.every(o => o.nombre && o.linea && o.ejemplo && htmlS.includes(o.nombre) && htmlS.includes(o.linea)) && htmlS.split('Ejemplo: ').length - 1 === 12, '«?» de «Stop de pérdidas»: 12 opciones y 12 ejemplos (§301, §403)')
   // Las cuentas de los ejemplos, a mano: 100 − 2 × 3 = 94 (ATR fijo); 2 × 3 = 6 € (ATR); 100 × (1 − 8 %) = 92 (porcentaje).
   ok(T.TIPOS_STOP.find(t => t.tipo === 'atrCompra').ejemplo.includes('94 €') && T.TIPOS_STOP.find(t => t.tipo === 'atr').ejemplo.includes('6 €') && T.TIPOS_STOP.find(t => t.tipo === 'porcentaje').ejemplo.includes('92 €'), 'las cuentas de los ejemplos cuadran')
 

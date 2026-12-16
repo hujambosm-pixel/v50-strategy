@@ -4716,3 +4716,11 @@ Punto 2a de PATRONES (opción A, elegida por Sergi el 17/12). Sin pantalla todav
 - definicion.js: los dos tipos, validación (necesitan un patrón en la señal; la orden no se cancela) y frases. screener («Da señal de compra con…»): ORDENES_NIVEL con 'patron' (dice el día en que compró). exporta.js: no se exporta a code_js.
 - Ninguna cifra cambia: ninguna estrategia ni plan usa las dos piezas, y sin ellas el intérprete hace lo mismo (la señal es la misma serie).
 - Prueba nueva orden-patron.js (en comunes.sh): ejemplos de libro de los 5 patrones con la cuenta a mano (entrada = max(apertura, nivel), stop del patrón), filtros de la víspera, stop del patrón con la compra a la apertura, validación y reales: TGT 25/03/2026 117,50 € / stop 114,01 €, CRL 23/09/2026 290,11 € / 277,41 €, VCEL 24/11/2026 60,09 € / 55,60 € (y el screener dice «hace 0 velas»).
+
+## §403 — La orden y el stop del patrón en el creador (V9.1469)
+Segunda parte del punto 2a de PATRONES (motor en §402).
+- «Cómo compro»: opción «En la entrada del patrón: el día en que rompe, a su nivel» (TIPOS_ORDEN modo 'patron'; leeOrden / ponModoOrden; quita la cancelación). Bloque con su frase, «?» con el ejemplo de la base (techo 108 €, suelo 100 € → compra a 108 €, riesgo 7,4 %) y aviso rojo si no hay patrón en «Compro cuando…» (faltaPatronOrden; cuenta como error y no deja guardar).
+- «Stop de pérdidas»: opción «En el stop del patrón» (TIPOS_STOP 'patron', sin números; lib/editor/piezas.js CAMPOS_STOP.patron = {}, con historialAlEntrar como los demás fijos). Sin patrón en la señal, en rojo (erroresProteccion).
+- Frases: fraseCompra («Compro en la entrada del patrón (base ajustada)…»), fraseStopTarjeta, comoEntra (lib/builder/entraSale.js), lineaEjecucion y el dibujo de la regla (BuilderDibujo: rombo «¿Rompe el patrón?»).
+- No entra en «Probar cómo compro» de la Optimización (MODOS_ORDEN), porque solo vale con un patrón en la señal.
+- Ninguna cifra cambia. Prueba: orden-patron.js (+9: lectura y escritura de la orden, desplegables, avisos, stop nuevo válido, frases) y catalogo.js (7 opciones de «Cómo compro» y 12 stops).

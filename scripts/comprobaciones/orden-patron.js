@@ -83,6 +83,22 @@ const casi = (a, b) => a != null && b != null && Math.abs(a - b) < 1e-9
   ok(P.filaPatron({ c: 'Y', de: [otra, { c: 'NO', de: fila }] })?.c === 'baseAjustada' && P.filaPatron(otra) === null, 'filaPatron: encuentra la primera fila de patrón (o ninguna)')
   ok(JSON.stringify(P.quitaPatron({ c: 'Y', de: [otra, fila, fila] }, 'baseAjustada')) === JSON.stringify({ c: 'Y', de: [otra, { c: 'cierto' }, fila] }), 'quitaPatron: cambia solo la primera')
 
+  // 6 · §403: las piezas de pantalla (lib/builder/tarjetas.js, lib/editor/piezas.js, lib/builder/entraSale.js)
+  { const T = require(R + '/lib/builder/tarjetas.js'), PZ = require(R + '/lib/editor/piezas.js'), ES = require(R + '/lib/builder/entraSale.js')
+    const base = def(fila, { tipo: 'apertura' }, [])
+    const conOrden = T.ponModoOrden(base, 'patron')
+    ok(conOrden.entrada.orden.tipo === 'patron' && T.leeOrden(conOrden).modo === 'patron' && T.leeOrden(conOrden).ok, '«Cómo compro» → «En la entrada del patrón»: la orden queda { tipo: patron } y se lee igual')
+    ok(T.TIPOS_ORDEN.some(t => t.modo === 'patron') && T.TIPOS_STOP.some(t => t.tipo === 'patron'), 'las dos opciones están en los desplegables (y en sus «?»)')
+    ok(T.faltaPatronOrden(conOrden) === null && /Falta el patrón/.test(T.faltaPatronOrden(T.ponModoOrden(def(otra, { tipo: 'apertura' }, []), 'patron'))), 'sin patrón en «Compro cuando…», aviso rojo en «Cómo compro»')
+    const conStop = T.anadeStopDef(base, 'patron')
+    ok(conStop.stops[0].tipo === 'patron' && conStop.stops[0].historialAlEntrar === true && T.stopEditable(conStop.stops[0]), 'añadir «En el stop del patrón»: stop sin números, editable en la casilla')
+    ok(D.validaDefinicion({ ...conStop, salidas: [] }).length === 0, 'la estrategia con el stop del patrón es válida')
+    const sinPat = T.anadeStopDef(def(otra, { tipo: 'apertura' }, []), 'patron')
+    ok(/necesita un patrón/.test(Object.values(T.erroresProteccion(T.leeProteccion(sinPat), sinPat, {}).stops[0]).join()), 'sin patrón, el stop sale en rojo')
+    ok(/entrada del patrón \(base ajustada\)/.test(T.fraseCompra(conOrden, {})) && T.fraseStopTarjeta(conStop.stops[0], {}) === 'un stop en el stop del patrón (fijo)', 'frases: «Compro en la entrada del patrón (base ajustada)…» y «un stop en el stop del patrón»')
+    ok(ES.comoEntra(conOrden) === 'en la entrada del patrón', 'en una línea: «en la entrada del patrón»')
+    ok(T.ponModoOrden(conOrden, 'apertura').entrada.orden.tipo === 'apertura', 'volver a «a la apertura» deja la orden como siempre') }
+
   // 5 · Reales
   const sql = async (q) => { const r = await fetch(urlSql(''), { method: 'POST', headers: cabecerasSql(''), body: JSON.stringify({ query: q }) }); if (!r.ok) throw new Error('base: ' + r.status); return r.json() }
   for (const [s, fecha, c] of [['TGT', '2026-03-25', 'rompeRetroceso'], ['CRL', '2026-09-23', 'rompeRetroceso'], ['VCEL', '2026-11-24', 'baseAjustada']]) {
