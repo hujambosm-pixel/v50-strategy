@@ -482,3 +482,6 @@ Pedido por Sergi el 11/11.
 
 ## 42. «Da señal de compra con…» con velas semanales (15/12)
 Entran también las estrategias semanales. Debajo de «… en las últimas», «… con velas»: la fila del gráfico (★ = las de la estrategia; ámbar = otras). Con semanales se calcula con semanas ya cerradas (hechas con las diarias) y «hace N velas» cuenta semanas. Se guarda con la vista (filtros.senal.velas; null = las de la estrategia). La estrategia se elige con buscador. Detalle en docs/builder.md §399.
+
+## 43. «Triángulo o cuña alcista», 6.º patrón de «Oportunidades» (16/12)
+Regla, casos y decisiones de Sergi en docs/builder.md §404. «A punto»: la vela cerró sobre la línea de arriba y la orden (en su máximo, bajando con cada vela de máximo más bajo) sigue viva; «Han roto hoy»: ha saltado. No se quita por riesgo bajo («posible OPA»).
