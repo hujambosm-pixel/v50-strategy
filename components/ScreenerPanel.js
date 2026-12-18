@@ -373,7 +373,7 @@ export default function ScreenerPanel({ onAvisarVista = null, tema = 'oscuro', g
   const cifrasCharts = Array.isArray(ch.cifras) ? ch.cifras.filter(id => COLUMNA[id]) : encendidos.map(f => f.id)
   const ponCharts = (cambio) => cambia(v => ({ ...v, charts: { ...v.charts, ...cambio } }))
   const ponCifras = (lista) => ponCharts({ cifras: lista })
-  const leeVelas = inicial.leeVelas || ((s) => leerVelasGrafico(ctxConSesion(), s))
+  const leeVelas = inicial.leeVelas || ((s, desde) => leerVelasGrafico(ctxConSesion(), s, undefined, desde))
   const segmento = (k, valor, opciones, titulo) => (
     <span data-segmento={k} title={titulo} style={{ display: 'inline-flex', border: `1px solid ${B.borde}`, borderRadius: 6, overflow: 'hidden' }}>
       {opciones.map(([v, tx, tip], i) => { const on = valor === v

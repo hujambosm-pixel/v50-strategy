@@ -25,7 +25,8 @@ const pc = (x) => (x * 100).toFixed(1) + ' %'
     if (G.PATRONES[p].conVispera) {
       const ant = G.loQueVeLaRegla(si.velas, r - 1, p)
       ok(ant.some(o => o.lista === 'aPunto' && !o.quitado) && !ant.some(o => o.lista === 'rompe'), `${p} · de libro: la víspera «A punto» (orden ${ant[0]?.entrada})`)
-      if (p === 'plana') ok(ant[0] && rompe && ant[0].plana.fechaSenal === rompe.plana.fechaSenal && ant[0].entrada === rompe.entrada && ant[0].stop === rompe.stop && ant[0].caja.techo === rompe.caja.techo, `${p} · la orden de la víspera (ya bajada) es la que salta (señal ${ant[0]?.plana.fechaSenal}, orden ${ant[0]?.entrada}, stop ${ant[0]?.stop})`)   // §407
+      if (p === 'vcp') ok(ant[0] && rompe && ant[0].vcp.fechaSenal === rompe.vcp.fechaSenal && ant[0].entrada === rompe.entrada && ant[0].stop === rompe.stop && ant[0].vcp.pivote === rompe.vcp.pivote, `${p} · la orden de la víspera es la que salta (señal ${ant[0]?.vcp.fechaSenal}, orden ${ant[0]?.entrada}, stop ${ant[0]?.stop})`)   // §409
+      else if (p === 'plana') ok(ant[0] && rompe && ant[0].plana.fechaSenal === rompe.plana.fechaSenal && ant[0].entrada === rompe.entrada && ant[0].stop === rompe.stop && ant[0].caja.techo === rompe.caja.techo, `${p} · la orden de la víspera (ya bajada) es la que salta (señal ${ant[0]?.plana.fechaSenal}, orden ${ant[0]?.entrada}, stop ${ant[0]?.stop})`)   // §407
       else if (p === 'estructura') ok(ant[0] && rompe && ant[0].estructura.fechaSenal === rompe.estructura.fechaSenal && ant[0].entrada === rompe.entrada && ant[0].stop === rompe.stop, `${p} · la orden de la víspera (ya bajada) es la que salta (señal ${ant[0]?.estructura.fechaSenal}, orden ${ant[0]?.entrada}, stop ${ant[0]?.stop})`)   // §406
       else if (p === 'triangulo') ok(ant[0] && rompe && ant[0].triangulo.fechaSenal === rompe.triangulo.fechaSenal && ant[0].entrada === rompe.entrada && ant[0].stop === rompe.stop, `${p} · la orden de la víspera (ya bajada) es la que salta (señal ${ant[0]?.triangulo.fechaSenal}, orden ${ant[0]?.entrada}, stop ${ant[0]?.stop})`)   // §404: sin caja
       else if (p === 'retroceso') ok(ant[0] && rompe && ant[0].retroceso.fechaSenal === rompe.retroceso.fechaSenal && ant[0].entrada === rompe.entrada && ant[0].stop === rompe.stop, `${p} · la orden de la víspera es la que salta (señal ${ant[0]?.retroceso.fechaSenal}, orden ${ant[0]?.entrada}, stop ${ant[0]?.stop})`)   // §382: sin caja
@@ -50,21 +51,23 @@ const pc = (x) => (x * 100).toFixed(1) + ' %'
 
   // ── 2 · Casos reales ──
   const sql = async (q) => { const r = await fetch(urlSql(''), { method: 'POST', headers: cabecerasSql(''), body: JSON.stringify({ query: q }) }); if (!r.ok) throw new Error('base: ' + r.status); return r.json() }
-  const velasDe = {}
+  const velasDe = {}, SG0 = require(R + '/components/ScreenerGaleria.js')
   for (const p of Object.keys(G.CASOS_REALES)) for (const c of G.CASOS_REALES[p]) {
-    if (!velasDe[c.simbolo]) velasDe[c.simbolo] = await sql(`select fecha::text as date, open::float8 as open, high::float8 as high, low::float8 as low, close::float8 as close, volumen::float8 as volume from precios_diarios where simbolo = '${c.simbolo}' and fecha >= '2024-01-01' order by fecha`)
-    const x = G.casoReal(velasDe[c.simbolo], c.fecha, p)
+    // §409: como la galería, un caso antiguo con sus velas desde 3 años antes (desdeCaso); los demás, desde 2024
+    const dc = SG0.desdeCaso(c.fecha), kv = c.simbolo + '|' + (dc || '')
+    if (!velasDe[kv]) velasDe[kv] = await sql(`select fecha::text as date, open::float8 as open, high::float8 as high, low::float8 as low, close::float8 as close, volumen::float8 as volume from precios_diarios where simbolo = '${c.simbolo}' and fecha >= '${dc || '2024-01-01'}' order by fecha`)
+    const x = G.casoReal(velasDe[kv], c.fecha, p)
     const sale = x.filas.some(o => o.lista === 'rompe')
     ok(x.t >= 0 && sale === c.sale, `${p} · ${c.simbolo} ${c.fecha}: ${c.sale ? 'sale' : 'no sale'} (${x.t < 0 ? 'sin vela ese día' : sale ? 'la regla lo marca' : 'la regla no lo marca'})`)
     ok(c.sale || (typeof c.porQue === 'string' && c.porQue.length > 10), `${p} · ${c.simbolo} ${c.fecha}: ${c.sale ? 'debe salir' : 'dice por qué no sale'}`)
   }
 
   // ── 3 · La pantalla ──
-  const props = (inicial) => ({ velasDe: (s) => velasDe[s] ? { velas: velasDe[s] } : { cargando: true }, GraficoAnotado: SO.GraficoAnotado, porQueSale: SO.porQueSale, celdaVolumen: SO.celdaVolumen, inicial })
+  const props = (inicial) => ({ velasDe: (s, d) => velasDe[s + '|' + (d || '')] ? { velas: velasDe[s + '|' + (d || '')] } : { cargando: true }, GraficoAnotado: SO.GraficoAnotado, porQueSale: SO.porQueSale, celdaVolumen: SO.celdaVolumen, inicial })
   const pinta = (inicial) => renderToString(React.createElement(Gal, props(inicial)))
   const h1 = pinta(null)
-  ok(h1.includes('data-galeria-patron="base"') && h1.includes('data-veredicto="bien"') && (h1.match(/data-llegara/g) || []).length === 5 && (h1.match(/data-patron=/g) || []).length === 8,
-    'galería: empieza en la base de libro, veredicto bien, 8 patrones y 5 «llegará» (§359 bandera, §382 retroceso, §404 triángulo, §406 estructura, §407 base plana)')
+  ok(h1.includes('data-galeria-patron="base"') && h1.includes('data-veredicto="bien"') && (h1.match(/data-llegara/g) || []).length === 3 && (h1.match(/data-patron=/g) || []).length === 9,
+    'galería: empieza en la base de libro, veredicto bien, 9 patrones y 3 «llegará» (§359 bandera, §382 retroceso, §404 triángulo, §406 estructura, §407 base plana, §409 VCP y fuera la base semanal)')
   ok(h1.includes('La regla de la app lo marca ese día') && h1.includes('Han roto hoy') && h1.includes('Entrada') && h1.includes('Stop'), 'base de libro: «lo marca ese día como Han roto hoy», con entrada y stop')
   for (const p of Object.keys(G.PATRONES)) for (const caso of ['si', 'no']) for (const dia of G.PATRONES[p].conVispera ? ['antes', 'rompe'] : ['rompe']) {
     const h = pinta({ patron: p, caso, dia })

@@ -28,6 +28,12 @@ function Mini({ velas }) {
   return <svg viewBox={`0 0 ${W} ${H}`} style={{ display: 'block', width: '100%', height: 40, marginTop: 3 }}><polyline fill="none" stroke={B.enlace} strokeWidth="1.4" points={pts}/></svg>
 }
 
+// §409: un caso de hace más de 4 años (los de los 5 años de «Charts» no le dan la historia de antes: la SMA 200, la subida previa…) pide sus
+// velas desde 3 años antes de su fecha; los demás usan las de siempre.
+export function desdeCaso(fecha, hoy = new Date().toISOString().slice(0, 10)) {
+  const d = `${Number(fecha.slice(0, 4)) - 3}${fecha.slice(4)}`
+  return d < `${Number(hoy.slice(0, 4)) - 5}${hoy.slice(4)}` ? d : null
+}
 export default function ScreenerGaleria({ velasDe, GraficoAnotado, porQueSale, celdaVolumen, inicial = null }) {
   const [patron, setPatron] = useState(inicial?.patron || 'base')
   const [ejemplo, setEjemplo] = useState(inicial?.ejemplo ?? 'libro')   // 'libro' o el número del caso real
@@ -47,7 +53,7 @@ export default function ScreenerGaleria({ velasDe, GraficoAnotado, porQueSale, c
     debe = caso === 'si'
     porQueNo = caso === 'no' ? P.no : null
   } else {
-    const cr = reales[ejemplo], d = velasDe ? velasDe(cr.simbolo) : null
+    const cr = reales[ejemplo], d = velasDe ? velasDe(cr.simbolo, desdeCaso(cr.fecha)) : null
     debe = cr.sale; porQueNo = cr.porQue
     if (!d || d.cargando) cargando = true
     else if (d.error || !d.velas?.length) error = 'Sin precios guardados de ' + cr.simbolo
@@ -125,8 +131,8 @@ export default function ScreenerGaleria({ velasDe, GraficoAnotado, porQueSale, c
             {hv && <div style={{ color: B.secundario, marginTop: 4 }}>Ese día: hueco de {pct(hv.hueco)} (mín. 3 %) · volumen ×{fmt(hv.volRel, 1)} lo normal (mín. ×2,5).</div>}</div>
           <div data-recuadro="entrada" style={caja}><div style={h3}>Entrada y stop</div>
             {fila ? <>{fila.lista === 'rompe' ? 'Entrada' : 'Orden de compra para mañana en'} <b style={{ color: VERDE }}>{fmt(fila.entrada)}</b>
-              {fila.lista === 'rompe' && fila.hueco === true ? ' (abrió por encima del techo: se compra a la apertura)' : patron === 'pivote' ? ' (el cierre del día)' : patron === 'base' ? ' (el techo de la caja)' : patron === 'bandera' ? ' (la línea de arriba de la bandera)' : patron === 'retroceso' ? ' (el máximo de la vela de la señal)' : patron === 'triangulo' || patron === 'estructura' || patron === 'plana' ? ' (el máximo de la vela de la señal, bajado con cada vela de máximo más bajo)' : ' (el techo del asa)'}.<br/>
-              Stop <b style={{ color: ROJO }}>{fmt(fila.stop)}</b> ({patron === 'pivote' ? 'el mínimo del día' : patron === 'taza' ? 'el suelo del asa' : patron === 'bandera' ? 'el mínimo de la bandera' : patron === 'retroceso' ? 'el mínimo de la vela de la señal' : patron === 'triangulo' ? 'el último mínimo apoyado en la línea de abajo' : patron === 'estructura' ? 'el mínimo más alto' : patron === 'plana' ? 'el mínimo de las 10 últimas velas de la base' : 'el suelo de la caja'}).<br/>
+              {fila.lista === 'rompe' && fila.hueco === true ? ' (abrió por encima del techo: se compra a la apertura)' : patron === 'pivote' ? ' (el cierre del día)' : patron === 'base' ? ' (el techo de la caja)' : patron === 'bandera' ? ' (la línea de arriba de la bandera)' : patron === 'retroceso' ? ' (el máximo de la vela de la señal)' : patron === 'triangulo' || patron === 'estructura' || patron === 'plana' || patron === 'vcp' ? ' (el máximo de la vela de la señal, bajado con cada vela de máximo más bajo)' : ' (el techo del asa)'}.<br/>
+              Stop <b style={{ color: ROJO }}>{fmt(fila.stop)}</b> ({patron === 'pivote' ? 'el mínimo del día' : patron === 'taza' ? 'el suelo del asa' : patron === 'bandera' ? 'el mínimo de la bandera' : patron === 'retroceso' ? 'el mínimo de la vela de la señal' : patron === 'triangulo' ? 'el último mínimo apoyado en la línea de abajo' : patron === 'estructura' ? 'el mínimo más alto' : patron === 'plana' ? 'el mínimo de las 10 últimas velas de la base' : patron === 'vcp' ? 'el mínimo de la última contracción' : 'el suelo de la caja'}).<br/>
               Riesgo: ({fmt(fila.entrada)} − {fmt(fila.stop)}) ÷ {fmt(fila.entrada)} = <b>{pct(fila.riesgo)}</b>.
               {acc != null && <div style={{ color: B.secundario, marginTop: 4 }}>Ej.: arriesgando 100 € → 100 ÷ {fmt(fila.entrada - fila.stop)} = {acc} acciones ({fmt(acc * fila.entrada, 0)} €).</div>}</>
               : <span style={{ color: B.apagado }}>— (no sale: no hay orden)</span>}</div>

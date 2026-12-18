@@ -491,3 +491,6 @@ Regla, casos y decisiones de Sergi en docs/builder.md §406. «A punto»: la vel
 
 ## 45. «Base plana larga», 8.º patrón de «Oportunidades» (18/12)
 Regla, casos y decisiones de Sergi en docs/builder.md §407. «A punto»: la vela cerró sobre el techo de la base y la orden (en su máximo, bajando con cada vela de máximo más bajo) sigue viva; «Han roto hoy»: ha saltado. La caja es la base entera (con su «volumen seco dentro»). No se quita por riesgo bajo («posible OPA»).
+
+## 46. «VCP», 9.º patrón de «Oportunidades» (18/12)
+Regla, casos y decisiones de Sergi en docs/builder.md §409. «A punto»: la vela cerró sobre el pivote con volumen y la orden (en su máximo, bajando con cada vela de máximo más bajo) sigue viva; «Han roto hoy»: ha saltado. Se dibuja el zigzag de las contracciones con su % y el pivote. No se quita por riesgo bajo («posible OPA»). En la galería, los casos antiguos cargan sus propias velas.

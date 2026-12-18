@@ -70,6 +70,8 @@ paso estructura node "$DIR/estructura.js" < /dev/null
 tail -1 "$SAL/estructura.txt"
 paso baseplana node "$DIR/baseplana.js" < /dev/null
 tail -1 "$SAL/baseplana.txt"
+paso vcp node "$DIR/vcp.js" < /dev/null
+tail -1 "$SAL/vcp.txt"
 paso patrones-grafico node "$DIR/patrones-grafico.js" < /dev/null
 tail -1 "$SAL/patrones-grafico.txt"
 paso orden-patron node "$DIR/orden-patron.js" < /dev/null

@@ -31,7 +31,7 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
   const M = require(R + '/lib/alertas/motor.js'), grupos = { listas: [{ id: 7, name: 'Degiro' }], vistas: [{ id: 12, nombre: 'Poca deuda' }] }
   for (const [amb, id, txt] of [['vista', 12, 'Vista «Poca deuda»'], ['lista', 7, 'Lista «Degiro»']]) {
     const ini = PA.alertaDeGrupo(amb, id)
-    ok(!M.validaAlerta(ini).length && ini.tipo === 'patron' && ini.regla.setups.length === 8 && ini.ambito_id === String(id), amb + ': la alerta rellena es válida (patrones, los ocho: §404 triángulo, §406 estructura, §407 base plana)')
+    ok(!M.validaAlerta(ini).length && ini.tipo === 'patron' && ini.regla.setups.length === 9 && ini.ambito_id === String(id), amb + ': la alerta rellena es válida (patrones, los nueve: §404 triángulo, §406 estructura, §407 base plana, §409 VCP)')
     let guardada = null
     const w = D.monta(React.createElement(PA.VentanaAlerta, { inicial: ini, ahora: null, grupos, onGuardar: async (x) => { guardada = x }, onCerrar: () => {} }), RDC); await D.espera(20)
     ok(w.raiz.textContent.includes(txt), amb + ': la ventana se abre ya en «' + txt + '» (' + w.raiz.textContent.slice(0, 60) + ')')
