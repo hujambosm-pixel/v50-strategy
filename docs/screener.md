@@ -488,3 +488,6 @@ Regla, casos y decisiones de Sergi en docs/builder.md §404. «A punto»: la vel
 
 ## 44. «Cambio de estructura alcista», 7.º patrón de «Oportunidades» (16/12)
 Regla, casos y decisiones de Sergi en docs/builder.md §406. «A punto»: la vela cerró sobre el último máximo más bajo y la orden (en su máximo, bajando con cada vela de máximo más bajo) sigue viva; «Han roto hoy»: ha saltado.
+
+## 45. «Base plana larga», 8.º patrón de «Oportunidades» (18/12)
+Regla, casos y decisiones de Sergi en docs/builder.md §407. «A punto»: la vela cerró sobre el techo de la base y la orden (en su máximo, bajando con cada vela de máximo más bajo) sigue viva; «Han roto hoy»: ha saltado. La caja es la base entera (con su «volumen seco dentro»). No se quita por riesgo bajo («posible OPA»).
