@@ -46,6 +46,9 @@ const NO = [['MCO', '2026-01-06'], ['GL', '2026-05-19'], ['OMC', '2026-08-27'], 
   ok(cond.serie(v1, P({ riesgo: 4 }))[235] === false, 'con riesgo máximo del 4 %, el 4,28 % no compra')
   ok(cond.serie(v1, P({ velasMax: 60 }))[235] === false, 'con la base de 60 velas como mucho no la ve (los 5 toques necesitan más)')
   ok(cond.serie(v1, P({ momento: 'formada' }))[234] === true && cond.serie(v1, P({ momento: 'formada' }))[235] === false, '«señal dada, orden puesta» la 233 y la 234, ya no la 235')
+  // Cada base rompe una vez (opción A de Sergi, 18/12): si la vela de la compra (235) tiene máximo 102 y la 236 cierra a 102,10, la misma caja con
+  // la 235 como techo nuevo daba otra señal el 236 (el prototipo la daba); ya no. Si la orden se cancela, la base sigue viva (NSC, abajo).
+  { const d = N.detalleBasePlana(cambia(235, { high: 102 }), P()); ok(d.rompe[235] && d.senal.filter(Boolean).length === 1 && !d.senal[236], 'cada base rompe una vez: con la 235 de máximo 102, la 236 (cierra a 102,10) ya no da otra señal') }
   { const n = G.ejemploDe('plana', 'no'), d = N.detalleBasePlana(n.velas, P()); ok(!d.senal.some(Boolean) && !d.rompe.some(Boolean), 'el «no» de la galería (solo 3 toques): ninguna señal') }
 
   // ── 1b · «Oportunidades», alertas, gráfico y la orden del patrón
