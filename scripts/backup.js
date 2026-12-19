@@ -76,8 +76,11 @@ const err = (...a) => console.error(ROJO + a.join(' ') + FIN)
 
 // Tablas cuyas filas se dejan fuera por defecto, con el motivo y cómo se reconstruyen.
 const CON_CACHE = process.argv.includes('--con-cache')
-const EXCLUIDAS = CON_CACHE ? {} : {
-  precios_diarios: 'caché de precios de Yahoo: se reconstruye con node scripts/llenaCachePrecios.js',
+const EXCLUIDAS = {
+  ...(CON_CACHE ? {} : { precios_diarios: 'caché de precios de Yahoo: se reconstruye con node scripts/llenaCachePrecios.js' }),
+  // §413: millones de filas, no caben en una lectura; Yahoo ya no da la historia vieja de 15 min, así que NO se reconstruye:
+  // va entera en la copia diaria (pg_dump, scripts/copias/copiaDiaria.js) y en la del USB.
+  precios_intradia: 'velas de 15 min y 1 hora: van enteras en la copia diaria (pg_dump) y en la del USB',
 }
 
 // ── Token ────────────────────────────────────────────────────────────────────
@@ -381,8 +384,7 @@ async function main() {
   console.log(VERDE + '  ✓ Copia completa: las ' + copiadas + ' tablas copiadas cuadran con su recuento real.' + FIN)
   for (const r of excluidas) {
     console.log(AMBAR + '  ℹ ' + r.tabla + ' (' + r.recuentoReal + ' filas) excluida a propósito: ' + r.motivo + '.' + FIN)
-    console.log(AMBAR + '    Su definición y sus políticas sí están en la copia. Para incluir sus filas:' + FIN)
-    console.log(AMBAR + '    npm run backup -- --con-cache' + FIN)
+    console.log(AMBAR + '    Su definición y sus políticas sí están en la copia.' + (r.tabla === 'precios_diarios' ? ' Para incluir sus filas: npm run backup -- --con-cache' : '') + FIN)
   }
   if (!process.argv.includes('--sin-limpiar')) {
     const l = limpiaCopias(path.dirname(DESTINO), path.basename(DESTINO))

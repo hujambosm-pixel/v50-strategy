@@ -1,5 +1,9 @@
 import { useRef, useEffect, useState, useMemo, useCallback } from 'react'
 import { MONO, f2, fmtDate } from '../lib/utils'
+// §413: velas con hora (15m, 1h, 4h): la fecha es un número de segundos que YA lleva la hora de España sumada (desfaseZona),
+// así que se lee en UTC. pasoVelas = separación típica entre velas (la mediana), para el hueco de la derecha.
+export const fechaHora = (t) => { const d = new Date(t * 1000), p = n => String(n).padStart(2, '0'); return `${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)}/${String(d.getUTCFullYear()).slice(2)} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}` }
+export const pasoVelas = (data) => { const n = Math.min(data.length - 1, 50); if (n < 1) return 3600; const d = []; for (let i = data.length - n; i < data.length; i++) d.push(data[i].date - data[i - 1].date); d.sort((a, b) => a - b); return d[n >> 1] || 3600 }
 import { capitalDeOperacion } from '../lib/capitalOperacion'
 // ── Indicadores: UNA sola implementación, la de lib/backtester.js ──────
 // Este fichero tenía su propia copia de calcEMA/calcSMA/calcRSI/calcMACD. Con entrada limpia daban
@@ -585,7 +589,7 @@ export function propsDelGrafico(props,sinEstrategia,ponSin,apuntando=false,ponAp
   if((sinEstrategia||apuntando)&&!props.lineasReplay) Object.assign(p,{trades:VACIO,customMarkers:VACIO,slopeChanges:VACIO,filterZones:VACIO,razonamiento:false})
   return p
 }
-function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rulerActive, onChartReady, onPriceAlarm, onAlarmPriceDrag, syncRef, savedRangeRef, isNewResultRef=null, chartHeight=480, priceAlarms=[], tlOpenTrades=[], ackedAlarms, externalLegendRef, riskMode=null, onRiskPrice, riskLevels=null, riskLineActive=null, onRiskLevelChange, fillHeight=false, definition=null, isBareChart=false, visuals=null, filterZones=[], slopeChanges=[], customMarkers=[], pendingOrders=[], simbolo=null, riskPanelOpen=false, onRiskLineFocus=null, indicadoresUsuario=[], onIndicadores=null, onConfigurarIndicador=null, nombresIndicadores=null, grafico=null, razonamiento=true, dibujar=false, dibujarArriba=0, onAlertaPrecio=null, arriesgoDefecto=null, sinEstrategia=false, onSinEstrategia=null, onApuntando=null, onAlarmaElegida=null, estiloAlertas=null, alarmaElegidaId, onAlarmaBorrar=null, lineasReplay=null, onLineaReplay=null, textoCaptura=null, margenDerecha=0, anchoReplayRef=null, onAnchoReplay=null, cajasReplay=null, mini=false, onAlertaDibujo=null, alertasDibujo=null, diariasPatrones=null }) {
+function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rulerActive, onChartReady, onPriceAlarm, onAlarmPriceDrag, syncRef, savedRangeRef, isNewResultRef=null, chartHeight=480, priceAlarms=[], tlOpenTrades=[], ackedAlarms, externalLegendRef, riskMode=null, onRiskPrice, riskLevels=null, riskLineActive=null, onRiskLevelChange, fillHeight=false, definition=null, isBareChart=false, visuals=null, filterZones=[], slopeChanges=[], customMarkers=[], pendingOrders=[], simbolo=null, riskPanelOpen=false, onRiskLineFocus=null, indicadoresUsuario=[], onIndicadores=null, onConfigurarIndicador=null, nombresIndicadores=null, grafico=null, razonamiento=true, dibujar=false, dibujarArriba=0, onAlertaPrecio=null, arriesgoDefecto=null, sinEstrategia=false, onSinEstrategia=null, onApuntando=null, onAlarmaElegida=null, estiloAlertas=null, alarmaElegidaId, onAlarmaBorrar=null, lineasReplay=null, onLineaReplay=null, textoCaptura=null, margenDerecha=0, anchoReplayRef=null, onAnchoReplay=null, cajasReplay=null, mini=false, onAlertaDibujo=null, alertasDibujo=null, diariasPatrones=null, rangoBarras=null }) {
   const containerRef=useRef(null), svgRef=useRef(null), legendRef=useRef(null), tooltipRef=useRef(null)
   // Dibujar (§208): el contenedor de las velas (para los clics) y el hueco de la izquierda donde va su barra lateral.
   const wrapRef=useRef(null), barraDibujosRef=useRef(null)
@@ -838,7 +842,7 @@ function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rule
         timeScale:{borderColor:'#1a2d45',timeVisible:true},
         ...opcRueda(ruedaRef.current),   // §362: la rueda, solo tras un clic en el gráfico (antes solo en los mini)
         // Coma decimal en el eje, en el cursor y en las etiquetas de las líneas de precio.
-        localization:{priceFormatter:p=>coma(p,2)},
+        localization:{priceFormatter:p=>coma(p,2),...(typeof data[0]?.date==='number'?{timeFormatter:fechaHora}:{})},   // §413: velas con hora
       })
       chartRef.current=chart
 
@@ -1773,7 +1777,7 @@ function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rule
 
       // addDays: extend 'to' past last bar → permanent right gap, immune to resets
       const GAP_DAYS = 12  // calendar days of right margin
-      const addDays=(dateStr,n)=>{ const d=new Date(dateStr); d.setDate(d.getDate()+n); return d.toISOString().split('T')[0] }
+      const addDays=(dateStr,n)=>{ if(typeof dateStr==='number') return dateStr+n*pasoVelas(data); const d=new Date(dateStr); d.setDate(d.getDate()+n); return d.toISOString().split('T')[0] }   // §413: con hora, n velas
       // Read recentMonths once (used later in applyInitialRange)
       const _recentM=(()=>{try{return JSON.parse(localStorage.getItem('v50_settings')||'{}')?.chart?.recentMonths??3}catch(_){return 3}})()
       // applyInitialRange: called after ResizeObserver settles so it's the last range op
@@ -1787,6 +1791,7 @@ function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rule
         try{
           // isNewResultRef.current=true → new strategy/asset loaded; ignore saved zoom, apply recentMonths
           const forceRecent = isNewResultRef?.current === true
+          if(rangoBarras){ if(isNewResultRef) isNewResultRef.current=false; const ult=data.length-1; chart.timeScale().setVisibleLogicalRange({from:ult-rangoBarras+1,to:ult+Math.round(rangoBarras*0.08)}); ponMargen(); if(fotoRef.current){ const f=fotoRef.current; setTimeout(()=>{ f.remove(); if(fotoRef.current===f) fotoRef.current=null },40) }; return }   // §413: velas de 15m/1h/4h/mensuales, las N últimas
           if(forceRecent && isNewResultRef) isNewResultRef.current=false
           if(!forceRecent && savedRangeRef?.current){
             const r=savedRangeRef.current
@@ -1906,8 +1911,9 @@ function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rule
               const symEnd = ctx.measureText(displaySym).width + 16
               ctx.font = '10px "JetBrains Mono", monospace'
               ctx.fillStyle = '#3d5a7a'
-              ctx.fillText(lastBar.date || '', symEnd, 22)
-              const dateEnd = symEnd + ctx.measureText(lastBar.date || '').width + 14
+              const _fechaCap = typeof lastBar.date === 'number' ? fechaHora(lastBar.date) : (lastBar.date || '')   // §413
+              ctx.fillText(_fechaCap, symEnd, 22)
+              const dateEnd = symEnd + ctx.measureText(_fechaCap).width + 14
               ctx.font = '11px "JetBrains Mono", monospace'
               const chg = lastBar.close - lastBar.open
               const pct = coma(chg / lastBar.open * 100, 2)
@@ -2000,6 +2006,7 @@ function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rule
         },
         fitAll:()=>{ try{ const lb=data[data.length-1]; if(lb){ const fr=data[0]; chart.timeScale().setVisibleRange({from:fr.date,to:addDays(lb.date,GAP_DAYS)}) } else chart.timeScale().fitContent() }catch(_){} },
         showRecent:(months)=>{
+          if(rangoBarras){ try{ const ult=data.length-1; chart.timeScale().setVisibleLogicalRange({from:ult-rangoBarras+1,to:ult+Math.round(rangoBarras*0.08)}) }catch(_){}; return }   // §413
           try{
             const lastBar=data[data.length-1]
             if(!lastBar) return

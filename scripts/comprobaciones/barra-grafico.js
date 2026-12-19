@@ -34,12 +34,23 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
     const de = (k) => botones.find(b => b.props['data-velas'] === k)
     de('semanal').props.onClick(); de('diario').props.onClick(); de('4h').props.onClick()
     ok(JSON.stringify(llamadas) === '["semanal"]', `pulsar W cambia a semanales; D (la elegida) y 4h (apagada) no hacen nada (${JSON.stringify(llamadas)})`) }
+  // §413: soloVer = las que solo se ven (gráfico grande). Encendidas, en gris azulado («ver»), sin ★ ni ámbar; las demás filas, igual.
+  { const llamadas = []
+    const el = B.FilaVelas({ valor: '1h', porDefecto: 'diario', soloVer: Object.keys(B.SOLO_VER), onCambia: v => llamadas.push(v) })
+    const de = (k) => el.props.children.find(b => b.props['data-velas'] === k)
+    ok(!de('15m').props.disabled && !de('4h').props.disabled && !de('mensual').props.disabled && de('1h').props['data-elegida'] === 'ver', `con soloVer: 15m, 4h y M encendidas y 1h elegida en «ver» (${de('1h').props['data-elegida']})`)
+    ok(/la estrategia aún no se calcula con ellas/.test(de('4h').props.title), 'su ayuda dice que la estrategia aún no se calcula con ellas')
+    de('4h').props.onClick(); de('1h').props.onClick(); de('diario').props.onClick()
+    ok(JSON.stringify(llamadas) === '["4h","diario"]', `pulsar 4h y D llama; 1h (la elegida) no (${JSON.stringify(llamadas)})`)
+    const sin = B.FilaVelas({ valor: 'diario', porDefecto: 'diario', onCambia() {} })
+    ok(sin.props.children.find(b => b.props['data-velas'] === '1h').props.disabled === true, 'sin soloVer (alertas, screener, señales): 1h sigue apagada') }
 
   // Los botones con color y lo que lleva la barra de la app.
   const bi = RDS.renderToString(React.createElement(B.BotonBarra, { tipo: 'ind', onClick() {} }, 'Indicadores'))
   ok(/Indicadores/.test(bi) && /#c9a7ff/.test(bi), '«Indicadores» en morado')
   const idx = require('fs').readFileSync(R + '/pages/index.js', 'utf8')
-  ok(idx.split('<FilaVelas valor={estrategiaIntervalo} porDefecto={velasBarra.porDefecto}').length - 1 === 2 && /const velasBarra=replay\?\{porDefecto:_estrSenal\?velasPorDefecto\(_estrSenal\):null/.test(idx), 'las dos barras de arriba llevan la fila de velas; la ★, la de la estrategia activa (en el Replay, la de la estrategia de la señal)')
+  ok(idx.split('<FilaVelas valor={verActivo?velasVer:estrategiaIntervalo} porDefecto={velasBarra.porDefecto} nombre={velasBarra.nombre} onCambia={cambiaVelasBarra} soloVer={listaSoloVer}/>').length - 1 === 2 && /const velasBarra=replay\?\{porDefecto:_estrSenal\?velasPorDefecto\(_estrSenal\):null/.test(idx), 'las dos barras de arriba llevan la fila de velas; la ★, la de la estrategia activa (en el Replay, la de la estrategia de la señal)')
+  ok(/const listaSoloVer=replay\?null:Object\.keys\(SOLO_VER\)/.test(idx) && /syncRef:null\}:\{\}/.test(idx), 'en el Replay no se ofrecen; con horas, el gráfico no se enlaza con los de días')
   ok(idx.split('<BotonBarra tipo="ind"').length - 1 === 2 && idx.split('<BotonBarra tipo="ale"').length - 1 === 2 && !idx.includes('📈 Indicadores\n'), 'y «Indicadores» y «Alerta» con color (fuera «📈 Indicadores»)')
   ok(!idx.includes('{/* Timeframe activo (D/W) — clic alterna'), 'fuera el distintivo D/W de la derecha (ahora es la fila de velas)')
   // §396: la estrategia activa, botón con buscador a la izquierda de «Indicadores» (no en el Replay); fuera de la cabecera y sin repetirse.
