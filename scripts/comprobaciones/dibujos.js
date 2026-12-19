@@ -88,6 +88,34 @@ const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   ok(igual(G.resultadoPosicion('larga', 50, 200, V, 0), { que: 'abierta' }), 'sin tocar ni stop ni objetivo: abierta')
   ok(G.resultadoPosicion('larga', 95, 110, V, 5).que === 'abierta' && G.resultadoPosicion('larga', 95, 110, V, 7).que === 'futuro', 'entrada en la última vela: abierta; a la derecha de la última: futuro')
 
+  // ── Con hora (§414) ──
+  // VELAS DE 1 HORA (hora de España): jue 04/01 y vie 05/01/2024, de 15:30 a 21:30 (7 por día) → índices 0–6 y 7–13.
+  const H = []
+  for (const dia of [4, 5]) for (let h = 0; h < 7; h++) H.push(Date.UTC(2024, 0, dia, 15 + h, 30) / 1000)
+  const eh = G.escala(H)
+  ok(eh.intervalo === 'horas' && eh.paso === 60 && eh.sesion.length === 7, 'velas con hora: cada hora, 7 velas por sesión')
+  ok(G.indiceDeFecha(eh, '2024-01-04T15:30') === 0 && G.indiceDeFecha(eh, '2024-01-05T15:30') === 7, 'el jueves 15:30 es la vela 0 y el viernes 15:30, la 7')
+  ok(G.indiceDeFecha(eh, '2024-01-04T16:00') === 0.5 && G.indiceDeFecha(eh, '2024-01-04T21:45') === 6.25, 'dentro de una vela, con decimales: 16:00 → 0,5; 21:45 → 6,25')
+  ok(G.indiceDeFecha(eh, '2024-01-04T23:00') === 7, 'en el hueco de la noche, la primera vela de después (la 7)')
+  ok(G.indiceDeFecha(eh, '2024-01-05') === 7, 'un punto sin hora (de un dibujo en diarias) va a la primera vela de su día')
+  ok(G.indiceDeFecha(eh, '2024-01-08T15:30') === 14 && G.indiceDeFecha(eh, '2024-01-08T17:30') === 16, 'futuro: sin sábado ni domingo, el lunes 15:30 es la 14 y las 17:30, la 16')
+  ok(G.indiceDeFecha(eh, '2024-01-08T17:45') === 16.25 && G.indiceDeFecha(eh, '2024-01-08') === 14, 'futuro: lunes 17:45 → 16,25; el lunes sin hora → su primera vela, la 14')
+  ok(G.indiceDeFecha(eh, '2024-01-03T21:30') === -1 && G.indiceDeFecha(eh, '2024-01-03T15:30') === -7, 'pasado: miércoles 21:30 → −1; miércoles 15:30 → −7')
+  ok(G.fechaDeIndice(eh, 6) === '2024-01-04T21:30' && G.fechaDeIndice(eh, 14) === '2024-01-08T15:30' && G.fechaDeIndice(eh, -1) === '2024-01-03T21:30', 'vela → fecha con hora: 6, 14 y −1')
+  let idaH = true
+  for (let k = -14; k <= 40; k++) if (G.indiceDeFecha(eh, G.fechaDeIndice(eh, k)) !== k) idaH = false
+  ok(idaH, 'con hora: de la vela −14 a la 40, vela → fecha → vela da la misma vela')
+  ok(G.indiceDeFecha(ed, '2024-01-04T18:00') === 2, 'en diarias, un punto con hora va a la vela de su día (el jueves, la 2)')
+  ok(G.desplazaFecha(ed, '2024-01-04T18:00', 1) === '2024-01-05T18:00' && G.desplazaFecha(ed, '2024-01-04T18:00', 0) === '2024-01-04T18:00', 'en diarias, moverlo una vela conserva la hora; sin moverlo, no cambia')
+  ok(G.desplazaFecha(eh, '2024-01-04T21:30', 1) === '2024-01-05T15:30', 'con hora: de la última vela del jueves, una vela más es el viernes 15:30')
+  const M = ['2024-01-02', '2024-02-01', '2024-03-01', '2024-04-01'], em = G.escala(M)
+  ok(G.intervaloDe(M) === 'mensual', 'las de mes en mes son mensuales')
+  ok(G.indiceDeFecha(em, '2024-06-01') === 5 && G.fechaDeIndice(em, 5) === '2024-06-01', 'mensual, futuro: junio es la vela 5 (dos meses tras abril) y vuelve')
+  ok(G.fechaDeIndice(em, -1) === '2023-12-02' && cerca(G.indiceDeFecha(em, '2023-12-02'), -1), 'mensual, pasado: la vela −1 es diciembre de 2023 y vuelve')
+  ok(G.limpiaDibujo({ id: 'h', tipo: 'horizontal', puntos: [{ fecha: '2024-01-04T15:30', precio: 10 }] }) !== null && G.limpiaDibujo({ id: 'h', tipo: 'horizontal', puntos: [{ fecha: '2024-01-04T9:30', precio: 10 }] }) === null, 'se guarda la fecha con hora (AAAA-MM-DDTHH:MM); mal escrita, fuera')
+  const P = require(R + '/lib/dibujos/pantalla.js')
+  ok(P.fechaCorta('2024-01-04T15:30') === '04/01/2024 15:30' && P.fechaCorta(H[0]) === '04/01/2024 15:30' && P.fechaCorta('2024-01-04') === '04/01/2024', 'fecha corta con hora: 04/01/2024 15:30 (también de una vela con hora)')
+
   // ── Lo que se guarda ──
   const bueno = { id: 'd1', tipo: 'tendencia', puntos: [{ fecha: '2024-01-02', precio: 185.5 }, { fecha: '2024-03-01', precio: 179.2 }], color: '#4c9aff', grosor: 2, sobra: 1 }
   ok(igual(G.limpiaDibujo(bueno), { id: 'd1', tipo: 'tendencia', puntos: bueno.puntos, color: '#4c9aff', grosor: 2 }), 'un dibujo bueno se guarda tal cual, sin lo que sobra')

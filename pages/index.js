@@ -53,7 +53,7 @@ import { nDeUniverso, reglaDeUniverso, nombreUniverso, FRASE_REGLA, cargaUnivers
 import AvisoUniverso from '../components/AvisoUniverso'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1479'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1480'.replace('Trading Simulator ','')
 // memo: una vez montada, la pantalla 🎯 se queda montada (oculta) al cambiar de sección; así no se vuelve a pintar
 // con cada render de la página mientras sus props no cambien (todas son estables: estado, apiFetch y onProbarOptimiza).
 const OptimizacionPanelMemo = memo(OptimizacionPanel)
@@ -2178,7 +2178,7 @@ export default function Home() {
     textoCaptura:capturaReplay?(TEXTO_MARCA[capturaReplay]||null):campoLineaReplay?`▶ Clic en el gráfico: ${({entrada:'entrada',stop:'stop',objetivo:'objetivo'})[campoLineaReplay]||'precio'} nuevo · Esc cancela`:null,
     riskLevels:null,onRiskLevelChange:null,riskLineActive:null,lineasReplay,onLineaReplay:lineaReplay,cajasReplay}:{}
   // §413: VER el gráfico grande con velas de 15 min, 1 hora, 4 horas o mensuales (FilaVelas soloVer). Solo se ven: velas, volumen e
-  // indicadores del usuario; la estrategia aún no se calcula con ellas, los dibujos llegarán más adelante y el Replay sigue con D/W.
+  // indicadores del usuario y los dibujos (con hora, §414); la estrategia aún no se calcula con ellas y el Replay sigue con D/W.
   // Las de horas vienen de /api/velas-horas (§412); las mensuales, de las diarias de /api/velas. Su zoom va aparte del de D/W.
   const [velasVer,setVelasVer]=useState(null)
   const [datosVer,setDatosVer]=useState(null)   // { sym, iv, data | null, error | null }
@@ -2193,7 +2193,7 @@ export default function Home() {
     return ()=>{ vivo=false } },[velasVer,simbolo,!!replay])   // eslint-disable-line
   const verActivo=!!velasVer&&!replay
   const listosVer=!!(verActivo&&datosVer?.sym===simbolo&&datosVer?.iv===velasVer&&datosVer.data)
-  const propsVer=listosVer?{data:datosVer.data,trades:VACIO_REPLAY,customMarkers:VACIO_REPLAY,slopeChanges:VACIO_REPLAY,grafico:null,visuals:null,definition:null,diariasPatrones:null,dibujar:false,
+  const propsVer=listosVer?{data:datosVer.data,trades:VACIO_REPLAY,customMarkers:VACIO_REPLAY,slopeChanges:VACIO_REPLAY,grafico:null,visuals:null,definition:null,diariasPatrones:null,
     pendingOrders:VACIO_REPLAY,tlOpenTrades:VACIO_REPLAY,filterZones:VACIO_REPLAY,onAlertaDibujo:null,alertasDibujo:null,razonamiento:false,
     rangoBarras:velasVer==='mensual'?120:velasVer==='4h'?150:200,savedRangeRef:savedRangeVerRef,isNewResultRef:isNewVerRef,syncRef:null}:{}   // syncRef: el resto de gráficos va en días
   const cambiaVelasBarra=k=>{ if(SOLO_VER[k]){ setVelasVer(k); return } setVelasVer(null); if(k!==estrategiaIntervalo) pideIntervalo(k) }
@@ -2202,7 +2202,7 @@ export default function Home() {
     <div data-aviso-velas-ver="" style={{position:'absolute',left:0,right:0,top:30,bottom:0,zIndex:listosVer?undefined:12,pointerEvents:listosVer?'none':'auto',background:listosVer?'transparent':'var(--bg)',display:'flex',justifyContent:'center',alignItems:listosVer?'flex-start':'center'}}>
       {listosVer
         ?<span style={{position:'relative',zIndex:12,marginTop:4,background:'rgba(8,12,20,0.85)',border:'1px solid #3f4b60',borderRadius:4,padding:'2px 8px',fontSize:11,color:'#aab6c8',fontFamily:MONO}}
-            title="Estas velas solo se ven. Para calcular la estrategia, vuelve a D o W.">{velasVer==='mensual'?'Velas mensuales':`Velas de ${SOLO_VER[velasVer].replace('velas de ','')} · hora de España`} · la estrategia aún no se calcula con estas velas · los dibujos llegarán más adelante</span>
+            title="Estas velas solo se ven. Para calcular la estrategia, vuelve a D o W.">{velasVer==='mensual'?'Velas mensuales':`Velas de ${SOLO_VER[velasVer].replace('velas de ','')} · hora de España`} · la estrategia aún no se calcula con estas velas</span>
         :<span style={{fontSize:12,color:datosVer?.error?'#ff8a9b':'#7a9bc0',fontFamily:MONO}}>{datosVer?.error||`Cargando ${SOLO_VER[velasVer]} de ${simbolo}…`}</span>}
     </div>):null
 
@@ -5803,7 +5803,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1479</title>
+        <title>Trading Simulator V9.1480</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -5892,7 +5892,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1479
+            <span className="dot"/>Trading Simulator V9.1480
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}

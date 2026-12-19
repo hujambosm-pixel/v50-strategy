@@ -495,6 +495,17 @@ const VELAS = F.map((date, k) => ({ date, open: 100 + k, high: 104 + k, low: 98 
     m13.quita()
   }
 
+  // §414: con velas de 1 hora (fechas en segundos, hora de España), el gráfico no se cae y la línea guarda la hora de sus puntos.
+  {
+    const VH = Array.from({ length: 8 }, (_, k) => ({ date: Date.UTC(2024, 0, 4, 15 + k, 30) / 1000, open: 100 + k, high: 104 + k, low: 98 + k, close: 102 + k }))
+    DG._memoriaDibujos.clear(); DG._leidosDibujos.clear()
+    const m14 = D.monta(React.createElement(Dib, { ...refs, data: VH, simbolo: 'HORAS' }), RDC); await D.espera(40); for (let k = 0; k < 100 && !boton('tendencia'); k++) await D.espera(20)
+    D.pulsa(boton('tendencia')); await D.espera(20); lanza('mousedown', ev(0, 100)); lanza('mousedown', ev(20, 80)); await D.espera(20)
+    const mh = DG._memoriaDibujos.get('HORAS') || []
+    ok(mh.length === 1 && mh[0].puntos[0].fecha === '2024-01-04T15:30' && mh[0].puntos[1].fecha === '2024-01-04T17:30' && m14.raiz.busca(n => n.getAttribute('data-dibujos') === '1') != null, 'velas de 1 h: la línea se pone y guarda la hora (04/01 15:30 → 17:30)')
+    m14.quita()
+  }
+
   console.log(fallos ? `\n${fallos} FALLOS` : '\nTodo en verde')
   process.exit(fallos ? 1 : 0)
 })().catch(e => { console.error(e); process.exit(1) })

@@ -81,7 +81,7 @@ const AYUDA = 'Herramientas para dibujar encima de las velas, como en TradingVie
   + '• Papelera: borra los dibujos de este valor (se deshace con Ctrl+Z) o los de todos los valores (no se puede deshacer).\n'
   + '• Ctrl+Z deshace (con el ratón encima del gráfico o de esta barra); Esc cancela lo que estés dibujando.\n'
   + '• Ejemplo de Fibonacci: de un mínimo en 100 a un máximo en 150, el nivel 0,618 queda en 150 − 50 × 0,618 = 119,10.\n\n'
-  + 'Los dibujos se guardan solos con cada valor (un momento después de cada cambio) y valen igual en velas diarias y semanales: cada punto va por su fecha y su precio.'
+  + 'Los dibujos se guardan solos con cada valor (un momento después de cada cambio) y valen igual en todas las velas (15 min, 1 h, 4 h, diarias, semanales y mensuales): cada punto va por su fecha y su precio; si lo pones en velas de horas, también por su hora de España. En diarias, un punto con hora va a la vela de su día; en velas de horas, un punto sin hora va a la primera vela de ese día.'
 
 export default function DibujosGrafico({ chartRef, seriesRef, containerRef, wrapRef, barraRef, data, simbolo, ctx: ctxProp = undefined, arriba = 0, onAlerta = null, arriesgoDefecto = null, sinEstrategia = false, onSinEstrategia = null, onApuntando = null, onAlertaDibujo = null, alertasDibujo = null }) {
   // §388: onAlertaDibujo(dibujo, fechas de las velas, último cierre): con él sale la 🔔 en la barrita de las líneas (tendencia, rayo,
@@ -179,7 +179,7 @@ export default function DibujosGrafico({ chartRef, seriesRef, containerRef, wrap
   // La vela i está en x0 + i × sp (sp = separación entre velas): lineal, también a la derecha de la última y con decimales.
   const conversor = () => {
     const ch = chartRef.current, s = seriesRef.current, cont = containerRef.current, w = wrapRef.current
-    if (!ch || !s || !cont || !w || !esc.dd.length) return null
+    if (!ch || !s || !cont || !w || !(esc.dd || esc.tt).length) return null
     try {
       const ts = ch.timeScale()
       const x0 = ts.logicalToCoordinate(0), x1 = ts.logicalToCoordinate(1)
