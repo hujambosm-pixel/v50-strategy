@@ -16,6 +16,7 @@
 //   3) el motor (lib/alertas/motor.js) dice si cada una se cumple y qué cambia; la vela está «cerrada» si su sesión ya terminó;
 //   4) si salta: apunta el salto en public.alertas_saltos, cambia la alerta (apagada / desarmada / último salto) y te avisa con una
 //      notificación de Windows (como mucho 3; si saltan más, una que lo resume).
+//   5) §411: una vez por sesión ya cerrada, guarda las velas de 15 min y 1 hora de la Watchlist y de las alertas (velasHoras.js).
 // Registro: Documentos\TradingSimulator_alertas\_registro.txt (las 2.000 últimas líneas).
 const fs = require('fs')
 const os = require('os')
@@ -236,6 +237,12 @@ async function pasadaSenal(m, db, fecha, M, velasCache) {
   return nuevos.length ? Av.fraseAvisoSenal(s.nombre, todas ? 'tus listas' : `«${g.nombre}»`, nuevos) : null
 }
 
+// §411: una vez por sesión de Nueva York, ya cerrada, guarda las velas de 15 min y 1 hora (scripts/alertas/velasHoras.js). Sus fallos
+// no tocan las alertas. En ensayo y con precios inventados no se hace.
+async function velasDelDia() {
+  if (ENSAYO || PRECIOS) return
+  try { await require('./velasHoras.js').pasadaVelas({ apunta, ahora: AHORA }) } catch (e) { apunta(`⚠ velas de horas: ${e.message}`) }
+}
 async function enTandas(xs, n, fn) { let i = 0; await Promise.all(Array.from({ length: Math.min(n, xs.length) }, async () => { while (i < xs.length) { const x = xs[i++]; await fn(x) } })) }
 
 ;(async () => {
@@ -247,7 +254,7 @@ async function enTandas(xs, n, fn) { let i = 0; await Promise.all(Array.from({ l
     let alertas
     try { alertas = await db(`alertas?activa=eq.true&select=*${USUARIO ? `&user_id=eq.${encodeURIComponent(USUARIO)}` : ''}&order=creada`) }
     catch (e) { if (/fetch failed|ECONNREFUSED|timeout|aborted/i.test(e.message + (e.cause?.message || ''))) { console.log('La base local está apagada: nada que mirar.'); return } throw e }
-    if (!alertas.length) { apunta('Sin alertas encendidas.'); return }
+    if (!alertas.length) { apunta('Sin alertas encendidas.'); await velasDelDia(); return }
     let madresAvisos = []
     // §364: las de una lista o una vista (patrones) van aparte, tras el cierre (pasadaPatrones).
     const madres = alertas.filter(a => a.ambito === 'lista' || a.ambito === 'vista' || a.tipo === 'patron')   // §391: también el patrón de un solo valor
@@ -315,6 +322,7 @@ async function enTandas(xs, n, fn) { let i = 0; await Promise.all(Array.from({ l
     }
     try { madresAvisos = await pasadaPatrones(madres, db, env, M) } catch (e) { apunta(`✗ patrones: ${e.message}`) }
     await avisa([...avisos, ...madresAvisos])
+    await velasDelDia()
     apunta(`Pasada${ENSAYO ? ' (ensayo)' : ''}: ${listas.length} alertas, ${Object.keys(datos).length} símbolos con precio, ${saltos} saltan.`)
   } catch (e) {
     apunta(`✗ ERROR: ${e.message}`)

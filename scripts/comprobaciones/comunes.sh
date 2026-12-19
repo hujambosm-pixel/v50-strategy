@@ -183,6 +183,7 @@ tail -1 "$SAL/dibujos-pantalla.txt"
 paso indicadores-ventana node "$DIR/indicadores-ventana.js" < /dev/null
 tail -1 "$SAL/indicadores-ventana.txt"
 paso alertas node "$DIR/alertas.js" < /dev/null
+paso velas-horas node "$DIR/velas-horas.js" < /dev/null
 paso alertas-estrategia node "$DIR/alertas-estrategia.js" < /dev/null
 paso alertas-dibujo node "$DIR/alertas-dibujo.js" < /dev/null
 paso alertas-comprobador node "$DIR/alertas-comprobador.js" < /dev/null
