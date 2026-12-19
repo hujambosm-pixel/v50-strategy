@@ -73,6 +73,39 @@ const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   ok(V.ultimaSesionCerrada(tp, seg('2026-12-18T22:00:00Z')).fecha === '2026-12-18', 'a las 22:00 UTC (23:00 en España) ya es la del 18/12')
   ok(V.ultimaSesionCerrada(tp, seg('2026-12-17T21:59:00Z')) === null, 'si ninguna ha cerrado del todo, nada')
 
+  // ── 6 · Para el gráfico (§412): vela en curso, mezclar, 4 horas, mensuales, hora de España ──
+  // A las 15:10 UTC del 18/12: la de 14:30 cerrada; la de 15:00… no existe en 1 h; con 1 h, la de 14:30 está EN CURSO (14:30 + 1 h > 15:10).
+  let g = V.velasGraficoDeYahoo(res, '1h', seg('2026-12-18T15:10:00Z'))
+  ok(g.length === 1 && g[0].t === seg('2026-12-18T14:30:00Z') && g[0].enCurso === true && g[0].close === 10.5, '1 h a las 15:10 UTC: solo la de 14:30, en curso')
+  g = V.velasGraficoDeYahoo(res, '1h', seg('2026-12-18T21:20:00Z'))
+  ok(g.length === 6 && g.at(-1).t === seg('2026-12-18T20:30:00Z') && g.at(-1).enCurso === true && !g.at(-2).enCurso, 'a las 21:20 UTC: las 5 cerradas y la de 20:30 en curso; la de cierre de las 21:00 nunca')
+  ok(V.velasGraficoDeYahoo(res, '1h', seg('2026-12-19T10:00:00Z')).every(v => !v.enCurso), 'con la sesión acabada, ninguna en curso')
+  const j = { ts: [100, 200], open: [1, 2], high: [1, 2], low: [1, 2], close: [1, 2], volumen: [5, null] }
+  const cache = V.velasDeCache(j)
+  ok(cache.length === 2 && cache[1].volume === 0 && cache[0].t === 100, 'lo guardado como velas del gráfico (volumen vacío = 0)')
+  const mez = V.juntaVelas(cache, [{ t: 200, open: 9, high: 9, low: 9, close: 9, volume: 1 }, { t: 300, open: 3, high: 3, low: 3, close: 3, volume: 1 }])
+  ok(mez.length === 3 && mez[1].close === 9 && mez[2].t === 300, 'mezclar: manda lo último de Yahoo y se ordena')
+  // 4 horas en Nueva York: las 7 velas de 1 h del 18/12 (14:30 … 20:30 UTC = 9:30 … 15:30) → 9:30–13:30 (4 velas) y 13:30–16:00 (3).
+  const h1 = ['14:30', '15:30', '16:30', '17:30', '18:30', '19:30', '20:30'].map((h, i) => ({ t: seg(`2026-12-18T${h}:00Z`), open: 10 + i, high: 20 + i, low: 5 + i, close: 11 + i, volume: 100 }))
+  h1[6].enCurso = true
+  const h4 = V.juntar4h(h1, 'America/New_York')
+  ok(h4.length === 2 && h4[0].t === seg('2026-12-18T14:30:00Z') && h4[1].t === seg('2026-12-18T18:30:00Z'), '4 h: dos velas, a las 14:30 y 18:30 UTC (15:30 y 19:30 en España)')
+  ok(h4[0].open === 10 && h4[0].high === 23 && h4[0].low === 5 && h4[0].close === 14 && h4[0].volume === 400, 'la 1.ª: abre 10 (la de 9:30), máximo 23, mínimo 5, cierra 14 (la de 12:30), volumen 4 × 100')
+  ok(h4[1].open === 14 && h4[1].high === 26 && h4[1].close === 17 && h4[1].volume === 300 && h4[1].enCurso === true, 'la 2.ª: abre 14, máximo 26, cierra 17, volumen 300; en curso porque lo está su última hora')
+  const otroDia = V.juntar4h([...h1.slice(0, 2), { t: seg('2026-12-21T14:30:00Z'), open: 1, high: 1, low: 1, close: 1, volume: 1 }], 'America/New_York')
+  ok(otroDia.length === 2 && otroDia[1].t === seg('2026-12-21T14:30:00Z'), 'un día nuevo empieza vela nueva')
+  const cr = V.juntar4h([0, 3600, 14400, 18000].map(s => ({ t: seg('2026-12-18T00:00:00Z') + s, open: 1, high: 2, low: 1, close: 1, volume: 1 })), null)
+  ok(cr.length === 2 && cr[1].t === seg('2026-12-18T04:00:00Z'), 'sin zona (cripto): tramos de 4 horas en UTC (0:00 y 4:00)')
+  // Mensuales: 30/11, 01/12, 02/12, 31/12 (en curso).
+  const dd = [['2026-11-30', 5, 6, 4, 5], ['2026-12-01', 6, 9, 5, 7], ['2026-12-02', 7, 8, 3, 6], ['2026-12-31', 6, 7, 6, 7]].map(([date, o, h, l, c]) => ({ date, open: o, high: h, low: l, close: c, volume: 10 }))
+  dd[3].enCurso = true
+  const mm = V.mensualesDesdeDiarias(dd)
+  ok(mm.length === 2 && mm[0].date === '2026-11-30' && mm[1].date === '2026-12-01', 'mensuales: noviembre (fechado el 30, su primer día con sesión en la serie) y diciembre (día 1)')
+  ok(mm[1].open === 6 && mm[1].high === 9 && mm[1].low === 3 && mm[1].close === 7 && mm[1].volume === 30 && mm[1].sesiones === 3 && mm[1].enCurso === true, 'diciembre: abre 6, máximo 9, mínimo 3, cierra 7, volumen 30, 3 sesiones, en curso')
+  ok(V.mensualesDesdeDiarias(dd.slice(0, 3), { mesEnCurso: (d) => d === '2026-12-01' }).at(-1).enCurso === true, 'el mes de hoy sin acabar, en curso aunque ninguna diaria lo diga')
+  ok(V.desfaseZona(seg('2026-12-18T12:00:00Z')) === 3600 && V.desfaseZona(seg('2026-07-15T12:00:00Z')) === 7200, 'hora de España: +1 h en invierno, +2 h en verano')
+  ok(V.desfaseZona(seg('2026-12-18T12:00:00Z'), 'America/New_York') === -18000, 'Nueva York en invierno: −5 h')
+
   console.log(fallos ? `\n${fallos} FALLOS` : '\nTodo bien.')
   process.exit(fallos ? 1 : 0)
 })()
