@@ -589,12 +589,15 @@ export function propsDelGrafico(props,sinEstrategia,ponSin,apuntando=false,ponAp
   if((sinEstrategia||apuntando)&&!props.lineasReplay) Object.assign(p,{trades:VACIO,customMarkers:VACIO,slopeChanges:VACIO,filterZones:VACIO,razonamiento:false})
   return p
 }
-function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rulerActive, onChartReady, onPriceAlarm, onAlarmPriceDrag, syncRef, savedRangeRef, isNewResultRef=null, chartHeight=480, priceAlarms=[], tlOpenTrades=[], ackedAlarms, externalLegendRef, riskMode=null, onRiskPrice, riskLevels=null, riskLineActive=null, onRiskLevelChange, fillHeight=false, definition=null, isBareChart=false, visuals=null, filterZones=[], slopeChanges=[], customMarkers=[], pendingOrders=[], simbolo=null, riskPanelOpen=false, onRiskLineFocus=null, indicadoresUsuario=[], onIndicadores=null, onConfigurarIndicador=null, nombresIndicadores=null, grafico=null, razonamiento=true, dibujar=false, dibujarArriba=0, onAlertaPrecio=null, arriesgoDefecto=null, sinEstrategia=false, onSinEstrategia=null, onApuntando=null, onAlarmaElegida=null, estiloAlertas=null, alarmaElegidaId, onAlarmaBorrar=null, lineasReplay=null, onLineaReplay=null, textoCaptura=null, margenDerecha=0, anchoReplayRef=null, onAnchoReplay=null, cajasReplay=null, mini=false, onAlertaDibujo=null, alertasDibujo=null, diariasPatrones=null, rangoBarras=null }) {
+function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rulerActive, onChartReady, onPriceAlarm, onAlarmPriceDrag, syncRef, savedRangeRef, isNewResultRef=null, chartHeight=480, priceAlarms=[], tlOpenTrades=[], ackedAlarms, externalLegendRef, riskMode=null, onRiskPrice, riskLevels=null, riskLineActive=null, onRiskLevelChange, fillHeight=false, definition=null, isBareChart=false, visuals=null, filterZones=[], slopeChanges=[], customMarkers=[], pendingOrders=[], simbolo=null, riskPanelOpen=false, onRiskLineFocus=null, indicadoresUsuario=[], onIndicadores=null, onConfigurarIndicador=null, nombresIndicadores=null, grafico=null, razonamiento=true, dibujar=false, dibujarArriba=0, onAlertaPrecio=null, arriesgoDefecto=null, sinEstrategia=false, onSinEstrategia=null, onApuntando=null, onAlarmaElegida=null, estiloAlertas=null, alarmaElegidaId, onAlarmaBorrar=null, lineasReplay=null, onLineaReplay=null, textoCaptura=null, margenDerecha=0, anchoReplayRef=null, onAnchoReplay=null, cajasReplay=null, mini=false, onAlertaDibujo=null, alertasDibujo=null, diariasPatrones=null, rangoBarras=null, vistaVivaRef=null }) {
   const containerRef=useRef(null), svgRef=useRef(null), legendRef=useRef(null), tooltipRef=useRef(null)
   // Dibujar (§208): el contenedor de las velas (para los clics) y el hueco de la izquierda donde va su barra lateral.
   const wrapRef=useRef(null), barraDibujosRef=useRef(null)
   const activeLegendRef = externalLegendRef || legendRef
   const chartRef=useRef(null), candlesRef=useRef(null)
+  // §415: vistaVivaRef.current sube en 1 cada vez que se pone al día la vela en curso (pages/index.js): si este gráfico aún no la había visto, se rehace por eso: se queda donde estaba
+  // (mismas velas a la vista, en número de vela; si ha empezado una vela nueva y se veía la última, corre una).
+  const ultimoLogicoRef=useRef(null), largoAntesRef=useRef(0), vistoVivaRef=useRef(0)
   const fotoRef=useRef(null)   // §239 (Replay): foto del gráfico anterior mientras se crea el nuevo (sin destellos al avanzar)
   // Series de línea sobre el precio (EMAs y Bollinger). Son VARIAS por campo —una por tramo, ver
   // tramosDe—, así que se registran en un array en vez de en refs sueltas.
@@ -1789,6 +1792,12 @@ function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rule
         if(disposed) return
         rangoColocado=true
         try{
+          if(vistaVivaRef&&vistaVivaRef.current!==vistoVivaRef.current){ vistoVivaRef.current=vistaVivaRef.current; const r=ultimoLogicoRef.current, antes=largoAntesRef.current
+            if(r&&antes){ const corre=data.length>antes&&r.to>=antes-1?data.length-antes:0
+              chart.timeScale().setVisibleLogicalRange({from:r.from+corre,to:r.to+corre}); largoAntesRef.current=data.length; ponMargen()
+              if(fotoRef.current){ const f=fotoRef.current; setTimeout(()=>{ f.remove(); if(fotoRef.current===f) fotoRef.current=null },40) }
+              return } }
+          largoAntesRef.current=data.length
           // isNewResultRef.current=true → new strategy/asset loaded; ignore saved zoom, apply recentMonths
           const forceRecent = isNewResultRef?.current === true
           if(rangoBarras){ if(isNewResultRef) isNewResultRef.current=false; const ult=data.length-1; chart.timeScale().setVisibleLogicalRange({from:ult-rangoBarras+1,to:ult+Math.round(rangoBarras*0.08)}); ponMargen(); if(fotoRef.current){ const f=fotoRef.current; setTimeout(()=>{ f.remove(); if(fotoRef.current===f) fotoRef.current=null },40) }; return }   // §413: velas de 15m/1h/4h/mensuales, las N últimas
@@ -1838,6 +1847,7 @@ function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rule
           ts.setVisibleLogicalRange({from:lr.from,to:m>=1?ult+m:ult+visibles*m/(1-m)})   // §233: m ≥ 1 = ese número de velas (el Replay deja 10)
         }catch(_){}
       }
+      chart.timeScale().subscribeVisibleLogicalRangeChange(lr=>{ if(!disposed&&lr&&rangoColocado) ultimoLogicoRef.current={from:lr.from,to:lr.to} })   // §415
       // Save range whenever user zooms/scrolls — always bake in GAP_DAYS on 'to'
       chart.timeScale().subscribeVisibleTimeRangeChange(range=>{
         if(disposed) return  // guard: skip if chart being torn down
@@ -2108,7 +2118,7 @@ function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rule
     return()=>{
       // §239 (Replay): en cada vela el gráfico se rehace; antes de borrarlo se deja encima una FOTO suya (takeScreenshot) que se quita en
       // cuanto el nuevo está colocado (applyInitialRange). Así no queda un instante en blanco (los destellos al reproducir).
-      if(margenDerechaRef.current>0&&chartRef.current&&containerRef.current?.parentElement){ try{
+      if((margenDerechaRef.current>0||(vistaVivaRef&&vistaVivaRef.current!==vistoVivaRef.current))&&chartRef.current&&containerRef.current?.parentElement){ try{
         fotoRef.current?.remove()
         const c=chartRef.current.takeScreenshot(), dpr=window.devicePixelRatio||1, ct=containerRef.current
         Object.assign(c.style,{position:'absolute',left:ct.offsetLeft+'px',top:ct.offsetTop+'px',width:(c.width/dpr)+'px',height:(c.height/dpr)+'px',pointerEvents:'none',zIndex:3})

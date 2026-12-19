@@ -53,7 +53,7 @@ import { nDeUniverso, reglaDeUniverso, nombreUniverso, FRASE_REGLA, cargaUnivers
 import AvisoUniverso from '../components/AvisoUniverso'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1480'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1481'.replace('Trading Simulator ','')
 // memo: una vez montada, la pantalla 🎯 se queda montada (oculta) al cambiar de sección; así no se vuelve a pintar
 // con cada render de la página mientras sus props no cambien (todas son estables: estado, apiFetch y onProbarOptimiza).
 const OptimizacionPanelMemo = memo(OptimizacionPanel)
@@ -99,6 +99,7 @@ import StrategyManager from '../components/StrategyManager'
 import ConLimpiar, { BotonLimpiar } from '../components/LimpiarBusqueda'
 import ProteccionPanel from '../components/ProteccionPanel'
 import { apuntaAtras, vuelveAtras, textoAtras } from '../lib/navegacion'
+import { fundeVelaViva, ESPERA_ABIERTA_MS, ESPERA_CERRADA_MS, horaCorta } from '../lib/velaViva'
 
 
 // ── FIFO computation for TradeLog ─────────────────────────────
@@ -2193,7 +2194,43 @@ export default function Home() {
     return ()=>{ vivo=false } },[velasVer,simbolo,!!replay])   // eslint-disable-line
   const verActivo=!!velasVer&&!replay
   const listosVer=!!(verActivo&&datosVer?.sym===simbolo&&datosVer?.iv===velasVer&&datosVer.data)
-  const propsVer=listosVer?{data:datosVer.data,trades:VACIO_REPLAY,customMarkers:VACIO_REPLAY,slopeChanges:VACIO_REPLAY,grafico:null,visuals:null,definition:null,diariasPatrones:null,
+  // §415: la VELA EN CURSO del gráfico grande se pone al día cada minuto con la bolsa abierta (cada 10 con ella cerrada), solo con
+  // la Watchlist o Risk Mgmt a la vista, la pestaña del navegador visible y sin Replay. Se mueven la vela, el volumen y las medias e
+  // indicadores que dibuja el gráfico; las señales y operaciones de la estrategia no se recalculan. El gráfico se queda donde estaba.
+  const ivVivo=verActivo?velasVer:(estrategiaIntervalo==='semanal'?'semanal':'diario')
+  const baseVivo=verActivo?(listosVer?datosVer.data:null):(result?.chartData||null)
+  const baseSimRef=useRef({base:null,sim:null}); if(baseSimRef.current.base!==baseVivo) baseSimRef.current={base:baseVivo,sim:simbolo}
+  const [vivo,setVivo]=useState(null)   // { base, clave, data, hora (ms), abierta }
+  const vistaVivaRef=useRef(0)   // cuenta las puestas al día: cada gráfico sabe si la suya ya la vio
+  const claveVivo=`${simbolo}|${ivVivo}`
+  const vivoVale=!!(vivo&&vivo.base===baseVivo&&vivo.clave===claveVivo)
+  const dataGrafico=vivoVale?vivo.data:baseVivo
+  const vivoActivo=!!(baseVivo?.length&&simbolo&&!replay&&(sidePanel==='watchlist'||sidePanel==='risk'))
+  const vivoRef=useRef(null); vivoRef.current={vivo,baseVivo,claveVivo,ivVivo,emaR,emaL}
+  useEffect(()=>{ if(!vivoActivo) return; let parado=false, reloj=null
+    const pide=async()=>{ reloj=null; if(parado) return
+      if(typeof document!=='undefined'&&document.visibilityState==='hidden'){ reloj=setTimeout(pide,ESPERA_ABIERTA_MS); return }
+      const c=vivoRef.current, sym=simbolo
+      if(baseSimRef.current.sim!==sym||!c.baseVivo){ reloj=setTimeout(pide,ESPERA_ABIERTA_MS); return }   // aún llegan las velas del valor nuevo
+      let abierta=false
+      try{ const r=await apiFetch(`/api/vela-viva?simbolo=${encodeURIComponent(sym)}&intervalo=${c.ivVivo}`); const j=r.ok?await r.json():null
+        if(parado) return
+        const a=vivoRef.current
+        if(j&&a.claveVivo===c.claveVivo&&a.baseVivo===c.baseVivo){ abierta=!!j.abierta
+          const desde=(a.vivo&&a.vivo.base===a.baseVivo&&a.vivo.clave===a.claveVivo)?a.vivo.data:a.baseVivo
+          const nuevo=fundeVelaViva(desde,j,a.ivVivo,{emaRPeriod:a.emaR,emaLPeriod:a.emaL})
+          if(nuevo) vistaVivaRef.current+=1
+          setVivo({base:a.baseVivo,clave:a.claveVivo,data:nuevo||desde,hora:Date.now(),abierta}) }
+      }catch(_){}
+      if(!parado) reloj=setTimeout(pide,abierta?ESPERA_ABIERTA_MS:ESPERA_CERRADA_MS) }
+    reloj=setTimeout(pide,ESPERA_ABIERTA_MS)   // la primera, al minuto: al abrir el valor las velas ya vienen al día
+    const alVolver=()=>{ if(document.visibilityState==='visible'&&reloj&&!parado){ clearTimeout(reloj); pide() } }
+    document.addEventListener('visibilitychange',alVolver)
+    return ()=>{ parado=true; if(reloj) clearTimeout(reloj); document.removeEventListener('visibilitychange',alVolver) } },[vivoActivo,claveVivo,baseVivo])   // eslint-disable-line
+  const lineaVivo=vivoVale&&vivo.abierta?(
+    <span data-vela-viva="" title="Con la bolsa abierta, la última vela se pone al día cada minuto: la vela, el volumen y las medias e indicadores que ves. Las señales y operaciones de la estrategia no se recalculan: se calculan al abrir el valor o cambiar de velas."
+      style={{position:'absolute',right:72,bottom:30,zIndex:11,pointerEvents:'auto',background:'rgba(8,12,20,0.8)',border:'1px solid #2b3445',borderRadius:4,padding:'1px 6px',fontSize:10,color:'#7a9bc0',fontFamily:MONO}}>vela en curso · al día a las {horaCorta(vivo.hora)}</span>):null
+  const propsVer=listosVer?{data:dataGrafico,trades:VACIO_REPLAY,customMarkers:VACIO_REPLAY,slopeChanges:VACIO_REPLAY,grafico:null,visuals:null,definition:null,diariasPatrones:null,
     pendingOrders:VACIO_REPLAY,tlOpenTrades:VACIO_REPLAY,filterZones:VACIO_REPLAY,onAlertaDibujo:null,alertasDibujo:null,razonamiento:false,
     rangoBarras:velasVer==='mensual'?120:velasVer==='4h'?150:200,savedRangeRef:savedRangeVerRef,isNewResultRef:isNewVerRef,syncRef:null}:{}   // syncRef: el resto de gráficos va en días
   const cambiaVelasBarra=k=>{ if(SOLO_VER[k]){ setVelasVer(k); return } setVelasVer(null); if(k!==estrategiaIntervalo) pideIntervalo(k) }
@@ -5803,7 +5840,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1480</title>
+        <title>Trading Simulator V9.1481</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -5892,7 +5929,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1480
+            <span className="dot"/>Trading Simulator V9.1481
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}
@@ -7747,7 +7784,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                           suyos con alto propio, el reparto flex lo recalcula solo.
                           En modo bare no se toca: ahí manda bareChartHeight, como hasta ahora. */}
                       <CandleChart
-                        data={result.chartData} emaRPeriod={emaR} emaLPeriod={emaL} definition={null} diariasPatrones={diariasPatrones}
+                        data={dataGrafico||result.chartData} vistaVivaRef={vistaVivaRef} emaRPeriod={emaR} emaLPeriod={emaL} definition={null} diariasPatrones={diariasPatrones}
                         indicadoresUsuario={indicadores} onIndicadores={ponIndicadores} onConfigurarIndicador={abrirIndicador}
                         nombresIndicadores={nombresIndicadoresEstrategia}
                         visuals={result.visuals??null}
@@ -7806,6 +7843,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                         {...propsVer}
                       />
                       {avisoVer}
+                      {!replay&&lineaVivo}
                       {replay&&!chartFullscreen&&<BarraReplay velas={result.chartData} estado={replay} onIr={vaReplay} onSalir={saleReplay} ver={replayVer} onVer={cambiaVerReplay} senal={barraSenalReplay} conSalir={pesDer!=='replay'||!calcReplay}/>}
                     </div>
                   </div>
@@ -7917,7 +7955,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                       <div style={{flex:1,minHeight:0,position:'relative'}}>
                         {replay&&calcReplay&&<PanelGrafico estado={replay} simbolo={replay.valores[0]} r={calcReplay} ahora={ahoraReplay} total={cifReplay?.final} form={formReplay} captura={capturaReplay==='listo'?null:capturaReplay} capturaLinea={capturaLineaReplay} onMarcar={marcaReplay} onMarcarLinea={marcaLineaReplay} onCancelaMarca={limpiaMarcaReplay} onAccion={accionReplay} formMercado={formMercadoReplay} onMover={moverReplay} arrastre={arrastreReplay} onCfg={v=>setCfgReplay(v)} cfgAbierta={cfgReplay} autoActivo={autoActivoReplay} aviso={avisoLineaReplay} style={{position:'absolute',top:6,right:72,zIndex:12}}/>}
                         <CandleChart
-                          data={result.chartData} emaRPeriod={emaR} emaLPeriod={emaL} definition={null} diariasPatrones={diariasPatrones}
+                          data={dataGrafico||result.chartData} vistaVivaRef={vistaVivaRef} emaRPeriod={emaR} emaLPeriod={emaL} definition={null} diariasPatrones={diariasPatrones}
                           indicadoresUsuario={indicadores} onIndicadores={ponIndicadores} onConfigurarIndicador={abrirIndicador}
                           nombresIndicadores={nombresIndicadoresEstrategia}
                           visuals={result.visuals??null}
