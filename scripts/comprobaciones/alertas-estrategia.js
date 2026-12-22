@@ -112,7 +112,7 @@ const velas = (xs) => [...planas(PRE), ...xs].map(([open, high, low, close], i) 
   const S = require(path.join(C0.RAIZ, 'lib/screener/senales.js'))
   const ctxD = (v) => ({ ...ctxS(v), estrategias: { 7: EST } })   // la estrategia DIARIA
   const sem = alerta({ regla: { estrategia: 7, nombre: 'Rompe el máximo de 2', velas: 'semanal' } })
-  ok(M.validaAlerta(sem).length === 0 && M.validaAlerta(alerta({ regla: { estrategia: 7, velas: 'mensual' } })).includes('Las velas: diarias o semanales.'), '§399: velas «semanal» válida; «mensual» no')
+  ok(M.validaAlerta(sem).length === 0 && M.validaAlerta(alerta({ regla: { estrategia: 7, velas: 'mensual' } })).includes('Las velas: de 15 minutos, 1 hora o 4 horas, diarias o semanales.'), '§399: velas «semanal» válida; «mensual» no')
   ok(M.seCumple(sem, ctxD([...base, ...semana.slice(0, 4)])).cumple === false, '§399: diaria mirada en semanales: el jueves no salta')
   r = M.seCumple(sem, ctxD([...base, ...semana]))
   ok(r.cumple === true && r.precio === 105 && r.semanal === true, `§399: diaria mirada en semanales: el viernes salta a 105, igual que una semanal (${JSON.stringify(r)})`)

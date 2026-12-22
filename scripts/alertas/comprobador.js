@@ -3,9 +3,10 @@
 //   node scripts/alertas/comprobador.js                 una pasada: mira todas las alertas encendidas y avisa de las que saltan
 //   node scripts/alertas/comprobador.js --ensayo        lo mismo sin escribir en la base ni avisar (dice qué haría)
 //   opciones de prueba: --usuario <uuid> (solo las de ese usuario) · --precios <archivo.json> (precios inventados en vez de Yahoo)
+//                       --estado-horas <archivo.json> (dónde se apunta lo mirado de las alertas con velas de horas) ·
 //                       --ahora <ISO> (la hora de la pasada) · --sin-aviso (sin notificación de Windows) · --sin-registro
 //
-// La lanza sola la tarea de Windows «TradingSimulator - alertas» (instalaTarea.ps1) cada 15 min de lunes a viernes, sin ventana
+// La lanza sola la tarea de Windows «TradingSimulator - alertas» (instalaTarea.ps1) cada 5 min de lunes a viernes, sin ventana
 // (comprobador.vbs). Si la base local no está encendida, no hace nada (las alertas viven en la base).
 //
 // QUÉ HACE EN CADA PASADA:
@@ -17,6 +18,8 @@
 //   4) si salta: apunta el salto en public.alertas_saltos, cambia la alerta (apagada / desarmada / último salto) y te avisa con una
 //      notificación de Windows (como mucho 3; si saltan más, una que lo resume).
 //   5) §411: una vez por sesión ya cerrada, guarda las velas de 15 min y 1 hora de la Watchlist y de las alertas (velasHoras.js).
+//   6) §418: las alertas con velas de 15 min, 1 h o 4 h van aparte (pasadaDeHoras, lib/alertas/horas.js): cada vela, al cerrar. Lo
+//      último mirado de cada una se apunta en _horas.json.
 // Registro: Documentos\TradingSimulator_alertas\_registro.txt (las 2.000 últimas líneas).
 const fs = require('fs')
 const os = require('os')
@@ -29,6 +32,7 @@ const ENSAYO = process.argv.includes('--ensayo'), SIN_AVISO = ENSAYO || process.
 const SIN_REGISTRO = ENSAYO || process.argv.includes('--sin-registro')
 const USUARIO = arg('--usuario'), PRECIOS = arg('--precios'), AHORA = arg('--ahora') ? new Date(arg('--ahora')) : new Date()
 const CARPETA = path.join(os.homedir(), 'Documents', 'TradingSimulator_alertas')
+const ESTADO_HORAS = arg('--estado-horas') || (PRECIOS ? null : path.join(CARPETA, '_horas.json'))
 const MAX_AVISOS = 3, A_LA_VEZ = 4
 
 function leeEnv() {
@@ -150,6 +154,9 @@ async function valoresDeMadre(m, db, env) {
     ctxDe: (s) => ({ mercado, frPct: porSim[s]?.t?.frPct ?? null, dist52: porSim[s]?.t?.dist52 ?? null }), frDe: (s) => porSim[s]?.t?.frPct ?? null }
 }
 async function pasadaPatrones(madres, db, env, M) {
+  // §418: la misma señal con el mismo ámbito, repetida (un fallo antiguo al guardarla dejaba varias): se mira y avisa una sola vez.
+  const vistas = new Set()
+  madres = madres.filter(m => { if (m.tipo !== 'condicion') return true; const k = `${m.user_id}|${m.ambito_id}|${m.regla?.senal}`; if (vistas.has(k)) return false; vistas.add(k); return true })
   const validas = madres.filter(m => { const e = M.validaAlerta(m); if (e.length) apunta(`· alerta de ${m.simbolo || m.ambito + ' ' + m.ambito_id}: no se mira (${e.join(' ')})`); return !e.length })
   if (!validas.length) return []
   let spy
@@ -237,6 +244,77 @@ async function pasadaSenal(m, db, fecha, M, velasCache) {
   return nuevos.length ? Av.fraseAvisoSenal(s.nombre, todas ? 'tus listas' : `«${g.nombre}»`, nuevos) : null
 }
 
+// ── §418: alertas con velas de 15 min, 1 hora y 4 horas (lib/alertas/horas.js) ──
+// Las velas de un símbolo: lo guardado en precios_intradia (solo si la alerta mira hacia atrás) + los últimos 5 días de Yahoo, con la
+// vela en curso. Si entre lo guardado y Yahoo queda un hueco, o no hay nada guardado, todo lo que deja Yahoo.
+async function yahooHoras(simbolo, base, rango) {
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(simbolo)}?interval=${base}&${rango}`
+  const r = await fetch(url, { signal: AbortSignal.timeout(20000), headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36', Accept: 'application/json' } })
+  if (!r.ok) throw Object.assign(new Error(`Yahoo HTTP ${r.status}`), { status: r.status })
+  const j = (await r.json())?.chart?.result?.[0]
+  if (!j) throw new Error('Yahoo no da velas de horas')
+  return j
+}
+async function horasDeSimbolo({ simbolo, base, historia }, db, V) {
+  const ahora = Math.floor(AHORA.getTime() / 1000)
+  const res = await yahooHoras(simbolo, base, 'range=5d')
+  let velas = V.velasGraficoDeYahoo(res, base, ahora)
+  if (historia) {
+    let guardadas = []
+    try { guardadas = V.velasDeCache(await db(`rpc/leer_velas_intradia?p_simbolo=${encodeURIComponent(simbolo)}&p_intervalo=${base}`)) } catch (_) {}
+    if (!guardadas.length || !velas.length || guardadas[guardadas.length - 1].t < velas[0].t) {
+      let todo
+      try { todo = await yahooHoras(simbolo, base, `range=${V.RANGO[base]}`) }
+      catch (e) { if (e.status !== 422) throw e; todo = await yahooHoras(simbolo, base, `period1=${ahora - V.MAX_DIAS[base] * 86400}&period2=${ahora}`) }
+      guardadas = V.juntaVelas(guardadas, V.velasGraficoDeYahoo(todo, base, ahora))
+    }
+    velas = V.juntaVelas(guardadas, velas)
+  }
+  const reg = res.meta?.currentTradingPeriod?.regular
+  return { velas, zona: res.meta?.exchangeTimezoneName || 'America/New_York', sesion: reg && V.horarioDe(res.meta) ? { start: reg.start, end: reg.end } : null }
+}
+// alertas = las de horas ya validadas. inventadas = { 'SIM|1h': { velas, zona, sesion } } (pruebas). Devuelve los avisos.
+async function pasadaDeHoras(alertas, db, { estrategias, dibujosDe, datos, inventadas }) {
+  if (!alertas.length) return []
+  const H = require(path.join(RAIZ, 'lib', 'alertas', 'horas.js')), V = require(path.join(RAIZ, 'lib', 'velasHoras.js'))
+  const ahora = Math.floor(AHORA.getTime() / 1000), suya = (a) => { const e = a.tipo === 'estrategia' ? estrategias[String(a.regla.estrategia)] : null; return e && e.user_id === a.user_id ? e : null }
+  let estado = {}
+  if (ESTADO_HORAS) try { estado = JSON.parse(fs.readFileSync(ESTADO_HORAS, 'utf8')) } catch (_) {}
+  const pedir = {}
+  for (const a of alertas) for (const n of H.necesita(a, suya(a)?.definition).horas) { const k = n.simbolo + '|' + n.base; pedir[k] = { ...n, historia: n.historia || !!pedir[k]?.historia } }
+  const crudas = {}
+  await enTandas(Object.entries(pedir), A_LA_VEZ, async ([k, n]) => {
+    try { crudas[k] = PRECIOS ? inventadas?.[k] : await horasDeSimbolo(n, db, V); if (!crudas[k]) throw new Error('no está en los precios inventados') } catch (e) { apunta(`⚠ ${n.simbolo}: sin velas de ${n.base} (${e.message})`) }
+  })
+  const hechas = {}
+  const horasDe = (s, iv) => { const k = s + '|' + iv; if (!(k in hechas)) { const c = crudas[s + '|' + H.BASE[iv]]; hechas[k] = c ? H.preparaVelas(c.velas, iv, { sesion: c.sesion, zona: c.zona, ahora }) : null } return hechas[k] }
+  const avisos = [], nuevo = {}
+  for (const a of alertas) {
+    const iv = H.velasAlerta(a), velas = horasDe(a.simbolo, iv)
+    if (estado[a.id]) nuevo[a.id] = estado[a.id]
+    if (!velas) continue
+    let p
+    try {
+      p = H.pasadaHoras(a, { velas, horasDe, diariasDe: (s) => datos[s]?.velas || null, estrategia: suya(a), dibujos: dibujosDe[a.user_id + '|' + a.simbolo] || [], zona: crudas[a.simbolo + '|' + H.BASE[iv]].zona }, estado[a.id] || null, ahora)
+    } catch (e) { apunta(`⚠ ${a.simbolo} (${a.tipo}, ${iv}): ${e.message}`); continue }
+    if (p.motivo) apunta(`· ${a.simbolo} (${a.tipo}, ${iv}): ${p.motivo}`)
+    let ultima = null
+    for (const s of p.saltos) {
+      const f = H.fraseSaltoHoras(a, s)
+      apunta(`★ SALTA ${f.titulo} — ${f.texto}`)
+      if (!ENSAYO) await db('alertas_saltos', { metodo: 'POST', cuerpo: { alerta_id: a.id, user_id: a.user_id, simbolo: a.simbolo, cuando: AHORA.toISOString(), precio: s.precio,
+        detalle: { tipo: a.tipo, regla: s.regla, velas: iv, vela: { desde: new Date(s.vela.t * 1000).toISOString(), hasta: new Date(s.vela.fin * 1000).toISOString(), cierre: s.vela.close }, titulo: f.titulo, texto: f.texto } } })
+      ultima = f
+    }
+    if (ultima) avisos.push({ ...ultima, simbolos: [a.simbolo], velas: iv })   // varias a la vez (PC apagado): una notificación, la última
+    if (Object.keys(p.cambios).length && !ENSAYO) await db(`alertas?id=eq.${a.id}`, { metodo: 'PATCH', cuerpo: p.cambios })
+    nuevo[a.id] = p.estado
+  }
+  // Con --usuario solo se ven sus alertas: el archivo de verdad no se toca.
+  if (ESTADO_HORAS && !ENSAYO && (!USUARIO || arg('--estado-horas'))) try { fs.mkdirSync(path.dirname(ESTADO_HORAS), { recursive: true }); fs.writeFileSync(ESTADO_HORAS, JSON.stringify(nuevo)) } catch (_) {}
+  return avisos
+}
+
 // §411: una vez por sesión de Nueva York, ya cerrada, guarda las velas de 15 min y 1 hora (scripts/alertas/velasHoras.js). Sus fallos
 // no tocan las alertas. En ensayo y con precios inventados no se hace.
 async function velasDelDia() {
@@ -259,11 +337,13 @@ async function enTandas(xs, n, fn) { let i = 0; await Promise.all(Array.from({ l
     // §364: las de una lista o una vista (patrones) van aparte, tras el cierre (pasadaPatrones).
     const madres = alertas.filter(a => a.ambito === 'lista' || a.ambito === 'vista' || a.tipo === 'patron')   // §391: también el patrón de un solo valor
     alertas = alertas.filter(a => !madres.includes(a))
-    const listas = alertas.filter(a => M.TIPOS_LISTOS.includes(a.tipo) && !M.validaAlerta(a).length)
-    for (const a of alertas) if (!listas.includes(a)) apunta(`· ${a.simbolo} (${a.tipo}): no se mira (${M.validaAlerta(a).join(' ') || 'tipo aún no disponible'})`)
+    const buenas = alertas.filter(a => M.TIPOS_LISTOS.includes(a.tipo) && !M.validaAlerta(a).length)
+    const H = require(path.join(RAIZ, 'lib', 'alertas', 'horas.js'))
+    const deHoras = buenas.filter(a => H.velasAlerta(a)), listas = buenas.filter(a => !H.velasAlerta(a))   // §418
+    for (const a of alertas) if (!buenas.includes(a)) apunta(`· ${a.simbolo} (${a.tipo}): no se mira (${M.validaAlerta(a).join(' ') || 'tipo aún no disponible'})`)
     // §387: las estrategias de las alertas «Señal de una estrategia», tal como están ahora en la base (de su dueño).
     const estrategias = {}
-    const idsEst = [...new Set(listas.filter(a => a.tipo === 'estrategia').map(a => String(a.regla.estrategia)))]
+    const idsEst = [...new Set(buenas.filter(a => a.tipo === 'estrategia').map(a => String(a.regla.estrategia)))]
     if (idsEst.length) {
       for (const e of await db(`strategies?id=in.(${idsEst.map(encodeURIComponent).join(',')})&select=id,name,definition,params,user_id`)) estrategias[String(e.id)] = e
     }
@@ -271,18 +351,21 @@ async function enTandas(xs, n, fn) { let i = 0; await Promise.all(Array.from({ l
     // Los símbolos: los de las alertas y los que miran las condiciones y las estrategias (con toda su historia).
     const conHistoria = new Set([...listas.filter(a => a.tipo === 'condicion').flatMap(a => [a.simbolo, ...M.filasDe(a).map(f => f.quien)]),
       ...listas.filter(a => a.tipo === 'estrategia').flatMap(a => [a.simbolo, ...tickersEst(a)]),
+      ...deHoras.flatMap(a => H.necesita(a).diarias),   // §418: sus filas en diarias o semanales
       ...listas.filter(a => a.regla?.dibujo != null).map(a => a.simbolo)])   // §388: las fechas de las velas, para situar la línea
     // §388: los dibujos de los valores con alertas «toca un dibujo» (de su dueño).
     const Dj = require(path.join(RAIZ, 'lib', 'alertas', 'dibujo.js')), Gm = require(path.join(RAIZ, 'lib', 'dibujos', 'geometria.js'))
     const dibujosDe = {}
-    for (const a of listas.filter(x => x.regla?.dibujo != null)) {
+    for (const a of buenas.filter(x => x.regla?.dibujo != null)) {
       const k = a.user_id + '|' + a.simbolo
       if (!(k in dibujosDe)) dibujosDe[k] = Gm.limpiaDibujos((await db(`dibujos_grafico?user_id=eq.${a.user_id}&simbolo=eq.${encodeURIComponent(a.simbolo)}&select=dibujos`))[0]?.dibujos || [])
     }
     const simbolos = [...new Set([...listas.map(a => a.simbolo), ...conHistoria])]
     const datos = {}, fallos = {}
+    let inventadas = null
     if (PRECIOS) {
       const inv = JSON.parse(fs.readFileSync(PRECIOS, 'utf8'))
+      inventadas = inv._horas || null
       for (const s of simbolos) { if (inv[s]) datos[s] = inv[s]; else fallos[s] = 'no está en los precios inventados' }
     } else {
       await enTandas(simbolos, A_LA_VEZ, async (s) => { try { datos[s] = await deYahoo(s, conHistoria.has(s), M) } catch (e) { fallos[s] = e.message } })
@@ -320,10 +403,13 @@ async function enTandas(xs, n, fn) { let i = 0; await Promise.all(Array.from({ l
         if (!ENSAYO) await db(`alertas?id=eq.${a.id}`, { metodo: 'PATCH', cuerpo: p.cambios })
       }
     }
+    let horasAvisos = []
+    try { horasAvisos = await pasadaDeHoras(deHoras, db, { estrategias, dibujosDe, datos, inventadas }) } catch (e) { apunta(`✗ velas de horas: ${e.message}`) }
+    saltos += horasAvisos.length
     try { madresAvisos = await pasadaPatrones(madres, db, env, M) } catch (e) { apunta(`✗ patrones: ${e.message}`) }
-    await avisa([...avisos, ...madresAvisos])
+    await avisa([...avisos, ...horasAvisos, ...madresAvisos])
     await velasDelDia()
-    apunta(`Pasada${ENSAYO ? ' (ensayo)' : ''}: ${listas.length} alertas, ${Object.keys(datos).length} símbolos con precio, ${saltos} saltan.`)
+    apunta(`Pasada${ENSAYO ? ' (ensayo)' : ''}: ${buenas.length} alertas, ${Object.keys(datos).length} símbolos con precio, ${saltos} saltan.`)
   } catch (e) {
     apunta(`✗ ERROR: ${e.message}`)
     codigo = 1

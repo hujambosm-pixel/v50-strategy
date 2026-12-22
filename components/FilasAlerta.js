@@ -34,12 +34,14 @@ const guardaFilas = (xs) => xs.map((f, k) => {
   const { union, ...g } = filasGuardadasRegla([f])[0]
   return { ...g, ...u }
 })
-export default function FilasAlerta({ simbolo, filas, onCambia, inicial = null, para = 'alerta', conO = false, movimientos = null, textoValor = null, velasGrafico = null }) {   // para: lo que sale en el título del catálogo (§231: 'señal' en el Replay)
+export default function FilasAlerta({ simbolo, filas, onCambia, inicial = null, para = 'alerta', conO = false, movimientos = null, textoValor = null, velasGrafico = null, conHoras = false, velasNueva = null }) {   // para: lo que sale en el título del catálogo (§231: 'señal' en el Replay)
   const sim = String(simbolo || '').toUpperCase()
   // §371: con textoValor (señales de la Watchlist), el símbolo de ejemplo se enseña como «Cada valor de la lista».
   // §416: velasGrafico («velas de 1 hora»), en un Replay con esas velas: cada fila mira las del Replay, las diarias o las semanales.
   const ivGrafico = Object.keys(NOMBRE_VELAS).find(k => `velas ${NOMBRE_VELAS[k]}` === velasGrafico) || 'diario'   // §417: la frase de la fila («media… de un mes») según esas velas
-  const opcionesVelas = velasGrafico ? [['diarias', velasGrafico], ['dias', 'velas diarias'], ['semanales', 'velas semanales']] : [['diarias', 'velas diarias'], ['semanales', 'velas semanales']]
+  // §418: conHoras (alertas de un valor): cada fila puede mirar también velas de 15 min, 1 h o 4 h; velasNueva = las de la fila nueva.
+  const HORAS = [['15m', 'velas de 15 min'], ['1h', 'velas de 1 hora'], ['4h', 'velas de 4 horas']]
+  const opcionesVelas = conHoras ? [...HORAS, ['diarias', 'velas diarias'], ['semanales', 'velas semanales']] : velasGrafico ? [['diarias', velasGrafico], ['dias', 'velas diarias'], ['semanales', 'velas semanales']] : [['diarias', 'velas diarias'], ['semanales', 'velas semanales']]
   const quienes = (actual) => opcionesQuienRegla([sim].filter(Boolean), actual).map(o => (textoValor && o.v === sim ? { ...o, t: textoValor } : o))
   const [catalogo, setCatalogo] = useState(!!inicial?.catalogo)
   const [buscar, setBuscar] = useState(inicial?.buscar || '')
@@ -55,7 +57,7 @@ export default function FilasAlerta({ simbolo, filas, onCambia, inicial = null, 
     window.addEventListener('keydown', tecla, true)
     return () => window.removeEventListener('keydown', tecla, true)
   }, [catalogo])
-  const elige = (clave) => { ponFilas(xs => [...xs, filaDePantallaRegla(filaNuevaRegla(clave, xs[0]?.quien || sim))]); cierra() }
+  const elige = (clave) => { ponFilas(xs => [...xs, filaDePantallaRegla({ ...filaNuevaRegla(clave, xs[0]?.quien || sim), ...(conHoras && (xs[0]?.velas || velasNueva) ? { velas: xs[0]?.velas || velasNueva } : {}) })]); cierra() }
   const busqueda = catalogoRegla(buscar)
   const ponOtro = (j) => { const s = otroTxt.trim().toUpperCase(); if (!SIMBOLO.test(s)) return; ponFilas(xs => xs.map((y, p) => p === j ? { ...y, quien: s } : y)); setOtro(null); setOtroTxt('') }
   const condicion = (id) => (
@@ -107,7 +109,7 @@ export default function FilasAlerta({ simbolo, filas, onCambia, inicial = null, 
               <button type="button" style={{ ...S.enlace, color: B.apagado, fontSize: 18, lineHeight: 1 }} aria-label="Quitar esta condición" onClick={() => ponFilas(xs => xs.filter((_, q) => q !== j))}>×</button>
             </div>
           ) : (
-            <Fila f={f} errores={erroresFilaRegla(f)} valores={{}} tarjeta="filtro" color={C.azul} enVarias intervalo={f.velas === 'semanales' ? 'semanal' : f.velas === 'diarias' ? ivGrafico : 'diario'}
+            <Fila f={f} errores={erroresFilaRegla(f)} valores={{}} tarjeta="filtro" color={C.azul} enVarias intervalo={f.velas === 'semanales' ? 'semanal' : f.velas === 'diarias' ? ivGrafico : f.velas === 'dias' ? 'diario' : f.velas}
               quien={f.quien} opcionesDeQuien={quienes(f.quien)} ayudaQuien={AYUDA_REGLAS.quien}
               onQuien={q => { if (q === OTRO_REGLA) { setOtro(j); setOtroTxt('') } else { setOtro(null); ponFilas(xs => xs.map((y, p) => p === j ? { ...y, quien: q } : y)) } }}
               extra={<select data-velas-alerta style={mini} aria-label="Con qué velas se mira" title={velasGrafico ? 'Con qué velas se mira esta condición (diarias y semanales: el último día o la última semana ya cerrados)' : 'Con qué velas se mira esta condición (semanales: la semana ya cerrada)'} value={f.velas} onChange={e => ponFilas(xs => xs.map((y, p) => p === j ? { ...y, velas: e.target.value } : y))}>

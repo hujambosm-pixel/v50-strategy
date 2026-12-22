@@ -9,8 +9,9 @@ import { MONO } from '../lib/utils'
 import { hayConfigSupabase, ctxConSesion, fetchConSesion } from '../lib/supabase'
 import { estadoComprobador } from '../lib/alertas/comprobadorEstado'
 import { leerAlertas, leerSaltos, guardarAlerta, cambiarAlerta, borrarAlerta, marcarVistos } from '../lib/alertas/guardadas'
-import { validaAlerta, sentidoToca, fmt } from '../lib/alertas/motor'
-import { resumenAlerta, asiSeLee, distancia, textoDistancia, TEXTO_DESPUES, CUANDO_SE_MIRA, fechaEs, esDeGrupo, nombreGrupo, esAlertaSenal } from '../lib/alertas/pantalla'
+import { validaAlerta, sentidoToca, fmt, esHoras } from '../lib/alertas/motor'
+import { velasAlerta } from '../lib/alertas/horas'
+import { resumenAlerta, asiSeLee, distancia, textoDistancia, TEXTO_DESPUES, cuandoSeMira, fechaEs, esDeGrupo, nombreGrupo, esAlertaSenal } from '../lib/alertas/pantalla'
 import { SETUPS_PATRON } from '../lib/alertas/patrones'
 import { SETUPS } from '../lib/screener/oportunidades'
 import { listarVistas } from '../lib/screener/vistasBase'
@@ -82,11 +83,11 @@ const boton = (extra = {}) => ({ background: 'transparent', border: '1px solid v
 const hora = (ts) => { const d = new Date(ts); if (Number.isNaN(d.getTime())) return ''; const p = (n) => String(n).padStart(2, '0'); return `${p(d.getDate())}/${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}` }
 
 const AYUDA = 'Cómo funcionan las alertas\n\n' +
-  '• Se miran SOLAS, aunque la app esté cerrada: una tarea de Windows cada 15 minutos, de lunes a viernes de 09:00 a 23:00 (hace falta el PC encendido y la base en marcha).\n' +
+  '• Se miran SOLAS, aunque la app esté cerrada: una tarea de Windows cada 5 minutos, de lunes a viernes de 09:00 a 23:00 (hace falta el PC encendido y la base en marcha).\n' +
   '• Cuando una salta, te llega una notificación de Windows y queda aquí, en «Saltaron», en rojo hasta que pulses «✓ Vista».\n' +
   '• «Toca el precio» mira el máximo y el mínimo del día, no solo el cierre: salta aunque solo toque el precio un momento entre dos pasadas.\n' +
-  'Ejemplo: «Toca 100» con el precio a 95; a las 16:40 sube a 100,30 y a las 16:45 ya está en 99,80. La pasada de las 16:45 ve que el máximo del día es 100,30 y avisa.\n' +
-  '• «Cierra por encima / por debajo» y «Condición» se miran al cierre (pasadas de después de las 22:00).\n' +
+  'Ejemplo: «Toca 100» con el precio a 95; a las 16:42 sube a 100,30 y a las 16:45 ya está en 99,80. La pasada de las 16:45 ve que el máximo del día es 100,30 y avisa.\n' +
+  '• «Cierra por encima / por debajo» y «Condición» se miran al cierre del día (pasadas de después de las 22:00) o, si eliges velas de 15 min, 1 h o 4 h, al cierre de cada vela.\n' +
   '• Aquí salen TODAS tus alertas: arriba las del valor del gráfico (con lo que le falta al precio), debajo las de los demás (pulsa el valor para abrir su gráfico).\n' +
   '• 🎯 = alerta de precio (toca, cierra, se mueve un %); ⚡ = alerta técnica (condición del catálogo).\n' +
   '• Las líneas discontinuas del gráfico son tus alertas de precio (su color y grosor, en «Líneas»). Pulsa una (en el gráfico o en esta lista) para elegirla: la puedes mover arrastrándola o con las flechas ↑ ↓ del teclado (cada pulsación, un 0,1 % del precio; con Mayúsculas, un 1 %), Supr la borra y Esc la suelta. Al crear una alerta queda elegida. Pulsar en cualquier otro punto del gráfico vuelve a «Resumen». Doble clic en el gráfico o 🎯 crea una nueva en ese precio.'
@@ -166,7 +167,7 @@ export function PanelAlertas({ simbolo, ahora, estado, onNueva, onEditar, onIrAV
           <button data-borrar-alerta={a.id} onClick={() => prueba(estado.borrar(a.id))} title="Borrar la alerta (sin preguntar)" style={boton({ color: ROJO })}>🗑</button>
         </div>
         <div style={{ fontSize: 10, color: GRIS, marginTop: 2, paddingLeft: 18 }}>
-          {[d != null ? `${textoDistancia(d)} del precio` : null, sen ? 'tras el cierre' : CUANDO_SE_MIRA[a.tipo], sen ? null : g ? (a.regla?.entradaAuto ? `${hijas} ${hijas === 1 ? 'alerta' : 'alertas'} en la entrada ahora` : null) : TEXTO_DESPUES[a.despues], a.caduca ? `hasta el ${fechaEs(a.caduca)}` : null, madre ? `puesta sola por ${nombreGrupo(madre, grupos)}` : null].filter(Boolean).join(' · ')}
+          {[d != null ? `${textoDistancia(d)} del precio` : null, sen ? 'tras el cierre' : cuandoSeMira(a), sen ? null : g ? (a.regla?.entradaAuto ? `${hijas} ${hijas === 1 ? 'alerta' : 'alertas'} en la entrada ahora` : null) : TEXTO_DESPUES[a.despues], a.caduca ? `hasta el ${fechaEs(a.caduca)}` : null, madre ? `puesta sola por ${nombreGrupo(madre, grupos)}` : null].filter(Boolean).join(' · ')}
           {desarmada && <span style={{ color: AMARILLO }}> · esperando a que deje de cumplirse</span>}
           {!a.activa && a.ultimo_salto ? <span> · saltó el {hora(a.ultimo_salto)}</span> : null}
         </div>
@@ -178,7 +179,7 @@ export function PanelAlertas({ simbolo, ahora, estado, onNueva, onEditar, onIrAV
   return (
     <div data-panel-alertas style={{ fontFamily: MONO }}>
       {estado.ultimaPasada !== undefined && (() => { const ec = estadoComprobador(estado.ultimaPasada, new Date()); return (
-        <div data-comprobador={ec.aviso ? 'aviso' : 'ok'} title={estado.ultimaPasada ? `La tarea de Windows «TradingSimulator - alertas» mira tus alertas de lunes a viernes de 9:00 a 23:00 cada 15 minutos, aunque la app esté cerrada (con el PC encendido). Última pasada: ${estado.ultimaPasada.texto}` : 'La tarea de Windows «TradingSimulator - alertas» aún no ha apuntado ninguna pasada.'}
+        <div data-comprobador={ec.aviso ? 'aviso' : 'ok'} title={estado.ultimaPasada ? `La tarea de Windows «TradingSimulator - alertas» mira tus alertas de lunes a viernes de 9:00 a 23:00 cada 5 minutos, aunque la app esté cerrada (con el PC encendido). Última pasada: ${estado.ultimaPasada.texto}` : 'La tarea de Windows «TradingSimulator - alertas» aún no ha apuntado ninguna pasada.'}
           style={{ padding: '4px 10px', fontSize: 10, borderBottom: '1px solid var(--border)', color: ec.aviso ? '#ffd166' : 'var(--text3)', background: ec.aviso ? 'rgba(255,209,102,0.10)' : 'transparent' }}>{ec.texto}</div>) })()}
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 10px', borderBottom: '1px solid var(--border)' }}>
         <style>{'@keyframes alertaParpadeo{from{background:rgba(255,77,109,0.28)}to{background:rgba(255,209,102,0.16)}}'}</style>
@@ -241,6 +242,9 @@ const TIPOS_VENTANA = [['toca', 'Toca el precio'], ['cierra', 'Cierra por encima
 export const esSemanalE = (e) => { try { const p = typeof e.params === 'string' ? JSON.parse(e.params || '{}') : (e.params || {}); return p.intervalo === 'semanal' } catch (_) { return false } }
 export const estrategiasParaAlerta = (estrategias) => (estrategias || []).filter(e => e?.definition?.tipo === 'editor')
 const gruposEstrategias = (xs) => [{ titulo: 'Velas diarias', estrategias: xs.filter(e => !esSemanalE(e)) }, { titulo: 'Velas semanales (avisa al cierre de la semana)', estrategias: xs.filter(esSemanalE) }].filter(g => g.estrategias.length)
+// §418: las velas que se ofrecen en «Cierra» y en una línea, y en la señal de una estrategia.
+const VELAS_CIERRE = Object.freeze(['15m', '1h', '4h', 'diario']), VELAS_ESTRATEGIA = Object.freeze(['15m', '1h', '4h', 'diario', 'semanal'])
+const AYUDA_VELAS = 'Con qué velas se mira\n\nLa alerta solo mira velas que ya han CERRADO. Con velas pequeñas avisa antes, pero con más falsas alarmas.\nEjemplo: «cierra por encima de 100». A las 16:15 el precio está en 100,30 y a las 16:30 en 99,50; a las 18:30, en 100,60; el día acaba en 99,30.\n• Con 15 min avisa con la vela que cierra a las 16:15.\n• Con 1 h, con la que cierra a las 18:30.\n• Con diarias (D) no avisa: el día cierra por debajo.\nEl aviso llega como mucho unos 5 minutos después de cerrar la vela.'
 const campo = { background: 'var(--bg3)', border: '1px solid var(--border)', color: 'var(--text)', fontFamily: MONO, fontSize: 12, padding: '5px 8px', borderRadius: 4 }
 const etiqueta = { fontSize: 10, color: '#7a9bc0', marginBottom: 3, display: 'block' }
 const aNumero = (t) => { const s = String(t ?? '').trim(); if (!s) return NaN; const n = Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s); return Number.isFinite(n) ? n : NaN }
@@ -250,7 +254,9 @@ const PATRON_DEFECTO = Object.freeze({ setups: SETUPS_PATRON, listas: ['rompe', 
 // §386: la alerta nueva de una lista de la Watchlist o de una vista del screener, ya rellena (la abren el 🔔 del menú de las listas y
 // «🔔 Avisarme de esta vista» del screener): avisa de los patrones de «Oportunidades», todos, de los que rompen y los que se ponen a punto.
 export const alertaDeGrupo = (ambito, id) => ({ simbolo: null, ambito, ambito_id: String(id), tipo: 'patron', regla: { ...PATRON_DEFECTO, setups: [...PATRON_DEFECTO.setups], listas: [...PATRON_DEFECTO.listas] }, despues: 'cada_vez', activa: true, caduca: null, nota: null })
-export function VentanaAlerta({ inicial, ahora, onGuardar, onCerrar, grupos = null, estrategias = [] }) {
+// §418: velasGrafico = las velas de horas del gráfico desde el que se abre ('15m' | '1h' | '4h'): la alerta nueva sale con ellas.
+export function VentanaAlerta({ inicial, ahora, onGuardar, onCerrar, grupos = null, estrategias = [], velasGrafico = null }) {
+  const ivGrafico = esHoras(velasGrafico) ? velasGrafico : null
   const elegibles = useMemo(() => estrategiasParaAlerta(estrategias), [estrategias])
   const [textoEst, setTextoEst] = useState(inicial?.regla?.nombre || '')
   const [a, setA] = useState(inicial)
@@ -268,12 +274,22 @@ export function VentanaAlerta({ inicial, ahora, onGuardar, onCerrar, grupos = nu
   const [fallo, setFallo] = useState(null)
   useEffect(() => { const k = (e) => { if (e.key === 'Escape' && !document.querySelector('[data-catalogo-alerta]')) { e.stopPropagation(); onCerrar() } }; window.addEventListener('keydown', k, true); return () => window.removeEventListener('keydown', k, true) }, [onCerrar])
   const editando = !!inicial?.id
+  // §418: al elegir 15 min se propone «Una vez al día» (si no has tocado «Después de saltar»); al volver, «Una vez».
+  const tocado = useRef(false)
+  const despuesDe = (despues, velas) => (editando || tocado.current ? despues : velas === '15m' && despues === 'una_vez' ? 'una_al_dia' : velas !== '15m' && despues === 'una_al_dia' ? 'una_vez' : despues)
+  const ponVelas = (k) => setA(x => { const v = esHoras(k) ? k : undefined; return { ...x, despues: despuesDe(x.despues, v), regla: { ...(x.regla || {}), velas: v } } })
+  const filaVelas = (valor, solo, onCambia, extra = {}) => (
+    <div data-con-que-velas style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+      <span style={{ ...etiqueta, marginBottom: 0 }}>Con qué velas</span>
+      <FilaVelas valor={valor} solo={solo} data="velas-alerta" onCambia={onCambia} {...extra}/>
+      <Ayuda texto={AYUDA_VELAS}/>
+    </div>)
   // La alerta tal como quedaría con lo escrito.
   const final = useMemo(() => {
     const r = a.regla || {}, nivel = aNumero(nivelTxt), pct = aNumero(pctTxt)
     if (r.dibujo != null) return a   // §388: la de un dibujo lleva su nivel y su sentido o lado (los pone la línea)
     if (a.tipo === 'toca') return { ...a, regla: { nivel, sentido: sentidoToca(nivel, ahora) || r.sentido || 'sube' } }
-    if (a.tipo === 'cierra') return { ...a, regla: { nivel, lado: r.lado || (Number.isFinite(nivel) && typeof ahora === 'number' && nivel < ahora ? 'debajo' : 'encima') } }
+    if (a.tipo === 'cierra') return { ...a, regla: { nivel, lado: r.lado || (Number.isFinite(nivel) && typeof ahora === 'number' && nivel < ahora ? 'debajo' : 'encima'), ...(esHoras(r.velas) ? { velas: r.velas } : {}) } }
     if (a.tipo === 'movimiento') return { ...a, regla: { pct, sentido: r.sentido || 'baja' } }
     return a
   }, [a, nivelTxt, pctTxt, ahora])
@@ -343,13 +359,15 @@ export function VentanaAlerta({ inicial, ahora, onGuardar, onCerrar, grupos = nu
         {a.regla?.dibujo != null ? (
           <div data-alerta-dibujo style={{ marginBottom: 10 }}>
             <label style={etiqueta}>Cuándo</label>
-            {radio('toca', a.tipo, 'El precio TOCA la línea (el máximo o el mínimo del día llega a ella)', v => setA(x => cambiaFormaDibujo(x, v, ahora)))}
+            {radio('toca', a.tipo, `El precio TOCA la línea (el máximo o el mínimo ${esHoras(a.regla.velas) ? 'de la vela' : 'del día'} llega a ella)`, v => setA(x => cambiaFormaDibujo(x, v, ahora)))}
             {radio('cierra', a.tipo, 'El precio CIERRA al otro lado de la línea (ruptura confirmada)', v => setA(x => cambiaFormaDibujo(x, v, ahora)))}
-            {Number.isFinite(a.regla.nivel) && <div style={{ fontSize: 11, color: 'var(--text2)', marginTop: 4 }}>Hoy la línea está en <b style={{ color: 'var(--text)' }}>{fmt(a.regla.nivel)}</b>, {typeof ahora === 'number' && a.regla.nivel < ahora ? 'por debajo' : 'por encima'} del precio: {a.tipo === 'cierra' ? `avisa si cierra por ${a.regla.lado === 'debajo' ? 'debajo' : 'encima'} de ella.` : `avisa si el precio ${a.regla.sentido === 'baja' ? 'baja' : 'sube'} hasta tocarla.`}</div>}
+            <div style={{ height: 8 }}/>
+            {filaVelas(a.regla.velas || 'diario', VELAS_CIERRE, ponVelas)}
+            {Number.isFinite(a.regla.nivel) && <div style={{ fontSize: 11, color: 'var(--text2)', marginTop: 4 }}>{esHoras(a.regla.velas) ? 'Ahora' : 'Hoy'} la línea está en <b style={{ color: 'var(--text)' }}>{fmt(a.regla.nivel)}</b>, {typeof ahora === 'number' && a.regla.nivel < ahora ? 'por debajo' : 'por encima'} del precio: {a.tipo === 'cierra' ? `avisa si cierra por ${a.regla.lado === 'debajo' ? 'debajo' : 'encima'} de ella.` : `avisa si el precio ${a.regla.sentido === 'baja' ? 'baja' : 'sube'} hasta tocarla.`}</div>}
             <div style={{ fontSize: 10, color: GRIS, marginTop: 4 }}>La línea cuenta alargada (no espera a la punta que dibujaste) y se mira dónde está cada día. Si la mueves, la sigue; si la borras, se apaga.</div>
           </div>) : <>
         <label style={etiqueta}>Cuándo</label>
-        <select data-campo="tipo" value={a.tipo} onChange={e => { const t = e.target.value; pon({ tipo: t, regla: t === 'condicion' ? { filas: [] } : t === 'patron' ? { ...PATRON_DEFECTO, setups: [...PATRON_DEFECTO.setups], listas: [...PATRON_DEFECTO.listas] } : {}, ...(t === 'estrategia' || t === 'patron' ? { despues: 'cada_vez' } : {}) }) }} style={{ ...campo, width: '100%', marginBottom: 10 }}>
+        <select data-campo="tipo" value={a.tipo} onChange={e => { const t = e.target.value; pon({ tipo: t, regla: t === 'condicion' ? { filas: [] } : t === 'patron' ? { ...PATRON_DEFECTO, setups: [...PATRON_DEFECTO.setups], listas: [...PATRON_DEFECTO.listas] } : (t === 'cierra' || t === 'estrategia') && ivGrafico ? { velas: ivGrafico } : {}, ...(t === 'estrategia' || t === 'patron' ? { despues: 'cada_vez' } : {}) }) }} style={{ ...campo, width: '100%', marginBottom: 10 }}>
           {TIPOS_VENTANA.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
         </select>
         </>}
@@ -363,6 +381,7 @@ export function VentanaAlerta({ inicial, ahora, onGuardar, onCerrar, grupos = nu
             <div style={{ flex: 1 }}><label style={etiqueta}>Precio</label>
               <input data-campo="nivel" value={nivelTxt} onChange={e => setNivelTxt(e.target.value)} inputMode="decimal" style={{ ...campo, width: '100%', fontWeight: 700, border: '1px solid var(--accent)' }}/></div>
           </div>)}
+        {a.tipo === 'cierra' && a.regla?.dibujo == null && filaVelas(a.regla?.velas || 'diario', VELAS_CIERRE, ponVelas)}
         {a.tipo === 'toca' && a.regla?.dibujo == null && Number.isFinite(final.regla.nivel) && typeof ahora === 'number' && (
           <div style={{ fontSize: 10, color: GRIS, marginTop: -6, marginBottom: 10 }}>
             {final.regla.sentido === 'sube' ? 'Está por encima del precio de ahora: avisará al SUBIR hasta él.' : 'Está por debajo del precio de ahora: avisará al BAJAR hasta él.'} {textoDistancia(distancia(final, ahora))} del precio.
@@ -379,13 +398,13 @@ export function VentanaAlerta({ inicial, ahora, onGuardar, onCerrar, grupos = nu
           </div>)}
         {a.tipo === 'condicion' && (
           <div style={{ marginBottom: 10 }}>
-            <label style={etiqueta}>Avisa al cierre del día en que se cumpla todo esto</label>
-            <FilasAlerta simbolo={a.simbolo} filas={a.regla?.filas || []} onCambia={filas => ponRegla({ filas })}/>
+            <label style={etiqueta}>{velasAlerta(a) ? 'Avisa al cierre de la vela en que se cumpla todo esto' : 'Avisa al cierre del día en que se cumpla todo esto'}</label>
+            <FilasAlerta simbolo={a.simbolo} filas={a.regla?.filas || []} conHoras velasNueva={ivGrafico} onCambia={filas => setA(x => ({ ...x, despues: despuesDe(x.despues, velasAlerta({ ...x, regla: { filas } })), regla: { ...(x.regla || {}), filas } }))}/>
           </div>)}
         {a.tipo === 'estrategia' && (
           <div data-estrategia-alerta style={{ marginBottom: 10 }}>
             <label style={etiqueta}>La estrategia (de tarjetas)</label>
-            {elegibles.length ? <BuscadorEstrategia grupos={gruposEstrategias(elegibles)} texto={textoEst} onTexto={setTextoEst} elegida={a.regla?.estrategia} onElige={x => ponRegla({ estrategia: x.id, nombre: x.name, velas: undefined })} etiqueta="La estrategia" dato="estrategia-alerta"/>
+            {elegibles.length ? <BuscadorEstrategia grupos={gruposEstrategias(elegibles)} texto={textoEst} onTexto={setTextoEst} elegida={a.regla?.estrategia} onElige={x => ponRegla({ estrategia: x.id, nombre: x.name, velas: ivGrafico || undefined })} etiqueta="La estrategia" dato="estrategia-alerta"/>
               : <div style={{ fontSize: 12, color: GRIS }}>No tienes estrategias de tarjetas.</div>}
             {a.regla?.estrategia != null && !elegibles.some(y => String(y.id) === String(a.regla.estrategia)) && <div data-estrategia-borrada style={{ fontSize: 11, color: ROJO, marginTop: 4 }}>«{a.regla.nombre || 'La estrategia'}» ya no está entre tus estrategias: elige otra.</div>}
             {(() => {   // §399: con qué velas se mira (★ = las suyas por defecto; ámbar = otras). Elegir las suyas guarda «las de la estrategia».
@@ -394,18 +413,18 @@ export function VentanaAlerta({ inicial, ahora, onGuardar, onCerrar, grupos = nu
               const suya = velasPorDefecto(est), usa = a.regla?.velas || suya || 'diario'
               return <div data-velas-alerta style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
                 <span style={{ ...etiqueta, marginBottom: 0 }}>Con qué velas</span>
-                <FilaVelas valor={usa} porDefecto={suya} nombre={est.name} data="velas-alerta" onCambia={k => ponRegla({ velas: k === (suya || 'diario') ? undefined : k })}/>
+                <FilaVelas valor={usa} porDefecto={suya} nombre={est.name} solo={VELAS_ESTRATEGIA} data="velas-alerta" onCambia={k => ponRegla({ velas: k === (suya || 'diario') ? undefined : k })}/>
               </div>
             })()}
-            <div style={{ fontSize: 10, color: GRIS, marginTop: 4 }}>Se mira al cierre, con la estrategia tal como esté guardada ese día. Con velas semanales, al cierre de la semana.</div>
+            <div style={{ fontSize: 10, color: GRIS, marginTop: 4 }}>{esHoras(a.regla?.velas) ? 'Se mira al cierre de cada vela, con la bolsa abierta, y con la estrategia tal como esté guardada en ese momento.' : 'Se mira al cierre, con la estrategia tal como esté guardada ese día. Con velas semanales, al cierre de la semana.'}</div>
           </div>)}
         {a.tipo === 'patron' && <div data-patron-alerta style={{ marginBottom: 10 }}>{opcionesPatron}</div>}
         {a.tipo !== 'patron' && <>
         <label style={etiqueta}>Después de saltar</label>
         <div style={{ marginBottom: 10 }}>
-          {radio('una_vez', a.despues, 'Una vez (se apaga)', v => pon({ despues: v }))}
-          {radio('una_al_dia', a.despues, 'Una vez al día', v => pon({ despues: v }))}
-          {radio('cada_vez', a.despues, 'Cada vez que vuelva a pasar', v => pon({ despues: v }))}
+          {radio('una_vez', a.despues, 'Una vez (se apaga)', v => { tocado.current = true; pon({ despues: v }) })}
+          {radio('una_al_dia', a.despues, 'Una vez al día', v => { tocado.current = true; pon({ despues: v }) })}
+          {radio('cada_vez', a.despues, 'Cada vez que vuelva a pasar', v => { tocado.current = true; pon({ despues: v }) })}
         </div>
         </>}
         </>}

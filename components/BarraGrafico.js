@@ -32,11 +32,12 @@ const AZUL = 'linear-gradient(180deg,#3d8ef5,#2563c9)', AMBAR = 'linear-gradient
 export const SOLO_VER = Object.freeze({ '15m': 'velas de 15 minutos', '1h': 'velas de 1 hora', '4h': 'velas de 4 horas', mensual: 'velas mensuales' })
 const GRIS = 'linear-gradient(180deg,#5b6b86,#3f4b60)'
 
-export function FilaVelas({ valor, porDefecto = null, nombre = '', onCambia, mini = false, data = 'fila-velas', soloVer = null, enReplay = false }) {
+export function FilaVelas({ valor, porDefecto = null, nombre = '', onCambia, mini = false, data = 'fila-velas', soloVer = null, enReplay = false, solo = null }) {   // §418: solo = las temporalidades que se ofrecen (todas se pueden elegir)
   const alto = mini ? 20 : 22
   return (
     <span data-fila={data} style={{ display: 'inline-flex', gap: 1, background: 'var(--bd-cabecera, #10131a)', border: '1px solid var(--bd-borde, #2f3444)', borderRadius: 7, padding: 2, flexShrink: 0, pointerEvents: 'all' }}>
-      {TEMPORALIDADES.map(([k, t, hay]) => {
+      {TEMPORALIDADES.filter(([k]) => !solo || solo.includes(k)).map(([k, t, existe]) => {
+        const hay = existe || !!solo
         const ver = !hay && !!soloVer?.includes(k), puede = hay || ver
         const on = k === valor, otra = on && !ver && claseVelas(k, porDefecto) === 'otra', def = k === porDefecto
         return (

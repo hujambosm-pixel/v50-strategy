@@ -55,7 +55,7 @@ import { nDeUniverso, reglaDeUniverso, nombreUniverso, FRASE_REGLA, cargaUnivers
 import AvisoUniverso from '../components/AvisoUniverso'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1483'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1484'.replace('Trading Simulator ','')
 // memo: una vez montada, la pantalla 🎯 se queda montada (oculta) al cambiar de sección; así no se vuelve a pintar
 // con cada render de la página mientras sus props no cambien (todas son estables: estado, apiFetch y onProbarOptimiza).
 const OptimizacionPanelMemo = memo(OptimizacionPanel)
@@ -86,6 +86,7 @@ import DiagnosticoPanel, { AvisoSinOperaciones } from '../components/Diagnostico
 import { destinoDeUrl } from '../lib/alertas/notificacion'
 import { useAlertas, PanelAlertas, VentanaAlerta, useEstiloLineas, BandejaAlertas, alertaDeGrupo } from '../components/PanelAlertas'   // §218: las alertas nuevas
 import { lineasDeAlertas, reglaArrastrada, alertaNueva } from '../lib/alertas/pantalla'
+import { esHoras } from '../lib/alertas/motor'
 import { alertaDeDibujo, esAlertaDibujo } from '../lib/alertas/dibujo'   // §388: la 🔔 de la barrita de una línea
 import StrategiesManager from '../components/StrategiesManager'
 import StrategyEditorPanel from '../components/StrategyEditorPanel'
@@ -1100,7 +1101,7 @@ export default function Home() {
   useEffect(()=>{try{const v=localStorage.getItem('panelDerecho');if(v==='alertas'||v==='resumen')setPestanaDerS(v)}catch(_){}},[])
   // §377: la notificación de Windows de una alerta abre la app con ?valor=X (el gráfico de ese valor) o ?alertas=1; las dos, en la
   // Watchlist con la pestaña «Alertas» (lo que acaba de saltar, arriba). El enlace se quita de la barra de direcciones al leerlo.
-  useEffect(()=>{try{const d=destinoDeUrl(window.location.search);if(!d)return;setSidePanel('watchlist');if(d.valor)setSimbolo(d.valor);setPestanaDerS('alertas');window.history.replaceState(null,'',window.location.pathname+window.location.hash)}catch(_){}},[])
+  useEffect(()=>{try{const d=destinoDeUrl(window.location.search);if(!d)return;setSidePanel('watchlist');if(d.valor)setSimbolo(d.valor);if(d.velas)setVelasVer(d.velas);setPestanaDerS('alertas');window.history.replaceState(null,'',window.location.pathname+window.location.hash)}catch(_){}},[])
   const setPestanaDer=v=>{setPestanaDerS(v);try{localStorage.setItem('panelDerecho',v)}catch(_){}}
   const lineasAlertasSim=useMemo(()=>lineasDeAlertas(alertasN.alertas,simbolo),[alertasN.alertas,simbolo])
   const [loginEmail,setLoginEmail]=useState('')
@@ -2260,7 +2261,7 @@ export default function Home() {
     <span data-vela-viva="" title="Con la bolsa abierta, la última vela se pone al día cada minuto: la vela, el volumen y las medias e indicadores que ves. Las señales y operaciones de la estrategia no se recalculan: se calculan al abrir el valor o cambiar de velas."
       style={{position:'absolute',right:72,bottom:30,zIndex:11,pointerEvents:'auto',background:'rgba(8,12,20,0.8)',border:'1px solid #2b3445',borderRadius:4,padding:'1px 6px',fontSize:10,color:'#7a9bc0',fontFamily:MONO}}>vela en curso · al día a las {horaCorta(vivo.hora)}</span>):null
   const propsVer=listosVer?{data:dataGrafico,trades:VACIO_REPLAY,customMarkers:VACIO_REPLAY,slopeChanges:VACIO_REPLAY,grafico:null,visuals:null,definition:null,diariasPatrones:null,
-    pendingOrders:VACIO_REPLAY,tlOpenTrades:VACIO_REPLAY,filterZones:VACIO_REPLAY,onAlertaDibujo:null,alertasDibujo:null,razonamiento:false,
+    pendingOrders:VACIO_REPLAY,tlOpenTrades:VACIO_REPLAY,filterZones:VACIO_REPLAY,...(velasVer==='mensual'?{onAlertaDibujo:null,alertasDibujo:null}:{}),razonamiento:false,   // §418: la 🔔 de una línea, también con velas de horas
     rangoBarras:velasVer==='mensual'?120:velasVer==='4h'?150:200,savedRangeRef:savedRangeVerRef,isNewResultRef:isNewVerRef,syncRef:null}:{}   // syncRef: el resto de gráficos va en días
   const cambiaVelasBarra=k=>{ if(replay){ pideIntervalo(k); return } if(SOLO_VER[k]){ setVelasVer(k); return } setVelasVer(null); if(k!==estrategiaIntervalo) pideIntervalo(k) }
   const listaSoloVer=Object.keys(SOLO_VER)
@@ -5294,7 +5295,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   const abreNuevaAlerta=(price,ultimo)=>setVentanaAlerta({inicial:alertaNueva(simbolo,price,ultimo??ultimoPrecio)})
   // §388: la 🔔 de una línea: si ya tiene una alerta encendida, se abre para cambiarla; si no, una nueva «toca tu línea».
   const alertasDeDibujos=useMemo(()=>(alertasN.alertas||[]).filter(a=>a.activa&&esAlertaDibujo(a)&&String(a.simbolo).toUpperCase()===String(simbolo||'').toUpperCase()).map(a=>a.regla.dibujo),[alertasN.alertas,simbolo])
-  const abreAlertaDibujo=(d,fechas,ultimo)=>{const ya=(alertasN.alertas||[]).find(a=>a.activa&&esAlertaDibujo(a)&&a.regla.dibujo===d.id&&String(a.simbolo).toUpperCase()===String(simbolo||'').toUpperCase());setVentanaAlerta({inicial:ya||alertaDeDibujo(simbolo,d,fechas,ultimo??ultimoPrecio)})}
+  const abreAlertaDibujo=(d,fechas,ultimo)=>{const ya=(alertasN.alertas||[]).find(a=>a.activa&&esAlertaDibujo(a)&&a.regla.dibujo===d.id&&String(a.simbolo).toUpperCase()===String(simbolo||'').toUpperCase());setVentanaAlerta({inicial:ya||alertaDeDibujo(simbolo,d,fechas,ultimo??ultimoPrecio,'toca',esHoras(velasVer)&&!replay?velasVer:null)})}
   // §221: pulsar una línea la elige y abre «Alertas»; pulsar en cualquier otro punto del gráfico vuelve a «Resumen». Supr la borra.
   const eligeAlertaGrafico=id=>{setAlertaElegida(id||null);setPestanaDer(id?'alertas':'resumen')}
   const borraAlertaGrafico=id=>{setAlertaElegida(null);alertasN.borrar(id).catch(()=>{})}
@@ -5869,7 +5870,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1483</title>
+        <title>Trading Simulator V9.1484</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -5958,7 +5959,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1483
+            <span className="dot"/>Trading Simulator V9.1484
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}
@@ -10522,7 +10523,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
 
     {/* §218: ventana «Nueva alerta» / «Cambiar alerta» (alertas nuevas) */}
     {bandejaAbierta&&<BandejaAlertas estado={alertasN} onCierra={()=>setBandejaAbierta(false)} onVer={sy=>{setBandejaAbierta(false);salirDeTesis(()=>{if(sidePanel!=='watchlist')setSidePanel('watchlist');setSimbolo(sy);setPestanaDer('alertas')})}} onGestionar={()=>{setBandejaAbierta(false);salirDeTesis(()=>{if(sidePanel!=='watchlist')setSidePanel('watchlist');setPestanaDer('alertas')})}}/>}
-    {ventanaAlerta&&<VentanaAlerta inicial={ventanaAlerta.inicial} ahora={ultimoPrecio} grupos={alertasN.grupos} estrategias={estrategiasSenalReplay} onGuardar={guardaAlertaVentana} onCerrar={()=>setVentanaAlerta(null)}/>}
+    {ventanaAlerta&&<VentanaAlerta velasGrafico={!replay&&esHoras(velasVer)?velasVer:null} inicial={ventanaAlerta.inicial} ahora={ultimoPrecio} grupos={alertasN.grupos} estrategias={estrategiasSenalReplay} onGuardar={guardaAlertaVentana} onCerrar={()=>setVentanaAlerta(null)}/>}
 
       {/* ══ MODAL CONFIGURAR INDICADOR ══ */}
       {/* Mismo patrón que el resto de los modales de la aplicación: capa fija con fondo oscuro, cierre
