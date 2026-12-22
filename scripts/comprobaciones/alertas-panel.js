@@ -65,6 +65,7 @@ const igual = (a, b, t) => { const x = JSON.stringify(a), y = JSON.stringify(b);
   m.quita()
   m = crea({ estado: { ...estado, saltos }, elegida: 'z' }); await D.espera(60); ok(ids() === 'z', 'una alerta elegida lleva a su pestaña (la apagada, a «Apagadas»)'); m.quita()
 
+  ok(P.precioDeAlerta({ simbolo: 'BETA' }, 'alfa', 100, { BETA: 7 }) === 7 && P.precioDeAlerta({ simbolo: 'ALFA' }, 'alfa', 100, {}) === 100 && P.precioDeAlerta({ simbolo: 'GAMA' }, 'alfa', 100, {}) === null, '§422: al cambiar la alerta de otro valor, su precio y no el del gráfico')
   // §421: la cabecera va fuera de la lista que se desplaza, con ⚙ y «+ Nueva»; ⚙ abre el estilo de las líneas ahí mismo.
   m = crea({ estado, estiloLineas: PA.ESTILO_LINEAS_DEFECTO, onEstiloLineas: c => llamadas.push(c) }); await D.espera(20); llamadas.length = 0
   const cab = () => m.raiz.conAtributo('data-cabecera-alertas')[0], lis = m.raiz.conAtributo('data-lista-alertas')[0]

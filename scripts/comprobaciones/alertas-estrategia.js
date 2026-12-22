@@ -69,6 +69,29 @@ const velas = (xs) => [...planas(PRE), ...xs].map(([open, high, low, close], i) 
   p = M.pasada(alerta({ armada: false }), manana, '2020-12-02T22:30:00Z')
   ok(!p.salta && p.cambios.armada === true, '5 · al día siguiente no empieza → se vuelve a armar')
 
+  // 5b · §422: la entrada y la salida. La misma estrategia (compra a la apertura siguiente; stop del 5 %; vende a las 3 velas).
+  //   Vela S (señal, cierra 105) · E (compra a la apertura, 105) · +1 · +2: al cierre de +2, la siguiente sería la 3.ª → vende mañana a la apertura.
+  const S1 = [100, 106, 99, 105], L = [105, 106, 104, 105], dos = (o = {}) => alerta({ regla: { estrategia: 7, nombre: 'Rompe el máximo de 2', avisa: 'las_dos' }, ...o }), F = (xs) => ctxDe([...planas(36), ...xs])
+  const mira = (al, xs) => { const c = F(xs), p = M.pasada(al, c, c.fecha + 'T22:30:00Z'); return { p, al: { ...al, ...p.cambios }, frase: p.salta ? M.fraseSalto(al, p.resultado, c) : null } }
+  let q = mira(dos(), [S1])
+  ok(q.p.salta && q.frase.titulo === 'XYZ: señal de compra de «Rompe el máximo de 2»' && q.frase.texto === 'Al cierre de hoy · cierre 105,00' && q.al.armada === false, '5b · la entrada avisa igual que antes')
+  ok(!mira(q.al, [S1]).p.salta, '5b · en la pasada siguiente de la misma noche no repite')
+  q = mira(q.al, [S1, L]); ok(!q.p.salta && q.al.armada === true, '5b · día de la compra: nada, y la entrada se rearma')
+  q = mira(q.al, [S1, L, L]); ok(!q.p.salta, '5b · dentro, sin salida: nada')
+  q = mira(q.al, [S1, L, L, L])
+  ok(q.p.salta && q.frase.titulo === 'XYZ: señal de venta de «Rompe el máximo de 2»' && q.frase.texto === 'Al cierre de hoy · cierre 105,00 · vendería a la apertura siguiente', `5b · la salida decidida al cierre avisa ESA noche: «${q.frase?.texto}»`)
+  ok(!mira(q.al, [S1, L, L, L]).p.salta, '5b · y no repite en la pasada siguiente')
+  ok(!mira(q.al, [S1, L, L, L, L]).p.salta, '5b · al día siguiente (vende a la apertura) no vuelve a avisar')
+  // Stop: compra a 105 → stop 99,75. El día DESPUÉS del aviso de compra baja a 98 → vende a 99,75 ese mismo día.
+  const primero = mira(dos(), [S1])
+  q = mira(primero.al, [S1, [105, 105, 98, 99]])
+  ok(q.p.salta && q.frase.texto === 'Hoy vendió a 99,75' && q.p.precio === 99.75, `5b · stop al día siguiente de la entrada: avisa (${q.frase?.texto})`)
+  ok(!mira(alerta(), [S1, L, L, L]).p.salta && !mira(alerta(), [S1, [105, 105, 98, 99]]).p.salta, '5b · las de antes (sin «avisa»): solo la entrada')
+  const sal = dos({ regla: { estrategia: 7, avisa: 'salida' } })
+  ok(!mira(sal, [S1]).p.salta && mira(sal, [S1, L, L, L]).p.salta, '5b · «Solo la salida»: la compra no avisa y la venta sí')
+  ok(mira(dos({ despues: 'una_vez' }), [S1]).al.activa === false && /de la primera que llegue/.test(Pt.asiSeLee(dos({ despues: 'una_vez' }))), '5b · «una vez»: con la primera se apaga, y lo dice')
+  ok(M.validaAlerta(dos()).length === 0 && M.validaAlerta(dos({ regla: { estrategia: 7, avisa: 'x' } })).length === 1 && Pt.resumenAlerta(dos()) === 'Compra y venta de «Rompe el máximo de 2»' && Pt.resumenAlerta(sal).startsWith('Señal de venta'), '5b · validación y resumen')
+
   // 6 · La ventana
   const React = require('react'), RDS = require('react-dom/server')
   const PA = require(path.join(C0.RAIZ, 'components/PanelAlertas.js'))
@@ -76,6 +99,7 @@ const velas = (xs) => [...planas(PRE), ...xs].map(([open, high, low, close], i) 
   ok(PA.estrategiasParaAlerta(lista).map(e => e.id).join(',') === '7,8', '§392: el buscador: las de tarjetas, diarias y semanales (fuera la de código)')
   const h = RDS.renderToString(React.createElement(PA.VentanaAlerta, { inicial: alerta(), ahora: 105, estrategias: lista, onGuardar: async () => {}, onCerrar: () => {} })).split('<!-- -->').join('')
   ok(h.includes('Señal de una estrategia') && h.includes('data-estrategia-alerta') && h.includes('data-buscar="estrategia-alerta"') && h.includes('value="Rompe el máximo de 2"') && h.includes('Avisa al cierre del día en que EMPIECE la señal de compra de «Rompe el máximo de 2» en XYZ'), 'la ventana: opción, desplegable y «Así se lee»')
+  ok(['La entrada y la salida (compra y venta)', 'Solo la entrada (compra)', 'Solo la salida (venta)'].every(t => h.includes(t)), '§422: la ventana deja elegir de qué avisa')
   ok(Pt.resumenAlerta(alerta()) === 'Señal de compra de «Rompe el máximo de 2»', 'el resumen corto de la lista')
   ok(/data-fila="velas-alerta"/.test(h) && /data-velas="diario"[^>]*data-elegida="suya"[^>]*data-por-defecto=""/.test(h), '§399: la ventana enseña «Con qué velas» con D elegida y ★ (las suyas)')
   const hw = RDS.renderToString(React.createElement(PA.VentanaAlerta, { inicial: alerta({ regla: { estrategia: 7, nombre: 'Rompe el máximo de 2', velas: 'semanal' } }), ahora: 105, estrategias: lista, onGuardar: async () => {}, onCerrar: () => {} })).split('<!-- -->').join('')

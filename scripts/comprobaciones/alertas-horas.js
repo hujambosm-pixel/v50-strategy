@@ -63,7 +63,14 @@ const seg = (t) => Date.parse(t) / 1000
   ok(r.saltos.length === 1 && r.saltos[0].vela.date === '2026-12-22T17:30' && r.saltos[0].precio === 100, 'toca: la vela en curso (17:30, máximo 100,80) llega a 100 sin esperar al cierre')
   r = corre(to, a_las('16:40'), null, { dibujos: [] }); ok(!r.saltos.length && r.cambios.activa === false, 'línea borrada: se apaga')
   const L2 = { ...L, puntos: [{ fecha: '2026-12-22T15:30', precio: 90 }, { fecha: '2026-12-22T18:30', precio: 90 }] }
-  r = corre(al, a_las('17:31'), null, { dibujos: [L2] }); ok(!r.saltos.length && r.cambios.regla.lado === 'debajo' && r.cambios.regla.nivel === 90, 'línea movida por debajo del precio: cambia el lado y no cuenta lo de antes')
+  r = corre(al, a_las('17:31'), null, { dibujos: [L2] }); ok(!r.saltos.length && r.cambios.regla.lado === 'encima' && r.cambios.regla.espera === true && r.cambios.regla.nivel === 90, '§422: línea movida por debajo del precio: sigue siendo «por encima», espera y no cuenta lo de antes')
+  // §422 · «Cierra por debajo» con la línea movida a 100 a las 17:31, cuando la última vela cerrada (99,70) ya estaba por debajo. Cierres
+  // siguientes: 100,60 (vuelve al otro lado) · 101,20 · 100,20 · 99,70 → salta en la vela de 20:30.
+  const L3 = { ...L, puntos: [{ fecha: '2026-12-22T15:30', precio: 100 }, { fecha: '2026-12-22T18:30', precio: 100 }] }
+  let ab = { ...al, regla: { ...al.regla, lado: 'debajo' } }; const sigue = (h, est) => { const x = corre(ab, a_las(h), est, { dibujos: [L3] }); ab = { ...ab, ...x.cambios }; return x }
+  r = sigue('16:31', null); ok(!r.saltos.length && ab.regla.espera === true && ab.regla.lado === 'debajo', '§422: 17:31, ya estaba por debajo: espera')
+  r = sigue('17:31', r.estado); ok(!r.saltos.length, '§422: 18:31, cierra en 100,60 (por encima): no salta')
+  r = sigue('20:31', r.estado); ok(r.saltos.length === 1 && r.saltos[0].precio === 99.7 && ab.regla.espera === undefined && ab.activa === false, '§422: vuelve a cerrar por debajo (99,70): salta una vez')
 
   // ── Condición: cierre sobre la SMA 2 en 1 h Y cierre sobre la SMA 2 en diarias ──
   const fila = (velas, union) => ({ quien: 'valor', velas, si: { c: 'precioVsMedia', p: { lado: 'encima', tipo: 'SMA', periodo: 2 } }, ...(union ? { union } : {}) })

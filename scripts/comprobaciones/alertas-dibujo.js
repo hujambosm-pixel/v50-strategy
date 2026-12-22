@@ -68,7 +68,7 @@ const ok = (c, t) => { n++; console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) 
   const React = require('react'), RDS = require('react-dom/server')
   const PA = require(path.join(C0.RAIZ, 'components/PanelAlertas.js'))
   const h = RDS.renderToString(React.createElement(PA.VentanaAlerta, { inicial: nueva, ahora: 105, onGuardar: async () => {}, onCerrar: () => {} })).split('<!-- -->').join('')
-  ok(h.includes('data-alerta-dibujo') && h.includes('El precio TOCA la línea') && h.includes('El precio CIERRA al otro lado de la línea') && h.includes('109,00') && !h.includes('data-campo="nivel"') && !h.includes('data-campo="tipo"') && h.includes('Crear alerta'), 'la ventana: «toca tu línea», sin campo de precio ni de tipo')
+  ok(h.includes('data-alerta-dibujo') && h.includes('El precio TOCA la línea') && h.includes('El precio CIERRA POR ENCIMA de la línea') && h.includes('El precio CIERRA POR DEBAJO de la línea') && h.includes('109,00') && !h.includes('data-campo="nivel"') && !h.includes('data-campo="tipo"') && h.includes('Crear alerta'), 'la ventana: «toca tu línea», sin campo de precio ni de tipo')
 
   // ── §390: «Cierra al otro lado de la línea» ──
   const cierra = Dj.cambiaFormaDibujo(nueva, 'cierra', 105)
@@ -83,7 +83,20 @@ const ok = (c, t) => { n++; console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) 
   ok(rc.cumple === true && rc.precio === 110 && M.fraseSalto(prc.alerta, rc, ctxC(110)).titulo === 'AAPL cerró por encima de tu línea (109,00)', 'cierra en 110 > 109: salta («AAPL cerró por encima de tu línea (109,00)»)')
   ok(M.seCumple(prc.alerta, { ...ctxC(110), cerrada: false }).cumple === null, 'sin cerrar, no se mira')
   const prcM = Dj.preparaAlertaDibujo(cG, [movida], FECHAS, HOY, 105, '2026-11-13T22:15:00Z')
-  ok(prcM.alerta.regla.nivel === 91 && prcM.alerta.regla.lado === 'debajo' && prcM.alerta.regla.movida === undefined, 'movida a 91 (por debajo del precio): ahora avisa si cierra por debajo')
+  ok(prcM.alerta.regla.nivel === 91 && prcM.alerta.regla.lado === 'encima' && prcM.alerta.regla.espera === true && prcM.cambios.regla.espera === true, '§422: movida a 91 (por debajo del precio): SIGUE avisando si cierra por encima, y espera a que vuelva a cruzarla')
+  // §422 · A mano: la línea movida baja 1 por sesión: jue 12/11 = 92, vie 13/11 = 91, lun 16 = 90, mar 17 = 89, mié 18 = 88.
+  ok(M.seCumple(prcM.alerta, ctxC(105)).cumple === false, '§422: el viernes cierra en 105 > 91, pero el jueves (104 > 92) ya estaba por encima: no salta')
+  const F2 = [...FECHAS, '2026-11-16', '2026-11-17', '2026-11-18'], eM = { ...cG, regla: prcM.cambios.regla }
+  const paso = (al, k, ahora, ayer) => { const p = Dj.preparaAlertaDibujo(al, [movida], F2.slice(0, k + 1), F2[k], ahora, F2[k] + 'T22:15:00Z', ayer); return { al: { ...al, ...p.cambios }, cumple: M.seCumple(p.alerta, { fecha: F2[k], dia: { ahora }, cerrada: true, cierreAyer: ayer }).cumple } }
+  const p10 = paso(eM, 10, 85, 105), p11 = paso(p10.al, 11, 93, 85)
+  ok(p10.cumple === false && p10.al.regla.espera === true, '§422: el lunes cierra en 85 (< 90): no salta')
+  ok(p11.cumple === true && p11.al.regla.espera === undefined && p11.al.regla.lado === 'encima', '§422: el martes cierra en 93 (> 89), tras cerrar el lunes por debajo: la ha roto → SALTA')
+  const cerca = Dj.preparaAlertaDibujo(cG, [{ ...linea, puntos: [{ fecha: '2026-11-02', precio: 98 }, { fecha: '2026-11-06', precio: 102 }] }], FECHAS, HOY, 108, '2026-11-13T20:00:00Z', 104)
+  ok(cerca.alerta.regla.nivel === 107 && cerca.alerta.regla.espera === undefined && M.seCumple(cerca.alerta, ctxC(108)).cumple === true, '§422: un retoque (109 → 107) el mismo día en que la rompe: ayer cerró en 104 (< 106) y hoy en 108 → SALTA, no se pierde')
+  const aD = Dj.cambiaFormaDibujo(cierra, 'cierra', 105, 'debajo')
+  ok(aD.regla.lado === 'debajo' && aD.regla.espera === true && M.validaAlerta(aD).length === 0 && Pt.enEspera(aD) && Pt.textoFalta(aD, 105).texto === 'espera a que vuelva a cruzarla' && /Ahora mismo espera: el precio ya estaba por debajo/.test(Pt.asiSeLee(aD)), '§422: el criterio lo eliges tú en la ventana («cierra por debajo»); si ya está a ese lado, lo dice y espera')
+  ok(JSON.stringify(Pt.reglaArrastrada({ tipo: 'cierra', regla: { nivel: 110, lado: 'encima' } }, 90, 105)) === JSON.stringify({ nivel: 90, lado: 'encima', espera: true }) && JSON.stringify(Pt.reglaArrastrada({ tipo: 'cierra', regla: { nivel: 90, lado: 'encima', espera: true } }, 110, 105)) === JSON.stringify({ nivel: 110, lado: 'encima' }), '§422: lo mismo al arrastrar un «Cierra por encima» de un precio')
+  ok(JSON.stringify(M.conEspera({ nivel: 90, lado: 'encima', espera: true }, 85)) === JSON.stringify({ nivel: 90, lado: 'encima' }), '§422: un cierre al otro lado quita la espera')
   ok(Pt.resumenAlerta(cG) === 'Cierra por encima de tu línea (hoy 109,00)' && /CIERRE por encima de tu línea/.test(Pt.asiSeLee(cG)) && /si la cruza durante el día pero cierra al mismo lado, no salta/.test(Pt.asiSeLee(cG)), 'resumen y «Así se lee» de «cierra»')
   ok(Pt.lineasDeAlertas([cG], 'AAPL').length === 0 && Dj.esAlertaDibujo(cG), 'tampoco pinta otra línea')
 

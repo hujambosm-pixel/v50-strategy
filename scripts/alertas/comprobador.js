@@ -392,11 +392,14 @@ async function enTandas(xs, n, fn) { let i = 0; await Promise.all(Array.from({ l
       const d = datos[a.simbolo]
       if (!d) continue
       if (a.regla?.dibujo != null) {   // §388: la línea, en el precio de hoy
-        const pr = Dj.preparaAlertaDibujo(a, dibujosDe[a.user_id + '|' + a.simbolo], d.velas.map(v => v.date), d.fecha, d.dia.ahora, AHORA)
+        const pr = Dj.preparaAlertaDibujo(a, dibujosDe[a.user_id + '|' + a.simbolo], d.velas.map(v => v.date), d.fecha, d.dia.ahora, AHORA, d.cierreAyer)
         if (pr.apagar) { apunta(`· ${a.simbolo} (toca un dibujo): la línea ya no está, se apaga`); if (!ENSAYO) await db(`alertas?id=eq.${a.id}`, { metodo: 'PATCH', cuerpo: { activa: false } }); continue }
         if (Object.keys(pr.cambios).length && !ENSAYO) await db(`alertas?id=eq.${a.id}`, { metodo: 'PATCH', cuerpo: pr.cambios })
         if (!pr.alerta) { apunta(`· ${a.simbolo} (toca un dibujo): la línea no tiene precio hoy`); continue }
         a = pr.alerta
+      } else if (a.tipo === 'cierra' && a.regla?.espera) {   // §422: un precio movido adonde ya estaba: hasta que un cierre vuelva al otro lado
+        const regla = M.conEspera(a.regla, d.cierreAyer)
+        if (!regla.espera) { a = { ...a, regla }; if (!ENSAYO) await db(`alertas?id=eq.${a.id}`, { metodo: 'PATCH', cuerpo: { regla } }) }
       }
       const est = a.tipo === 'estrategia' ? estrategias[String(a.regla.estrategia)] : null
       const ctx = { fecha: d.fecha, zona: d.zona, dia: d.dia, cerrada: d.cerrada, cierreAyer: d.cierreAyer, velasDe,

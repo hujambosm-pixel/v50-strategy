@@ -9,9 +9,9 @@ import { MONO } from '../lib/utils'
 import { hayConfigSupabase, ctxConSesion, fetchConSesion } from '../lib/supabase'
 import { estadoComprobador } from '../lib/alertas/comprobadorEstado'
 import { leerAlertas, leerSaltos, guardarAlerta, cambiarAlerta, borrarAlerta, marcarVistos } from '../lib/alertas/guardadas'
-import { validaAlerta, sentidoToca, fmt, esHoras } from '../lib/alertas/motor'
+import { avisaDe, validaAlerta, sentidoToca, fmt, esHoras } from '../lib/alertas/motor'
 import { velasAlerta } from '../lib/alertas/horas'
-import { resumenAlerta, asiSeLee, distancia, textoDistancia, textoFalta, ordenaPorCercania, agrupaSaltos, textoSalto, TEXTO_DESPUES, cuandoSeMira, fechaEs, esDeGrupo, nombreGrupo, esAlertaSenal } from '../lib/alertas/pantalla'
+import { enEspera, resumenAlerta, asiSeLee, distancia, textoDistancia, textoFalta, ordenaPorCercania, agrupaSaltos, textoSalto, TEXTO_DESPUES, cuandoSeMira, fechaEs, esDeGrupo, nombreGrupo, esAlertaSenal } from '../lib/alertas/pantalla'
 import { SETUPS_PATRON } from '../lib/alertas/patrones'
 import { SETUPS } from '../lib/screener/oportunidades'
 import { listarVistas } from '../lib/screener/vistasBase'
@@ -114,7 +114,7 @@ export const CSS_ALERTAS = `
 @media (prefers-reduced-motion:reduce){.al-campana,.al-punto,.al-brillo{animation:none!important}}`
 export const EstiloAlertas = () => <style>{CSS_ALERTAS}</style>
 
-const NOMBRE_ESTADO = { vigilando: 'Encendida: vigilando', cerca: 'Encendida y muy cerca: le falta menos de un 2 %', espera: 'Encendida, pero ya saltó: espera a que deje de cumplirse para volver a avisar', apagada: 'Apagada: no avisa' }
+const NOMBRE_ESTADO = { vigilando: 'Encendida: vigilando', cerca: 'Encendida y muy cerca: le falta menos de un 2 %', espera: 'Encendida, pero ya saltó: espera a que deje de cumplirse para volver a avisar (o su línea está donde el precio ya había pasado, y espera a que vuelva a cruzarla)', apagada: 'Apagada: no avisa' }
 const Punto = ({ estado }) => <span className="al-punto" data-estado={estado} title={NOMBRE_ESTADO[estado]}/>
 const CORTAS = { '15m': '15m', '1h': '1h', '4h': '4h', diario: 'D', diarias: 'D', semanal: 'W', semanales: 'W' }
 // Las velas con las que mira una alerta, para su pastilla (nada en las de precio al momento).
@@ -178,7 +178,7 @@ export function TarjetaAlerta({ alerta = null, salto = null, ahora = null, grupo
     <div data-tarjeta-alerta={salto ? 'aviso' : 'alerta'} style={{ position: 'absolute', left: 0, right: 0, top: arriba, zIndex: 13, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
       <EstiloAlertas/>
       <div style={{ pointerEvents: 'auto', maxWidth: '80%', display: 'flex', alignItems: 'center', gap: 9, background: 'rgba(20,24,32,0.95)', border: '1px solid #ffd166', borderRadius: 7, padding: '6px 10px', fontFamily: MONO, fontSize: 13, color: '#f1f5fa', boxShadow: '0 4px 16px rgba(0,0,0,.5)' }}>
-        {salto ? <span style={{ fontSize: 14 }}>🔔</span> : <Punto estado={!alerta.activa ? 'apagada' : alerta.despues === 'cada_vez' && alerta.armada === false ? 'espera' : f?.cerca ? 'cerca' : 'vigilando'}/>}
+        {salto ? <span style={{ fontSize: 14 }}>🔔</span> : <Punto estado={!alerta.activa ? 'apagada' : enEspera(alerta) ? 'espera' : f?.cerca ? 'cerca' : 'vigilando'}/>}
         <span>
           <b>{salto ? salto.detalle?.titulo || salto.simbolo : resumenAlerta(alerta)}</b>
           <span style={{ display: 'block', fontSize: 12, color: '#aebccd' }}>
@@ -219,7 +219,7 @@ export function PanelAlertas({ simbolo, ahora, estado, onNueva, onEditar, onEleg
   const nActivas = todas.filter(a => a.activa).length
   const fila = (a) => {
     const sen = esAlertaSenal(a), g = esDeGrupo(a)   // §369: la de una señal se cambia desde la señal (Watchlist), no desde aquí
-    const f = !g && a.activa ? textoFalta(a, precioDe(a.simbolo)) : null, espera = !g && a.despues === 'cada_vez' && a.armada === false
+    const f = !g && a.activa ? textoFalta(a, precioDe(a.simbolo)) : null, espera = !g && enEspera(a)
     const hijas = g ? todas.filter(x => x.padre === a.id && x.activa).length : 0, madre = a.padre ? todas.find(x => x.id === a.padre) : null
     const pulsa = () => { if (g) { if (!sen) onEditar(a) } else onElegir?.(a) }
     return (
@@ -235,7 +235,7 @@ export function PanelAlertas({ simbolo, ahora, estado, onNueva, onEditar, onEleg
         <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', fontSize: 12, color: CLARO, marginLeft: 15 }}>
           <Pastilla t={pastillaVelas(a)}/>
           <span>{[sen ? 'tras el cierre' : velasAlerta(a) ? 'al cerrar cada vela' : cuandoSeMira(a), sen ? null : g ? (a.regla?.entradaAuto ? `${hijas} ${hijas === 1 ? 'alerta' : 'alertas'} en la entrada ahora` : null) : TEXTO_DESPUES[a.despues], a.caduca ? `hasta el ${fechaEs(a.caduca)}` : null, madre ? `puesta sola por ${nombreGrupo(madre, grupos)}` : null].filter(Boolean).join(' · ')}</span>
-          {espera && <span style={{ color: AMARILLO }}>ya saltó: espera a dejar de cumplirse</span>}
+          {espera && !a.regla?.espera && <span style={{ color: AMARILLO }}>ya saltó: espera a dejar de cumplirse</span>}
           {!a.activa && a.ultimo_salto ? <span>saltó el {hora(a.ultimo_salto)}</span> : null}
         </div>
         {a.nota && <div style={{ fontSize: 12, color: CLARO, margin: '3px 0 0 15px', fontStyle: 'italic' }}>{a.nota}</div>}
@@ -424,14 +424,15 @@ export function VentanaAlerta({ inicial, ahora, onGuardar, onCerrar, grupos = nu
           <div data-alerta-dibujo style={{ marginBottom: 10 }}>
             <label style={etiqueta}>Cuándo</label>
             {radio('toca', a.tipo, `El precio TOCA la línea (el máximo o el mínimo ${esHoras(a.regla.velas) ? 'de la vela' : 'del día'} llega a ella)`, v => setA(x => cambiaFormaDibujo(x, v, ahora)))}
-            {radio('cierra', a.tipo, 'El precio CIERRA al otro lado de la línea (ruptura confirmada)', v => setA(x => cambiaFormaDibujo(x, v, ahora)))}
+            {radio('encima', a.tipo === 'cierra' && a.regla.lado, 'El precio CIERRA POR ENCIMA de la línea', v => setA(x => cambiaFormaDibujo(x, 'cierra', ahora, v)))}
+            {radio('debajo', a.tipo === 'cierra' && a.regla.lado, 'El precio CIERRA POR DEBAJO de la línea', v => setA(x => cambiaFormaDibujo(x, 'cierra', ahora, v)))}
             <div style={{ height: 8 }}/>
             {filaVelas(a.regla.velas || 'diario', VELAS_CIERRE, ponVelas)}
-            {Number.isFinite(a.regla.nivel) && <div style={{ fontSize: 11, color: 'var(--text2)', marginTop: 4 }}>{esHoras(a.regla.velas) ? 'Ahora' : 'Hoy'} la línea está en <b style={{ color: 'var(--text)' }}>{fmt(a.regla.nivel)}</b>, {typeof ahora === 'number' && a.regla.nivel < ahora ? 'por debajo' : 'por encima'} del precio: {a.tipo === 'cierra' ? `avisa si cierra por ${a.regla.lado === 'debajo' ? 'debajo' : 'encima'} de ella.` : `avisa si el precio ${a.regla.sentido === 'baja' ? 'baja' : 'sube'} hasta tocarla.`}</div>}
-            <div style={{ fontSize: 10, color: GRIS, marginTop: 4 }}>La línea cuenta alargada (no espera a la punta que dibujaste) y se mira dónde está cada día. Si la mueves, la sigue; si la borras, se apaga.</div>
+            {Number.isFinite(a.regla.nivel) && <div style={{ fontSize: 11, color: 'var(--text2)', marginTop: 4 }}>{esHoras(a.regla.velas) ? 'Ahora' : 'Hoy'} la línea está en <b style={{ color: 'var(--text)' }}>{fmt(a.regla.nivel)}</b>, {typeof ahora === 'number' && a.regla.nivel < ahora ? 'por debajo' : 'por encima'} del precio: {a.tipo === 'cierra' ? `avisa si cierra por ${a.regla.lado === 'debajo' ? 'debajo' : 'encima'} de ella${a.regla.espera ? ', pero como ya está a ese lado, espera a que vuelva a cruzarla' : ''}.` : `avisa si el precio ${a.regla.sentido === 'baja' ? 'baja' : 'sube'} hasta tocarla.`}</div>}
+            <div style={{ fontSize: 10, color: GRIS, marginTop: 4 }}>La línea cuenta alargada (no espera a la punta que dibujaste) y se mira dónde está cada día. Si la mueves, la sigue{a.tipo === 'cierra' ? ' y el criterio que elijas aquí no cambia' : ''}; si la borras, se apaga.</div>
           </div>) : <>
         <label style={etiqueta}>Cuándo</label>
-        <select data-campo="tipo" value={a.tipo} onChange={e => { const t = e.target.value; pon({ tipo: t, regla: t === 'condicion' ? { filas: [] } : t === 'patron' ? { ...PATRON_DEFECTO, setups: [...PATRON_DEFECTO.setups], listas: [...PATRON_DEFECTO.listas] } : (t === 'cierra' || t === 'estrategia') && ivGrafico ? { velas: ivGrafico } : {}, ...(t === 'estrategia' || t === 'patron' ? { despues: 'cada_vez' } : {}) }) }} style={{ ...campo, width: '100%', marginBottom: 10 }}>
+        <select data-campo="tipo" value={a.tipo} onChange={e => { const t = e.target.value; pon({ tipo: t, regla: t === 'condicion' ? { filas: [] } : t === 'patron' ? { ...PATRON_DEFECTO, setups: [...PATRON_DEFECTO.setups], listas: [...PATRON_DEFECTO.listas] } : t === 'estrategia' ? { avisa: 'las_dos', ...(ivGrafico ? { velas: ivGrafico } : {}) } : t === 'cierra' && ivGrafico ? { velas: ivGrafico } : {}, ...(t === 'estrategia' || t === 'patron' ? { despues: 'cada_vez' } : {}) }) }} style={{ ...campo, width: '100%', marginBottom: 10 }}>
           {TIPOS_VENTANA.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
         </select>
         </>}
@@ -471,6 +472,12 @@ export function VentanaAlerta({ inicial, ahora, onGuardar, onCerrar, grupos = nu
             {elegibles.length ? <BuscadorEstrategia grupos={gruposEstrategias(elegibles)} texto={textoEst} onTexto={setTextoEst} elegida={a.regla?.estrategia} onElige={x => ponRegla({ estrategia: x.id, nombre: x.name, velas: ivGrafico || undefined })} etiqueta="La estrategia" dato="estrategia-alerta"/>
               : <div style={{ fontSize: 12, color: GRIS }}>No tienes estrategias de tarjetas.</div>}
             {a.regla?.estrategia != null && !elegibles.some(y => String(y.id) === String(a.regla.estrategia)) && <div data-estrategia-borrada style={{ fontSize: 11, color: ROJO, marginTop: 4 }}>«{a.regla.nombre || 'La estrategia'}» ya no está entre tus estrategias: elige otra.</div>}
+            <div data-avisa-alerta style={{ marginTop: 8 }}>
+              <span style={etiqueta}>Avisa de</span>
+              {radio('las_dos', avisaDe(a.regla), 'La entrada y la salida (compra y venta)', v => ponRegla({ avisa: v }))}
+              {radio('entrada', avisaDe(a.regla), 'Solo la entrada (compra)', v => ponRegla({ avisa: v }))}
+              {radio('salida', avisaDe(a.regla), 'Solo la salida (venta)', v => ponRegla({ avisa: v }))}
+            </div>
             {(() => {   // §399: con qué velas se mira (★ = las suyas por defecto; ámbar = otras). Elegir las suyas guarda «las de la estrategia».
               const est = elegibles.find(y => String(y.id) === String(a.regla?.estrategia))
               if (!est) return null

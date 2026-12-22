@@ -4857,3 +4857,14 @@ Condición nueva en «Rupturas» (lib/condiciones/vcp.js, con la regla entera y 
 - «Líneas ▾», que estaba al final de la lista, pasa a ser un ⚙ junto a «+ Nueva», con el título «Cómo se ven tus alertas de precio en el gráfico»; el «?» va a su lado.
 - Visto al probarlo: los «?» de TODA la app juntaban sus líneas en un solo párrafo (BuilderAyuda con white-space normal). Ahora respetan los saltos de línea (pre-line).
 - Comprobación en alertas-panel.js. La cabecera de la Watchlist («N valores») queda para su repaso.
+
+## §422 — La alerta de una línea no cambia de criterio sola, y la de una estrategia avisa de la compra y de la venta
+
+- Pedido por Sergi el 22/12. «CIERRA» de una línea: el lado (por encima / por debajo) lo elige él en la ventana y ya no cambia al mover la línea al otro lado del precio (antes, §390, cambiaba solo). «TOCA» sigue igual: es tocar, venga de donde venga.
+- ESPERA (regla.espera, conEspera en lib/alertas/motor.js): si con la línea en su sitio nuevo el último cierre ya estaba a ese lado, no salta por eso: espera a un cierre al otro lado y a que la vuelva a romper. Si ayer aún no estaba a ese lado (un retoque el mismo día en que rompe), salta con normalidad. Igual al arrastrar un «Cierra por…» de un precio, y con velas de horas. En la lista, punto amarillo y «espera a que vuelva a cruzarla».
+- ESTRATEGIA (regla.avisa): «La entrada y la salida» (por defecto en las nuevas), «Solo la entrada» (lo de antes, y lo que siguen haciendo las que ya había) o «Solo la salida». La venta sale del mismo motor (interpreta con ctx.senalVenta; sin pedirlo, resultado idéntico): decidida al cierre → esa misma noche («vendería a la apertura siguiente»); stop u objetivo → al cierre de esa vela. Una venta, un aviso (regla.ultimaSalida). La entrada y la salida se cuentan por separado: vender el día después de comprar avisa.
+- ARREGLADO DE PASO: al cambiar la alerta de un valor con otro en el gráfico, la ventana usaba el precio del gráfico (MNST con el del S&P 500), y «Toca» podía quedar en el sentido contrario al guardar. Ahora usa el suyo (precioDeAlerta).
+- De momento, en un valor; las señales de la Watchlist («Avisarme» de una lista) siguen avisando solo de la compra.
+- Contrastado con precios reales, día a día (10 estrategias de tarjetas en AAPL, NVDA y MO): 184 ventas, 184 avisos, ninguno de más.
+- VISTO, SIN TOCAR (cambiaría cifras): cuando la venta ya está decidida al cierre y al día siguiente se toca además el stop, el intérprete vende al stop y no a la apertura. Ej.: «SMA225 + EMA20» en AAPL el 09/09/2026: apertura 315,49 y venta anotada a 314,90.
+- Comprobaciones en alertas-dibujo.js, alertas-estrategia.js y alertas-horas.js.
