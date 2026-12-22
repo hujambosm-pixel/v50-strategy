@@ -284,14 +284,14 @@ export function PanelGrafico({ estado, simbolo, r, ahora, total, form, captura =
   if (cabecera) {
     const linea = captura ? `▶ marca ${QUE[captura]} · Esc` : pos ? `${pos.lado > 0 ? 'L' : 'C'} ${pos.acciones} · ${signo(pos.ganancia)}${eur(Math.abs(pos.ganancia))}` : vivas.length ? (vivas.length === 1 ? textoOrden(vivas[0]) : `${vivas.length} órdenes`) : ''
     const titulo = pos ? `${pos.lado > 0 ? 'Largo' : 'Corto'} ${pos.acciones} acciones a ${pr(pos.precioMedio)} · ${signo(pos.ganancia)}${eur(Math.abs(pos.ganancia))}` : vivas.map(textoOrden).join(' · ')
-    const b = { ...btn(), padding: '0 6px', font: `11px/18px ${LETRA}`, fontWeight: 600 }
+    const b = { ...btn(), padding: '0 5px', font: `11px/18px ${LETRA}`, fontWeight: 600, flexShrink: 0 }
     return (
       <div data-panel-grafico="" data-cabecera-panel="" style={{ display: 'flex', gap: 3, alignItems: 'center', minWidth: 0, font: `11px/1.3 ${LETRA}`, color: BZ.texto, ...(style || {}) }}
         onMouseDown={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()}>
         {(linea || error) && <span data-linea-compacta="" title={error || titulo} style={{ color: error ? BZ.rojo : captura ? BZ.azul : BZ.gris, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{error ? `⚠ ${error}` : linea}{pos?.auto && !captura ? <span style={{ color: '#bc8cff' }}> · 🤖</span> : null}</span>}
         {!terminada && !captura && !pos && !vivas.length && (mercado
           ? <><button data-enviar-orden="1" style={{ ...b, background: 'rgba(63,185,80,0.25)', borderColor: BZ.verde }} onClick={() => envia(1)}>Compra</button><button data-enviar-orden="-1" style={{ ...b, background: 'rgba(248,81,73,0.25)', borderColor: BZ.rojo }} onClick={() => envia(-1)}>Venta</button></>
-          : <><button data-marcar-replay="1" style={{ ...b, background: 'rgba(63,185,80,0.25)', borderColor: BZ.verde }} onClick={() => onMarcar(1)}>🎯 Compra</button><button data-marcar-replay="-1" style={{ ...b, background: 'rgba(248,81,73,0.25)', borderColor: BZ.rojo }} onClick={() => onMarcar(-1)}>🎯 Venta</button></>)}
+          : <><button data-marcar-replay="1" style={{ ...b, background: 'rgba(63,185,80,0.25)', borderColor: BZ.verde }} onClick={() => onMarcar(1)}><span className="rv-diana">🎯 </span>Compra</button><button data-marcar-replay="-1" style={{ ...b, background: 'rgba(248,81,73,0.25)', borderColor: BZ.rojo }} onClick={() => onMarcar(-1)}><span className="rv-diana">🎯 </span>Venta</button></>)}
         {(pos || vivas.length > 0) && !captura && onEditar && <button data-editar-cabecera="" title={editando ? 'Ocultar Entrada / Stop / Objetivo' : 'Ver y cambiar Entrada / Stop / Objetivo'} style={{ ...b, ...(editando ? { background: 'rgba(88,166,255,0.22)', borderColor: BZ.azul } : {}) }} onClick={() => onEditar(!editando)}>✎</button>}
         {pos && !terminada && !captura && <button data-cerrar-replay="" title={`Cerrar ${cuando}`} style={b} onClick={() => onAccion({ fecha: estado.hoy, simbolo, tipo: 'cerrar' })}>✕</button>}
         {captura && onCancelaMarca && <button onClick={onCancelaMarca} style={b}>Cancelar</button>}
@@ -307,7 +307,7 @@ export function PanelGrafico({ estado, simbolo, r, ahora, total, form, captura =
         <div style={{ display: 'flex', gap: 3, alignItems: 'center', flexWrap: 'wrap' }}>
           {!terminada && !captura && (mercado
             ? <><button data-enviar-orden="1" style={{ ...b, background: 'rgba(63,185,80,0.25)', borderColor: BZ.verde }} onClick={() => envia(1)}>Compra</button><button data-enviar-orden="-1" style={{ ...b, background: 'rgba(248,81,73,0.25)', borderColor: BZ.rojo }} onClick={() => envia(-1)}>Venta</button></>
-            : <><button data-marcar-replay="1" style={{ ...b, background: 'rgba(63,185,80,0.25)', borderColor: BZ.verde }} onClick={() => onMarcar(1)}>🎯 Compra</button><button data-marcar-replay="-1" style={{ ...b, background: 'rgba(248,81,73,0.25)', borderColor: BZ.rojo }} onClick={() => onMarcar(-1)}>🎯 Venta</button></>)}
+            : <><button data-marcar-replay="1" style={{ ...b, background: 'rgba(63,185,80,0.25)', borderColor: BZ.verde }} onClick={() => onMarcar(1)}><span className="rv-diana">🎯 </span>Compra</button><button data-marcar-replay="-1" style={{ ...b, background: 'rgba(248,81,73,0.25)', borderColor: BZ.rojo }} onClick={() => onMarcar(-1)}><span className="rv-diana">🎯 </span>Venta</button></>)}
           {pos && !terminada && !captura && <button data-cerrar-replay="" title={`Cerrar ${cuando}`} style={b} onClick={() => onAccion({ fecha: estado.hoy, simbolo, tipo: 'cerrar' })}>Cerrar ✕</button>}
           {captura && onCancelaMarca && <button onClick={onCancelaMarca} style={b}>Cancelar</button>}
         </div>
@@ -324,8 +324,8 @@ export function PanelGrafico({ estado, simbolo, r, ahora, total, form, captura =
             <button data-enviar-orden="-1" title={`Venta en corto a mercado ${cuando}, con el stop y el objetivo de ⚙`} style={{ ...btn(), padding: '2px 8px', background: 'rgba(248,81,73,0.25)', borderColor: BZ.rojo, fontWeight: 600 }} onClick={() => envia(-1)}>Venta</button>
           </>
           : <>
-            <button data-marcar-replay="1" title="Compra en un precio: haz clic en el gráfico en la entrada (o doble clic en el gráfico)" style={{ ...btn(), padding: '2px 8px', background: 'rgba(63,185,80,0.25)', borderColor: BZ.verde, fontWeight: 600 }} onClick={() => onMarcar(1)}>🎯 Compra</button>
-            <button data-marcar-replay="-1" title="Venta en corto en un precio: haz clic en el gráfico en la entrada" style={{ ...btn(), padding: '2px 8px', background: 'rgba(248,81,73,0.25)', borderColor: BZ.rojo, fontWeight: 600 }} onClick={() => onMarcar(-1)}>🎯 Venta</button>
+            <button data-marcar-replay="1" title="Compra en un precio: haz clic en el gráfico en la entrada (o doble clic en el gráfico)" style={{ ...btn(), padding: '2px 8px', background: 'rgba(63,185,80,0.25)', borderColor: BZ.verde, fontWeight: 600 }} onClick={() => onMarcar(1)}><span className="rv-diana">🎯 </span>Compra</button>
+            <button data-marcar-replay="-1" title="Venta en corto en un precio: haz clic en el gráfico en la entrada" style={{ ...btn(), padding: '2px 8px', background: 'rgba(248,81,73,0.25)', borderColor: BZ.rojo, fontWeight: 600 }} onClick={() => onMarcar(-1)}><span className="rv-diana">🎯 </span>Venta</button>
           </>)}
         {pos && !terminada && !captura && <button data-cerrar-replay="" title={`Vende (o recompra el corto) ${cuando}`} style={{ ...btn(), padding: '2px 8px' }} onClick={() => onAccion({ fecha: estado.hoy, simbolo, tipo: 'cerrar' })}>Cerrar ✕</button>}
         {autoActivo && <span data-solo-activo="" title="«Ejecutar solo» está encendido: compra al salir la señal (se apaga en ⚙)" style={{ color: '#bc8cff', fontWeight: 700, fontSize: 11 }}>🤖 Solo</span>}

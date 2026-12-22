@@ -4819,3 +4819,10 @@ Condición nueva en «Rupturas» (lib/condiciones/vcp.js, con la regla entera y 
 - Arreglado de paso: la barra del Replay contaba «vela N de M» con las velas del periodo del gráfico y no con las del Replay (toda la historia).
 - scripts/comprobaciones/comunes-rapido.sh: las MISMAS pruebas de comunes.sh (lee su lista), de 6 en 6: ~2,5 minutos en vez de ~15. Una que falle se repite sola al final y se dice.
 - Comprobación replay-horas.js (a mano: compra a 100 y stop 98,5 con 50 acciones y 1 € por orden → −77 €). Ninguna cifra de D o W cambia.
+
+## §417 — Velas pequeñas, parte 5 (b): el Replay con varios valores y velas de 15 min, 1 h, 4 h y mensuales
+
+- La ventana de empezar y la pantalla de varios valores (listas, a mano o una vista del screener) van también con esas velas; arriba, 15m 1h 4h D W M (antes, D y S). Mismo motor y mismas reglas que con un valor (§416): fechas con hora, señal con las velas del Replay y filas en «velas diarias» o «semanales» con lo último ya cerrado de CADA valor (senalesVarios, opción serieDe).
+- Al cambiar de velas, el nuevo empieza en la última vela ya cerrada entonces (ultimoDia), sin enseñar nada de después; entre D y W, como siempre.
+- Las velas de horas de cada valor se piden de 4 en 4 a /api/velas-horas. Comprobación en replay-horas.js. Ninguna cifra de D o W cambia.
+- Visto en la app y arreglado: el botón «Replay» no salía con velas de horas; si se pide un día anterior a los datos, se empieza con hasta 100 velas a la vista (inicioConHistoria) y no con una sola; la frase de una media cuenta lo que dura la vela (200 velas de 1 hora = «de un mes», no «de casi un año»); en los gráficos estrechos la cabecera suelta el 🎯 y luego el precio para que Venta y ⚙ se vean enteros.

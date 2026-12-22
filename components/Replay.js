@@ -124,6 +124,7 @@ export const AYUDA_VISTA_REPLAY = 'VISTA DEL SCREENER: cada lunes del Replay, lo
   'En la rejilla ves los de la lista de esa semana y, además, los que tengan una posición o una orden abierta (aunque hayan salido). «Ejecutar solo» y «Señal ⏭» solo cuentan las señales de un valor los días en que está en la lista.\n\n' +
   'OJO: 1) del PEG esperado de Yahoo solo hay puntos sueltos desde el 10/06/2024: antes, ese filtro no se aplica (por eso pueden pasar más); después, cada semana se usa el último que había, aunque tenga hasta 400 días (ej.: el lunes 10/03/2025 se usa el del 19/09/2024, porque Yahoo no guarda ninguno entre esas fechas). Una empresa sin ninguno en esos 400 días no pasa. 2) Las empresas son las ~600 del screener de HOY, con su sector y sus índices de hoy: las que desaparecieron no están (sesgo de supervivencia). 3) Si la SEC corrigió una cifra más tarde, se usa la corregida.\n\n' +
   'Ejemplo: si la vista deja AAPL y MSFT el lunes 08/01/2024 y MSFT y NVDA el 15/01, el miércoles 10/01 ves AAPL y MSFT; el 16/01, MSFT y NVDA (entra NVDA, sale AAPL; si tenías AAPL comprada, sigue a la vista hasta que la vendas).'
+const haceDiasHoy = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10)
 const HACE_HORAS = [[['Hace 1 semana', 7], ['Hace 2 semanas', 14], ['Hace 1 mes', 30]], [['Hace 1 mes', 30], ['Hace 6 meses', 182], ['Hace 1 año', 365], ['Hace 2 años', 730]]]   // §416: 15 min · 1 h y 4 h
 const haceAnosHoy = (n) => { const d = new Date(); d.setFullYear(d.getFullYear() - n); return d.toISOString().slice(0, 10) }
 export function VentanaReplay({ simbolo, velas, onEmpezar, onCancelar, onValorAzar = null, cargando = false, guardados = undefined, onAbrir = null,
@@ -138,14 +139,14 @@ export function VentanaReplay({ simbolo, velas, onEmpezar, onCancelar, onValorAz
   const [semVista, setSemVista] = useState(null)   // { cargando } | { semanas, noSeAplican, error }
   let valoresVarios = esVista ? [] : fuente === 'mano' ? mano : (listas[Number(String(fuente).slice(2))]?.simbolos || [])
   const hoyISO = new Date().toISOString().slice(0, 10)
-  const [fechaVarios, setFechaVarios] = useState(haceAnosHoy(1))
+  const [fechaVarios, setFechaVarios] = useState(() => intervalo === '15m' ? haceDiasHoy(30) : intervalo === 'mensual' ? haceAnosHoy(5) : haceAnosHoy(1))
   useEffect(() => { if (!esVista || !vistaElegida || !pideSemanas || !fechaVarios || fechaVarios >= hoyISO) { setSemVista(null); return }
     let vivo = true; setSemVista({ cargando: true })
     const t = setTimeout(() => { pideSemanas(vistaElegida.vista, fechaVarios).then(x => { if (vivo) setSemVista(x || { error: 'Sin respuesta.' }) }).catch(e => { if (vivo) setSemVista({ error: String(e?.message || e) }) }) }, 300)
     return () => { vivo = false; clearTimeout(t) } }, [fuente, fechaVarios, vistaElegida, pideSemanas])   // eslint-disable-line
   const semanasDesde = esVista && semVista?.semanas ? semVista.semanas.filter((w, i, l) => w[0] >= fechaVarios || (l[i + 1] && l[i + 1][0] > fechaVarios)) : []
   if (esVista) valoresVarios = unionSemanas(semanasDesde)
-  const errorVarios = !varios ? '' : esDeVer(intervalo) ? 'Con varios valores, de momento, solo con velas diarias o semanales: cámbialas en el gráfico antes de empezar.' : esVista ? (!fechaVarios || fechaVarios >= hoyISO ? 'Elige un día del pasado.' : !semVista || semVista.cargando ? 'Calculando la lista de cada semana…' : semVista.error ? semVista.error
+  const errorVarios = !varios ? '' : esVista ? (!fechaVarios || fechaVarios >= hoyISO ? 'Elige un día del pasado.' : !semVista || semVista.cargando ? 'Calculando la lista de cada semana…' : semVista.error ? semVista.error
       : !valoresVarios.length ? 'Ninguna empresa pasa la vista en ese tiempo.' : valoresVarios.length > MAX_VALORES_VISTA ? `La vista deja entrar ${valoresVarios.length} valores distintos en ese tiempo (como mucho ${MAX_VALORES_VISTA}): empieza más tarde o endurece la vista.` : '')
     : valoresVarios.length < (fuente === 'mano' ? 1 : 2) ? (fuente === 'mano' ? 'Busca y elige al menos un valor.' : 'Elige al menos 2 valores.') : valoresVarios.length > MAX_VARIOS ? `Como mucho ${MAX_VARIOS} valores (tienes ${valoresVarios.length}).` : !fechaVarios || fechaVarios >= hoyISO ? 'Elige un día del pasado.' : ''
   // §416: con velas de horas, por defecto hace 1 año (15 min: hace 1 mes, que solo hay unos 2) y se empieza en la primera vela del día.
@@ -202,7 +203,8 @@ export function VentanaReplay({ simbolo, velas, onEmpezar, onCancelar, onValorAz
           <div style={{ marginBottom: 6 }}>Empiezas el día:</div>
           <input type="date" value={fechaVarios} max={hoyISO} onChange={e => setFechaVarios(e.target.value)} data-fecha-replay="" style={{ ...campo, fontSize: 13, padding: '4px 6px', colorScheme: 'dark' }} />
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '10px 0' }}>
-            {[1, 5, 10].map(n => <button key={n} onClick={() => setFechaVarios(haceAnosHoy(n))} style={boton()} data-hace={`Hace ${n}`}>Hace {n} {n === 1 ? 'año' : 'años'}</button>)}
+            {horas ? HACE_HORAS[intervalo === '15m' ? 0 : 1].map(([t, d]) => <button key={t} onClick={() => setFechaVarios(haceDiasHoy(d))} style={boton()} data-hace={t}>{t}</button>)
+              : (intervalo === 'mensual' ? [5, 10, 20] : [1, 5, 10]).map(n => <button key={n} onClick={() => setFechaVarios(haceAnosHoy(n))} style={boton()} data-hace={`Hace ${n}`}>Hace {n} {n === 1 ? 'año' : 'años'}</button>)}
           </div>
           <div style={{ color: '#7a9bc0', marginBottom: 14 }}>Un valor que aún no cotizaba ese día aparece el día que empieza.</div>
           {errorVarios && <div data-error-replay="" style={{ color: '#f85149', marginBottom: 10 }}>{errorVarios}</div>}
@@ -237,7 +239,7 @@ export function VentanaCambioVelas({ a, desde, hoy, onElige, onCancelar }) {
       style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 10060, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
       <div style={{ background: BZ.fondo, border: `1px solid ${BZ.borde}`, borderRadius: 8, padding: 16, width: 460, maxWidth: '100%', font: `13px/1.5 ${LETRA}`, color: BZ.texto }}>
         <b style={{ fontSize: 14 }}>Cambiar a velas {NOMBRE_VELAS[a] || a}</b>
-        <div style={{ color: BZ.gris, margin: '8px 0 12px' }}>Cada Replay va con unas velas. Cambiarlas empieza un Replay <b style={{ color: BZ.texto }}>nuevo</b>, con el mismo dinero y la misma comisión; el de ahora se queda guardado en «Mis replays».{esDeVer(a) && a !== 'mensual' && <span data-aviso-historia=""> Las velas {NOMBRE_VELAS[a]} llegan {a === '15m' ? 'unos 2 meses' : 'unos 3 años'} atrás: si ese día es anterior, empieza en la primera que haya.</span>}</div>
+        <div style={{ color: BZ.gris, margin: '8px 0 12px' }}>Cada Replay va con unas velas. Cambiarlas empieza un Replay <b style={{ color: BZ.texto }}>nuevo</b>, con el mismo dinero y la misma comisión; el de ahora se queda guardado en «Mis replays».{esDeVer(a) && a !== 'mensual' && <span data-aviso-historia=""> Las velas {NOMBRE_VELAS[a]} llegan {a === '15m' ? 'unos 2 meses' : 'unos 3 años'} atrás: si ese día es anterior, empieza poco después de la primera que haya.</span>}</div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {b('inicio', <>Desde el mismo día de inicio <span style={{ color: BZ.gris }}>({diaSemana(desde)} {fmt(desde)})</span></>)}
           {b('hoy', <>Desde hoy en el replay <span style={{ color: BZ.gris }}>({diaSemana(hoy)} {fmt(hoy)})</span></>)}

@@ -23,6 +23,9 @@ import { paraGuardar, hayQueGuardar, nombreDe, crearSimulacion, guardarSimulacio
 import { atr as atrDe } from '../lib/condiciones/indicadores'
 import { filtraSenalesVista, visiblesVista, textoVista, avisoNoSeAplica } from '../lib/replay/vistaReplay'
 import { FILTRO } from '../lib/screener/filtros'
+import { esDeVer, inicioConHistoria, serieDeVer, graficoDias, fechaAlCambiar, velasGrafico, tradesGrafico, marcasGrafico, cajasGrafico, NOMBRE_VELAS } from '../lib/replay/horas'   // §417
+import { filasCatalogoConPasos } from '../lib/replay/conPasosPantalla'
+import { SOLO_VER } from './BarraGrafico'
 
 const BZ = { fondo: '#22262f', panel: '#2c303b', caja: '#353945', borde: '#4c5263', texto: '#f3f3f5', gris: '#a9adb8', verde: '#3fb950', rojo: '#f85149', ambar: '#d29922', azul: '#58a6ff', morado: '#bc8cff' }
 const LETRA = 'system-ui, "Segoe UI", sans-serif'
@@ -51,32 +54,45 @@ export function primerDia(velas, valores, fecha) {
   return m
 }
 
+// §417: la última vela de cualquiera de los valores hasta esa fecha (al cambiar de velas: así no se enseña nada de después).
+export function ultimoDia(velas, valores, fecha) {
+  let m = null
+  for (const s of valores) for (const v of velas[s] || []) { if (v.date > fecha) break; if (m == null || v.date > m) m = v.date }
+  return m
+}
+
 // §262: la ventana de empezar es la única del Replay (VentanaReplay de components/Replay.js).
 
 // ── Un gráfico: el mismo del Replay de un valor (CandleChart con las props del Replay) ──
 const CAPTURA = { entrada: 'capture_entry', stop: 'capture_stop', objetivo: 'capture_tp' }
 const TEXTO_MARCA = { entrada: '▶ Clic en el gráfico para marcar la ENTRADA · Esc cancela', stop: '▶ Clic para marcar el STOP · Enter: sin stop ni objetivo · Esc cancela', objetivo: '▶ Clic para marcar el OBJETIVO (la orden se pone sola) · Enter: sin objetivo · Esc cancela' }
 const VACIA = { ...FORM_INICIAL }
-export function GraficoValor({ Grafico = CandleChart, simbolo: s, velas, estado, r, form, captura = null, campoLinea = null, ahora, senalDef = null, referencias = {}, senalS = null, indicadores = VACIO, onIndicadores = null,
+export function GraficoValor({ Grafico = CandleChart, simbolo: s, velas, dias = null, estado, r, form, captura = null, campoLinea = null, ahora, senalDef = null, referencias = {}, senalS = null, indicadores = VACIO, onIndicadores = null,
   alto = 330, ver = 120, elegida = null, onClicPrecio, onDobleClic, onLinea, mini = false }) {
   const hoy = estado.hoy, terminada = !!estado.terminada
   const data = useMemo(() => recortaVelas(velas || [], hoy), [velas, hoy])
   const savedRangeRef = useRef(null), isNewResultRef = useRef(true), anchoRef = useRef(ver > 0 ? ver : 120), apiRef = useRef(null)
   useEffect(() => { if (ver > 0) { anchoRef.current = ver; apiRef.current?.verVelas?.(ver) } }, [ver])
   const firmaT = JSON.stringify(tradesDe(r, s))
-  const trades = useMemo(() => (firmaT === '[]' ? VACIO : JSON.parse(firmaT)), [firmaT])
+  const trades = useMemo(() => (firmaT === '[]' ? VACIO : tradesGrafico(JSON.parse(firmaT))), [firmaT])
   const pos = r?.posiciones?.[s]
   const marcas = useMemo(() => {
     const m = [...marcasDe({ operaciones: (r?.operaciones || []).filter(o => o.simbolo === s), posiciones: pos ? { [s]: pos } : {} }), ...marcasSenal(senalS?.entradas, hoy), ...marcasSalida(senalS?.salidas, hoy)]
-    return m.length ? m.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)) : VACIO }, [r, s, senalS, hoy])   // eslint-disable-line
-  const grafico = useMemo(() => (senalDef ? graficoSenal(senalDef, data, s, referencias, { intervalo: estado.intervalo === 'semanal' ? 'semanal' : 'diario' }) : null), [senalDef, data, s, referencias, estado.intervalo])
+    return m.length ? marcasGrafico(m.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))) : VACIO }, [r, s, senalS, hoy])   // eslint-disable-line
+  const grafico = useMemo(() => { if (!senalDef) return null
+    if (!esDeVer(estado.intervalo)) return graficoSenal(senalDef, data, s, referencias, { intervalo: estado.intervalo === 'semanal' ? 'semanal' : 'diario' })
+    const refs = Object.fromEntries(Object.entries(referencias || {}).map(([t, v]) => [t, (v || []).filter(x => x.date <= hoy)]))
+    const g = graficoSenal(senalDef, data, s, refs, { intervalo: 'diario' }), filas = senalDef.tipo === 'condicion' ? senalDef.filas : senalDef.tipo === 'pasos' ? filasCatalogoConPasos(senalDef.def) : []
+    const gd = graficoDias(filas, data, s, dias, velas || [])
+    return gd ? { version: 1, eventos: [], ordenes: [], ...(g || {}), series: [...(g?.series || []), ...gd.series] } : g }, [senalDef, data, s, referencias, estado.intervalo, dias])   // eslint-disable-line
+  const datos = useMemo(() => velasGrafico(data), [data])
   const f = captura ? form : VACIA
   const marcando = !!captura
   const lineas = useMemo(() => lineasDe(r, s, f, ahora, terminada, marcando).map(l => ({ ...l, grosor: l.id === elegida ? (l.grosor || 1) + 2 : 1, soloEje: true })), [r, s, f, ahora, terminada, marcando, elegida])
-  const cajas = useMemo(() => cajasDe(r, s, f, ahora, hoy, terminada, marcando), [r, s, f, ahora, hoy, terminada, marcando])
+  const cajas = useMemo(() => cajasGrafico(cajasDe(r, s, f, ahora, hoy, terminada, marcando)), [r, s, f, ahora, hoy, terminada, marcando])
   const modo = captura || campoLinea
   if (!data.length) return <div style={{ height: alto, color: BZ.gris, padding: 10 }}>{s}: aún no cotiza el {fmt(hoy)}.</div>
-  return <Grafico data={data} emaRPeriod={null} emaLPeriod={null} definition={null} trades={trades} labelMode={1} visuals={null} slopeChanges={VACIO} grafico={grafico} razonamiento={false}
+  return <Grafico data={datos} emaRPeriod={null} emaLPeriod={null} definition={null} trades={trades} labelMode={1} visuals={null} slopeChanges={VACIO} grafico={grafico} razonamiento={false}
     customMarkers={marcas} pendingOrders={VACIO} simbolo={s} chartHeight={alto} fillHeight={false} indicadoresUsuario={indicadores} onIndicadores={onIndicadores}
     savedRangeRef={savedRangeRef} isNewResultRef={isNewResultRef} onChartReady={api => { apiRef.current = api }} syncRef={null} priceAlarms={VACIO} tlOpenTrades={VACIO} filterZones={VACIO}
     margenDerecha={10} anchoReplayRef={anchoRef} onAnchoReplay={null} onPriceAlarm={terminada && !mini ? null : onDobleClic} onAlertaPrecio={null}
@@ -114,7 +130,8 @@ export default function ReplayVarios({ inicial, cargaVelas, estrategias = [], ti
 
   // Las velas de todos (y del S&P 500), de 4 en 4, en el intervalo del Replay (§261). Las de las referencias de la señal y del minigráfico de
   // su ventana, diarias (como en el Replay de un valor: cada fila de la condición dice con qué velas se mira).
-  const intervalo = (inicial?.estado || inicial?.nuevo)?.intervalo === 'semanal' ? 'semanal' : 'diario'
+  const ivInicial = (inicial?.estado || inicial?.nuevo)?.intervalo, deVer = esDeVer(ivInicial)   // §417: también 15 min, 1 h, 4 h y mensuales
+  const intervalo = deVer || ivInicial === 'semanal' ? ivInicial : 'diario'
   const cargaDiarias = useMemo(() => (t) => cargaVelas(t, 'diario'), [cargaVelas])
   useEffect(() => { let vivo = true
     const vals = inicial?.estado?.valores || inicial?.nuevo?.valores || []
@@ -128,10 +145,11 @@ export default function ReplayVarios({ inicial, cargaVelas, estrategias = [], ti
       setVelas(out)
       if (!inicial?.estado) {
         const n = inicial.nuevo, ok = n.valores.filter(s => (out[s] || []).length)
-        const desde = primerDia(out, ok, n.fecha)
+        const todas = deVer ? [...new Set(ok.flatMap(s => out[s].map(v => v.date)))].sort().map(date => ({ date })) : VACIO
+        const desde = todas.length > 2 && n.fecha < todas[0].date.slice(0, 10) ? inicioConHistoria(todas) : (n.hasta ? ultimoDia(out, ok, n.fecha) : null) || primerDia(out, ok, n.hasta ? '' : n.fecha)
         if (!desde) { setAviso('No hay velas desde ese día.'); return }
         setEstado({ version: VERSION, valores: ok, desde, hoy: desde, capitalInicial: n.capitalInicial, comision: n.comision, ejecucion: n.ejecucion, acciones: [], retrocesos: 0, terminada: false, intervalo, ...(n.fuente ? { fuente: n.fuente } : {}) })
-        setGuardado(g => ({ ...g, nombre: nombreDe({ valores: ok, desde }) }))
+        setGuardado(g => ({ ...g, nombre: nombreDe({ valores: ok, desde, intervalo }) }))
       }
     })()
     return () => { vivo = false } }, [])   // eslint-disable-line
@@ -141,17 +159,28 @@ export default function ReplayVarios({ inicial, cargaVelas, estrategias = [], ti
   const calendario = useMemo(() => motorVelas ? [...new Set(Object.values(motorVelas).flatMap(v => v.map(x => x.date)))].sort().map(date => ({ date })) : VACIO, [motorVelas])
   // Las señales de la señal elegida, valor a valor (con las velas de sus referencias: índices, «Otro símbolo…»).
   const est = senal?.tipo === 'estrategia' ? estrategias.find(x => String(x.id) === String(senal.id)) : null
-  const senalDef = useMemo(() => (senal?.tipo === 'estrategia' ? (est ? { tipo: 'estrategia', id: est.id, def: est.definition, params: est.params || {} } : null) : senal), [senal, est])
+  const senalDef = useMemo(() => (senal?.tipo === 'estrategia' ? (est ? { tipo: 'estrategia', id: est.id, def: est.definition, params: deVer ? { ...(typeof est.params === 'string' ? JSON.parse(est.params || '{}') : est.params || {}), intervalo: 'diario' } : est.params || {} } : null) : senal), [senal, est])
   const [refs, setRefs] = useState({})
   const faltanRefs = useMemo(() => (senalDef && velas && estado ? simbolosSenalVarios(senalDef, estado.valores, tickersDe).filter(t => !refs[t] && !velas[t]) : VACIO), [senalDef, velas, refs, estado?.valores])   // eslint-disable-line
   useEffect(() => { if (!faltanRefs.length) return
-    Promise.all(faltanRefs.map(t => cargaDiarias(t).then(v => [t, (v || []).filter(x => x && !x.enCurso)]).catch(() => [t, []]))).then(l => setRefs(x => ({ ...x, ...Object.fromEntries(l) }))) }, [faltanRefs.join(',')])   // eslint-disable-line
+    Promise.all(faltanRefs.map(t => (deVer ? cargaVelas(t, intervalo) : cargaDiarias(t)).then(v => [t, (v || []).filter(x => x && !x.enCurso)]).catch(() => [t, []]))).then(l => setRefs(x => ({ ...x, ...Object.fromEntries(l) }))) }, [faltanRefs.join(',')])   // eslint-disable-line
   const velasDe = useMemo(() => (q) => (motorVelas?.[q] || refs[q] || (velas || {})[q] || VACIO), [motorVelas, refs, velas])
   const referencias = useMemo(() => (est ? Object.fromEntries(tickersDe(est.definition).map(t => [t, velasDe(t)])) : {}), [est, velasDe])   // eslint-disable-line
-  const motores = { tickersDe, deCondicion: senalesCondicion, deEstrategia: entradasYSalidasEstrategia, dePasos: senalesConPasos, intervalo }   // §394
+  // §417: con velas de horas, las filas en velas diarias o semanales piden las diarias de su símbolo (las de cada valor, si es de «cada valor»).
+  const [dias, setDias] = useState({})
+  const filasDias = useMemo(() => (!deVer || !senalDef ? VACIO : (senalDef.tipo === 'condicion' ? senalDef.filas || [] : senalDef.tipo === 'pasos' ? filasCatalogoConPasos(senalDef.def) : []).filter(f => f.velas === 'dias' || f.velas === 'semanales')), [senalDef, deVer])
+  const faltanDias = useMemo(() => (!estado ? VACIO : [...new Set(filasDias.flatMap(f => (f.quien === 'valor' ? estado.valores : [f.quien])))].filter(t => !dias[t])), [filasDias, dias, estado?.valores])   // eslint-disable-line
+  useEffect(() => { if (!faltanDias.length) return; let vivo = true
+    ;(async () => { const cola = [...faltanDias], out = {}
+      const una = async () => { while (cola.length) { const t = cola.shift(); try { out[t] = (await cargaDiarias(t) || []).filter(x => x && !x.enCurso) } catch (_) { out[t] = [] } } }
+      await Promise.all([una(), una(), una(), una()]); if (vivo) setDias(x => ({ ...x, ...out })) })()
+    return () => { vivo = false } }, [faltanDias.join(',')])   // eslint-disable-line
+  const serieDe = useMemo(() => { if (!deVer) return null; const hechas = {}
+    return (s) => (hechas[s] ||= serieDeVer({ velas: velasDe(s), graf: q => velasDe(q === 'valor' ? s : q), dias: q => dias[q === 'valor' ? s : q] || VACIO })) }, [deVer, velasDe, dias])
+  const motores = { tickersDe, deCondicion: senalesCondicion, deEstrategia: entradasYSalidasEstrategia, dePasos: senalesConPasos, intervalo: deVer ? 'diario' : intervalo, serieDe }   // §394
   // Para el motor (y «Ejecutar solo»), la condición con pasos va sin «tu última compra», como en el de un valor.
   // §270: con una vista del screener, solo las señales de un valor en los días en que está en la lista de esa semana.
-  const senalesMotor = useMemo(() => (!senalDef || !motorVelas || faltanRefs.length ? null : filtraSenalesVista(senalesVarios(senalDef, estado.valores, velasDe, motores), estado.fuente)), [senalDef, motorVelas, velasDe, faltanRefs.length])   // eslint-disable-line
+  const senalesMotor = useMemo(() => (!senalDef || !motorVelas || faltanRefs.length || faltanDias.length ? null : filtraSenalesVista(senalesVarios(senalDef, estado.valores, velasDe, motores), estado.fuente)), [senalDef, motorVelas, velasDe, faltanRefs.length, faltanDias.length, serieDe])   // eslint-disable-line
   const r = useMemo(() => estado && motorVelas ? calcula(estado, motorVelas, senalesMotor ? { senales: senalesMotor } : {}) : null, [estado, motorVelas, senalesMotor])
   // Las que se ven (▲, «Señal ⏭»): con pasos, con tus compras de cada valor (por si la condición mira «tu última compra»).
   const firmaCompras = senalDef?.tipo === 'pasos' && r ? JSON.stringify((r.marcas || []).filter(m => m.tipo === 'compra').map(m => [m.simbolo, m.fecha, m.precio])) : ''
@@ -246,14 +275,14 @@ export default function ReplayVarios({ inicial, cargaVelas, estrategias = [], ti
     onMover={mover} arrastre={arrastre} onCfg={v => setCfg(v)} cfgAbierta={cfg} autoActivo={autoActivo} {...extra} />
   const celda = (s, grande) => {
     return <div key={s} data-celda-varios={s} style={{ position: 'relative', background: '#1b1e25', border: `${hoySen.has(s) ? 2 : 1}px solid ${hoySen.has(s) ? BZ.morado : BZ.borde}`, borderRadius: 6, minWidth: 0 }}>
-      <div data-cabecera-varios={s} onDoubleClick={() => setAmpliado(a => (a === s ? null : s))} title="Doble clic: ampliar / volver a la rejilla" style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '2px 5px', fontSize: 12, borderBottom: `1px solid ${BZ.borde}`, cursor: 'default', minHeight: 24, whiteSpace: 'nowrap', overflow: 'hidden' }}>
-        <b>{s}</b><span style={{ color: BZ.gris, fontSize: 11 }}>{n2(ahoraDe(s))}</span>{hoySen.has(s) && <span title="Señal hoy" style={{ color: BZ.morado, fontWeight: 700 }}>{grande ? '▲ señal hoy' : '▲'}</span>}
+      <div data-cabecera-varios={s} onDoubleClick={() => setAmpliado(a => (a === s ? null : s))} title="Doble clic: ampliar / volver a la rejilla" style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '2px 5px', fontSize: 12, borderBottom: `1px solid ${BZ.borde}`, cursor: 'default', minHeight: 24, whiteSpace: 'nowrap', overflow: 'hidden', containerType: 'inline-size' }}>
+        <b>{s}</b><span className="rv-precio" style={{ color: BZ.gris, fontSize: 11, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{n2(ahoraDe(s))}</span>{hoySen.has(s) && <span title="Señal hoy" style={{ color: BZ.morado, fontWeight: 700 }}>{grande ? '▲ señal hoy' : '▲'}</span>}
         {!grande && panel(s, { cabecera: true, onEditar: v => setEditando(x => ({ ...x, [s]: v })), editando: !!editando[s], style: { marginLeft: 'auto' } })}
-        <button data-ampliar-varios={s} onClick={() => setAmpliado(a => (a === s ? null : s))} title={grande ? 'Volver a la rejilla (Esc)' : 'Ampliar este gráfico'} style={{ ...btn(), padding: grande ? '0 6px' : '0 5px', marginLeft: grande ? 'auto' : 0, fontSize: grande ? 12 : 11, lineHeight: grande ? undefined : '18px' }}>{grande ? '← Rejilla' : '⤢'}</button>
+        <button data-ampliar-varios={s} onClick={() => setAmpliado(a => (a === s ? null : s))} title={grande ? 'Volver a la rejilla (Esc)' : 'Ampliar este gráfico'} style={{ ...btn(), padding: grande ? '0 6px' : '0 5px', marginLeft: grande ? 'auto' : 0, flexShrink: 0, fontSize: grande ? 12 : 11, lineHeight: grande ? undefined : '18px' }}>{grande ? '← Rejilla' : '⤢'}</button>
       </div>
       {!grande && editando[s] && (r?.posiciones?.[s] || (r?.ordenesVivas || []).some(o => o.simbolo === s)) && panel(s, { sinBotones: true, style: { maxWidth: 'none', borderRadius: 0, border: 'none', borderBottom: `1px solid ${BZ.borde}`, boxShadow: 'none', background: '#232730' } })}
       <div style={{ position: 'relative' }}>
-        <GraficoValor Grafico={Grafico} simbolo={s} velas={motorVelas[s]} estado={estado} r={r} form={form} captura={captura && captura.s === s ? captura.campo : null} campoLinea={capturaLinea ? String(capturaLinea).split(':')[2] : null}
+        <GraficoValor Grafico={Grafico} simbolo={s} velas={motorVelas[s]} dias={dias[s] || null} estado={estado} r={r} form={form} captura={captura && captura.s === s ? captura.campo : null} campoLinea={capturaLinea ? String(capturaLinea).split(':')[2] : null}
           ahora={ahoraDe(s)} senalDef={senalDef} referencias={referencias} senalS={senales?.[s]} indicadores={indicadores} onIndicadores={onIndicadores} alto={grande ? 600 : R.alto} ver={ver} elegida={elegida}
           onClicPrecio={p => clic(s, p)} onDobleClic={grande ? (p => doble(s, p)) : (() => setAmpliado(s))} onLinea={linea(s)} mini={!grande} />
         {grande && panel(s, { style: { position: 'absolute', top: 6, right: 72, zIndex: 12 } })}
@@ -262,13 +291,15 @@ export default function ReplayVarios({ inicial, cargaVelas, estrategias = [], ti
   }
   return (
     <div data-replay-varios="" style={{ position: 'fixed', inset: 0, zIndex: 9000, background: BZ.fondo, color: BZ.texto, font: `13px/1.45 ${LETRA}`, display: 'flex' }}>
+      {/* §417: en los gráficos estrechos, la cabecera suelta primero el 🎯 y después el precio, para que Compra, Venta, ⚙ y ⤢ se vean enteros. */}
+      <style>{'@container (max-width: 300px) { .rv-diana { display: none } } @container (max-width: 200px) { .rv-precio { display: none } }'}</style>
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', borderBottom: `1px solid ${BZ.borde}`, flexWrap: 'wrap' }}>
           <b style={{ color: '#ffd166' }}>⏪ REPLAY · {esVista ? `${lista.length} de ${estado.valores.length} valores` : `${estado.valores.length} valores`}</b><Ayuda texto={AYUDA_VARIOS} etiqueta="Replay con varios valores" />
           {esVista && <span data-vista-varios-texto="" style={{ color: BZ.azul, fontSize: 12 }}>{textoVista(estado.fuente, estado.hoy)}{avisoNoSeAplica(estado.fuente.noSeAplican, estado.fuente.seAplicaDesde, id => FILTRO[id]?.nombre || id, estado.hoy) ? <span style={{ color: BZ.ambar }} data-no-se-aplica-varios=""> · ⚠ {avisoNoSeAplica(estado.fuente.noSeAplican, estado.fuente.seAplicaDesde, id => FILTRO[id]?.nombre || id, estado.hoy)}</span> : null} <Ayuda texto={AYUDA_VISTA_REPLAY} etiqueta="Vista del screener" /></span>}
           {onReiniciar && <span data-velas-varios="" title="Velas del Replay. Cambiarlas empieza un Replay nuevo (el de ahora se queda guardado)." style={{ display: 'inline-flex', gap: 2 }}>
-            {[['diario', 'D'], ['semanal', 'S']].map(([k, t]) => <button key={k} data-velas={k} onClick={() => { if (k !== intervalo) setCambioVelas(k) }} style={{ ...btn(intervalo === k), padding: '1px 7px' }}>{t}</button>)}</span>}
-          {intervalo === 'semanal' && <span style={{ color: BZ.gris, fontSize: 12 }}>velas semanales</span>}
+            {[['15m', '15m'], ['1h', '1h'], ['4h', '4h'], ['diario', 'D'], ['semanal', 'W'], ['mensual', 'M']].map(([k, t]) => <button key={k} data-velas={k} onClick={() => { if (k !== intervalo) setCambioVelas(k) }} style={{ ...btn(intervalo === k), padding: '1px 7px' }}>{t}</button>)}</span>}
+          {intervalo !== 'diario' && <span style={{ color: BZ.gris, fontSize: 12 }}>velas {NOMBRE_VELAS[intervalo]}</span>}
           {senales && <span style={{ color: BZ.morado, fontSize: 12 }}>{hoySen.size ? `▲ señal hoy en ${hoySen.size}` : 'hoy, ninguna señal'}</span>}
           <span style={{ marginLeft: 12 }} />
           {[['graficos', 'Gráficos'], ['ops', `Operaciones · ${r?.operaciones?.length || 0}`], ['valor', 'Por valor'], ['curva', 'Curva del capital']].map(([k, t]) =>
@@ -294,8 +325,8 @@ export default function ReplayVarios({ inicial, cargaVelas, estrategias = [], ti
           auto={{ activo: autoActivo, puede: !!senalesMotor, esEstrategia: senalDef?.tipo === 'estrategia', onCambia: ponAuto, senal: textoSenal }} />
       </div>
       {cambioVelas && <VentanaCambioVelas a={cambioVelas} desde={estado.desde} hoy={estado.hoy} onCancelar={() => setCambioVelas(null)}
-        onElige={m => { setCambioVelas(null); onReiniciar({ valores: estado.valores, fecha: m === 'inicio' ? estado.desde : estado.hoy, capitalInicial: estado.capitalInicial, comision: estado.comision, ejecucion: estado.ejecucion, intervalo: cambioVelas, ...(estado.fuente ? { fuente: estado.fuente } : {}) }) }} />}
-      {ventanaSenal && <VentanaSenal simbolo={primero} senal={cond ? deCadaValor(senal, primero) : null} velas={motorVelas?.[primero] || VACIO} cargaVelas={cargaDiarias} simbolosAzar={estado.valores} hoy={estado.hoy}
+        onElige={m => { setCambioVelas(null); onReiniciar({ valores: estado.valores, fecha: fechaAlCambiar(m === 'inicio' ? estado.desde : estado.hoy, intervalo, cambioVelas, calendario), ...(deVer || esDeVer(cambioVelas) ? { hasta: true } : {}), capitalInicial: estado.capitalInicial, comision: estado.comision, ejecucion: estado.ejecucion, intervalo: cambioVelas, ...(estado.fuente ? { fuente: estado.fuente } : {}) }) }} />}
+      {ventanaSenal && <VentanaSenal simbolo={primero} senal={cond ? deCadaValor(senal, primero) : null} velas={motorVelas?.[primero] || VACIO} cargaVelas={deVer ? (t => cargaVelas(t, intervalo)) : cargaDiarias} velasGrafico={deVer ? SOLO_VER[intervalo] : null} cargaDias={deVer ? cargaDiarias : null} simbolosAzar={estado.valores} hoy={estado.hoy}
         nota={`Con varios valores, lo que pongas en «${primero}» se mira en CADA valor de la lista (${estado.valores.length}), cada uno con sus velas. Si eliges otro valor de la lista (p. ej. «${estado.valores[1] || 'SPY'}») y ninguna fila de «${primero}», la señal sale SOLO en ese valor. Un índice u «Otro símbolo…» de fuera de la lista vale para todos.`}
         onAceptar={x => { setSenal(aCadaValor(x, primero)); setVentanaSenal(false); setAviso('') }} onCancelar={() => setVentanaSenal(false)} />}
     </div>)

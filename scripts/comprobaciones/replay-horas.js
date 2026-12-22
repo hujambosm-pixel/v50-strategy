@@ -55,7 +55,7 @@ const igual = (a, b, t) => ok(JSON.stringify(a) === JSON.stringify(b), t + (JSON
   ok(g && JSON.stringify(g.series[0].valores) === JSON.stringify([100, 100, 102, 102, 102]), 'la media diaria en el gráfico: 100 el lunes hasta las 17:30, que ya es 102; el martes a medias sigue en 102')
 
   // ── Empezar y cambiar de velas sin ver el futuro ──
-  ok(H.velaDelDia(V, '2026-12-01') === '2026-12-01T15:30' && H.velaDelDia(V, '2026-11-01') === V[1].date && H.velaDelDia(V, '2030-01-01') === V[7].date, 'se empieza en la primera vela del día elegido')
+  ok(H.velaDelDia(V, '2026-12-01') === '2026-12-01T15:30' && H.velaDelDia(V, '2026-11-01') === V[3].date && H.velaDelDia(V, '2030-01-01') === V[7].date, 'se empieza en la primera vela del día elegido; si es anterior a los datos, con un tercio de las velas (como mucho 100) ya a la vista')
   ok(H.fechaAlCambiar('2026-12-01T16:30', '1h', 'diario', V) === '2026-11-30', 'de 1 h (martes 16:30) a diarias: la última cerrada es la del lunes')
   ok(H.fechaAlCambiar('2026-12-01T17:30', '1h', 'diario', V) === '2026-12-01', '… y en la última del martes, la del martes')
   ok(H.fechaAlCambiar('2026-12-01T16:30', '1h', '15m', V) === '2026-12-01T17:15', 'de 1 h a 15 min: la de las 16:30 cierra a las 17:30 → la de las 17:15')
@@ -79,8 +79,27 @@ const igual = (a, b, t) => ok(JSON.stringify(a) === JSON.stringify(b), t + (JSON
   const m = D0.monta(React.createElement(RP.VentanaReplay, { simbolo: 'X', velas: V, intervalo: '1h', onEmpezar: f => { empezo = f }, onCancelar() {} }), RDC); await D0.espera(30)
   const txt = m.raiz.textContent
   ok(/De 1 hora/.test(txt) && /Hace 6 meses/.test(txt) && !/Hace 10 años/.test(txt), 'la ventana: «De 1 hora» y «Hace 6 meses» en vez de «Hace 10 años»')
-  ok(/30\/11\/2026 16:30/.test(txt), 'y dice la hora en que empiezas')
+  ok(/01\/12\/2026 15:30/.test(txt), 'y dice la hora en que empiezas')
   void empezo
+
+  // ── §417: varios valores ──
+  const RV = require(R + '/components/ReplayVarios.js'), Va = require(R + '/lib/replay/varios.js')
+  const Y = V.map(v => ({ ...v, open: v.open * 2, high: v.high * 2, low: v.low * 2, close: v.close * 2 })).slice(1)   // Y no tiene la primera
+  ok(RV.primerDia({ X: V, Y }, ['X', 'Y'], '2026-12-01') === '2026-12-01T15:30' && RV.ultimoDia({ X: V, Y }, ['X', 'Y'], '2026-11-30T23:59') === '2026-11-30T17:30', 'varios: empezar el martes es su primera vela; al cambiar de velas con el lunes visto, la última del lunes')
+  const vd = (q) => ({ X: V, Y })[q] || [], sd = (x) => H.serieDeVer({ velas: vd(x), graf: q => vd(q === 'valor' ? x : q), dias: () => D })
+  const sv = Va.senalesVarios({ tipo: 'condicion', filas: [{ ...sma(2, 'dias'), quien: 'valor' }] }, ['X', 'Y'], vd, { deCondicion: S.senalesCondicion, serieDe: sd })
+  igual([sv.X.entradas, sv.Y.entradas], [['2026-11-30T17:30', '2026-12-02T17:30'], ['2026-11-30T17:30', '2026-12-02T17:30']], 'varios: «cierre sobre la SMA 2 diaria» en cada valor, en la última vela de su día')
+  const vistos = {}; let nuevo = null
+  const mv = D0.monta(React.createElement(RV.default, { inicial: { nuevo: { valores: ['X', 'Y'], fecha: '2026-11-30', capitalInicial: 10000, comision: 1, ejecucion: 'apertura', intervalo: '1h' } },
+    cargaVelas: async (q) => vd(q), onSalir() {}, onReiniciar: n => { nuevo = n }, Grafico: p => { vistos[p.simbolo] = p; return React.createElement('div', null, p.simbolo) } }), RDC); await D0.espera(100)
+  ok(vistos.X && vistos.X.data.length === 1 && vistos.X.data[0].date === t('2026-11-30T15:30') && /velas de 1 hora/.test(mv.raiz.textContent) && /30\/11\/2026 15:30/.test(mv.raiz.textContent), 'varios: la pantalla empieza el lunes a las 15:30, con la hora en el gráfico y en la barra')
+  D0.pulsa(mv.raiz.busca(n => n.hasAttribute('data-varias'))); await D0.espera(40)
+  ok(vistos.X.data.length === 6 && vistos.Y.data.length === 5, '▶▶ 5 velas: X enseña 6 e Y 5 (empezó una después)')
+  D0.pulsa(mv.raiz.busca(n => n.getAttribute('data-velas') === 'diario')); await D0.espera(20)
+  D0.pulsa(mv.raiz.busca(n => n.getAttribute('data-cambio-velas') === 'hoy')); await D0.espera(20)
+  ok(nuevo && nuevo.intervalo === 'diario' && nuevo.fecha === '2026-12-01' && nuevo.hasta === true, 'cambiar a diarias desde el martes a las 17:30 (ya cerrado): Replay nuevo hasta el martes')
+  const F = require(R + '/lib/builder/fichas.js')
+  igual([F.plazo(200), F.plazo(200, 'semanal'), F.plazo(200, '1h'), F.plazo(20, '1h'), F.plazo(200, '15m'), F.plazo(20, 'mensual')], ['larga, de casi un año', 'muy larga, de más de un año', 'de un mes', 'corta', 'corta', 'muy larga, de más de un año'], 'la frase de una media según las velas: 200 velas de 1 hora son 29 días de bolsa')
   console.log(fallos ? `replay-horas: ${fallos} FALLOS` : 'replay-horas: todo bien')
   process.exit(fallos ? 1 : 0)
 })().catch(e => { console.error(e); process.exit(1) })

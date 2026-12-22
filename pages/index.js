@@ -24,7 +24,7 @@ import { BotonReplay, BotonDiana, VentanaReplay, BarraReplay, VentanaSenal, Vent
 import { FilaVelas, BotonBarra, DesplegableBuscador, SOLO_VER } from '../components/BarraGrafico'
 import { velasParaVer } from '../lib/velasHoras'   // §413: ver el gráfico con velas de 15m, 1h, 4h y mensuales   // §395: la barra de arriba con color; §396: la estrategia activa con buscador
 import { recortaVelas, desplazaRango, vecina, rangoVer, historiaReplay, velaDeInicio as velaDeInicioReplay } from '../lib/replay/grafico'
-import { esDeVer, historiaVer, serieDeVer, graficoDias, fechaAlCambiar, velasGrafico as velasGraficoVer, tradesGrafico, marcasGrafico, cajasGrafico } from '../lib/replay/horas'   // §416: el Replay con velas de horas y mensuales
+import { esDeVer, historiaVer, inicioConHistoria, serieDeVer, graficoDias, fechaAlCambiar, velasGrafico as velasGraficoVer, tradesGrafico, marcasGrafico, cajasGrafico } from '../lib/replay/horas'   // §416: el Replay con velas de horas y mensuales
 import { filasCatalogoConPasos } from '../lib/replay/conPasosPantalla'
 import { irA as replayIrA, calcula as replayCalcula, cifras as replayCifras } from '../lib/replay/motor'
 import { marcasDe as replayMarcas, nuevaAccion as nuevaAccionReplay, tradesDe as tradesReplayDe, configAuto as configAutoReplay } from '../lib/replay/orden'
@@ -55,7 +55,7 @@ import { nDeUniverso, reglaDeUniverso, nombreUniverso, FRASE_REGLA, cargaUnivers
 import AvisoUniverso from '../components/AvisoUniverso'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1482'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1483'.replace('Trading Simulator ','')
 // memo: una vez montada, la pantalla 🎯 se queda montada (oculta) al cambiar de sección; así no se vuelve a pintar
 // con cada render de la página mientras sus props no cambien (todas son estables: estado, apiFetch y onProbarOptimiza).
 const OptimizacionPanelMemo = memo(OptimizacionPanel)
@@ -2017,7 +2017,7 @@ export default function Home() {
     saleReplay(); if(esDeVer(a)) setVelasVer(a); else { setVelasVer(null); setEstrategiaIntervalo(a) } }
   useEffect(()=>{ const p=nuevoTrasCambioVelas; if(!p||replay) return
     if(!(historiaRepLista&&historiaRep.intervalo===p.intervalo&&historiaRep.velas.length>2)) return
-    setNuevoTrasCambioVelas(null); const d=velaDeInicioReplay(historiaRep.velas,p.fecha); if(d) empiezaReplay(d,p.aj) },[nuevoTrasCambioVelas,historiaRep,historiaRepLista,replay])   // eslint-disable-line
+    setNuevoTrasCambioVelas(null); const vs=historiaRep.velas, d=velasVer&&p.fecha<vs[0].date?inicioConHistoria(vs):velaDeInicioReplay(vs,p.fecha); if(d) empiezaReplay(d,p.aj) },[nuevoTrasCambioVelas,historiaRep,historiaRepLista,replay])   // eslint-disable-line
   // §257: el Replay es de la Watchlist (pedido por Sergi el 25/11): sus botones solo salen allí y, al ir a otra sección (Risk Mgmt, Fundamentals…), se guarda y se cierra.
   useEffect(()=>{ if(replay&&sidePanel!=='watchlist') saleReplay(); if(sidePanel!=='watchlist') setVentanaReplay(false) },[sidePanel])   // eslint-disable-line
   // Avanzar o retroceder n velas: la ventana visible se mueve con ella (misma anchura). Devuelve false si no se movió (▶ deja de reproducir).
@@ -2094,7 +2094,7 @@ export default function Home() {
   const [replayVarios,setReplayVarios]=useState(null)   // { nuevo } | { id, nombre, estado }
   const listasVarios=useMemo(()=>{ const de=ids=>watchlist.filter(w=>ids==null||(w.list_ids||[]).includes(ids)).map(w=>w.symbol).filter(Boolean)
     return [{nombre:'Toda la Watchlist',simbolos:[...new Set(de(null))]},...(wlLists||[]).map(l=>({nombre:l.name,simbolos:[...new Set(de(l.id))]}))].filter(l=>l.simbolos.length>=2) },[watchlist,wlLists])
-  const cargaVelasVarios=useCallback((s,iv='diario')=>apiFetch(`/api/velas?simbolo=${encodeURIComponent(s)}`).then(r=>r.ok?r.json():null).then(j=>j?.velas?.length?historiaReplay(j.velas,iv==='semanal'?'semanal':'diario',j.semanaAbierta):[]).catch(()=>[]),[])   // §261: también semanales
+  const cargaVelasVarios=useCallback((s,iv='diario')=>esDeVer(iv)?cargaVelasVer(s,iv):apiFetch(`/api/velas?simbolo=${encodeURIComponent(s)}`).then(r=>r.ok?r.json():null).then(j=>j?.velas?.length?historiaReplay(j.velas,iv==='semanal'?'semanal':'diario',j.semanaAbierta):[]).catch(()=>[]),[])   // §261: también semanales
   const abreVarios=()=>{ setMisReplays(null); abreVentanaReplay('lista') }   // §262: «＋ Con varios valores» abre la ventana única con una lista
   const abreMisReplays=async()=>{ if(!ctxReplay){ setMisReplays({filas:[],cargando:false,error:'Sin conexión con la base.'}); return }
     setMisReplays({filas:[],cargando:true,error:''})
@@ -5869,7 +5869,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1482</title>
+        <title>Trading Simulator V9.1483</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -5958,7 +5958,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1482
+            <span className="dot"/>Trading Simulator V9.1483
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}
@@ -7693,7 +7693,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                           title="Añadir indicadores al gráfico (medias, Bollinger, RSI, MACD, volumen)">Indicadores</BotonBarra>
                         <BotonBarra tipo="ale" onClick={()=>abreNuevaAlerta(null)} data-boton-alerta=""
                           title={`Crear una alerta en ${simbolo}`}>Alerta</BotonBarra>
-                        {sidePanel==='watchlist'&&!verActivo&&<BotonReplay activo={!!replay} onClick={()=>replay?saleReplay():abreVentanaReplay()}/>}
+                        {sidePanel==='watchlist'&&<BotonReplay activo={!!replay} onClick={()=>replay?saleReplay():abreVentanaReplay()}/>}
                         {sidePanel==='watchlist'&&replay&&!replay.terminada&&<BotonDiana activo={!!capturaReplay} onClick={()=>capturaReplay?limpiaMarcaReplay():marcaReplay()}/>}
                         {/* §396: las cifras de la vela van dentro del gráfico, arriba a la izquierda (CandleChart, sin externalLegendRef). */}
                         <span style={{flex:1,minWidth:0}}/>
@@ -7911,7 +7911,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                           title="Añadir indicadores al gráfico (medias, Bollinger, RSI, MACD, volumen)">Indicadores</BotonBarra>
                         <BotonBarra tipo="ale" onClick={()=>abreNuevaAlerta(null)} data-boton-alerta=""
                           title={`Crear una alerta en ${simbolo}`}>Alerta</BotonBarra>
-                        {sidePanel==='watchlist'&&!verActivo&&<BotonReplay activo={!!replay} onClick={()=>replay?saleReplay():abreVentanaReplay()}/>}
+                        {sidePanel==='watchlist'&&<BotonReplay activo={!!replay} onClick={()=>replay?saleReplay():abreVentanaReplay()}/>}
                         {sidePanel==='watchlist'&&replay&&!replay.terminada&&<BotonDiana activo={!!capturaReplay} onClick={()=>capturaReplay?limpiaMarcaReplay():marcaReplay()}/>}
                         <span style={{flex:1,minWidth:0}}/>
                         {rulerOn&&<span style={{fontSize:9,color:'#ffd166',flexShrink:0}}>Ctrl=imán · dbl=borrar</span>}
