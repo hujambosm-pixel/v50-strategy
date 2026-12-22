@@ -4850,3 +4850,10 @@ Condición nueva en «Rupturas» (lib/condiciones/vcp.js, con la regla entera y 
 - ALERTAS LEJANAS: a más de un 15 % del precio (LEJOS_PCT) no cuentan para la escala; sale una etiqueta en el borde («🔔 19,16 ↑») y, al pulsarla, el gráfico se encoge para enseñarla mientras está elegida.
 - VENTANA: caducidad y nota, en «Más opciones» (abierta si ya tienen algo); el botón apagado se lee y al lado dice qué falta.
 - Comprobación alertas-panel.js y un caso nuevo en dibujos-pantalla.js (al probarlo en la app, iluminar un dibujo la tiraba).
+
+## §421 — El panel derecho: las cabeceras no se mueven
+
+- Pedido por Sergi el 22/12. «RESUMEN / ALERTAS» (y «REPLAY») quedan fijas y se desplaza lo de debajo (data-cuerpo-der). En «Alertas» tampoco se mueven sus pestañas, el buscador ni «+ Nueva», y «Última comprobación» queda siempre abajo: solo se desplaza la lista (data-lista-alertas).
+- «Líneas ▾», que estaba al final de la lista, pasa a ser un ⚙ junto a «+ Nueva», con el título «Cómo se ven tus alertas de precio en el gráfico»; el «?» va a su lado.
+- Visto al probarlo: los «?» de TODA la app juntaban sus líneas en un solo párrafo (BuilderAyuda con white-space normal). Ahora respetan los saltos de línea (pre-line).
+- Comprobación en alertas-panel.js. La cabecera de la Watchlist («N valores») queda para su repaso.

@@ -55,7 +55,7 @@ import { nDeUniverso, reglaDeUniverso, nombreUniverso, FRASE_REGLA, cargaUnivers
 import AvisoUniverso from '../components/AvisoUniverso'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1486'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1487'.replace('Trading Simulator ','')
 // memo: una vez montada, la pantalla 🎯 se queda montada (oculta) al cambiar de sección; así no se vuelve a pintar
 // con cada render de la página mientras sus props no cambien (todas son estables: estado, apiFetch y onProbarOptimiza).
 const OptimizacionPanelMemo = memo(OptimizacionPanel)
@@ -5881,7 +5881,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1486</title>
+        <title>Trading Simulator V9.1487</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -5970,7 +5970,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1486
+            <span className="dot"/>Trading Simulator V9.1487
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}
@@ -8246,17 +8246,19 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
 
                 {/* Panel derecho de métricas */}
                 {sidePanel!=='multi'&&sidePanel!=='risk'&&(   /* §218: también sin backtest (solo «Alertas») */
-                  <div data-panel-derecho={pesDer} style={{width:rightPanelW,flexShrink:0,borderLeft:'1px solid var(--border)',background:'var(--bg2)',overflowY:'auto',position:'relative'}} onContextMenu={pesDer==='resumen'?e=>openCtx(e,'metrics'):undefined}>
+                  <div data-panel-derecho={pesDer} style={{width:rightPanelW,flexShrink:0,borderLeft:'1px solid var(--border)',background:'var(--bg2)',overflow:'hidden',display:'flex',flexDirection:'column',position:'relative'}} onContextMenu={pesDer==='resumen'?e=>openCtx(e,'metrics'):undefined}>
                     {/* Resize handle — left edge */}
                     <div onMouseDown={e=>{rightResizing.current=true;rightStartX.current=e.clientX;rightStartW.current=rightPanelW;document.body.style.cursor='col-resize';document.body.style.userSelect='none'}}
                       style={{position:'absolute',top:0,left:0,width:4,height:'100%',cursor:'col-resize',zIndex:20,
                         background:'transparent',transition:'background 0.15s'}}
                       onMouseOver={e=>e.currentTarget.style.background='rgba(0,212,255,0.25)'}
                       onMouseOut={e=>e.currentTarget.style.background='transparent'}/>
-                    <div style={{padding:'0 8px',borderBottom:'1px solid var(--border)',display:'flex',alignItems:'stretch',gap:2}}>
+                    <div data-pestanas-der style={{padding:'0 8px',borderBottom:'1px solid var(--border)',display:'flex',alignItems:'stretch',gap:2,flexShrink:0}}>
                       {hayResumenDer&&<button data-pestana-der="resumen" onClick={()=>setPestanaDer('resumen')} style={{background:'transparent',border:'none',borderBottom:pesDer==='resumen'?'2px solid var(--accent)':'2px solid transparent',color:pesDer==='resumen'?'#b8d8f0':'var(--text3)',fontFamily:MONO,fontSize:10,letterSpacing:'0.08em',fontWeight:600,padding:'7px 6px',cursor:'pointer'}}>RESUMEN · {displayedSimbolo||simbolo}</button>}
                       {replay?<span data-pestana-der="replay" style={{borderBottom:'2px solid #ffd166',color:'#ffd166',fontFamily:MONO,fontSize:10,letterSpacing:'0.08em',fontWeight:600,padding:'7px 6px'}}>REPLAY</span>:(()=>{const n=(alertasN.alertas||[]).filter(a=>a.activa).length,sv=alertasN.sinVer;return <button data-pestana-der="alertas" title={`Tus alertas: ${n} encendida${n===1?'':'s'}${sv?` · ${sv} aviso${sv===1?'':'s'} sin ver`:''}`} onClick={()=>setPestanaDer('alertas')} style={{background:'transparent',border:'none',borderBottom:pesDer==='alertas'?'2px solid var(--accent)':'2px solid transparent',color:pesDer==='alertas'?'#b8d8f0':'var(--text3)',fontFamily:MONO,fontSize:10,letterSpacing:'0.08em',fontWeight:600,padding:'7px 6px',cursor:'pointer',display:'flex',alignItems:'center',gap:4}}><EstiloAlertas/><span data-campana-pestana className={sv?'al-campana':undefined} style={{fontSize:12,lineHeight:1,opacity:n||sv?1:0.4}}>🔔</span>ALERTAS{sv?<span data-sin-ver style={{background:'#ff4d6d',color:'#fff',borderRadius:8,padding:'0 6px',letterSpacing:0}}>{sv}</span>:n?<span style={{color:'#00e5a0',letterSpacing:0}}>{n}</span>:null}</button>})()}
                     </div>
+                    {/* §421: las pestañas de arriba no se mueven; se desplaza esto (en «Alertas», su lista) */}
+                    <div key={pesDer} data-cuerpo-der style={{flex:1,minHeight:0,overflowY:pesDer==='alertas'?'hidden':'auto'}}>
                     {pesDer==='replay'&&calcReplay&&<PanelOperar onSalir={saleReplay} onAjustes={c=>{ recuerdaAjustesReplay({...replay,...c}); if((replay.acciones||[]).length) setAvisoLineaReplay(`Recalculado desde el principio con ${textoAjusteReplay(c)}.`); setReplay(r=>r?{...r,...c}:r) }} estado={replay} simbolo={replay.valores[0]} r={calcReplay} cif={cifReplay} onTerminar={v=>{ if(v) limpiaMarcaReplay(); terminaReplay(v) }}
                       form={formReplay} onForm={setFormReplay} cfg={cfgReplay} onCfg={setCfgReplay} auto={autoPanelReplay}
                       nombre={replayGuardado.nombre||nombreReplayDe(replay)} onNombre={nombraReplay} guardado={replayGuardado.estado} onMisReplays={abreMisReplays}/>}
@@ -8276,6 +8278,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                     {/* Diagnóstico de la estrategia: plegable, calculado en el cliente con lib/diagnostico.js */}
                     <DiagnosticoPanel result={result}/>
                     </>}
+                    </div>
                   </div>
                 )}
               </div>

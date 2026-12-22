@@ -65,6 +65,12 @@ const igual = (a, b, t) => { const x = JSON.stringify(a), y = JSON.stringify(b);
   m.quita()
   m = crea({ estado: { ...estado, saltos }, elegida: 'z' }); await D.espera(60); ok(ids() === 'z', 'una alerta elegida lleva a su pestaña (la apagada, a «Apagadas»)'); m.quita()
 
+  // §421: la cabecera va fuera de la lista que se desplaza, con ⚙ y «+ Nueva»; ⚙ abre el estilo de las líneas ahí mismo.
+  m = crea({ estado, estiloLineas: PA.ESTILO_LINEAS_DEFECTO, onEstiloLineas: c => llamadas.push(c) }); await D.espera(20); llamadas.length = 0
+  const cab = () => m.raiz.conAtributo('data-cabecera-alertas')[0], lis = m.raiz.conAtributo('data-lista-alertas')[0]
+  ok(['data-pest-alertas', 'data-busca-alerta', 'data-nueva-alerta', 'data-ver-lineas'].every(a => cab().conAtributo(a).length && !lis.conAtributo(a).length) && lis.conAtributo('data-alerta').length === 5 && !cab().conAtributo('data-estilo-lineas').length, 'cabecera fija: pestañas, buscador, «+ Nueva» y ⚙ fuera de la lista')
+  D.pulsa(cab().conAtributo('data-ver-lineas')[0]); await D.espera(10); ok(cab().conAtributo('data-estilo-lineas').length === 1, '⚙ abre el estilo de las líneas en la cabecera'); m.quita()
+
   // La tarjeta del gráfico y la ventana.
   const RDS = require('react-dom/server'), html = (c, p) => RDS.renderToString(React.createElement(c, p)).split('<!-- -->').join('')
   const t1 = html(PA.TarjetaAlerta, { alerta: lista[3], ahora: 100, onCerrar() {} }), t2 = html(PA.TarjetaAlerta, { salto: saltos[4], onCerrar() {} })

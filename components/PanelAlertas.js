@@ -92,7 +92,7 @@ const AYUDA = 'Cómo funcionan las alertas\n\n' +
   '• «Toca el precio» mira el máximo y el mínimo del día, no solo el cierre: salta aunque solo toque el precio un momento entre dos pasadas.\n' +
   'Ejemplo: «Toca 100» con el precio a 95 (le falta un 5,3 %); a las 16:42 sube a 100,30 y a las 16:45 ya está en 99,80. La pasada de las 16:45 ve que el máximo del día es 100,30 y avisa.\n' +
   '• «Cierra por encima / por debajo» y «Condición» se miran al cierre del día (pasadas de después de las 22:00) o, si eliges velas de 15 min, 1 h o 4 h, al cierre de cada vela.\n' +
-  '• Las líneas discontinuas del gráfico son tus alertas de precio (su color y grosor, en «Líneas»). La elegida se mueve arrastrándola o con las flechas ↑ ↓ (cada pulsación, un 0,1 % del precio; con Mayúsculas, un 1 %), Supr la borra y Esc la suelta. Si está a más de un 15 % del precio, sale como una etiqueta en el borde, para no aplastar las velas.\n' +
+  '• Las líneas discontinuas del gráfico son tus alertas de precio (su color, grosor y trazo, en ⚙). La elegida se mueve arrastrándola o con las flechas ↑ ↓ (cada pulsación, un 0,1 % del precio; con Mayúsculas, un 1 %), Supr la borra y Esc la suelta. Si está a más de un 15 % del precio, sale como una etiqueta en el borde, para no aplastar las velas.\n' +
   '• Doble clic en el gráfico o 🎯 crea una nueva en ese precio.'
 
 // §420: las animaciones, en un solo sitio (las usan la pestaña, la bandeja, la 🔔 y el gráfico). Con «reducir movimiento» de Windows, ninguna.
@@ -251,8 +251,10 @@ export function PanelAlertas({ simbolo, ahora, estado, onNueva, onEditar, onEleg
   const pestana = (k, t, n, rojo = false) => <button key={k} data-pest-alertas={k} aria-pressed={pest === k} onClick={() => setMia(k)} style={{ flex: '1 0 auto', background: 'transparent', border: 'none', borderBottom: `2px solid ${pest === k ? 'var(--accent)' : 'transparent'}`, color: pest === k ? 'var(--text)' : CLARO, fontFamily: MONO, fontSize: 12, fontWeight: pest === k ? 700 : 400, padding: '8px 4px', cursor: 'pointer', whiteSpace: 'nowrap' }}>{t} {rojo ? <span style={{ background: ROJO, color: '#fff', borderRadius: 8, padding: '0 6px', fontWeight: 700 }}>{n}</span> : n}</button>
   const ec = estado.ultimaPasada !== undefined ? estadoComprobador(estado.ultimaPasada, new Date()) : null
   return (
-    <div data-panel-alertas style={{ fontFamily: MONO }}>
+    <div data-panel-alertas style={{ fontFamily: MONO, height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
       <EstiloAlertas/>
+      {/* §421: la cabecera (pestañas, buscador, «+ Nueva», ⚙ y «?») no se mueve; solo se desplaza la lista. */}
+      <div data-cabecera-alertas style={{ flexShrink: 0, borderBottom: '1px solid var(--border)' }}>
       <div style={{ display: 'flex', borderBottom: '1px solid var(--border)' }}>
         {pestana('activas', 'Activas', nActivas)}{pestana('saltaron', 'Saltaron', sinVer.length || '', sinVer.length > 0)}{pestana('apagadas', 'Apagadas', todas.length - nActivas)}
       </div>
@@ -262,23 +264,12 @@ export function PanelAlertas({ simbolo, ahora, estado, onNueva, onEditar, onEleg
           {busca && <button data-limpia-busca onClick={() => setBusca('')} title="Limpiar" style={{ position: 'absolute', right: 3, top: 3, background: 'transparent', border: 'none', color: CLARO, cursor: 'pointer' }}>✕</button>}
         </span> : <span style={{ flex: 1 }}>{sinVer.length > 1 && <button data-todos-vistos onClick={() => prueba(estado.vistos({ ids: saltos.filter(s => !s.visto).map(s => s.id) }))} style={boton({ color: VERDE, borderColor: VERDE, fontSize: 11 })}>✓ Todos vistos</button>}</span>}
         <button data-nueva-alerta onClick={onNueva} title={`Nueva alerta en ${sim}`} style={boton({ color: '#000', background: 'var(--accent)', borderColor: 'var(--accent)', fontWeight: 700, fontSize: 12, padding: '4px 9px' })} disabled={!estado.disponible}>+ Nueva</button>
-      </div>
-      {(estado.error || fallo) && <div style={{ padding: '4px 10px', fontSize: 12, color: ROJO }}>⚠ {fallo || estado.error}</div>}
-      {pest === 'activas' && <>
-        {precio.length > 0 && <>{titulo('Precio · de más cerca a más lejos')}{precio.map(fila)}</>}
-        {senal.length > 0 && <>{titulo('Esperan una señal')}{senal.map(fila)}</>}
-        {!precio.length && !senal.length && nada(busca.trim() ? 'Ninguna alerta con ese texto.' : 'No tienes alertas activas. Crea una con «+ Nueva» o con doble clic en el gráfico, en el precio que quieras.')}
-      </>}
-      {pest === 'apagadas' && (apagadas.length ? apagadas.map(fila) : nada(busca.trim() ? 'Ninguna alerta con ese texto.' : 'Ninguna. Aquí quedan las que ya saltaron una vez, las que pausas y las caducadas.'))}
-      {pest === 'saltaron' && (avisos.length ? primeroSinVer(avisos).slice(0, 50).map(g => <FilaAviso key={g.clave} g={g} onSalto={onElegirSalto} onVistos={ids => prueba(estado.vistos({ ids }))}/>) : nada('Todavía no ha saltado ninguna.'))}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 10px' }}>
-        <span data-comprobador={ec ? (ec.aviso ? 'aviso' : 'ok') : undefined} title={estado.ultimaPasada ? `La tarea de Windows «TradingSimulator - alertas» mira tus alertas de lunes a viernes de 9:00 a 23:00 cada 5 minutos, aunque la app esté cerrada (con el PC encendido). Última pasada: ${estado.ultimaPasada.texto}` : 'La tarea de Windows «TradingSimulator - alertas» aún no ha apuntado ninguna pasada.'}
-          style={{ flex: 1, fontSize: 11, color: ec?.aviso ? AMARILLO : CLARO }}>{ec?.texto || ''}</span>
-        {onEstiloLineas && <button data-ver-lineas onClick={() => setVerLineas(v => !v)} title="Color, grosor y trazo de las líneas de alerta del gráfico" style={boton()}>Líneas {verLineas ? '▴' : '▾'}</button>}
+        {onEstiloLineas && <button data-ver-lineas aria-expanded={verLineas} onClick={() => setVerLineas(v => !v)} title="Configurar cómo se ven tus alertas en el gráfico: color, grosor y trazo de sus líneas" style={boton({ fontSize: 13, padding: '3px 7px', color: verLineas ? 'var(--accent)' : CLARO, borderColor: verLineas ? 'var(--accent)' : 'var(--border)' })}>⚙</button>}
         <Ayuda texto={AYUDA}/>
       </div>
       {verLineas && onEstiloLineas && estiloLineas && (
         <div data-estilo-lineas style={{ padding: '6px 10px', borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 6, fontSize: 11, color: CLARO }}>
+          <div style={{ fontSize: 12, color: 'var(--text)' }}>Cómo se ven tus alertas de precio en el gráfico</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>Color
             {COLORES_LINEAS.map(c => <button key={c} onClick={() => onEstiloLineas({ color: c })} title={c} style={{ width: 16, height: 16, borderRadius: 3, background: c, cursor: 'pointer', border: estiloLineas.color === c ? '2px solid var(--text)' : '1px solid var(--border)', padding: 0 }}/>)}
           </div>
@@ -289,6 +280,21 @@ export function PanelAlertas({ simbolo, ahora, estado, onNueva, onEditar, onEleg
             {TRAZOS_LINEAS.map(([v, n, d]) => <button key={v} onClick={() => onEstiloLineas({ trazo: v })} title={n} style={boton({ color: estiloLineas.trazo === v ? 'var(--accent)' : 'var(--text2)', borderColor: estiloLineas.trazo === v ? 'var(--accent)' : 'var(--border)' })}>{d}</button>)}
           </div>
         </div>)}
+      {(estado.error || fallo) && <div style={{ padding: '4px 10px', fontSize: 12, color: ROJO }}>⚠ {fallo || estado.error}</div>}
+      </div>
+      <div data-lista-alertas style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+      {pest === 'activas' && <>
+        {precio.length > 0 && <>{titulo('Precio · de más cerca a más lejos')}{precio.map(fila)}</>}
+        {senal.length > 0 && <>{titulo('Esperan una señal')}{senal.map(fila)}</>}
+        {!precio.length && !senal.length && nada(busca.trim() ? 'Ninguna alerta con ese texto.' : 'No tienes alertas activas. Crea una con «+ Nueva» o con doble clic en el gráfico, en el precio que quieras.')}
+      </>}
+      {pest === 'apagadas' && (apagadas.length ? apagadas.map(fila) : nada(busca.trim() ? 'Ninguna alerta con ese texto.' : 'Ninguna. Aquí quedan las que ya saltaron una vez, las que pausas y las caducadas.'))}
+      {pest === 'saltaron' && (avisos.length ? primeroSinVer(avisos).slice(0, 50).map(g => <FilaAviso key={g.clave} g={g} onSalto={onElegirSalto} onVistos={ids => prueba(estado.vistos({ ids }))}/>) : nada('Todavía no ha saltado ninguna.'))}
+      </div>
+      <div style={{ flexShrink: 0, padding: '6px 10px', borderTop: '1px solid var(--border)' }}>
+        <span data-comprobador={ec ? (ec.aviso ? 'aviso' : 'ok') : undefined} title={estado.ultimaPasada ? `La tarea de Windows «TradingSimulator - alertas» mira tus alertas de lunes a viernes de 9:00 a 23:00 cada 5 minutos, aunque la app esté cerrada (con el PC encendido). Última pasada: ${estado.ultimaPasada.texto}` : 'La tarea de Windows «TradingSimulator - alertas» aún no ha apuntado ninguna pasada.'}
+          style={{ flex: 1, fontSize: 11, color: ec?.aviso ? AMARILLO : CLARO }}>{ec?.texto || ''}</span>
+      </div>
     </div>
   )
 }
