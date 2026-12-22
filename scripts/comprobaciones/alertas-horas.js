@@ -33,6 +33,8 @@ const seg = (t) => Date.parse(t) / 1000
   const vf = velas('1h', a_las('21:01'))
   ok(vf[vf.length - 1].cerrada && vf[vf.length - 1].fin === sesion.end && vf[vf.length - 1].ultima, 'la última de 1 h (21:30) cierra a las 22:00 con la bolsa, no a las 22:30')
 
+  igual([a_las('17:45') + 5, a_las('17:45') + 19.5, a_las('17:45') + 20, a_las('17:50') + 5].map(H.esperaCierre), [15, 1, 0, 0], 'la pasada de las 18:45:05 espera 15 s a la vela que acaba de cerrar; la de las 18:50, nada')
+
   // ── «Cierra por encima de 100» ──
   let r = corre(cierra('1h'), a_las('16:31')); ok(!r.saltos.length && r.estado.visto === a_las('16:30'), '17:31: las dos primeras cierran por debajo, no salta')
   r = corre(cierra('1h'), a_las('17:15'), r.estado); ok(!r.saltos.length, '18:15: la de 17:30 aún no ha cerrado')

@@ -4835,3 +4835,7 @@ Condición nueva en «Rupturas» (lib/condiciones/vcp.js, con la regla entera y 
 - VENTANA: fila «Con qué velas» con «?»; sale con las del gráfico si está en 15m, 1h o 4h. Con 15 min propone «Una vez al día». La 🔔 de una línea sale también en el gráfico de horas.
 - FALLO ARREGLADO: sincronizaAviso (lib/senales/guardadas.js) pedía las alertas sin tipo ni ámbito, así que planAviso nunca reconocía la de la señal: cada vez que se guardaba con «Avisarme» se creaba otra, y al quitarlo no se borraba. Además, el comprobador mira una sola vez las repetidas.
 - Comprobación alertas-horas.js (a mano: vela de 17:30 a 18:30 cierra en 100,60 → salta).
+
+## §419 — El aviso de una vela de horas no llega 5 minutos tarde
+
+- Visto con una alerta de verdad: la tarea pasó a las 18:45:05, y la vela que cerró a las 18:45 no se da por cerrada hasta 20 segundos después (MARGEN), así que quedaba para las 18:50. Ahora, si la pasada empieza en esos 20 segundos y hay alertas con velas de horas, espera (esperaCierre) y mira entonces.

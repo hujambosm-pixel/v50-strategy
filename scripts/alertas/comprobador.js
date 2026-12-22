@@ -30,7 +30,8 @@ const { preparaEsm, RAIZ } = require('../guardian/cargaEsm')
 const arg = (n) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : null }
 const ENSAYO = process.argv.includes('--ensayo'), SIN_AVISO = ENSAYO || process.argv.includes('--sin-aviso')
 const SIN_REGISTRO = ENSAYO || process.argv.includes('--sin-registro')
-const USUARIO = arg('--usuario'), PRECIOS = arg('--precios'), AHORA = arg('--ahora') ? new Date(arg('--ahora')) : new Date()
+const USUARIO = arg('--usuario'), PRECIOS = arg('--precios')
+let AHORA = arg('--ahora') ? new Date(arg('--ahora')) : new Date()   // solo cambia si se espera al cierre de una vela (§419)
 const CARPETA = path.join(os.homedir(), 'Documents', 'TradingSimulator_alertas')
 const ESTADO_HORAS = arg('--estado-horas') || (PRECIOS ? null : path.join(CARPETA, '_horas.json'))
 const MAX_AVISOS = 3, A_LA_VEZ = 4
@@ -340,6 +341,8 @@ async function enTandas(xs, n, fn) { let i = 0; await Promise.all(Array.from({ l
     const buenas = alertas.filter(a => M.TIPOS_LISTOS.includes(a.tipo) && !M.validaAlerta(a).length)
     const H = require(path.join(RAIZ, 'lib', 'alertas', 'horas.js'))
     const deHoras = buenas.filter(a => H.velasAlerta(a)), listas = buenas.filter(a => !H.velasAlerta(a))   // §418
+    const espera = deHoras.length && !PRECIOS && !arg('--ahora') ? H.esperaCierre(Date.now() / 1000) : 0
+    if (espera) { await new Promise(r => setTimeout(r, espera * 1000)); AHORA = new Date() }   // §419
     for (const a of alertas) if (!buenas.includes(a)) apunta(`· ${a.simbolo} (${a.tipo}): no se mira (${M.validaAlerta(a).join(' ') || 'tipo aún no disponible'})`)
     // §387: las estrategias de las alertas «Señal de una estrategia», tal como están ahora en la base (de su dueño).
     const estrategias = {}
