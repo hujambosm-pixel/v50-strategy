@@ -17,7 +17,7 @@ const sel = { background: K.caja, color: K.texto, border: `1px solid ${K.borde}`
 const filaNueva = (k, sim) => k === 'mientras' ? { quien: sim, velas: 'diarias', si: { c: 'precioVsMedia', p: { lado: 'encima', tipo: 'EMA', periodo: 200 } } }
   : k === 'paso2' ? filaMovimientoNueva(sim, 'paso1') : k === 'anula' ? { ...filaMovimientoNueva(sim, 'paso1'), mov: 'sube' } : filaMovimientoNueva(sim)
 
-export default function EditorConPasos({ simbolo, def, onCambia }) {
+export default function EditorConPasos({ simbolo, def, onCambia, velasGrafico = null }) {
   const sim = String(simbolo || '').toUpperCase()
   const pon = (c) => onCambia(ajustaConPasos({ ...def, ...c }))
   const errores = validaConPasos(def)
@@ -30,7 +30,7 @@ export default function EditorConPasos({ simbolo, def, onCambia }) {
           <Ayuda texto={AYUDA_PASOS[k]} etiqueta={TITULO[k]} zIndice={10100}/>
           {quitable && <button type="button" data-quita-seccion={k} title="Quitar" onClick={() => pon({ [k]: null })} style={{ ...enlace, marginLeft: 'auto', color: K.gris, fontSize: 15 }}>✕</button>}
         </div>
-        <FilasAlerta simbolo={sim} filas={def[k].filas} para="señal" conO movimientos={referenciasPara(k, def)}
+        <FilasAlerta simbolo={sim} filas={def[k].filas} para="señal" conO velasGrafico={velasGrafico} movimientos={referenciasPara(k, def)}
           onCambia={fs => pon({ [k]: { ...def[k], filas: fs } })}/>
         {k === 'paso1' && def.paso2 && (
           <label style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 6, fontFamily: 'inherit', marginTop: 6, color: K.gris, width: 'auto' }}>

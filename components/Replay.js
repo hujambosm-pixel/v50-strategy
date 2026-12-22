@@ -7,7 +7,8 @@ import { MONO } from '../lib/utils'
 import Ayuda from './BuilderAyuda'
 import { leeAjustesReplay, BotonSalirReplay } from './PanelReplay'
 export { BotonSalirReplay }
-import { inicioHace, inicioAlAzar, velaDeInicio, posicion, anosCargados } from '../lib/replay/grafico'
+import { inicioHace, inicioAlAzar, velaDeInicio, posicion, anosCargados, fmtFecha } from '../lib/replay/grafico'
+import { esDeVer, conHora, NOMBRE_VELAS, velaDelDia, velaHaceDias, diasCargados } from '../lib/replay/horas'   // §416
 import FilasAlerta from './FilasAlerta'
 import EditorConPasos from './EditorConPasos'
 import MiniGraficoPasos from './MiniGraficoPasos'
@@ -19,9 +20,9 @@ import { FILTRO } from '../lib/screener/filtros'
 import { filtraValores } from '../lib/builder/buscar'   // §296
 import ConLimpiar from './LimpiarBusqueda'
 
-const fmt = (f) => (f ? `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}` : '—')
+const fmt = (f) => fmtFecha(f)
 const DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb']
-const diaSemana = (f) => DIAS[new Date(f + 'T12:00:00Z').getUTCDay()]
+const diaSemana = (f) => DIAS[new Date(f.slice(0, 10) + 'T12:00:00Z').getUTCDay()]
 const boton = (activo = true) => ({ pointerEvents: 'all', background: 'rgba(0,212,255,0.08)', border: '1px solid #2f5b85', color: activo ? '#e2eaf5' : '#4a6380',
   fontFamily: MONO, fontSize: 12, padding: '3px 9px', borderRadius: 3, cursor: activo ? 'pointer' : 'default', lineHeight: 1.2, flexShrink: 0 })
 
@@ -123,6 +124,7 @@ export const AYUDA_VISTA_REPLAY = 'VISTA DEL SCREENER: cada lunes del Replay, lo
   'En la rejilla ves los de la lista de esa semana y, además, los que tengan una posición o una orden abierta (aunque hayan salido). «Ejecutar solo» y «Señal ⏭» solo cuentan las señales de un valor los días en que está en la lista.\n\n' +
   'OJO: 1) del PEG esperado de Yahoo solo hay puntos sueltos desde el 10/06/2024: antes, ese filtro no se aplica (por eso pueden pasar más); después, cada semana se usa el último que había, aunque tenga hasta 400 días (ej.: el lunes 10/03/2025 se usa el del 19/09/2024, porque Yahoo no guarda ninguno entre esas fechas). Una empresa sin ninguno en esos 400 días no pasa. 2) Las empresas son las ~600 del screener de HOY, con su sector y sus índices de hoy: las que desaparecieron no están (sesgo de supervivencia). 3) Si la SEC corrigió una cifra más tarde, se usa la corregida.\n\n' +
   'Ejemplo: si la vista deja AAPL y MSFT el lunes 08/01/2024 y MSFT y NVDA el 15/01, el miércoles 10/01 ves AAPL y MSFT; el 16/01, MSFT y NVDA (entra NVDA, sale AAPL; si tenías AAPL comprada, sigue a la vista hasta que la vendas).'
+const HACE_HORAS = [[['Hace 1 semana', 7], ['Hace 2 semanas', 14], ['Hace 1 mes', 30]], [['Hace 1 mes', 30], ['Hace 6 meses', 182], ['Hace 1 año', 365], ['Hace 2 años', 730]]]   // §416: 15 min · 1 h y 4 h
 const haceAnosHoy = (n) => { const d = new Date(); d.setFullYear(d.getFullYear() - n); return d.toISOString().slice(0, 10) }
 export function VentanaReplay({ simbolo, velas, onEmpezar, onCancelar, onValorAzar = null, cargando = false, guardados = undefined, onAbrir = null,
   listas = [], intervalo = 'diario', onEmpezarVarios = null, fuenteInicial = 'uno', vistas = [], pideSemanas = null, cargaValores = null }) {
@@ -143,19 +145,22 @@ export function VentanaReplay({ simbolo, velas, onEmpezar, onCancelar, onValorAz
     return () => { vivo = false; clearTimeout(t) } }, [fuente, fechaVarios, vistaElegida, pideSemanas])   // eslint-disable-line
   const semanasDesde = esVista && semVista?.semanas ? semVista.semanas.filter((w, i, l) => w[0] >= fechaVarios || (l[i + 1] && l[i + 1][0] > fechaVarios)) : []
   if (esVista) valoresVarios = unionSemanas(semanasDesde)
-  const errorVarios = !varios ? '' : esVista ? (!fechaVarios || fechaVarios >= hoyISO ? 'Elige un día del pasado.' : !semVista || semVista.cargando ? 'Calculando la lista de cada semana…' : semVista.error ? semVista.error
+  const errorVarios = !varios ? '' : esDeVer(intervalo) ? 'Con varios valores, de momento, solo con velas diarias o semanales: cámbialas en el gráfico antes de empezar.' : esVista ? (!fechaVarios || fechaVarios >= hoyISO ? 'Elige un día del pasado.' : !semVista || semVista.cargando ? 'Calculando la lista de cada semana…' : semVista.error ? semVista.error
       : !valoresVarios.length ? 'Ninguna empresa pasa la vista en ese tiempo.' : valoresVarios.length > MAX_VALORES_VISTA ? `La vista deja entrar ${valoresVarios.length} valores distintos en ese tiempo (como mucho ${MAX_VALORES_VISTA}): empieza más tarde o endurece la vista.` : '')
     : valoresVarios.length < (fuente === 'mano' ? 1 : 2) ? (fuente === 'mano' ? 'Busca y elige al menos un valor.' : 'Elige al menos 2 valores.') : valoresVarios.length > MAX_VARIOS ? `Como mucho ${MAX_VARIOS} valores (tienes ${valoresVarios.length}).` : !fechaVarios || fechaVarios >= hoyISO ? 'Elige un día del pasado.' : ''
-  const [fecha, setFecha] = useState(() => inicioHace(velas, 1))
-  useEffect(() => { if (!fecha && Array.isArray(velas) && velas.length > 2) setFecha(inicioHace(velas, 1)) }, [velas])   // §233: las velas llegan después (valor al azar)
+  // §416: con velas de horas, por defecto hace 1 año (15 min: hace 1 mes, que solo hay unos 2) y se empieza en la primera vela del día.
+  const deVer = esDeVer(intervalo), horas = deVer && intervalo !== 'mensual'
+  const porDefecto = (v) => (horas ? velaHaceDias(v, intervalo === '15m' ? 30 : 365) : inicioHace(v, intervalo === 'mensual' ? 5 : 1))
+  const [fecha, setFecha] = useState(() => porDefecto(velas))
+  useEffect(() => { if (!fecha && Array.isArray(velas) && velas.length > 2) setFecha(porDefecto(velas)) }, [velas])   // §233: las velas llegan después (valor al azar)
   // §264: el dinero inicial, la comisión y «a mercado» ya no se eligen aquí: los últimos que usaste (se cambian en el panel del Replay).
   const ajustesBien = true
   const empieza = () => { if (!puede) return; const a = leeAjustesReplay()
     const fuenteVista = esVista ? { tipo: 'vista', id: vistaElegida.id, nombre: vistaElegida.nombre, vista: vistaElegida.vista, semanas: semanasDesde, noSeAplican: semVista.noSeAplican || [], seAplicaDesde: semVista.seAplicaDesde || {} } : null
-    if (varios) onEmpezarVarios({ valores: valoresVarios, fecha: fechaVarios, ...a, intervalo: intervalo === 'semanal' ? 'semanal' : 'diario', ...(fuenteVista ? { fuente: fuenteVista } : {}) }); else onEmpezar(elegida, a) }
+    if (varios) onEmpezarVarios({ valores: valoresVarios, fecha: fechaVarios, ...a, intervalo: deVer || intervalo === 'semanal' ? intervalo : 'diario', ...(fuenteVista ? { fuente: fuenteVista } : {}) }); else onEmpezar(elegida, a) }
   const vs = Array.isArray(velas) ? velas : []
-  const min = vs.length > 2 ? vs[1].date : '', max = vs.length > 2 ? vs[vs.length - 2].date : ''
-  const elegida = fecha ? velaDeInicio(vs, fecha) : null
+  const min = vs.length > 2 ? vs[1].date.slice(0, 10) : '', max = vs.length > 2 ? vs[vs.length - 2].date.slice(0, 10) : ''
+  const elegida = !fecha ? null : horas && !conHora(fecha) ? velaDelDia(vs, fecha) : velaDeInicio(vs, fecha)
   const puede = ajustesBien && (varios ? !errorVarios : !!elegida)
   useEffect(() => { const t = (e) => { if (e.key === 'Escape') onCancelar() }; window.addEventListener('keydown', t); return () => window.removeEventListener('keydown', t) }, [onCancelar])
   const rapido = (txt, f, titulo = '', activo = true) => <button key={txt} onClick={() => { if (activo) setFecha(f()) }} disabled={!activo} title={titulo} style={{ ...boton(), opacity: activo ? 1 : 0.4, cursor: activo ? 'pointer' : 'default' }} data-hace={txt}>{txt}</button>
@@ -163,6 +168,7 @@ export function VentanaReplay({ simbolo, velas, onEmpezar, onCancelar, onValorAz
   const hay = anosCargados(vs)
   const campo = { fontFamily: MONO, fontSize: 12, padding: '3px 6px', background: '#08101a', color: '#e2eaf5', border: '1px solid #2f5b85', borderRadius: 3 }
   const hace = (n) => rapido(`Hace ${n} ${n === 1 ? 'año' : 'años'}`, () => inicioHace(vs, n), hay >= n - 0.1 ? '' : `El gráfico solo tiene ${hay.toLocaleString('es-ES', { maximumFractionDigits: 1 })} años de velas cargados. Para empezar hace ${n} años, amplía el periodo del gráfico.`, hay >= n - 0.1)
+  const haceDias = (t, d) => rapido(t, () => velaHaceDias(vs, d), diasCargados(vs) >= d ? '' : `De ${simbolo} solo hay ${Math.round(diasCargados(vs))} días de velas ${NOMBRE_VELAS[intervalo]}.`, diasCargados(vs) >= d)
   return (
     <div data-ventana-replay="" role="dialog" aria-modal="true" onMouseDown={e => { if (e.target === e.currentTarget) onCancelar() }}
       style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 10050, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
@@ -190,7 +196,7 @@ export function VentanaReplay({ simbolo, velas, onEmpezar, onCancelar, onValorAz
             {(semVista?.noSeAplican || []).length > 0 && <span style={{ color: '#d29922' }} data-no-se-aplica=""> ⚠ {avisoNoSeAplica(semVista.noSeAplican, semVista.seAplicaDesde, id => FILTRO[id]?.nombre || id)}.</span>}
             {' '}<Ayuda texto={AYUDA_VISTA_REPLAY} etiqueta="Vista del screener en el Replay" zIndice={10100} /></span></>}
           {varios && !esVista && <><span /><span style={{ color: '#7a9bc0' }} data-valores-replay="">{valoresVarios.length ? valoresVarios.slice(0, 14).join(', ') + (valoresVarios.length > 14 ? ` y ${valoresVarios.length - 14} más` : '') + '. Todos en la misma fecha y con una sola cuenta.' : 'Ninguno todavía.'}</span></>}
-          <span>Velas</span><span data-velas-replay="" style={{ color: '#7a9bc0' }}><b style={{ color: '#e2eaf5' }}>{intervalo === 'semanal' ? 'Semanales' : 'Diarias'}</b> (las del gráfico; para otras, cámbialas en el gráfico antes de empezar)</span>
+          <span>Velas</span><span data-velas-replay="" style={{ color: '#7a9bc0' }}><b style={{ color: '#e2eaf5' }}>{(NOMBRE_VELAS[intervalo] || 'diarias').replace(/^./, c => c.toUpperCase())}</b> (las del gráfico; para otras, cámbialas en el gráfico antes de empezar)</span>
         </div>
         {varios ? <>
           <div style={{ marginBottom: 6 }}>Empiezas el día:</div>
@@ -203,13 +209,13 @@ export function VentanaReplay({ simbolo, velas, onEmpezar, onCancelar, onValorAz
         </> : cargando ? <div style={{ color: '#7a9bc0', marginBottom: 14 }} data-cargando-replay="">Cargando las velas de {simbolo}…</div>
           : vs.length < 3 ? <div style={{ color: '#f85149' }}>Este gráfico tiene muy pocas velas para un Replay.</div> : <>
           <div style={{ marginBottom: 6 }}>Empiezas el día:</div>
-          <input type="date" value={fecha || ''} min={min} max={max} onChange={e => setFecha(e.target.value)} data-fecha-replay=""
+          <input type="date" value={(fecha || '').slice(0, 10)} min={min} max={max} onChange={e => setFecha(e.target.value)} data-fecha-replay=""
             style={{ fontFamily: MONO, fontSize: 13, padding: '4px 6px', background: '#08101a', color: '#e2eaf5', border: '1px solid #2f5b85', borderRadius: 3, colorScheme: 'dark' }} />
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '10px 0' }}>
-            {hace(1)}{hace(5)}{hace(10)}{rapido('Al azar', () => inicioAlAzar(vs))}
+            {horas ? HACE_HORAS[intervalo === '15m' ? 0 : 1].map(([t, d]) => haceDias(t, d)) : intervalo === 'mensual' ? <>{hace(5)}{hace(10)}{hace(20)}</> : <>{hace(1)}{hace(5)}{hace(10)}</>}{rapido('Al azar', () => inicioAlAzar(vs))}
           </div>
           <div style={{ color: '#7a9bc0', marginBottom: 14 }}>
-            {elegida ? <>Empiezas el <b style={{ color: '#e2eaf5' }}>{diaSemana(elegida)} {fmt(elegida)}</b>: verás las velas hasta ese día y quedan <b style={{ color: '#e2eaf5' }}>{posicion(vs, elegida, elegida).quedan.toLocaleString('es-ES')}</b> por descubrir{vs.length ? <> (hay datos desde el {fmt(vs[0].date)})</> : null}.</> : 'Elige un día.'}
+            {elegida ? <>Empiezas el <b style={{ color: '#e2eaf5' }}>{diaSemana(elegida)} {fmt(elegida)}</b>: verás las velas hasta {horas ? 'esa hora' : 'ese día'} y quedan <b style={{ color: '#e2eaf5' }}>{posicion(vs, elegida, elegida).quedan.toLocaleString('es-ES')}</b> por descubrir{vs.length ? <> (hay datos desde el {fmt(vs[0].date)})</> : null}.</> : 'Elige un día.'}
           </div>
         </>}
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
@@ -223,7 +229,6 @@ export function VentanaReplay({ simbolo, velas, onEmpezar, onCancelar, onValorAz
 
 // §263 (decidido por Sergi el 25/11): cada Replay tiene UNA temporalidad. Cambiar de velas (W / D) dentro del Replay empieza uno NUEVO;
 // el de ahora se queda guardado en «Mis replays». onElige('inicio' | 'hoy'): desde el mismo día de inicio o desde hoy en el replay.
-const NOMBRE_VELAS = { diario: 'diarias', semanal: 'semanales' }
 export function VentanaCambioVelas({ a, desde, hoy, onElige, onCancelar }) {
   useEffect(() => { const t = (e) => { if (e.key === 'Escape') onCancelar() }; window.addEventListener('keydown', t); return () => window.removeEventListener('keydown', t) }, [onCancelar])
   const b = (modo, texto) => <button data-cambio-velas={modo} onClick={() => onElige(modo)} style={{ ...bz(), textAlign: 'left', borderColor: modo === 'inicio' ? BZ.azul : BZ.borde }}>{texto}</button>
@@ -232,7 +237,7 @@ export function VentanaCambioVelas({ a, desde, hoy, onElige, onCancelar }) {
       style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 10060, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
       <div style={{ background: BZ.fondo, border: `1px solid ${BZ.borde}`, borderRadius: 8, padding: 16, width: 460, maxWidth: '100%', font: `13px/1.5 ${LETRA}`, color: BZ.texto }}>
         <b style={{ fontSize: 14 }}>Cambiar a velas {NOMBRE_VELAS[a] || a}</b>
-        <div style={{ color: BZ.gris, margin: '8px 0 12px' }}>Cada Replay va con unas velas. Cambiarlas empieza un Replay <b style={{ color: BZ.texto }}>nuevo</b>, con el mismo dinero y la misma comisión; el de ahora se queda guardado en «Mis replays».</div>
+        <div style={{ color: BZ.gris, margin: '8px 0 12px' }}>Cada Replay va con unas velas. Cambiarlas empieza un Replay <b style={{ color: BZ.texto }}>nuevo</b>, con el mismo dinero y la misma comisión; el de ahora se queda guardado en «Mis replays».{esDeVer(a) && a !== 'mensual' && <span data-aviso-historia=""> Las velas {NOMBRE_VELAS[a]} llegan {a === '15m' ? 'unos 2 meses' : 'unos 3 años'} atrás: si ese día es anterior, empieza en la primera que haya.</span>}</div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {b('inicio', <>Desde el mismo día de inicio <span style={{ color: BZ.gris }}>({diaSemana(desde)} {fmt(desde)})</span></>)}
           {b('hoy', <>Desde hoy en el replay <span style={{ color: BZ.gris }}>({diaSemana(hoy)} {fmt(hoy)})</span></>)}
@@ -265,7 +270,7 @@ export const AYUDA_SENAL = 'SEÑAL ⏭ salta hasta la próxima vela con la seña
 // §245: velas (las del valor del Replay, toda su historia), cargaVelas(símbolo), simbolosAzar, compras y hoy: para el minigráfico.
 // §260: nota = una línea arriba (con varios valores: que lo puesto en el primero se mira en cada valor).
 const SIN = Object.freeze([])
-export function VentanaSenal({ simbolo, senal = null, onAceptar, onCancelar, velas = SIN, cargaVelas = null, simbolosAzar = SIN, compras = SIN, hoy = null, nota = '' }) {
+export function VentanaSenal({ simbolo, senal = null, onAceptar, onCancelar, velas = SIN, cargaVelas = null, simbolosAzar = SIN, compras = SIN, hoy = null, nota = '', velasGrafico = null, cargaDias = null }) {   // velasGrafico, cargaDias: §416
   const [modo, setModo] = useState(senal?.tipo === 'pasos' ? 'pasos' : 'condicion')
   const [filas, setFilas] = useState(senal?.tipo === 'condicion' ? senal.filas || [] : [])
   const [def, setDef] = useState(senal?.tipo === 'pasos' && senal.def ? senal.def : conPasosNueva(String(simbolo || '').toUpperCase()))
@@ -286,9 +291,9 @@ export function VentanaSenal({ simbolo, senal = null, onAceptar, onCancelar, vel
           <span style={{ marginLeft: 'auto', cursor: 'pointer', color: BZ.gris }} onClick={onCancelar} title="Cerrar">✕</span>
         </div>
         {nota && <div data-nota-senal="" style={{ color: BZ.gris, fontSize: 12, marginBottom: 8 }}>{nota}</div>}
-        {modo === 'pasos' ? <><EditorConPasos simbolo={simbolo} def={def} onCambia={setDef}/>
-          <MiniGraficoPasos def={def} simbolo={simbolo} velas={velas} cargaVelas={cargaVelas} simbolosAzar={simbolosAzar} compras={compras} hoy={hoy}/></> : <><FilasAlerta simbolo={simbolo} filas={filas} onCambia={setFilas} para="señal" conO />
-          <MiniGraficoPasos senal={{ tipo: 'condicion', filas }} simbolo={simbolo} velas={velas} cargaVelas={cargaVelas} simbolosAzar={simbolosAzar} hoy={hoy}/></>}
+        {modo === 'pasos' ? <><EditorConPasos simbolo={simbolo} def={def} onCambia={setDef} velasGrafico={velasGrafico}/>
+          <MiniGraficoPasos def={def} simbolo={simbolo} velas={velas} cargaVelas={cargaVelas} simbolosAzar={simbolosAzar} compras={compras} hoy={hoy} cargaDias={cargaDias}/></> : <><FilasAlerta simbolo={simbolo} filas={filas} onCambia={setFilas} para="señal" conO velasGrafico={velasGrafico} />
+          <MiniGraficoPasos senal={{ tipo: 'condicion', filas }} simbolo={simbolo} velas={velas} cargaVelas={cargaVelas} simbolosAzar={simbolosAzar} hoy={hoy} cargaDias={cargaDias}/></>}
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 12 }}>
           <button onClick={onCancelar} style={bz()}>Cancelar</button>
           <button data-aceptar-senal="" onClick={acepta} disabled={!vale} style={{ ...bz(vale), borderColor: BZ.azul }}>Usar esta señal</button>

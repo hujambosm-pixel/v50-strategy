@@ -1065,7 +1065,7 @@ function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rule
           if(!m?.date) return
           const hasShape=m.shape&&VALID_SHAPES.has(m.shape)
           // Normalizar fecha: string 'YYYY-MM-DD' o timestamp Unix → string
-          const _mDate = typeof m.date === 'number'
+          const _mDate = typeof m.date === 'number' && typeof data[0]?.date !== 'number'   // §416: en velas con hora, la hora se queda
             ? new Date(m.date * 1000).toISOString().slice(0,10)
             : m.date
           if(hasShape){
@@ -1084,7 +1084,7 @@ function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rule
         })
       }
       // setMarkers siempre DESPUÉS de añadir customMarkers
-      if(allMarkers.length) candles.setMarkers(allMarkers.sort((a,b)=>a.time.localeCompare(b.time)))
+      if(allMarkers.length) candles.setMarkers(allMarkers.sort((a,b)=>typeof a.time==='number'?a.time-b.time:a.time.localeCompare(b.time)))
       // ── Flechas oblicuas RSI: cruces RSI/MA → ↗/↘ en gráfico principal ──
       if(!_indType&&data.some(d=>d.rsiLine!=null)&&slopeChanges?.length){
         slopeChanges.forEach(sc=>{
@@ -1762,7 +1762,7 @@ function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rule
           tt.style.top=Math.max(8,param.point.y-70)+'px'
           tt.style.borderColor=bc
           tt.innerHTML=
-            `<div style="font-size:10px;color:#7a9bc0;margin-bottom:4px">${fmtDate(trade.entryDate)} → ${fmtDate(trade.exitDate)}</div>`+
+            `<div style="font-size:10px;color:#7a9bc0;margin-bottom:4px">${typeof trade.entryDate==='number'?fechaHora(trade.entryDate):fmtDate(trade.entryDate)} → ${typeof trade.exitDate==='number'?fechaHora(trade.exitDate):fmtDate(trade.exitDate)}</div>`+
             `<div style="display:flex;justify-content:space-between;gap:16px"><span style="color:#7a9bc0">Capital inicial</span><b style="color:#e2eaf5">${capIni==null?'-':'€'+f2(capIni)}</b></div>`+
             `<div style="display:flex;justify-content:space-between;gap:16px"><span style="color:#7a9bc0">Capital final</span><b style="color:#e2eaf5">${capFin==null?'-':'€'+f2(capFin)}</b></div>`+
             `<div style="display:flex;justify-content:space-between;gap:16px"><span style="color:#7a9bc0">Profit</span><b style="color:${bc}">${trade.pnlPct>=0?'+':''}${coma(trade.pnlPct,2)}%</b></div>`+
@@ -1802,7 +1802,8 @@ function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rule
           const forceRecent = isNewResultRef?.current === true
           if(rangoBarras){ if(isNewResultRef) isNewResultRef.current=false; const ult=data.length-1; chart.timeScale().setVisibleLogicalRange({from:ult-rangoBarras+1,to:ult+Math.round(rangoBarras*0.08)}); ponMargen(); if(fotoRef.current){ const f=fotoRef.current; setTimeout(()=>{ f.remove(); if(fotoRef.current===f) fotoRef.current=null },40) }; return }   // §413: velas de 15m/1h/4h/mensuales, las N últimas
           if(forceRecent && isNewResultRef) isNewResultRef.current=false
-          if(!forceRecent && savedRangeRef?.current){
+          if(typeof data[0]?.date==='number'&&anchoReplayRef?.current>0){ /* §416 (Replay con horas): el zoom va en velas, más abajo */ }
+          else if(!forceRecent && savedRangeRef?.current){
             const r=savedRangeRef.current
             const lastBar=data[data.length-1]
             const minTo=lastBar?addDays(lastBar.date,GAP_DAYS):r.to
@@ -1851,7 +1852,7 @@ function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rule
       // Save range whenever user zooms/scrolls — always bake in GAP_DAYS on 'to'
       chart.timeScale().subscribeVisibleTimeRangeChange(range=>{
         if(disposed) return  // guard: skip if chart being torn down
-        if(range && savedRangeRef && rangoColocado){
+        if(range && savedRangeRef && rangoColocado && !(anchoReplayRef&&typeof data[0]?.date==='number')){
           const lastBar=data[data.length-1]
           const toStr = typeof range.to==='object'
             ? `${range.to.year}-${String(range.to.month).padStart(2,'0')}-${String(range.to.day).padStart(2,'0')}`

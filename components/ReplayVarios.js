@@ -18,7 +18,7 @@ import { entradasYSalidasEstrategia, senalesCondicion, graficoSenal, marcasSenal
 import { senalesConPasos } from '../lib/condiciones/conPasos'
 import { textoCortoConPasos } from '../lib/replay/conPasosPantalla'
 import { fraseFilasRegla } from '../lib/builder/reglasPesos'
-import { recortaVelas, vecina } from '../lib/replay/grafico'
+import { recortaVelas, vecina, fmtFecha } from '../lib/replay/grafico'
 import { paraGuardar, hayQueGuardar, nombreDe, crearSimulacion, guardarSimulacion } from '../lib/replay/guardados'
 import { atr as atrDe } from '../lib/condiciones/indicadores'
 import { filtraSenalesVista, visiblesVista, textoVista, avisoNoSeAplica } from '../lib/replay/vistaReplay'
@@ -28,7 +28,7 @@ const BZ = { fondo: '#22262f', panel: '#2c303b', caja: '#353945', borde: '#4c526
 const LETRA = 'system-ui, "Segoe UI", sans-serif'
 const btn = (on = false, activo = true) => ({ background: on ? 'rgba(88,166,255,0.22)' : BZ.caja, color: BZ.texto, border: `1px solid ${on ? BZ.azul : BZ.borde}`, borderRadius: 5, padding: '4px 9px', font: `13px ${LETRA}`, cursor: activo ? 'pointer' : 'default', opacity: activo ? 1 : 0.4 })
 const casilla = { background: BZ.caja, color: BZ.texto, border: `1px solid ${BZ.borde}`, borderRadius: 5, padding: '4px 6px', font: `13px ${LETRA}` }
-const fmt = (f) => (f ? `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}` : '—')
+const fmt = (f) => fmtFecha(f)
 const n2 = (x) => (x == null ? '' : x.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
 const AJUSTES = ['modo', 'pct', 'stopPct', 'rr', 'tipo', 'stopModo', 'tpModo', 'stopAtr', 'sigueTipo', 'sigueN', 'sigueK', 'sale']
 const INDICE = '^GSPC'

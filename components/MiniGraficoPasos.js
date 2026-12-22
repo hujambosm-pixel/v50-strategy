@@ -7,22 +7,24 @@ import { useState, useEffect, useMemo } from 'react'
 import Ayuda from './BuilderAyuda'
 import { buscaInventadas, escenario, otrosSimbolos, ventanaDe, dibujoEscenario, senalValida, comoSenal, AYUDA_MINI } from '../lib/replay/conPasosGrafico'
 import { graficoSenal } from '../lib/replay/senales'
+import { serieDeVer } from '../lib/replay/horas'
 
 const K = { caja: '#353945', borde: '#4c5263', texto: '#f3f3f5', gris: '#a9adb8', azul: '#58a6ff', lila: '#bc8cff', rojo: '#f85149', verde: '#3fb950', ambar: '#d29922' }
 const boton = (on = false, activo = true) => ({ background: on ? 'rgba(88,166,255,0.18)' : K.caja, color: K.texto, border: `1px solid ${on ? K.azul : K.borde}`, borderRadius: 5,
   padding: '2px 8px', font: 'inherit', cursor: activo ? 'pointer' : 'default', opacity: activo ? 1 : 0.4, width: 'auto' })
 const W = 680, H = 230, M = { l: 6, r: 56, t: 10, b: 20 }
 const fmt = (x) => Number.isFinite(x) ? x.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'
-const fmtF = (f) => (f ? `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}` : '')
+const fmtF = (f) => (f ? `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}${f.length > 10 ? ` ${f.slice(11, 16)}` : ''}` : '')
 
 const VACIO = Object.freeze([])   // la misma lista vacía en cada repintado (si no, el escenario se recalcularía siempre y ▶ volvería a la señal 1)
 // §247: senal = { tipo: 'condicion', filas } («Una condición»: solo ▲) o { tipo: 'pasos', def }; def sola = con pasos (como en §245).
-export default function MiniGraficoPasos({ def, senal: senalProp = null, simbolo, velas = VACIO, cargaVelas = null, simbolosAzar = VACIO, compras = VACIO, hoy = null }) {
+export default function MiniGraficoPasos({ def, senal: senalProp = null, simbolo, velas = VACIO, cargaVelas = null, simbolosAzar = VACIO, compras = VACIO, hoy = null, cargaDias = null }) {   // cargaDias: §416, solo en un Replay con velas de horas (las diarias de un símbolo)
   const sim = String(simbolo || '').toUpperCase()
   const [modo, setModo] = useState('inventadas')
   const [semilla, setSemilla] = useState(1)
   const [otro, setOtro] = useState(null)          // «🎲 Valor al azar» en velas reales (null = el del Replay)
   const [extra, setExtra] = useState({})          // velas de otros símbolos ya cargadas
+  const [diasDe, setDiasDe] = useState({})       // §416: velas diarias por símbolo
   const [k, setK] = useState(0)                   // la señal que se ve
   const firma = JSON.stringify(senalProp || { tipo: 'pasos', def })
   const senal = useMemo(() => comoSenal(JSON.parse(firma)), [firma])   // la misma mientras no cambie (si no, ▶ volvería a la señal 1)
@@ -37,13 +39,23 @@ export default function MiniGraficoPasos({ def, senal: senalProp = null, simbolo
       .then(ls => { if (vivo) setExtra(x => ({ ...x, ...Object.fromEntries(ls) })) })
     return () => { vivo = false }
   }, [faltan.join(','), cargaVelas])   // eslint-disable-line
+  const faltanDias = useMemo(() => !cargaDias || modo !== 'reales' || !valida ? [] : [sim, ...otrosSimbolos(senal, sim)].filter(q => !diasDe[q]), [cargaDias, modo, valida, senal, sim, diasDe])
+  useEffect(() => {
+    if (!faltanDias.length) return
+    let vivo = true
+    Promise.all(faltanDias.map(q => Promise.resolve(cargaDias(q)).then(v => [q, (v || []).filter(x => !x.enCurso)]).catch(() => [q, []])))
+      .then(ls => { if (vivo) setDiasDe(x => ({ ...x, ...Object.fromEntries(ls) })) })
+    return () => { vivo = false }
+  }, [faltanDias.join(',')])   // eslint-disable-line
   const e = useMemo(() => {
     if (!valida) return null
     if (modo === 'inventadas') return buscaInventadas(senal, sim, semilla) || { sinNada: true }
-    if (faltan.length) return { cargando: true }
+    if (faltan.length || faltanDias.length) return { cargando: true }
     if (!principal?.length) return { sinVelas: true }
-    return escenario(senal, (q) => (q === sim || q === 'valor' ? principal : extra[q] || []), sim, otro ? VACIO : compras)
-  }, [valida, modo, senal, sim, semilla, faltan.length, principal, extra, otro, compras])   // eslint-disable-line
+    const velasDe = (q) => (q === sim || q === 'valor' ? principal : extra[q] || [])
+    const serieDe = cargaDias ? serieDeVer({ velas: principal, graf: velasDe, dias: (q) => diasDe[q === 'valor' ? sim : q] || [] }) : null
+    return escenario(senal, velasDe, sim, otro ? VACIO : compras, serieDe)
+  }, [valida, modo, senal, sim, semilla, faltan.length, faltanDias.length, principal, extra, diasDe, otro, compras])   // eslint-disable-line
   const n = e?.velas?.length || 0, senales = e?.r?.senales || []
   useEffect(() => { setK(0) }, [e])
   const idxDe = useMemo(() => new Map((e?.fechas || []).map((f, i) => [f, i])), [e])

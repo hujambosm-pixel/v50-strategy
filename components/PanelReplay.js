@@ -12,6 +12,7 @@ import { TIPOS_SIGUE, tramoAuto } from '../lib/replay/motor'
 import { porValor } from '../lib/replay/varios'
 import { estima, pctFrente, redondea, deMercado, modoStop, modoObjetivo } from '../lib/replay/borrador'
 import { Papelera } from './VentanaPregunta'
+import { fmtFecha } from '../lib/replay/grafico'
 
 const BZ = { fondo: '#22262f', panel: '#2c303b', caja: '#353945', borde: '#4c5263', texto: '#f3f3f5', gris: '#a9adb8', verde: '#3fb950', rojo: '#f85149', ambar: '#d29922', azul: '#58a6ff' }
 const LETRA = 'system-ui, "Segoe UI", sans-serif'
@@ -22,7 +23,7 @@ const com = (x) => x.toLocaleString('es-ES', { minimumFractionDigits: 2, maximum
 const pc = (x, d = 1) => (x == null || !Number.isFinite(x) ? '—' : `${x < 0 ? '−' : ''}${loc(Math.abs(x), d)} %`)
 const signo = (x) => (x > 0 ? '+' : x < 0 ? '−' : '')
 const color = (x) => (x > 0 ? BZ.verde : x < 0 ? BZ.rojo : BZ.texto)
-const fmt = (f) => (f ? `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}` : '—')
+const fmt = (f) => fmtFecha(f)
 const btn = (activo = true, on = false) => ({ background: on ? 'rgba(88,166,255,0.22)' : BZ.caja, color: on ? '#fff' : BZ.texto, border: `1px solid ${on ? BZ.azul : BZ.borde}`, borderRadius: 5,
   padding: '4px 9px', font: `13px ${LETRA}`, cursor: activo ? 'pointer' : 'default', opacity: activo ? 1 : 0.4 })
 const casilla = { background: BZ.caja, color: BZ.texto, border: `1px solid ${BZ.borde}`, borderRadius: 5, padding: '4px 6px', font: `13px ${LETRA}`, width: 90 }

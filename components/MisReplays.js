@@ -5,11 +5,12 @@ import { useState, useEffect } from 'react'
 import Ayuda from './BuilderAyuda'
 import { filtraSimulaciones } from '../lib/replay/guardados'
 import { Papelera } from './VentanaPregunta'
+import { fmtFecha } from '../lib/replay/grafico'
 
 const BZ = { fondo: '#2c303b', caja: '#353945', borde: '#4c5263', texto: '#f3f3f5', gris: '#a9adb8', verde: '#3fb950', rojo: '#f85149', ambar: '#d29922', azul: '#58a6ff' }
 const LETRA = 'system-ui, "Segoe UI", sans-serif'
 const btn = { background: BZ.caja, color: BZ.texto, border: `1px solid ${BZ.borde}`, borderRadius: 5, padding: '3px 9px', font: `13px ${LETRA}`, cursor: 'pointer' }
-const fmt = (f) => (f ? `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}` : '—')
+const fmt = (f) => fmtFecha(f)
 const pc = (x) => (x == null || !Number.isFinite(x) ? '—' : `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`)
 
 export const AYUDA_MIS_REPLAYS = 'Cada Replay se guarda solo en cuanto avanzas alguna vela u operas, con todo lo que hiciste: órdenes, operaciones, retrocesos y la vela en la que ibas. ' +

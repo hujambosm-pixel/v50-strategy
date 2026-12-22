@@ -32,7 +32,7 @@ const AZUL = 'linear-gradient(180deg,#3d8ef5,#2563c9)', AMBAR = 'linear-gradient
 export const SOLO_VER = Object.freeze({ '15m': 'velas de 15 minutos', '1h': 'velas de 1 hora', '4h': 'velas de 4 horas', mensual: 'velas mensuales' })
 const GRIS = 'linear-gradient(180deg,#5b6b86,#3f4b60)'
 
-export function FilaVelas({ valor, porDefecto = null, nombre = '', onCambia, mini = false, data = 'fila-velas', soloVer = null }) {
+export function FilaVelas({ valor, porDefecto = null, nombre = '', onCambia, mini = false, data = 'fila-velas', soloVer = null, enReplay = false }) {
   const alto = mini ? 20 : 22
   return (
     <span data-fila={data} style={{ display: 'inline-flex', gap: 1, background: 'var(--bd-cabecera, #10131a)', border: '1px solid var(--bd-borde, #2f3444)', borderRadius: 7, padding: 2, flexShrink: 0, pointerEvents: 'all' }}>
@@ -42,7 +42,7 @@ export function FilaVelas({ valor, porDefecto = null, nombre = '', onCambia, min
         return (
           <button key={k} type="button" disabled={!puede} data-velas={k} data-elegida={on ? (ver ? 'ver' : otra ? 'otra' : 'suya') : undefined} data-por-defecto={def ? '' : undefined}
             onClick={() => { if (puede && !on) onCambia?.(k) }}
-            title={ver ? `${NOMBRE[k]}: se ven las velas, el volumen y tus indicadores; la estrategia aún no se calcula con ellas` : !hay ? `${NOMBRE[k]}: llegará más adelante` : tituloVelas(k, porDefecto, nombre)}
+            title={ver && enReplay ? `${NOMBRE[k]}: empieza un Replay nuevo con ellas` : ver ? `${NOMBRE[k]}: se ven las velas, el volumen y tus indicadores; la estrategia aún no se calcula con ellas` : !hay ? `${NOMBRE[k]}: llegará más adelante` : tituloVelas(k, porDefecto, nombre)}
             style={{ position: 'relative', minWidth: mini ? 24 : 28, height: alto, padding: mini ? '0 5px' : '0 7px', border: 'none', borderRadius: 5,
               fontSize: mini ? 11 : 12, fontWeight: 600, lineHeight: `${alto}px`, cursor: puede ? 'pointer' : 'not-allowed',
               background: on ? (ver ? GRIS : otra ? AMBAR : AZUL) : 'transparent', color: on ? (otra ? '#1d1606' : '#fff') : puede ? 'var(--bd-texto, #d1d4dc)' : 'var(--bd-apagado, #5d6273)', opacity: puede ? 1 : 0.55,
