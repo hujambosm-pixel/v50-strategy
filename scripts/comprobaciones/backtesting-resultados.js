@@ -34,7 +34,7 @@ function codigoDe(raiz, viejo) {
   const f = path.join(raiz, 'components/backtesting/CarteraPorDentro.js')
   if (fs.existsSync(f)) { const src = fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n'); return { de: 'la pieza', codigo: retorno(compila(viejo ? conCambios(src.includes('huecoBarras(') ? src : conCambios(src), CAMBIOS_423) : src), 'CarteraPorDentro') } }
   const L = fs.readFileSync(path.join(raiz, 'pages/index.js'), 'utf8').replace(/\r\n/g, '\n').split('\n')
-  const i0 = L.indexOf("            {mcResult&&sidePanel==='multi'&&("); if (i0 < 0) throw new Error('no encuentro el bloque en pages/index.js')
+  const i0 = L.findIndex(x => /^            \{mcResult&&sidePanel==='multi'&&(!mcBuscar&&)?\($/.test(x));   /* §424: solo en la pestaña «Comparar» */ if (i0 < 0) throw new Error('no encuentro el bloque en pages/index.js')
   let i1 = i0 + 1; while (L[i1] !== '            )}') i1++
   return { de: 'el bloque de pages/index.js', codigo: retorno(compila('function P(){ return (\n' + L.slice(i0 + 1, i1).join('\n') + '\n) }'), 'P') }
 }

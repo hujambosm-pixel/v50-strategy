@@ -45,7 +45,11 @@ export function setCachedPrice(symbol, price, date, origen, interval='d', prev=n
 // descarga de siempre (range=Ny) y la caché de precios (period1/period2), para que las dos den los
 // mismos números. estado: 'ok' (hay velas), 'sin-datos' (Yahoo responde que no hay nada en ese tramo)
 // o 'error' (red, espera agotada u otra respuesta).
+// Cuántas veces se ha llamado a Yahoo desde que arrancó el proceso: /api/multibacktest solo hace pausas si de verdad se le llama (§424).
+let _llamadasYahoo = 0
+export const llamadasYahoo = () => _llamadasYahoo
 export async function descargaYahoo(yfUrl) {
+  _llamadasYahoo++
   let rawData = null, metaSesion = null, tsUltima = null, estado = 'error'
   const yfCtrl = new AbortController()
   const yfTimer = setTimeout(() => yfCtrl.abort(), 4000)

@@ -53,10 +53,11 @@ import BotonCopiar, { leeTabla } from '../components/BotonCopiar'
 import { textoMulticartera, datosCabeceraMulticartera } from '../lib/exportaTexto'
 import { nDeUniverso, reglaDeUniverso, nombreUniverso, FRASE_REGLA, cargaUniversoMc, estadoUniversoMc } from '../lib/universoMc'
 import AvisoUniverso from '../components/AvisoUniverso'
+import { listasParaBuscar, reglasDeReparto, intervaloDe, DESDE as BUSCAR_DESDE, HASTA as BUSCAR_HASTA } from '../lib/buscador'
 import { esUniversoBt, cargaUniversoBt, estadoUniversoBt, esUniversoConLista } from '../lib/universoBacktesting'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1489'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1490'.replace('Trading Simulator ','')
 // memo: una vez montada, la pantalla 🎯 se queda montada (oculta) al cambiar de sección; así no se vuelve a pintar
 // con cada render de la página mientras sus props no cambien (todas son estables: estado, apiFetch y onProbarOptimiza).
 const OptimizacionPanelMemo = memo(OptimizacionPanel)
@@ -103,6 +104,7 @@ import WatchlistManager from '../components/WatchlistManager'
 import StrategyManager from '../components/StrategyManager'
 import ConLimpiar, { BotonLimpiar } from '../components/LimpiarBusqueda'
 import ProteccionPanel from '../components/ProteccionPanel'
+import Buscador, { PestanasBacktesting } from '../components/backtesting/Buscador'
 import { apuntaAtras, vuelveAtras, textoAtras } from '../lib/navegacion'
 import { fundeVelaViva, ESPERA_ABIERTA_MS, ESPERA_CERRADA_MS, horaCorta } from '../lib/velaViva'
 
@@ -1292,6 +1294,13 @@ export default function Home() {
   const debounceRef=useRef(null),chartApiRef=useRef(null),chartApiFullscreenRef=useRef(null),contentRef=useRef(null),skipNextRunRef=useRef(false)
   const chartLegendRef=useRef(null)   // external legend ref for integrated chart info bar
   const [indivAxisW,setIndivAxisW]=useState(72)   // measured individual EquityChart rightPriceScale width, shared with its monthly chart
+  // §424: las dos pestañas del Backtesting, «Buscar» y «Comparar» (la pantalla de siempre). Se recuerda la última.
+  const [mcVista,setMcVistaE]=useState('buscar')
+  const setMcVista=v=>{setMcVistaE(v);try{localStorage.setItem('backtesting.pestana',v)}catch(_){}}
+  useEffect(()=>{try{if(localStorage.getItem('backtesting.pestana')==='comparar')setMcVistaE('comparar')}catch(_){}},[])
+  const [buscadorVisitado,setBuscadorVisitado]=useState(false)
+  useEffect(()=>{if(sidePanel==='multi')setBuscadorVisitado(true)},[sidePanel])
+  const mcBuscar=sidePanel==='multi'&&mcVista==='buscar'
   const [mcPrueba,setMcPrueba]=useState(null)   // «Probar en backtest» desde la Optimización, en el multibacktest
   const [mcStratSelected,setMcStratSelected]=useState([])   // strategy IDs selected for comparison
   const [mcMultiResults,setMcMultiResults]=useState([])     // [{id,name,color,result}]
@@ -5240,10 +5249,22 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
       setMcStratSelected([s.id]);setMcSelected([...p.activos])
       setMcPeriodMode('range');setMcFromDate(p.desde);setMcToDate(p.hasta)
       setMcCapitalIni(p.capitalIni);setMcComisiones(p.comisiones);cambiarMcIntervalo(p.intervalo)
-      setMcPrueba({...p,lanzar:Date.now()});setSidePanel('multi')
+      setMcPrueba({...p,lanzar:Date.now()});setMcVista('comparar');setSidePanel('multi')
     }else{
       loadStrategyLegacy(s);setSimbolo(p.simbolo);setPruebaParams(p)
     }
+  }
+  // §424: una fila de «Buscar», en «Comparar»: los mismos valores, estrategia, reparto, periodo, dinero y comisiones, y sin filtros.
+  const abrirFilaBuscador=(f)=>{
+    const l=listasParaBuscar({vistas:mcVistasScr||[],wlLists,watchlist}).find(x=>x.id===f.listaId), s=strategies.find(x=>x.id===f.estrategiaId)
+    if(!l||!s){setMcError('Esa lista o esa estrategia ya no existen');setMcVista('comparar');return}
+    setMcStratSelected([s.id]);setMcUniverso(l.universo);if(l.universo==='manual')setMcSelected([...l.simbolos])
+    setMcMode('concentrado');setSelectedModos(['concentrado'])
+    const r=reglasDeReparto(f.ajustes.posiciones)
+    setMcMaxPosiciones(r.maxPosiciones);setMcPrioridad(r.prioridad);setMcMomentumN(r.momentumN);setMcCriterioUso(r.criterioUso);setMcCalculoPrioridad(r.calculoPrioridad)
+    setMcPeriodMode('range');setMcFromDate(BUSCAR_DESDE);setMcToDate(BUSCAR_HASTA);setMcCapitalIni(f.ajustes.capital);setMcComisiones({...f.ajustes.comisiones})
+    setMcIntervalo(intervaloDe(s))
+    setMcPrueba({estrategiaId:s.id,nombre:f.lista,etiqueta:s.name,deBuscar:true,lanzar:Date.now()});setMcVista('comparar')
   }
   useEffect(()=>{ if(mcPrueba?.lanzar) runBacktesting() },[mcPrueba?.lanzar])
   // onProbar estable para la pantalla 🎯 (memo): siempre llama a la versión actual de probarOptimizacion.
@@ -5892,7 +5913,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1489</title>
+        <title>Trading Simulator V9.1490</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -5981,7 +6002,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1489
+            <span className="dot"/>Trading Simulator V9.1490
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}
@@ -6133,7 +6154,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
           </nav>
 
           {/* ── SIDEBAR ── */}
-          <aside className="sidebar" style={{padding:0,gap:0,position:'relative',width:(sidePanel==='tradelog'&&tlTab==='dashboard')||sidePanel==='optimiza'||sidePanel==='editor'||sidePanel==='builder'||sidePanel==='tesis'||sidePanel==='screener'?0:sidebarW,overflow:'hidden',flexShrink:0,flexGrow:0,transition:'width 0.3s ease'}} onContextMenu={e=>openCtx(e,'sidebar')}
+          <aside className="sidebar" style={{padding:0,gap:0,position:'relative',width:(sidePanel==='tradelog'&&tlTab==='dashboard')||sidePanel==='optimiza'||sidePanel==='editor'||sidePanel==='builder'||sidePanel==='tesis'||sidePanel==='screener'||mcBuscar?0:sidebarW,overflow:'hidden',flexShrink:0,flexGrow:0,transition:'width 0.3s ease'}} onContextMenu={e=>openCtx(e,'sidebar')}
             onWheel={e=>{if(e.ctrlKey){e.preventDefault();handlePanelScaleWheel(sidePanel,e)}}}>
             {/* Resize handle — right edge */}
             <div onMouseDown={e=>{sidebarResizing.current=true;sidebarStartX.current=e.clientX;sidebarStartW.current=sidebarW;document.body.style.cursor='col-resize';document.body.style.userSelect='none'}}
@@ -6892,8 +6913,9 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
 
 
             {/* ══ PANEL BACKTESTING ══ */}
-            {sidePanel==='multi'&&(
+            {sidePanel==='multi'&&!mcBuscar&&(
               <div style={{display:'flex',flexDirection:'column',flex:1,overflowY:'auto'}}>
+                <PestanasBacktesting vista={mcVista} onVista={setMcVista}/>
                 {/* Botón ejecutar — fijado arriba */}
                 <div style={{padding:'8px 10px',borderBottom:'1px solid var(--border)',background:'var(--bg2)',flexShrink:0}}>
                   {mcProgress?(
@@ -8296,17 +8318,24 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
             )}
 
             {/* ══ MULTICARTERA — loading / empty state ══ */}
-            {sidePanel==='multi'&&mcLoading&&!mcProgress&&(
+            {/* ══ BUSCAR (§424, components/backtesting/Buscador.js): a ancho completo; montada desde la primera visita, para que siga calculando. ══ */}
+            {(buscadorVisitado||mcBuscar)&&(
+              <div style={{display:mcBuscar?'contents':'none'}}>
+                <ProteccionPanel nombre="Buscar"><Buscador estrategias={strategies} vistas={mcVistasScr||[]} wlLists={wlLists} watchlist={watchlist} capital={mcCapitalIni} comisiones={mcComisiones}
+                  apiFetch={apiFetch} base={()=>({url:getSupaUrl(),headers:getSupaH()})} vista={mcVista} onVista={setMcVista} onAbrir={abrirFilaBuscador}/></ProteccionPanel>
+              </div>
+            )}
+            {sidePanel==='multi'&&!mcBuscar&&mcLoading&&!mcProgress&&(
               <div className="loading"><div className="spinner"/><div className="loading-text">CALCULANDO MULTICARTERA...</div></div>
             )}
-            {sidePanel==='multi'&&mcLoading&&mcProgress&&(
+            {sidePanel==='multi'&&!mcBuscar&&mcLoading&&mcProgress&&(
               <div className="loading"><div className="spinner"/>
                 <div className="loading-text">
                   ESTRATEGIA {mcProgress.current}/{mcProgress.total}: {mcProgress.name.toUpperCase()}
                 </div>
               </div>
             )}
-            {sidePanel==='multi'&&!mcLoading&&!mcResult&&(
+            {sidePanel==='multi'&&!mcBuscar&&!mcLoading&&!mcResult&&(
               <div style={{display:'flex',flex:1,alignItems:'center',justifyContent:'center',flexDirection:'column',gap:12,color:'var(--text3)',fontFamily:MONO,fontSize:12}}>
                 <span style={{fontSize:32}}>📊</span>
                 <span>Selecciona activos y ejecuta la multicartera</span>
@@ -8359,13 +8388,13 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
               </div>
             )}
 
-            {sidePanel==='multi'&&mcPrueba&&(
+            {sidePanel==='multi'&&!mcBuscar&&mcPrueba&&(
               <div style={{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap',margin:'8px 12px',padding:'7px 10px',borderRadius:6,border:'1px solid rgba(0,212,255,0.4)',background:'rgba(0,212,255,0.07)',fontFamily:MONO,fontSize:11,color:'var(--text)'}}>
-                <span>🎯 Probando <b>{mcPrueba.etiqueta}</b> de la Optimización en {mcPrueba.nombre}: con esa estrategia sola, se mandan sus params, sin filtros{mcPrueba.calentamiento!=null?` y calentamiento ${mcPrueba.calentamiento} velas`:''}. La estrategia guardada no cambia.</span>
+                {mcPrueba.deBuscar?<span>🔎 De «Buscar»: <b>{mcPrueba.etiqueta}</b> en {mcPrueba.nombre}. Se han puesto sus ajustes y, con esa estrategia sola, no se aplican tus filtros.</span>:<span>🎯 Probando <b>{mcPrueba.etiqueta}</b> de la Optimización en {mcPrueba.nombre}: con esa estrategia sola, se mandan sus params, sin filtros{mcPrueba.calentamiento!=null?` y calentamiento ${mcPrueba.calentamiento} velas`:''}. La estrategia guardada no cambia.</span>}
                 <button onClick={()=>setMcPrueba(null)} style={{background:'transparent',border:'1px solid var(--border)',borderRadius:4,color:'var(--text3)',fontFamily:MONO,fontSize:10,padding:'2px 8px',cursor:'pointer'}}>Quitar</button>
               </div>)}
             {/* ══ MULTICARTERA RESULTS ══ */}
-            {mcResult&&sidePanel==='multi'&&(
+            {mcResult&&sidePanel==='multi'&&!mcBuscar&&(
               <EstrategiaGraficoCtx.Provider value={estrategiaGraficoMc}><CarteraPorDentro {...{ALTO_FRANJA_RENDIMIENTO,MC_TODAS,McMonthlyGainsChart,VERSION_APP,apiFetch,atrM,atrP,avisoHistoricoMc,capitalDeRespuesta,capitalIni,chartSyncRef,currentStratId,emaL,emaR,filtrosBackend,fmtDDPct,fmtTaxLine,ganttDiscarded,ganttLoadingDisc,mcActivoSel,mcActivoVisible,mcAfterTax,mcAjustaRangoPanel,mcAniosDeCurva,mcAniosVelas,mcArribaRef,mcAssetOpen,mcAssumedStopPct,mcAxisW,mcCapital,mcCapitalDeOperacion,mcCapitalIni,mcChartApiRef,mcChartRefsMap,mcChartsOpen,mcChartsStratVisible,mcChartsSyncRef,mcComisiones,mcCurvaActivoSel,mcCurvasActivos,mcCurvasUniverso,mcDetalleActivo,mcDisplayResults,mcEquityContainerRef,mcEquityH,mcEsStratActiva,mcExporting,mcFromDate,mcHeaderRef,mcHistIdPorDefecto,mcHistIdVigente,mcHistSel,mcHistUno,mcHistUnoId,mcIndicadoresActivo,mcInicioReal,mcIntervalo,mcIsModoCompare,mcListFilter,mcMaxAccumRisk,mcMaxPortfolioPct,mcMaxPosiciones,mcMode,mcMultiResults,mcNombreStratSel,mcPanelActivo,mcPanelCurvaRef,mcPanelSyncRef,mcPanelVelasRef,mcPantallaCompleta,mcPeriodMode,mcPonerEstrategia,mcPorActivo,mcPrimeraStrat,mcPrioridad,mcProveedores,mcRangoBacktest,mcRefEquity,mcResOpTodas,mcResult,mcResumenUniverso,mcRiskPerTrade,mcSelected,mcSeriesActivos,mcShowAfterTax,mcShowBH,mcShowBHCompare,mcShowBHUniv,mcShowCompound,mcShowGantt,mcShowMaxDD,mcShowQQQ,mcShowSP500,mcShowSimple,mcSignalsActivoSel,mcSingleStratName,mcSoloActivoSel,mcStratSelected,mcStratVisible,mcTaxSummaryFor,mcToDate,mcTodasStrats,mcTradeFilter,mcTradesActivoSel,mcVerEtiquetas,mcVerFranjas,mcVerIndicadores,mcVisibleActivo,mcWeights,mcYears,mcZonasActivo,reentry,renderTaxBlock,setGanttDiscarded,setGanttLoadingDisc,setMcActivoSel,setMcActivoVisible,setMcAssetOpen,setMcAxisW,setMcChartsOpen,setMcChartsStratVisible,setMcExporting,setMcHistStratId,setMcPantallaCompleta,setMcPorActivo,setMcResOpTodas,setMcShowAfterTax,setMcShowBH,setMcShowBHCompare,setMcShowBHUniv,setMcShowCompound,setMcShowGantt,setMcShowMaxDD,setMcShowQQQ,setMcShowSP500,setMcStratVisible,setMcTradeFilter,setMcVerEtiquetas,setMcVerFranjas,setMcVerIndicadores,setShowMultiFloat,setSidePanel,setSimbolo,showMultiFloat,sinPerdidas,sp500EmaL,sp500EmaR,strategies,tipoFiltro,tipoStop}}/></EstrategiaGraficoCtx.Provider>
             )}
 

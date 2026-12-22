@@ -4,7 +4,7 @@
 import { calcEMA as _libEMA, calcSMA, calcRSI, calcATR as _libATR, calcMACD } from '../../lib/backtester'
 import { normalizaFiltrosEntrada, hayFiltrosActivos, clavesAuxiliares, construirFiltroActivoMap, filtrosActivos,
          requiereSemanalDelActivo, proyectarSemanal, fuerzaFiltrosSemanales } from '../../lib/filtros'
-import { fetchAV, fetchAVDetalle } from './datos'
+import { fetchAV, fetchAVDetalle, llamadasYahoo } from './datos'
 import { exigeAuth } from '../../lib/verificaJwt'
 import { conCachePrecios } from '../../lib/cachePreciosServidor'
 import { operacionesPorFiltro, esNoStrategyPorNombre } from '../../lib/operacionesPorFiltro'
@@ -28,6 +28,7 @@ import { proveedorFuerzaRelativa } from '../../lib/fuerzaRelativaServidor'
 import { fuenteDeFila, esFuenteEditor, runDeEditor, tickersReferencia } from '../../lib/editor/fuente'
 import { conHistoriaFuente } from '../../lib/editor/historia'
 import { preparaGuardado } from '../../lib/editor/guardar'
+import { filaDelBuscador } from '../../lib/buscadorServidor'
 
 const SUPA_URL = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL
 const SUPA_KEY = process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
@@ -520,18 +521,7 @@ function buildCompartidoCurves(assetResults, capitalIni, symbolOrder = null, com
 
   // B&H combinado
   const slotBH = capitalIni / n
-  const bhCurve = sampledDates.map(date => {
-    let total = 0
-    assetResults.forEach(ar => {
-      const filtData = ar.data ? ar.data.filter(d => d.date >= startDate) : []
-      const p0 = filtData.length ? filtData[0].close : null
-      if (!p0) { total += slotBH; return }
-      let bar = null
-      for (let i = filtData.length - 1; i >= 0; i--) { if (filtData[i].date <= date) { bar = filtData[i]; break } }
-      total += bar ? slotBH * (bar.close / p0) : slotBH
-    })
-    return { date, value: total }
-  })
+  const bhCurve = _curvaBHPartesIguales(assetResults, sampledDates, startDate, slotBH)
 
   const _descWinsCC = pnlDescartadosC.filter(p => p >= 0)
   const _descGrossWinCC = _descWinsCC.reduce((s, p) => s + p, 0)
@@ -659,18 +649,7 @@ function buildConcentradoCurves(assetResults, capitalIni, maxPosiciones = 5, pri
   const avgCapOccupancy = _met.capInvPct
 
   const slotBH = capitalIni / n
-  const bhCurve = sampledDates.map(date => {
-    let total = 0
-    assetResults.forEach(ar => {
-      const filtData = ar.data ? ar.data.filter(d => d.date >= startDate) : []
-      const p0 = filtData.length ? filtData[0].close : null
-      if (!p0) { total += slotBH; return }
-      let bar = null
-      for (let i = filtData.length - 1; i >= 0; i--) { if (filtData[i].date <= date) { bar = filtData[i]; break } }
-      total += bar ? slotBH * (bar.close / p0) : slotBH
-    })
-    return { date, value: total }
-  })
+  const bhCurve = _curvaBHPartesIguales(assetResults, sampledDates, startDate, slotBH)
 
   const _descWinsC = pnlDescartados.filter(p => p >= 0)
   const _descGrossWinC = _descWinsC.reduce((s, p) => s + p, 0)
@@ -919,18 +898,7 @@ function buildPositionSizingCurves(assetResults, capitalIni, sizeRules, comision
   const avgCapOccupancy = _met.capInvPct
 
   const slotBH = capitalIni / n
-  const bhCurve = sampledDates.map(date => {
-    let total = 0
-    assetResults.forEach(ar => {
-      const filtData = ar.data ? ar.data.filter(d => d.date >= startDate) : []
-      const p0 = filtData.length ? filtData[0].close : null
-      if (!p0) { total += slotBH; return }
-      let bar = null
-      for (let i = filtData.length - 1; i >= 0; i--) { if (filtData[i].date <= date) { bar = filtData[i]; break } }
-      total += bar ? slotBH * (bar.close / p0) : slotBH
-    })
-    return { date, value: total }
-  })
+  const bhCurve = _curvaBHPartesIguales(assetResults, sampledDates, startDate, slotBH)
 
   const _descWinsPS = pnlDescartadosPS.filter(p => p >= 0)
   const _descGrossWinPS = _descWinsPS.reduce((s, p) => s + p, 0)
@@ -967,6 +935,21 @@ function buildPositionSizingCurves(assetResults, capitalIni, sizeRules, comision
 // repositorio salvo su propia definicion.
 
 // ── Helpers ──────────────────────────────────────────────────
+// §424: el B&H a partes iguales en las fechas del dibujo. La misma cuenta y en el mismo orden que antes (mismos bits); solo que las
+// velas de cada activo se recortan UNA vez y la de cada fecha se busca por mitades, no recorriéndolas enteras en cada fecha.
+function _curvaBHPartesIguales(assetResults, fechas, startDate, slotBH) {
+  const series = assetResults.map(ar => { const f = ar.data ? ar.data.filter(d => d.date >= startDate) : []; return { f, p0: f.length ? f[0].close : null } })
+  return fechas.map(date => {
+    let total = 0
+    for (const { f, p0 } of series) {
+      if (!p0) { total += slotBH; continue }
+      let l = 0, h = f.length
+      while (l < h) { const m = (l + h) >> 1; if (f[m].date <= date) l = m + 1; else h = m }
+      total += l ? slotBH * (f[l - 1].close / p0) : slotBH
+    }
+    return { date, value: total }
+  })
+}
 function _emptyCurves(startDate=null) {
   return { simpleCurve:[], compoundCurve:[], bhCurve:[], occupancyCurve:[], startDate,
     maxDDSimple:0, maxDDSimpleDate:null, maxDDCompound:0, maxDDCompoundDate:null, maxDDBH:0, maxDDBHDate:null,
@@ -1507,7 +1490,8 @@ export function runCodeJsAsset(data, sp500Data, codeJs, slotCapital, years, cfg,
   }
 }
 
-const sleep = ms => new Promise(r => setTimeout(r, ms))
+// La pausa entre tandas es para no saturar a Yahoo: si la tanda ha salido entera de lo guardado (nadie ha llamado a Yahoo), sobra (§424).
+const pausaSiYahoo = async (antes) => { if (llamadasYahoo() !== antes) await new Promise(r => setTimeout(r, 400)) }
 
 // ── Max Drawdown del precio de cierre (para B&H por activo) ──
 function _calcPriceMaxDD(data, startDate) {
@@ -1857,13 +1841,13 @@ async function handlePortfolioMode(req, res) {
     const descargas = {}   // ticker → resultado de fetchDataConMotivo, para avisar de los excluidos
     const BATCH = 4
     for (let i = 0; i < allTickers.length; i += BATCH) {
-      const chunk = allTickers.slice(i, i + BATCH)
+      const chunk = allTickers.slice(i, i + BATCH), _ya = llamadasYahoo()
       await Promise.all(chunk.map(async ticker => {
         descargas[ticker] = await fetchDataConMotivo(ticker, cfg.years ?? 5, cfg.fromDate ?? null, cfg.toDate ?? null, assetInterval, nCal)
         tickerCache[ticker] = descargas[ticker].data
         tickerCacheCal[ticker] = descargas[ticker].dataConCal ?? descargas[ticker].data
       }))
-      if (i + BATCH < allTickers.length) await sleep(400)
+      if (i + BATCH < allTickers.length) await pausaSiYahoo(_ya)
     }
 
     let sp500Data = null
@@ -1979,13 +1963,13 @@ async function handlePortfolioMode(req, res) {
       if (requiereSemanalDelActivo(filtrosLista) && assetInterval !== '1wk') {
         const tickersEnBacktest = [...new Set(assetResults.map(ar => ar._realSymbol))]
         for (let i = 0; i < tickersEnBacktest.length; i += BATCH) {
-          const chunk = tickersEnBacktest.slice(i, i + BATCH)
+          const chunk = tickersEnBacktest.slice(i, i + BATCH), _ya = llamadasYahoo()
           await Promise.all(chunk.map(async ticker => {
             const r = await fetchData(ticker, cfg.years ?? 5, cfg.fromDate ?? null, cfg.toDate ?? null, '1wk', _cal)
             if (r?.length) semanalPorSimbolo[ticker] = r
             else sinSerieSemanal.push(ticker)   // fail-open: opera sin filtro, pero se avisa
           }))
-          if (i + BATCH < tickersEnBacktest.length) await sleep(400)
+          if (i + BATCH < tickersEnBacktest.length) await pausaSiYahoo(_ya)
         }
       }
 
@@ -2297,13 +2281,13 @@ async function handlerMultibacktest(req, res) {
     const allDataCal = {}   // símbolo → velas con CALENTAMIENTO (lo unico que ve la estrategia)
     const descargas = {}   // símbolo → resultado de fetchDataConMotivo, para avisar de los excluidos
     for (let i = 0; i < symbols.length; i += BATCH) {
-      const chunk = symbols.slice(i, i+BATCH)
+      const chunk = symbols.slice(i, i+BATCH), _ya = llamadasYahoo()
       await Promise.all(chunk.map(async sym => {
         descargas[sym] = await fetchDataConMotivo(sym, cfg.years ?? 5, cfg.fromDate ?? null, cfg.toDate ?? null, assetInterval, nCal)
         allData[sym] = descargas[sym].data
         allDataCal[sym] = descargas[sym].dataConCal ?? descargas[sym].data
       }))
-      if (i+BATCH < symbols.length) await sleep(400)
+      if (i+BATCH < symbols.length) await pausaSiYahoo(_ya)
     }
 
     // SP500 para el filtro (siempre diario). Con calentamiento: sus consumidores la buscan por
@@ -2317,7 +2301,7 @@ async function handlerMultibacktest(req, res) {
     if (assetInterval === '1wk') { try { sp500DataTf = await fetchData('^GSPC', cfg.years ?? 5, cfg.fromDate ?? null, cfg.toDate ?? null, assetInterval, _cal) } catch(_) {} }
     // Universo dinámico: QQQ diario para su B&H de referencia.
     let qqqData = null
-    if (_univ) { try { qqqData = await fetchData('QQQ', cfg.years ?? 5, cfg.fromDate ?? null, cfg.toDate ?? null, '1d', _cal) } catch(_) {} }
+    if (_univ || req.body?.buscador) { try { qqqData = await fetchData('QQQ', cfg.years ?? 5, cfg.fromDate ?? null, cfg.toDate ?? null, '1d', _cal) } catch(_) {} }
 
     // ── Fetch datos auxiliares para filtros de mercado ──
     // `filtrosLista` y `anyFiltroOn` se calculan antes de la descarga: sus periodos cuentan para el
@@ -2348,13 +2332,13 @@ async function handlerMultibacktest(req, res) {
       if (requiereSemanalDelActivo(filtrosLista) && assetInterval !== '1wk') {
         const simbolosConDatos = symbols.filter(s => allData[s]?.length)
         for (let i = 0; i < simbolosConDatos.length; i += BATCH) {
-          const chunk = simbolosConDatos.slice(i, i + BATCH)
+          const chunk = simbolosConDatos.slice(i, i + BATCH), _ya = llamadasYahoo()
           await Promise.all(chunk.map(async sym => {
             const r = await fetchData(sym, cfg.years ?? 5, cfg.fromDate ?? null, cfg.toDate ?? null, '1wk', _cal)
             if (r?.length) semanalPorSimbolo[sym] = r
             else sinSerieSemanal.push(sym)   // fail-open: opera sin filtro, pero se avisa
           }))
-          if (i + BATCH < simbolosConDatos.length) await sleep(400)
+          if (i + BATCH < simbolosConDatos.length) await pausaSiYahoo(_ya)
         }
       }
     }
@@ -2505,6 +2489,17 @@ async function handlerMultibacktest(req, res) {
       curves = buildSlotsCurves(assetResults, cfg.capitalIni, _com)
     }
     // B&H Diversificado: su caída máxima, sobre su eje completo (igual con cualquier estrategia; ver _bhDiversifEjeCompleto).
+    // «Buscar» (§424, lib/buscadorServidor.js): solo si la petición trae `buscador`: { copias, ordenes, semilla }. La respuesta es la fila de
+    // la tabla, con las cifras de ESTA cartera (las mismas de «Comparar»), los índices y las copias al azar. Sin el campo, todo como siempre.
+    if (req.body?.buscador) {
+      if (modoAsig !== 'concentrado') return res.status(400).json({ error: 'El buscador solo admite capital concentrado.' })
+      const q = req.body.buscador, tope = (x, m) => Math.max(0, Math.min(m, Math.trunc(Number(x) || 0)))
+      const fila = await filaDelBuscador({ assetResults, executedTrades: curves.executedTrades || [], fechas: _commonDates(assetResults).filteredDates, desde: per.desde, hasta: per.hasta,
+        capitalIni: cfg.capitalIni, comisiones: _com, sizeRules, calculoPrioridad: calculoPrioridadDe(sizeRules), sp500Data, sp500DataTf, qqqData,
+        definicion: esFuenteEditor(codeJs) ? codeJs.definicion : null, params: effectiveCfg, referencias: _refsFm,
+        puede: _univ ? (sym, d) => admiteEntrada(_univ.universo.mascara, sym, d) : undefined, copias: tope(q.copias, 500), ordenes: tope(q.ordenes, 100), semilla: q.semilla })
+      return res.status(fila.error ? 400 : 200).json(fila)
+    }
     _bhDiversifEjeCompleto(curves, assetResults, cfg.capitalIni)
 
     // Métricas por activo (tabla resumen). Una sola convención para los cuatro modos: contribución

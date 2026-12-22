@@ -4878,3 +4878,18 @@ Condición nueva en «Rupturas» (lib/condiciones/vcp.js, con la regla entera y 
 - /api/multibacktest: universo.regla 'indice' (señal + Buy&Hold de los miembros) y universo.conReferencias (Buy&Hold del QQQ también con una vista). Sin esos campos, la respuesta de siempre: los planes no cambian.
 - LÍMITE: faltan los precios de empresas que ya no cotizan; la pantalla lo dice.
 - El plan sigue con su selector (no recibe la prop `vistas`). Comprobación universo-backtesting.js.
+
+## §424 — «Buscar» en el Backtesting: qué combinación gana al S&P 500
+
+Segunda entrega del buscador (la primera, §423). El Backtesting tiene dos pestañas, «Buscar» y «Comparar» (la pantalla de siempre, sin cambios). «Buscar» pasa varias estrategias de tarjetas por varias listas y pone un resultado a cada combinación.
+
+- **Mismo cálculo.** Cada fila se pide a `/api/multibacktest` con el mismo cuerpo que «Comparar» más el campo `buscador: { copias, ordenes, semilla }`. El servidor calcula la cartera como siempre y, en vez de la respuesta larga, devuelve la fila (`lib/buscadorServidor.js`). Sin el campo, la respuesta es idéntica byte a byte.
+- **Ajustes.** 01/01/2016–31/12/2025, capital concentrado, 10 posiciones (se puede cambiar), preferencia por momentum de 120 velas como desempate, sin filtros, con el dinero y las comisiones de «Comparar». Cada estrategia, con sus velas (diarias o semanales).
+- **Periodos.** 2016–2020 y 2021–2025 son dos trozos de la misma cartera de diez años, no dos carteras nuevas.
+- **Resultados** (`resultadoDe`, `lib/buscador.js`). *No gana al índice*: en 2016–2025, igual o menos que ^GSPC. *Prometedora*: le gana. *Demostrada*: además le gana en los dos periodos, gana al 95 % de las copias en los dos y la lista es limpia (Nasdaq-100 de cada momento). *No cuenta como prueba*: listas de la Watchlist, hechas hoy. Las vistas del screener no pasan de *Prometedora*: solo tienen empresas que existen hoy.
+- **Copias al azar** (200, solo si gana al índice). En cada valor compran en velas al azar, solo cuando estaba en la lista, con la frecuencia de la estrategia (compras ÷ velas permitidas sin posición), y venden con sus mismas reglas (`entradasForzadas`). Se reparten con el mismo reparto, preferencia y comisiones. La semilla es la combinación: repetir da lo mismo.
+- **Orden de compra.** 20 repartos con el orden de cada día al azar; se enseña del 5 al 95 %.
+- **Guardado.** En el navegador (`backtesting.buscador`). Cada fila lleva la huella de su regla, valores y ajustes: si nada cambia, no se repite; si cambia, la fila sale atenuada con ⚠.
+- **Abrir en «Comparar».** Pone valores, estrategia, reparto, periodo, dinero, comisiones y velas de la fila, y la ejecuta sin filtros (usa `mcPrueba`, como la Optimización, con `deBuscar`). Los filtros guardados no se tocan.
+- **Más rápido.** El Buy&Hold a partes iguales recortaba todas las velas en cada fecha: ahora una vez (mismos bits). La pausa de 400 ms entre tandas solo se hace si de verdad se ha llamado a Yahoo (`llamadasYahoo`). R1–R3 y el Nasdaq-100 entero, idénticos por md5.
+- **Comprobación:** `buscador.js` (cifras a mano, resultados, fila = «Comparar», copias y pantalla montada).
