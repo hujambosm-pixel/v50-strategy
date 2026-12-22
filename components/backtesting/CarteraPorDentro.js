@@ -87,7 +87,7 @@ export default function CarteraPorDentro({ ALTO_FRANJA_RENDIMIENTO, MC_TODAS, Mc
             +'Cierres por dejar de cotizar: posiciones cerradas en la última vela de un valor que deja de cotizar antes del final del periodo.'+String.fromCharCode(10)
             +'B&H universo: reparto igual entre los elegidos de cada año, rebalanceado cada 1 de enero; quien sale del índice se mantiene hasta el rebalanceo y quien deja de cotizar pasa a liquidez.'}
             style={{fontFamily:MONO,fontSize:10,color:'#ffd166',background:'rgba(255,209,102,0.10)',border:'1px solid rgba(255,209,102,0.35)',borderRadius:3,padding:'1px 6px',cursor:'help'}}>
-            Universo: {nombreUniverso(mcResult.universo.n,mcResult.universo.regla)} · {mcResult.universo.descartadasPorUniverso} entradas descartadas por universo · {mcResult.universo.cierresSinCotizacion} cierres por dejar de cotizar
+            Universo: {nombreUniverso(mcResult.universo.n,mcResult.universo.regla,mcResult.universo.nombre)} · {mcResult.universo.descartadasPorUniverso} entradas descartadas por universo · {mcResult.universo.cierresSinCotizacion} cierres por dejar de cotizar
             {mcResumenUniverso?.qqq?` · B&H QQQ ${fmt(mcResumenUniverso.qqq.cagr,2,' %')} CAGR (caída ${fmt(mcResumenUniverso.qqq.maxDD,1,' %')})`:''}
             {mcResumenUniverso?.universo?` · B&H universo ${fmt(mcResumenUniverso.universo.cagr,2,' %')} CAGR (caída ${fmt(mcResumenUniverso.universo.maxDD,1,' %')})`:''}
           </span>
@@ -715,7 +715,7 @@ export default function CarteraPorDentro({ ALTO_FRANJA_RENDIMIENTO, MC_TODAS, Mc
               {key:'sp500',   label:'B&H SP500',        color:'#9b72ff',state:mcShowSP500,   set:setMcShowSP500},
               ...(mcResult.universo?[
                 {key:'qqq',label:'B&H QQQ',color:'#ffd166',state:mcShowQQQ,set:setMcShowQQQ},
-                {key:'bhu',label:'B&H universo',color:'#ff7eb6',state:mcShowBHUniv,set:setMcShowBHUniv},
+                ...(mcResult.universo.regla==='vista'?[]:[{key:'bhu',label:'B&H universo',color:'#ff7eb6',state:mcShowBHUniv,set:setMcShowBHUniv}]),
               ]:[]),
               {key:'fl',      label:'Flotante',         color:'#ff9a3c',state:showMultiFloat, set:setShowMultiFloat},
             ].map(({key,label,color,state,set})=>(

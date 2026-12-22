@@ -53,9 +53,10 @@ import BotonCopiar, { leeTabla } from '../components/BotonCopiar'
 import { textoMulticartera, datosCabeceraMulticartera } from '../lib/exportaTexto'
 import { nDeUniverso, reglaDeUniverso, nombreUniverso, FRASE_REGLA, cargaUniversoMc, estadoUniversoMc } from '../lib/universoMc'
 import AvisoUniverso from '../components/AvisoUniverso'
+import { esUniversoBt, cargaUniversoBt, estadoUniversoBt, esUniversoConLista } from '../lib/universoBacktesting'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1488'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1489'.replace('Trading Simulator ','')
 // memo: una vez montada, la pantalla 🎯 se queda montada (oculta) al cambiar de sección; así no se vuelve a pintar
 // con cada render de la página mientras sus props no cambien (todas son estables: estado, apiFetch y onProbarOptimiza).
 const OptimizacionPanelMemo = memo(OptimizacionPanel)
@@ -1261,6 +1262,7 @@ export default function Home() {
   const [mcUniverso,setMcUniverso]=useState('manual')
   // Lo leído de la base para cada universo del selector (lib/universoMc.js: filas de universo_screener y miembros), o { error }.
   const [mcUniversoDatos,setMcUniversoDatos]=useState({})
+  const [mcVistasScr,setMcVistasScr]=useState(null)   // §423: las vistas del screener, para el selector «Universo»
   // Cambiar de intervalo resetea la ventana RS del multibacktest al default de su timeframe —63 diario,
   // 13 semanal—, pisando el valor manual del input. Solo setState → no dispara backtest (manual).
   // Vive en este handler y NO en un efecto sobre mcIntervalo, por dos motivos. Un efecto corre también
@@ -1304,23 +1306,31 @@ export default function Home() {
     for(const r of mcMultiResults)(r?.result?.avisosFiltros?.sinSerieSemanal||[]).forEach(x=>s.add(x))
     return [...s]
   },[mcResult,mcMultiResults])
+  // §423: las vistas del screener se leen al abrir el Backtesting (y otra vez al volver, por si han cambiado).
+  useEffect(()=>{
+    if(sidePanel!=='multi') return
+    let vivo=true
+    listarVistasScreener({url:getSupaUrl(),headers:getSupaH()}).then(f=>{if(!vivo)return
+      setMcVistasScr(f||[])
+      setMcUniversoDatos(p=>Object.fromEntries(Object.entries(p).filter(([k])=>!k.startsWith('vista:'))))}).catch(()=>{if(vivo)setMcVistasScr([])})
+    return()=>{vivo=false}
+  },[sidePanel])
   // Universo dinámico: se lee de la base al elegirlo (una vez por N; si falló, se reintenta al volver a elegirlo).
   useEffect(()=>{
-    const n=nDeUniverso(mcUniverso),u=mcUniverso
-    if(!n||(mcUniversoDatos[u]&&!mcUniversoDatos[u].error)) return
+    const u=mcUniverso
+    if(!esUniversoBt(u)||(mcUniversoDatos[u]&&!mcUniversoDatos[u].error)||(u.startsWith('vista:')&&!mcVistasScr)) return
     let vivo=true
-    cargaUniversoMc(n,{url:getSupaUrl(),headers:getSupaH(),regla:reglaDeUniverso(u)})
+    cargaUniversoBt(u,{url:getSupaUrl(),headers:getSupaH(),pideApi:apiFetch,vistas:mcVistasScr||[]})
       .then(d=>{if(vivo)setMcUniversoDatos(p=>({...p,[u]:d}))})
       .catch(e=>{if(vivo)setMcUniversoDatos(p=>({...p,[u]:{error:e.message||'No se pudo leer el universo.'}}))})
     return()=>{vivo=false}
-  },[mcUniverso])
-  // Estado del botón con universo dinámico (null con «Lista manual»): activo con UNA estrategia, sin mirar los activos
+  },[mcUniverso,mcVistasScr])
+  // Estado del botón con universo dinámico (null con «Lista manual»): sin mirar los activos
   // marcados, y con el número de activos de la máscara en el periodo elegido.
   const mcEstadoUniverso=useMemo(()=>{
-    const n=nDeUniverso(mcUniverso)
-    if(!n) return null
+    if(!esUniversoBt(mcUniverso)) return null
     const per=rangoDePeriodo({modo:mcPeriodMode,years:mcYears,desde:mcFromDate,hasta:mcToDate})
-    return estadoUniversoMc({universo:mcUniverso,datos:mcUniversoDatos[mcUniverso],fromDate:per.fromDate,toDate:per.toDate,estrategias:mcStratSelected})
+    return estadoUniversoBt({universo:mcUniverso,datos:mcUniversoDatos[mcUniverso],fromDate:per.fromDate,toDate:per.toDate,estrategias:mcStratSelected})
   },[mcUniverso,mcUniversoDatos,mcPeriodMode,mcYears,mcFromDate,mcToDate,mcStratSelected])
   const avisoHistoricoIndiv=result?.avisosHistorico||null
   const [mcSectionOpen,setMcSectionOpen]=useState({mode:false,strats:false})
@@ -5008,7 +5018,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
     // posición" y el endpoint ya acepta un símbolo. Permite comparar varias estrategias sobre
     // el mismo valor, que antes no tenía vía en la app.
     // Universo dinámico: los activos salen de la máscara del periodo, no de la selección (ni sus pesos).
-    const _nUniv=nDeUniverso(mcUniverso)
+    const _nUniv=esUniversoBt(mcUniverso)
     if(!_nUniv&&mcSelected.length<1){setMcError('Selecciona al menos un activo');return}
     if(!_nUniv&&mcMode==='custom'){
       const total=mcSelected.reduce((s,sym)=>s+(Number(mcWeights[sym])||0),0)
@@ -5032,10 +5042,10 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
     if(_nUniv){
       let datos=mcUniversoDatos[mcUniverso]
       if(!datos||datos.error){
-        try{datos=await cargaUniversoMc(_nUniv,{url:getSupaUrl(),headers:getSupaH(),regla:reglaDeUniverso(mcUniverso)});setMcUniversoDatos(p=>({...p,[mcUniverso]:datos}))}
+        try{datos=await cargaUniversoBt(mcUniverso,{url:getSupaUrl(),headers:getSupaH(),pideApi:apiFetch,vistas:mcVistasScr||[]});setMcUniversoDatos(p=>({...p,[mcUniverso]:datos}))}
         catch(e){datos={error:e.message||'No se pudo leer el universo.'}}
       }
-      _estU=estadoUniversoMc({universo:mcUniverso,datos,fromDate:_mcFrom,toDate:_mcTo,estrategias:mcStratSelected})
+      _estU=estadoUniversoBt({universo:mcUniverso,datos,fromDate:_mcFrom,toDate:_mcTo,estrategias:mcStratSelected})
       if(!_estU.activo){setMcError(_estU.motivo);setMcLoading(false);return}
     }
     // Los activos de la ejecución: los marcados o, con universo dinámico, los de la máscara.
@@ -5079,13 +5089,14 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
     // ── Universo dinámico: Nasdaq-100 · N más volátiles o N con más momentum ──
     // Una estrategia, capital concentrado. La máscara (qué símbolo puede recibir ENTRADAS y cuándo) se reconstruye aquí con
     // lib/universoDinamico.js a partir de public.universo_screener y public.universo_miembros; el servidor la aplica.
-    if(_estU){
+    // §423: con varias estrategias, una detrás de otra por el camino de siempre (más abajo), con el campo universo.
+    if(_estU&&stratIds.length===1){
       try{
-        setMcProgress({current:1,total:1,name:`${nombreUniverso(_nUniv,reglaDeUniverso(mcUniverso))} (${_activosMc.length} activos)`})
+        setMcProgress({current:1,total:1,name:`${esUniversoConLista(mcUniverso)?_estU.peticion.nombre:nombreUniverso(nDeUniverso(mcUniverso),reglaDeUniverso(mcUniverso))} (${_activosMc.length} activos)`})
         const u=_estU.universo
         const _strat1=strategies.find(s=>s.id===stratIds[0])
         const _cuerpoMc={symbols:u.simbolos,modoAsig:'concentrado',weights:{},cfg:baseCfg,strategyId:stratIds[0],isNoStrategy:(_strat1?.name||'').includes('No Strategy'),filtros:filtrosBackend,intervalo:mcIntervalo,comisiones:mcComisiones,..._prueba,
-          universo:{regla:reglaDeUniverso(mcUniverso),n:_nUniv,mascara:u.mascara,elegidos:u.elegidos}}
+          universo:_estU.peticion}
         const res=await apiFetch('/api/multibacktest',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(_cuerpoMc)})
         const json=await leeRespuestaMc(res)
         anotaPeticionMc(json,_cuerpoMc)
@@ -5150,7 +5161,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
       setMcProgress({current:i+1,total:realStratIds.length,name})
       try{
         const cfg=buildCfgFromStrat(strat)
-        const _cuerpoMc={symbols:mcSelected,modoAsig:mcMode,weights:weightsNorm,cfg,strategyId:sid,isNoStrategy:(strat?.name||'').includes('No Strategy'),filtros:filtrosBackend,intervalo:mcIntervalo,comisiones:mcComisiones}
+        const _cuerpoMc={symbols:_activosMc,modoAsig:_estU?'concentrado':mcMode,weights:_estU?{}:weightsNorm,cfg,strategyId:sid,isNoStrategy:(strat?.name||'').includes('No Strategy'),filtros:filtrosBackend,intervalo:mcIntervalo,comisiones:mcComisiones,...(_estU?{universo:_estU.peticion}:{})}
         const res=await apiFetch('/api/multibacktest',{method:'POST',headers:{'Content-Type':'application/json'},
           body:JSON.stringify(_cuerpoMc)})
         const json=await leeRespuestaMc(res)
@@ -5881,7 +5892,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1488</title>
+        <title>Trading Simulator V9.1489</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -5970,7 +5981,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1488
+            <span className="dot"/>Trading Simulator V9.1489
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}
@@ -6942,7 +6953,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
 
                 <PanelPesos {...{mcMode,mcSelected,mcWeights,setMcWeights}}/>
 
-                <PanelUniverso {...{mcUniverso,mcUniversoDatos,setMcUniverso,setMcUniversoDatos}}/>
+                <PanelUniverso {...{mcUniverso,mcUniversoDatos,setMcUniverso,setMcUniversoDatos}} vistas={mcVistasScr||[]} estado={mcEstadoUniverso}/>
                 <SelectorValores {...{mcListFilter,mcOnlyFavs,mcSearch,mcSelected,mcUniverso,rankingData,setMcListFilter,setMcOnlyFavs,setMcSearch,setMcSelected,watchlist,wlLists}}/>
               </div>
             )}

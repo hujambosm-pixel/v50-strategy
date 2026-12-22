@@ -4868,3 +4868,13 @@ Condición nueva en «Rupturas» (lib/condiciones/vcp.js, con la regla entera y 
 - Contrastado con precios reales, día a día (10 estrategias de tarjetas en AAPL, NVDA y MO): 184 ventas, 184 avisos, ninguno de más.
 - VISTO, SIN TOCAR (cambiaría cifras): cuando la venta ya está decidida al cierre y al día siguiente se toca además el stop, el intérprete vende al stop y no a la apertura. Ej.: «SMA225 + EMA20» en AAPL el 09/09/2026: apertura 315,49 y venta anotada a 314,90.
 - Comprobaciones en alertas-dibujo.js, alertas-estrategia.js y alertas-horas.js.
+
+## §423 — Backtesting con los valores que había en cada momento (primera entrega del «Buscador de joyas»)
+
+- Pedido por Sergi el 23/12, tras ver que sus listas hechas hoy ganan a todo porque ya se sabía qué valores subieron. El buscador irá DENTRO del Backtesting (pestañas «Buscar» y «Comparar»), no en una sección nueva; el Backtesting se queda como banco de pruebas.
+- El selector «Universo» del Backtesting (ahora con buscador) añade dos: «Nasdaq-100 entero, el de cada momento» (`ndx_todo`: cada valor recibe entradas solo mientras es miembro; una clase por empresa; desde 2016) y las vistas del screener de Sergi (`vista:<id>`: los que la pasaban cada lunes, lo mismo que en los planes, §274; desde 2011). Todo en lib/universoBacktesting.js.
+- Los dos entran en la SEÑAL (puedeEntrar): si un valor entra en la lista y la señal sigue cumpliéndose, se compra. Lo comprado sigue hasta que lo vende la estrategia. Los seis de antes (N más volátiles / con más momentum) no cambian.
+- Con cualquier universo se pueden comparar VARIAS estrategias (antes, una). El reparto sigue siendo «Capital concentrado».
+- /api/multibacktest: universo.regla 'indice' (señal + Buy&Hold de los miembros) y universo.conReferencias (Buy&Hold del QQQ también con una vista). Sin esos campos, la respuesta de siempre: los planes no cambian.
+- LÍMITE: faltan los precios de empresas que ya no cotizan; la pantalla lo dice.
+- El plan sigue con su selector (no recibe la prop `vistas`). Comprobación universo-backtesting.js.

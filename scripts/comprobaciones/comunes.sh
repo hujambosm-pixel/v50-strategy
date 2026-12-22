@@ -108,6 +108,8 @@ paso plan-velas node "$DIR/plan-velas.js" < /dev/null
 tail -1 "$SAL/plan-velas.txt"
 paso plan-vista node "$DIR/plan-vista.js" < /dev/null
 tail -1 "$SAL/plan-vista.txt"
+paso universo-backtesting node "$DIR/universo-backtesting.js" < /dev/null
+tail -1 "$SAL/universo-backtesting.txt"
 paso plan-solo-pesos node "$DIR/plan-solo-pesos.js" < /dev/null
 tail -1 "$SAL/plan-solo-pesos.txt"
 paso plan-escalones node "$DIR/plan-escalones.js" < /dev/null

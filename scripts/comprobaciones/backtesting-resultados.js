@@ -20,14 +20,19 @@ const CAMBIOS = [
   { de: '<div className="equity-bars">\n                        {trades.map(', a: '<div className="equity-bars" style={{gap:huecoBarras(trades.length)}}>\n                        {trades.map(' },
   { de: '<div className="equity-bars">\n                {(()=>{\n                  const allT=mcSoloActivoSel(', a: '<div className="equity-bars" style={{gap:huecoBarras(mcSoloActivoSel(mcResult.allTrades||[]).length)}}>\n                {(()=>{\n                  const allT=mcSoloActivoSel(' },
 ]
-const conCambios = (src) => CAMBIOS.reduce((s, c) => {
+//   §423 · el nombre del universo «de cada momento» y, con una vista, sin el botón «B&H universo».
+const CAMBIOS_423 = [
+  { de: '{nombreUniverso(mcResult.universo.n,mcResult.universo.regla)}', a: '{nombreUniverso(mcResult.universo.n,mcResult.universo.regla,mcResult.universo.nombre)}' },
+  { de: "                {key:'bhu',label:'B&H universo',color:'#ff7eb6',state:mcShowBHUniv,set:setMcShowBHUniv},\n", a: "                ...(mcResult.universo.regla==='vista'?[]:[{key:'bhu',label:'B&H universo',color:'#ff7eb6',state:mcShowBHUniv,set:setMcShowBHUniv}]),\n" },
+]
+const conCambios = (src, lista = CAMBIOS) => lista.reduce((s, c) => {
   if (s.includes(c.a)) return s
   if (s.split(c.de).length !== 2) throw new Error('cambio querido sin su sitio en la versión anterior: ' + c.de.slice(0, 60))
   return s.replace(c.de, () => c.a)
 }, src)
 function codigoDe(raiz, viejo) {
   const f = path.join(raiz, 'components/backtesting/CarteraPorDentro.js')
-  if (fs.existsSync(f)) { const src = fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n'); return { de: 'la pieza', codigo: retorno(compila(viejo && !src.includes('huecoBarras(') ? conCambios(src) : src), 'CarteraPorDentro') } }
+  if (fs.existsSync(f)) { const src = fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n'); return { de: 'la pieza', codigo: retorno(compila(viejo ? conCambios(src.includes('huecoBarras(') ? src : conCambios(src), CAMBIOS_423) : src), 'CarteraPorDentro') } }
   const L = fs.readFileSync(path.join(raiz, 'pages/index.js'), 'utf8').replace(/\r\n/g, '\n').split('\n')
   const i0 = L.indexOf("            {mcResult&&sidePanel==='multi'&&("); if (i0 < 0) throw new Error('no encuentro el bloque en pages/index.js')
   let i1 = i0 + 1; while (L[i1] !== '            )}') i1++

@@ -39,7 +39,7 @@ export async function pideCandidatos(apiFetch, peticion) {
 const refsDe = (j) => j?.universo ? { qqq: resumenCurva(j.universo.qqqBHCurve), universo: resumenCurva(j.universo.bhUniversoCurve) } : null
 export const AVISO_UNIVERSO = 'Universo dinámico (Nasdaq-100, los N más volátiles del año anterior): empieza el 01/01/2016, y en 2016–2018 entre el 14 % y el 22 % de los miembros elegibles no tienen datos de precios, así que esos años salen sesgados. En A, cada activo repite sus operaciones al azar DENTRO de cada tramo en que está en el universo; en B, las señales son las que ya pasaron el universo.'
 // El aviso según la regla del universo (el de volatilidad, tal cual; el de momentum dice su regla).
-export const avisoUniverso = (regla) => regla === 'momentum'
+export const avisoUniverso = (regla) => regla === 'vista' || regla === 'indice' ? 'Los valores son los que había en cada momento, pero faltan los que ya no tienen precios: el resultado sale algo mejor de lo que habría sido.' : regla === 'momentum'
   ? AVISO_UNIVERSO.replace('los N más volátiles del año anterior', 'los N con más momentum de 12 meses')
   : AVISO_UNIVERSO
 

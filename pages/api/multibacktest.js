@@ -1650,7 +1650,9 @@ function _validaUniverso(u, modoAsig) {
   }
   const e = u.elegidos && typeof u.elegidos === 'object' ? u.elegidos : {}
   if (!Object.values(e).every(l => Array.isArray(l) && l.every(x => typeof x === 'string'))) return { error: '«universo.elegidos» no es válido.' }
-  return { universo: { regla: String(u.regla || ''), n: Number(u.n) || null, mascara: m, elegidos: e } }
+  // §423: nombre (para rotularlo) y conReferencias (B&H de QQQ también con una vista): solo los manda el Backtesting.
+  return { universo: { regla: String(u.regla || ''), n: Number(u.n) || null, mascara: m, elegidos: e,
+    ...(u.nombre ? { nombre: String(u.nombre).slice(0, 120) } : {}), ...(u.conReferencias === true ? { conReferencias: true } : {}) } }
 }
 // ── Referencias independientes de la estrategia ──────────────────────────────────────────────────────────────────────
 // Las curvas B&H se dibujan en las fechas MUESTREADAS de las curvas (_sampledWithChanges: cada `step` velas más las
@@ -1732,13 +1734,14 @@ function _referenciasUniverso({ universo, assetResults, curves, qqqData, capital
   const cierresSinCotizacion = (curves.executedTrades || []).filter(t => t._virtualClose && ultimaDe[t.symbol] && t.exitDate === ultimaDe[t.symbol] && ultimaDe[t.symbol] < ultimaGlobal).length
   const eje = [...new Set(assetResults.flatMap(ar => (ar.data || []).map(d => d.date)))].filter(d => d >= startD).sort()
   const series = Object.fromEntries(assetResults.map(ar => [ar.symbol, ar.data || []]))
-  const completa = bhUniverso(universo.elegidos, series, eje, capitalIni)
+  // §423: con una vista no hay elegidos por año: sin B&H del universo.
+  const completa = Object.keys(universo.elegidos).length ? bhUniverso(universo.elegidos, series, eje, capitalIni) : []
   // Cada referencia, con el pico y el valle de su caída sobre su propio eje completo (ver _extremosCaida): el del universo,
   // el eje de sus activos; el de QQQ, sus propias velas en el periodo de las curvas.
-  const bhUniversoCurve = _curvaBHSobre(completa.map(p => ({ date: p.date, close: p.value })), _fechasConExtremos(fechas, _extremosCaida(completa)), startD, capitalIni)
+  const bhUniversoCurve = !completa.length ? [] : _curvaBHSobre(completa.map(p => ({ date: p.date, close: p.value })), _fechasConExtremos(fechas, _extremosCaida(completa)), startD, capitalIni)
   const qqqEje = (qqqData || []).filter(d => d.date >= startD && d.date <= ultima)
   const qqqCompleta = _curvaBHSobre(qqqData, qqqEje.map(d => d.date), startD, capitalIni)
-  return { regla: universo.regla, n: universo.n, descartadasPorUniverso: descartadas, cierresSinCotizacion,
+  return { regla: universo.regla, n: universo.n, ...(universo.nombre ? { nombre: universo.nombre } : {}), descartadasPorUniverso: descartadas, cierresSinCotizacion,
     qqqBHCurve: _curvaBHSobre(qqqData, _fechasConExtremos(fechas, _extremosCaida(qqqCompleta)), startD, capitalIni), bhUniversoCurve }
 }
 
@@ -2185,6 +2188,8 @@ async function handlerMultibacktest(req, res) {
   // §274: una vista del screener como valores (regla 'vista'): la lista de cada semana entra en la SEÑAL de las estrategias del editor
   // (puedeEntrar); la máscara de después queda como seguro. Sin B&H del universo (sus «elegidos» van vacíos).
   const _esVista = _univ?.universo?.regla === 'vista'
+  // §423: el Nasdaq-100 entero del Backtesting (regla 'indice') entra en la señal igual que una vista.
+  const _enSenal = _esVista || _univ?.universo?.regla === 'indice'
   let cfg = cfgInput
   if (!cfg && definition) {
     const entry = definition.entry || {}
@@ -2381,7 +2386,7 @@ async function handlerMultibacktest(req, res) {
       if (codeJs) {
         // Motor code_js: sandbox por activo con slotCapital = capital total / nº activos
         const { trades, heredadas } = runCodeJsAsset(dataCal, sp500Data, codeJs, slotCapital, cfg.years ?? 5, effectiveCfg,
-          { desde: per.desde, iDesde: descargas[sym].iDesde ?? 0, ...(_rsPor[sym] ? { rsPercentil: _rsPor[sym] } : {}), ...(_tsFm.length ? { referencias: _refsFm } : {}), ...(_esVista ? { puedeEntrar: (d) => admiteEntrada(_univ.universo.mascara, sym, d) } : {}) }, _com)
+          { desde: per.desde, iDesde: descargas[sym].iDesde ?? 0, ...(_rsPor[sym] ? { rsPercentil: _rsPor[sym] } : {}), ...(_tsFm.length ? { referencias: _refsFm } : {}), ...(_enSenal ? { puedeEntrar: (d) => admiteEntrada(_univ.universo.mascara, sym, d) } : {}) }, _com)
         const capitalReinv = trades.length ? trades[trades.length-1].capitalTras : slotCapital
         const gananciaSimple = trades.reduce((s,t) => s + t.pnlSimple, 0)
         return { symbol: sym, data, dataCal, _heredadas: heredadas ?? [], trades, capitalReinv, gananciaSimple, startDate, blockEvents: {} }
@@ -2569,7 +2574,7 @@ async function handlerMultibacktest(req, res) {
     // Prueba contra el azar de la cartera (V9.950): SOLO si la petición trae conCandidatos: true, una respuesta reducida
     // con los candidatos y lo justo para comprobar la recomposición y dibujar el B&H. Sin el campo, todo como siempre.
     // Universo dinámico: referencias (B&H de QQQ y del universo) y recuentos. Solo con el campo `universo`.
-    const _refsUniverso = _univ && !_esVista ? _referenciasUniverso({ universo: _univ.universo, assetResults, curves, qqqData, capitalIni: cfg.capitalIni, descartadas: _descartadasUniverso }) : null
+    const _refsUniverso = _univ && (!_esVista || _univ.universo.conReferencias) ? _referenciasUniverso({ universo: _univ.universo, assetResults, curves, qqqData, capitalIni: cfg.capitalIni, descartadas: _descartadasUniverso }) : null
 
     if (req.body?.conCandidatos === true) {
       // candidatosDe (opcional): los candidatos solo de esos símbolos, para pedirlos por tandas (components/AzarCarteraPanel.js).
