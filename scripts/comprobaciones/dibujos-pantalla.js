@@ -489,6 +489,11 @@ const VELAS = F.map((date, k) => ({ date, open: 100 + k, high: 104 + k, low: 98 
     D.pulsa(boton('tendencia')); await D.espera(20); D.pulsa(boton('tendencia')); tecla('Escape'); await D.espera(20)
     const sinCampana = !m12.raiz.busca(n => n.hasAttribute('data-alerta-dibujo-boton'))
     m12.quita()
+    // §420: la línea de la alerta elegida se ilumina, sin quedar elegida (sin barrita: Supr y las flechas no la tocan).
+    const m14 = D.monta(React.createElement(Dib, { ...props('MSFT'), resaltado: mem11()[0].id }), RDC); await D.espera(60); await esperaBarra()
+    const luz = m14.raiz.conAtributo('data-resaltado')
+    ok(luz.length === 1 && luz[0].getAttribute('data-resaltado') === mem11()[0].id && !!luz[0].busca(n => n.nodeName.toLowerCase() === 'line') && !m14.raiz.busca(n => n.hasAttribute('data-barrita')), 'la línea de la alerta elegida sale iluminada y no queda elegida para editar')
+    m14.quita()
     const m13 = D.monta(React.createElement(Dib, { ...props('INTC') }), RDC); await D.espera(40); await esperaBarra()
     D.pulsa(boton('horizontal')); await D.espera(20); lanza('mousedown', ev(30, 50)); await D.espera(20)
     ok(!!m13.raiz.busca(n => n.hasAttribute('data-barrita')) && !m13.raiz.busca(n => n.hasAttribute('data-alerta-dibujo-boton')) && sinCampana, 'sin onAlertaDibujo no hay 🔔 (y sin nada elegido, tampoco)')

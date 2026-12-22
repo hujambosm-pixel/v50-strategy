@@ -83,7 +83,8 @@ const AYUDA = 'Herramientas para dibujar encima de las velas, como en TradingVie
   + '• Ejemplo de Fibonacci: de un mínimo en 100 a un máximo en 150, el nivel 0,618 queda en 150 − 50 × 0,618 = 119,10.\n\n'
   + 'Los dibujos se guardan solos con cada valor (un momento después de cada cambio) y valen igual en todas las velas (15 min, 1 h, 4 h, diarias, semanales y mensuales): cada punto va por su fecha y su precio; si lo pones en velas de horas, también por su hora de España. En diarias, un punto con hora va a la vela de su día; en velas de horas, un punto sin hora va a la primera vela de ese día.'
 
-export default function DibujosGrafico({ chartRef, seriesRef, containerRef, wrapRef, barraRef, data, simbolo, ctx: ctxProp = undefined, arriba = 0, onAlerta = null, arriesgoDefecto = null, sinEstrategia = false, onSinEstrategia = null, onApuntando = null, onAlertaDibujo = null, alertasDibujo = null }) {
+export default function DibujosGrafico({ chartRef, seriesRef, containerRef, wrapRef, barraRef, data, simbolo, ctx: ctxProp = undefined, arriba = 0, onAlerta = null, arriesgoDefecto = null, sinEstrategia = false, onSinEstrategia = null, onApuntando = null, onAlertaDibujo = null, alertasDibujo = null, resaltado = null }) {
+  // §420: resaltado = el id del dibujo de la alerta elegida: se ilumina (sin elegirlo: así Supr y las flechas no lo tocan).
   // §388: onAlertaDibujo(dibujo, fechas de las velas, último cierre): con él sale la 🔔 en la barrita de las líneas (tendencia, rayo,
   // horizontal); alertasDibujo = los ids de los dibujos que ya tienen una alerta encendida (su 🔔 sale amarilla).
   // sinEstrategia / onSinEstrategia (§213): el ojo de la barra oculta lo que pinta la estrategia (lo lleva CandleChart).
@@ -413,6 +414,7 @@ export default function DibujosGrafico({ chartRef, seriesRef, containerRef, wrap
         <defs><clipPath id={clip}><rect x={0} y={0} width={c.ancho} height={c.alto} /></clipPath></defs>
         <g transform={`translate(${c.offX},${c.offY})`}>
           <g clipPath={`url(#${clip})`}>
+            {resaltado != null && lista.filter(({ d }) => d.id === resaltado).map(({ d, f }) => <g key={'r' + d.id} data-resaltado={d.id} className="al-brillo">{f.trazos.filter(t => t.el === 'line').map((t, k) => pinta({ ...t, a: { ...t.a, stroke: '#ffd166', 'stroke-width': 9, 'stroke-dasharray': 'none', 'stroke-linecap': 'round' } }, k))}</g>)}
             {lista.map(({ d, f }) => <g key={d.id} data-dibujo={d.tipo}>{f.trazos.map((el, k) => pinta(el, k))}</g>)}
             {prev && <g opacity={0.8}>{prev.trazos.map((el, k) => pinta(el, k))}</g>}
           </g>

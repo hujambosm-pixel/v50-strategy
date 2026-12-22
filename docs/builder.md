@@ -4839,3 +4839,14 @@ Condición nueva en «Rupturas» (lib/condiciones/vcp.js, con la regla entera y 
 ## §419 — El aviso de una vela de horas no llega 5 minutos tarde
 
 - Visto con una alerta de verdad: la tarea pasó a las 18:45:05, y la vela que cerró a las 18:45 no se da por cerrada hasta 20 segundos después (MARGEN), así que quedaba para las 18:50. Ahora, si la pasada empieza en esos 20 segundos y hay alertas con velas de horas, espera (esperaCierre) y mira entonces.
+
+## §420 — La pestaña «Alertas», por cercanía, y lo que se marca en el gráfico
+
+- Boceto bocetos/alertas-panel.html, opción A y sus cinco ★, aceptado por Sergi el 22/12, que pidió además que la 🔔 y las animaciones se entiendan y que pulsar una alerta la señale en su gráfico.
+- TRES PESTAÑAS: «Activas» (las de precio, de más cerca a más lejos, con «le falta un X %» en todos los valores; debajo, las que esperan una señal), «Saltaron» y «Apagadas». Texto entero; Cambiar / Pausar / Borrar al pasar el ratón; buscador. Los precios de los otros valores son los de la última pasada: el comprobador los deja en _precios.json y /api/alertas-estado los devuelve.
+- EL PUNTO: verde que late despacio = vigilando; ámbar que late deprisa = menos de un 2 %; amarillo quieto = ya saltó y espera a dejar de cumplirse; hueco = apagada; 🔔 que se balancea = sin ver. Fuera el parpadeo rojo y amarillo de toda la fila. Todo en CSS_ALERTAS; con «reducir movimiento» de Windows, sin animación.
+- AVISOS AGRUPADOS (agrupaSaltos): los de una señal o una lista del mismo día son uno, con sus valores al desplegar; la 🔔 cuenta avisos, no valores. También en la bandeja.
+- EN EL GRÁFICO, al pulsar una alerta: tarjeta arriba con lo que es y lo que le falta (TarjetaAlerta), su línea más gruesa y continua, o el dibujo iluminado (prop dibujoResaltado; no queda elegido, para que Supr no lo borre), y 🔔 en las velas en las que ya saltó (marcasAlerta, velaDeSalto: una serie invisible que no rehace el gráfico). Con velas de horas, el gráfico pasa a esas velas. Pulsar un aviso abre su valor con la 🔔 en su vela y lo da por visto.
+- ALERTAS LEJANAS: a más de un 15 % del precio (LEJOS_PCT) no cuentan para la escala; sale una etiqueta en el borde («🔔 19,16 ↑») y, al pulsarla, el gráfico se encoge para enseñarla mientras está elegida.
+- VENTANA: caducidad y nota, en «Más opciones» (abierta si ya tienen algo); el botón apagado se lee y al lado dice qué falta.
+- Comprobación alertas-panel.js y un caso nuevo en dibujos-pantalla.js (al probarlo en la app, iluminar un dibujo la tiraba).

@@ -80,10 +80,11 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
   const madreF = { ...madre, id: 'm1', ambito_id: '12', activa: true, creada: '2026-12-09T10:00:00Z' }
   const hijaF = { id: 'h1', simbolo: 'ALFA', tipo: 'toca', regla: { nivel: 52.4, sentido: 'sube', clave: 'bandera|2026-12-01' }, despues: 'una_vez', activa: true, padre: 'm1', nota: 'Entrada de Bandera alcista (stop 49,80, riesgo 5,0 %)' }
   const estado = { alertas: [madreF, hijaF], saltos: [{ id: 3, alerta_id: 'm1', simbolo: 'BETA', cuando: '2026-12-09T22:20:00Z', visto: false, detalle: { titulo: 'BETA: ha roto · Base ajustada', texto: '«Rentabilidad y poca deuda» · BETA ha roto' } }], grupos, disponible: true, cambiar: async () => {}, borrar: async () => {}, vistos: async () => {} }
-  const hp = RDS.renderToString(React.createElement(PA.PanelAlertas, { simbolo: 'AAPL', ahora: 228.4, estado, onNueva: () => {}, onEditar: () => {} })).split('<!-- -->').join('')
-  ok(hp.includes('DE LISTAS Y VISTAS (1)') && hp.includes('Vista «Rentabilidad y poca deuda»') && hp.includes('Patrones: Base ajustada, Bandera alcista · rompe o a punto · alerta en la entrada'), 'el panel: «De listas y vistas (1)» con su vista y su resumen')
-  ok(hp.includes('tras el cierre · 1 alerta en la entrada ahora') && hp.includes('EN OTROS VALORES (1)') && hp.includes('puesta sola por Vista «Rentabilidad y poca deuda»'), 'cuántas alertas puso en la entrada, y la hija (ALFA) dice quién la puso')
-  ok(hp.includes('BETA: ha roto · Base ajustada'), 'el salto de la vista sale arriba, sin ver')
+  const hp = RDS.renderToString(React.createElement(PA.PanelAlertas, { simbolo: 'AAPL', ahora: 228.4, estado: { ...estado, saltos: [], precios: { ALFA: 50 } }, onNueva: () => {}, onEditar: () => {} })).split('<!-- -->').join('')
+  const hs = RDS.renderToString(React.createElement(PA.PanelAlertas, { simbolo: 'AAPL', ahora: 228.4, estado, onNueva: () => {}, onEditar: () => {} })).split('<!-- -->').join('')
+  ok(hp.includes('Esperan una señal') && hp.includes('Vista «Rentabilidad y poca deuda»') && hp.includes('Patrones: Base ajustada, Bandera alcista · rompe o a punto · alerta en la entrada'), 'el panel: en «Esperan una señal», la vista y su resumen')
+  ok(hp.includes('tras el cierre · 1 alerta en la entrada ahora') && hp.includes('le falta un 4,8 %') && hp.includes('puesta sola por Vista «Rentabilidad y poca deuda»'), 'cuántas alertas puso en la entrada, y la hija (ALFA: 52,40 con el precio de la última pasada en 50 → le falta un 4,8 %) dice quién la puso')
+  ok(hs.includes('BETA: ha roto · Base ajustada'), 'el salto de la vista sale arriba, sin ver')
   ok(Pa.asiSeLee(madreF, grupos).startsWith('Cada día, tras el cierre de Nueva York, mira los valores de la vista «Rentabilidad y poca deuda» (los que pasan sus filtros ese día) y avisa de los que rompen y los que se ponen a punto con Base ajustada, Bandera alcista'), '«Así se lee» de la alerta de vista')
   ok(Pa.nombreGrupo({ ambito: 'lista', ambito_id: 'zz' }, grupos) === 'Una lista que ya no existe', 'una lista borrada se dice')
   // Clics: «+ Nueva» en AAPL → «Una vista del screener» → elige patrones → Crear.

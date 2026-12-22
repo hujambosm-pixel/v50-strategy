@@ -589,7 +589,7 @@ export function propsDelGrafico(props,sinEstrategia,ponSin,apuntando=false,ponAp
   if((sinEstrategia||apuntando)&&!props.lineasReplay) Object.assign(p,{trades:VACIO,customMarkers:VACIO,slopeChanges:VACIO,filterZones:VACIO,razonamiento:false})
   return p
 }
-function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rulerActive, onChartReady, onPriceAlarm, onAlarmPriceDrag, syncRef, savedRangeRef, isNewResultRef=null, chartHeight=480, priceAlarms=[], tlOpenTrades=[], ackedAlarms, externalLegendRef, riskMode=null, onRiskPrice, riskLevels=null, riskLineActive=null, onRiskLevelChange, fillHeight=false, definition=null, isBareChart=false, visuals=null, filterZones=[], slopeChanges=[], customMarkers=[], pendingOrders=[], simbolo=null, riskPanelOpen=false, onRiskLineFocus=null, indicadoresUsuario=[], onIndicadores=null, onConfigurarIndicador=null, nombresIndicadores=null, grafico=null, razonamiento=true, dibujar=false, dibujarArriba=0, onAlertaPrecio=null, arriesgoDefecto=null, sinEstrategia=false, onSinEstrategia=null, onApuntando=null, onAlarmaElegida=null, estiloAlertas=null, alarmaElegidaId, onAlarmaBorrar=null, lineasReplay=null, onLineaReplay=null, textoCaptura=null, margenDerecha=0, anchoReplayRef=null, onAnchoReplay=null, cajasReplay=null, mini=false, onAlertaDibujo=null, alertasDibujo=null, diariasPatrones=null, rangoBarras=null, vistaVivaRef=null }) {
+function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rulerActive, onChartReady, onPriceAlarm, onAlarmPriceDrag, syncRef, savedRangeRef, isNewResultRef=null, chartHeight=480, priceAlarms=[], tlOpenTrades=[], ackedAlarms, externalLegendRef, riskMode=null, onRiskPrice, riskLevels=null, riskLineActive=null, onRiskLevelChange, fillHeight=false, definition=null, isBareChart=false, visuals=null, filterZones=[], slopeChanges=[], customMarkers=[], pendingOrders=[], simbolo=null, riskPanelOpen=false, onRiskLineFocus=null, indicadoresUsuario=[], onIndicadores=null, onConfigurarIndicador=null, nombresIndicadores=null, grafico=null, razonamiento=true, dibujar=false, dibujarArriba=0, onAlertaPrecio=null, arriesgoDefecto=null, sinEstrategia=false, onSinEstrategia=null, onApuntando=null, onAlarmaElegida=null, estiloAlertas=null, alarmaElegidaId, onAlarmaBorrar=null, lineasReplay=null, onLineaReplay=null, textoCaptura=null, margenDerecha=0, anchoReplayRef=null, onAnchoReplay=null, cajasReplay=null, mini=false, onAlertaDibujo=null, alertasDibujo=null, diariasPatrones=null, rangoBarras=null, vistaVivaRef=null, dibujoResaltado=null, marcasAlerta=null }) {
   const containerRef=useRef(null), svgRef=useRef(null), legendRef=useRef(null), tooltipRef=useRef(null)
   // Dibujar (§208): el contenedor de las velas (para los clics) y el hueco de la izquierda donde va su barra lateral.
   const wrapRef=useRef(null), barraDibujosRef=useRef(null)
@@ -737,11 +737,14 @@ function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rule
   // y, p. ej., arrastrar una alerta no encontraba la alerta). alarmaElegidaRef: la línea elegida (flechas ↑ ↓ la mueven).
   const alarmaCbRef=useRef({}); alarmaCbRef.current={drag:onAlarmPriceDrag,elegida:onAlarmaElegida,borrar:onAlarmaBorrar}
   const alarmaElegidaRef=useRef(null), alarmaTeclaT=useRef(null)
-  const anchoAlarma=(lo,elegida)=>{ if(!estiloAlertasRef.current) return; try{lo.lineSeries.applyOptions({lineWidth:(estiloAlertasRef.current.grosor||1)+(elegida?1:0)})}catch(_){} }
+  // §420: la elegida, más gruesa y continua; una lejana (a más de un 15 % del precio) no cuenta para la escala, salvo mientras está elegida.
+  const formaAlarma=(alarm,elegida)=>({lineWidth:Math.min(4,(estiloAlertasRef.current?.grosor||1)+(elegida?2:0)),lineStyle:elegida?0:(estiloAlertasRef.current?.trazo??2),autoscaleInfoProvider:alarm.lejos&&!elegida?()=>null:base=>base()})
+  const anchoAlarma=(lo,elegida)=>{ if(!estiloAlertasRef.current) return; try{lo.lineSeries.applyOptions(formaAlarma(lo.alarm,elegida))}catch(_){} }
+  const [alarmaVista,setAlarmaVista]=useState(null)   // la elegida, para las etiquetas del borde
   const estiloAlertasRef=useRef(estiloAlertas); estiloAlertasRef.current=estiloAlertas
   const eligeAlarma=(id)=>{
     const antes=alarmaElegidaRef.current; if(antes===id) return
-    alarmaElegidaRef.current=id
+    alarmaElegidaRef.current=id; setAlarmaVista(id||null)
     priceAlarmLinesRef.current.forEach(lo=>{ if(lo.alarmId===antes||lo.alarmId===id) anchoAlarma(lo,lo.alarmId===id) })
   }
   // §221: la página también la elige (al crear una alerta o al pulsarla en la lista). undefined = no la controla la página.
@@ -2181,8 +2184,8 @@ function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rule
         const shouldBlink=triggered&&!isAcked
         // addLineSeries: la serie forma parte de los datos → el eje siempre incluye el nivel
         const lineSeries=chart.addLineSeries(est?{
-          color:actualColor,lineWidth:(est.grosor||1)+(alarmaElegidaRef.current===alarm.id?1:0),lineStyle:est.trazo??2,
-          lastValueVisible:true,priceLineVisible:false,crosshairMarkerVisible:false,autoscaleInfoProvider:undefined,
+          color:actualColor,...formaAlarma(alarm,alarmaElegidaRef.current===alarm.id),
+          lastValueVisible:true,priceLineVisible:false,crosshairMarkerVisible:false,
         }:{
           color:actualColor,lineWidth:2,
           lastValueVisible:true,priceLineVisible:false,crosshairMarkerVisible:false,
@@ -2196,7 +2199,7 @@ function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rule
           },500)
           priceAlarmTimersRef.current.push(tid)
         }
-        return{alarmId:alarm.id,lineSeries,price:level,firstDate,lastDate}
+        return{alarmId:alarm.id,alarm,lineSeries,price:level,firstDate,lastDate}
       })
     return()=>{
       priceAlarmTimersRef.current.forEach(id=>clearInterval(id))
@@ -2205,6 +2208,22 @@ function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rule
     // chartReadyTick (§214): el gráfico se rehace entero al cambiar operaciones, etiquetas o razonamiento; sin esto las líneas de alarma
     // se perdían (como ya hacen las órdenes, las operaciones reales y Risk).
   },[priceAlarms,ackedAlarms,data,chartReadyTick,estiloAlertas])
+
+  // §420: 🔔 en las velas en las que saltó la alerta elegida (marcasAlerta = fechas de velas de este gráfico): una serie invisible con marcas,
+  // sin rehacer el gráfico ni tocar las de la estrategia.
+  useEffect(()=>{
+    const chart=chartRef.current
+    if(!chart||!data?.length||!marcasAlerta?.length) return
+    const ya=new Set(marcasAlerta), velas=data.filter(d=>ya.has(d.date))
+    if(!velas.length) return
+    let serie=null
+    try{
+      serie=chart.addLineSeries({color:'rgba(0,0,0,0)',lineWidth:1,lastValueVisible:false,priceLineVisible:false,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null})
+      serie.setData(velas.map(d=>({time:d.date,value:d.high})))
+      serie.setMarkers(velas.map(d=>({time:d.date,position:'aboveBar',shape:'arrowDown',color:'#ffd166',text:'🔔'})))
+    }catch(_){}
+    return()=>{ try{ if(serie) chart.removeSeries(serie) }catch(_){} }
+  },[marcasAlerta,data,chartReadyTick])
 
   // ── Órdenes pendientes: LÍNEAS DE PRECIO discontinuas que cruzan todo el gráfico (createPriceLine,
   //    mismo patrón que las alarmas). Entrada naranja + stop rojo. createPriceLine NO distorsiona el
@@ -2634,7 +2653,13 @@ function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rule
       <div ref={containerRef} style={{minHeight:0,...(fillHeight?{height:'100%'}:{})}}/>
       {cajasReplay&&<svg ref={cajasSvgRef} data-cajas-replay="" style={{position:'absolute',top:0,left:0,width:'100%',height:'100%',pointerEvents:'none',zIndex:4}}/>}
       <svg ref={svgRef} style={{position:'absolute',top:0,left:0,width:'100%',height:'100%',pointerEvents:'none',zIndex:5}}/>
-      {dibujar&&<DibujosGrafico chartRef={chartRef} seriesRef={candlesRef} containerRef={containerRef} wrapRef={wrapRef} barraRef={barraDibujosRef} data={data} simbolo={simbolo} arriba={dibujarArriba} onAlerta={onAlertaPrecio} arriesgoDefecto={arriesgoDefecto} sinEstrategia={sinEstrategia} onSinEstrategia={onSinEstrategia} onApuntando={onApuntando} onAlertaDibujo={onAlertaDibujo} alertasDibujo={alertasDibujo}/>}
+      {dibujar&&<DibujosGrafico chartRef={chartRef} seriesRef={candlesRef} containerRef={containerRef} wrapRef={wrapRef} barraRef={barraDibujosRef} data={data} simbolo={simbolo} arriba={dibujarArriba} onAlerta={onAlertaPrecio} arriesgoDefecto={arriesgoDefecto} sinEstrategia={sinEstrategia} onSinEstrategia={onSinEstrategia} onApuntando={onApuntando} onAlertaDibujo={onAlertaDibujo} alertasDibujo={alertasDibujo} resaltado={dibujoResaltado}/>}
+      {/* §420: las alertas lejanas, como etiquetas en el borde de arriba o de abajo; pulsarla la enseña */}
+      {estiloAlertas&&[true,false].map(arriba=>{ const ls=priceAlarms.filter(a=>a.lejos&&a.id!==alarmaVista&&!!a.arriba===arriba).slice(0,4); return ls.length?(
+        <div key={arriba?'s':'b'} data-alertas-lejanas={arriba?'arriba':'abajo'} style={{position:'absolute',right:74,...(arriba?{top:dibujarArriba+6}:{bottom:54}),zIndex:12,display:'flex',flexDirection:'column',alignItems:'flex-end',gap:3}}>
+          {ls.map(a=><button key={a.id} data-alerta-lejana={a.id} onClick={()=>{ eligeAlarma(a.id); onAlarmaElegida?.(a.id) }} title="Tienes una alerta lejos del precio: pulsa para verla (el gráfico se encoge mientras está elegida)"
+            style={{background:'rgba(8,12,20,0.85)',border:`1px solid ${estiloAlertas.color||'#ffd166'}`,color:estiloAlertas.color||'#ffd166',borderRadius:4,fontFamily:MONO,fontSize:11,padding:'1px 6px',cursor:'pointer'}}>🔔 {Number(a.price_level).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})} {arriba?'↑':'↓'}</button>)}
+        </div>):null })}
       <div ref={tooltipRef} style={{position:'absolute',display:'none',pointerEvents:'none',background:'rgba(8,12,20,0.96)',border:'1px solid #00e5a0',borderRadius:6,padding:'8px 12px',fontFamily:MONO,fontSize:12,color:'#e2eaf5',zIndex:15,minWidth:200,boxShadow:'0 4px 20px rgba(0,0,0,0.5)'}}/>
       {/* ── Overlay de captura de clics en modo risk ── */}
       {riskMode&&(

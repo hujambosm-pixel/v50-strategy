@@ -55,7 +55,7 @@ import { nDeUniverso, reglaDeUniverso, nombreUniverso, FRASE_REGLA, cargaUnivers
 import AvisoUniverso from '../components/AvisoUniverso'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1485'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1486'.replace('Trading Simulator ','')
 // memo: una vez montada, la pantalla 🎯 se queda montada (oculta) al cambiar de sección; así no se vuelve a pintar
 // con cada render de la página mientras sus props no cambien (todas son estables: estado, apiFetch y onProbarOptimiza).
 const OptimizacionPanelMemo = memo(OptimizacionPanel)
@@ -84,9 +84,10 @@ import GanttChart from '../components/GanttChart'
 import MetricRow from '../components/MetricRow'
 import DiagnosticoPanel, { AvisoSinOperaciones } from '../components/DiagnosticoPanel'
 import { destinoDeUrl } from '../lib/alertas/notificacion'
-import { useAlertas, PanelAlertas, VentanaAlerta, useEstiloLineas, BandejaAlertas, alertaDeGrupo } from '../components/PanelAlertas'   // §218: las alertas nuevas
-import { lineasDeAlertas, reglaArrastrada, alertaNueva } from '../lib/alertas/pantalla'
+import { useAlertas, PanelAlertas, VentanaAlerta, useEstiloLineas, BandejaAlertas, TarjetaAlerta, EstiloAlertas, alertaDeGrupo } from '../components/PanelAlertas'   // §218: las alertas nuevas
+import { lineasDeAlertas, reglaArrastrada, alertaNueva, velaDeSalto } from '../lib/alertas/pantalla'
 import { esHoras } from '../lib/alertas/motor'
+import { velasAlerta } from '../lib/alertas/horas'
 import { alertaDeDibujo, esAlertaDibujo } from '../lib/alertas/dibujo'   // §388: la 🔔 de la barrita de una línea
 import StrategiesManager from '../components/StrategiesManager'
 import StrategyEditorPanel from '../components/StrategyEditorPanel'
@@ -1096,14 +1097,15 @@ export default function Home() {
   const [ventanaAlerta,setVentanaAlerta]=useState(null) // { inicial } o null
   const [bandejaAbierta,setBandejaAbierta]=useState(false) // §385: la bandeja de la 🔔 de arriba
   const [estiloLineas,setEstiloLineas]=useEstiloLineas()   // §219: color, grosor y trazo de las líneas de alerta
-  const [alertaElegida,setAlertaElegida]=useState(null)    // §219: la línea pulsada en el gráfico (se resalta en la pestaña)
+  const [alertaElegida,setAlertaElegidaS]=useState(null)    // §219: la línea pulsada en el gráfico (se resalta en la pestaña)
+  const [saltoElegido,setSaltoElegido]=useState(null)      // §420: el aviso pulsado en «Saltaron» o en la bandeja (se marca en su vela)
+  const setAlertaElegida=id=>{setAlertaElegidaS(id);setSaltoElegido(null)}
   const [pestanaDer,setPestanaDerS]=useState('resumen') // pestaña del panel derecho: 'resumen' | 'alertas' (se recuerda en el navegador)
   useEffect(()=>{try{const v=localStorage.getItem('panelDerecho');if(v==='alertas'||v==='resumen')setPestanaDerS(v)}catch(_){}},[])
   // §377: la notificación de Windows de una alerta abre la app con ?valor=X (el gráfico de ese valor) o ?alertas=1; las dos, en la
   // Watchlist con la pestaña «Alertas» (lo que acaba de saltar, arriba). El enlace se quita de la barra de direcciones al leerlo.
   useEffect(()=>{try{const d=destinoDeUrl(window.location.search);if(!d)return;setSidePanel('watchlist');if(d.valor)setSimbolo(d.valor);if(d.velas)setVelasVer(d.velas);setPestanaDerS('alertas');window.history.replaceState(null,'',window.location.pathname+window.location.hash)}catch(_){}},[])
   const setPestanaDer=v=>{setPestanaDerS(v);try{localStorage.setItem('panelDerecho',v)}catch(_){}}
-  const lineasAlertasSim=useMemo(()=>lineasDeAlertas(alertasN.alertas,simbolo),[alertasN.alertas,simbolo])
   const [loginEmail,setLoginEmail]=useState('')
   const [loginPassword,setLoginPassword]=useState('')
   const [loginError,setLoginError]=useState('')
@@ -2207,7 +2209,7 @@ export default function Home() {
     tlOpenTrades:VACIO_REPLAY,filterZones:VACIO_REPLAY,
     riskMode:(capturaReplay||campoLineaReplay)?({entrada:'capture_entry',stop:'capture_stop',objetivo:'capture_tp'}[capturaReplay||campoLineaReplay]||null):null,onRiskPrice:clicReplay,
     textoCaptura:capturaReplay?(TEXTO_MARCA[capturaReplay]||null):campoLineaReplay?`▶ Clic en el gráfico: ${({entrada:'entrada',stop:'stop',objetivo:'objetivo'})[campoLineaReplay]||'precio'} nuevo · Esc cancela`:null,
-    riskLevels:null,onRiskLevelChange:null,riskLineActive:null,lineasReplay,onLineaReplay:lineaReplay,cajasReplay,
+    riskLevels:null,onRiskLevelChange:null,riskLineActive:null,lineasReplay,onLineaReplay:lineaReplay,cajasReplay,dibujoResaltado:null,marcasAlerta:null,
     ...(velasVer?{definition:null,diariasPatrones:null,onAlertaDibujo:null,alertasDibujo:null}:{})}:{}   // §416
   // §413: VER el gráfico grande con velas de 15 min, 1 hora, 4 horas o mensuales (FilaVelas soloVer). Solo se ven: velas, volumen e
   // indicadores del usuario y los dibujos (con hora, §414); la estrategia aún no se calcula con ellas. El Replay sí va con ellas (§416).
@@ -5291,6 +5293,13 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   // Solo si el gráfico ya es el del valor elegido (mientras carga otro, displayedSimbolo es aún el anterior).
   const ultimoPrecio=(()=>{if((displayedSimbolo||simbolo)!==simbolo)return null;const d=result?.chartData;const v=Array.isArray(d)&&d.length?d[d.length-1]:null;return v&&Number.isFinite(v.close)?v.close:null})()
   const hayResumenDer=!replay&&!!result&&!result.isBareChart&&(metricsLayout==='panel'||metricsLayout==='multi')&&!!metricsResumen
+  const lineasAlertasSim=useMemo(()=>lineasDeAlertas(alertasN.alertas,simbolo,ultimoPrecio),[alertasN.alertas,simbolo,ultimoPrecio])
+  // §420: lo que se marca en el gráfico de la alerta o el aviso elegidos, si es de este valor.
+  const simMay=String(simbolo||'').toUpperCase()
+  const alertaDelGrafico=(alertaElegida&&(alertasN.alertas||[]).find(a=>a.id===alertaElegida&&a.simbolo===simMay))||null
+  const saltoDelGrafico=saltoElegido?.simbolo===simMay?saltoElegido:null
+  const marcasAlerta=useMemo(()=>{const xs=saltoDelGrafico?[saltoDelGrafico]:alertaDelGrafico?(alertasN.saltos||[]).filter(s=>s.alerta_id===alertaDelGrafico.id):[];if(!xs.length) return null;const fs=(dataGrafico||result?.chartData||[]).map(d=>d.date);const v=[...new Set(xs.map(s=>velaDeSalto(fs,s)).filter(x=>x!=null))];return v.length?v:null},[saltoDelGrafico,alertaDelGrafico?.id,alertasN.saltos,dataGrafico,result?.chartData])
+  const tarjetaAlerta=!replay&&(saltoDelGrafico||alertaDelGrafico)?<TarjetaAlerta alerta={alertaDelGrafico} salto={saltoDelGrafico} ahora={ultimoPrecio} grupos={alertasN.grupos} arriba={verActivo?64:36} onCerrar={()=>setAlertaElegida(null)}/>:null
   const pesDer=replay?'replay':hayResumenDer?pestanaDer:'alertas'
   const abreNuevaAlerta=(price,ultimo)=>setVentanaAlerta({inicial:alertaNueva(simbolo,price,ultimo??ultimoPrecio)})
   // §388: la 🔔 de una línea: si ya tiene una alerta encendida, se abre para cambiarla; si no, una nueva «toca tu línea».
@@ -5302,7 +5311,9 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   // Al crear una alerta queda elegida (las flechas ya la mueven) y se abre «Alertas».
   const guardaAlertaVentana=a=>alertasN.guardar(a).then(f=>{if(f?.id&&!a.id){if(f.simbolo)setAlertaElegida(f.id);setPestanaDer('alertas')}return f})
   // Pulsar una alerta en la lista: el gráfico de su valor con su línea elegida.
-  const eligeAlertaLista=a=>{if(a.simbolo!==String(simbolo||'').toUpperCase())setSimbolo(a.simbolo);setAlertaElegida(a.id)}
+  // §420: con velas de horas, el gráfico pasa a las suyas. Un aviso (salto) enseña su valor con la 🔔 en su vela.
+  const eligeAlertaLista=a=>{if(a.simbolo!==simMay)setSimbolo(a.simbolo);const v=velasAlerta(a);if(v&&!replay)setVelasVer(v);setAlertaElegida(a.id)}
+  const eligeSalto=s=>{if(s.simbolo!==simMay)setSimbolo(s.simbolo);if(esHoras(s.detalle?.velas)&&!replay)setVelasVer(s.detalle.velas);setPestanaDer('alertas');setAlertaElegidaS(null);setSaltoElegido(s)}
   const arrastraAlerta=(id,nivel)=>{const a=alertasN.alertas.find(x=>x.id===id);if(a)alertasN.cambiar(id,{regla:reglaArrastrada(a,nivel,ultimoPrecio)}).catch(()=>{})}
 
   // ── Backtest float equity curve — simple curve + open-trade unrealized P&L ──
@@ -5870,7 +5881,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1485</title>
+        <title>Trading Simulator V9.1486</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -5959,7 +5970,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1485
+            <span className="dot"/>Trading Simulator V9.1486
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}
@@ -5990,9 +6001,9 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
             {/* §222: arriba SOLO cuando alguna saltó y no la has visto (para enterarte desde cualquier sección); si no, la 🔔 va junto a la pestaña «Alertas» */}
             {alertasN.disponible&&alertasN.sinVer>0&&(()=>{const enc=(alertasN.alertas||[]).filter(a=>a.activa).length,sv=alertasN.sinVer;return(
             <button data-campana-alertas onClick={()=>setBandejaAbierta(x=>!x)}
-              title={`Tus alertas: ${enc} encendida${enc===1?'':'s'}${sv?` · ${sv} saltaron y no las has visto`:''}. Pulsa para ver los avisos.`}
+              title={`Tus alertas: ${enc} encendida${enc===1?'':'s'}${sv?` · ${sv} aviso${sv===1?'':'s'} sin ver`:''}. Pulsa para ver los avisos.`}
               style={{background:sv?'rgba(255,77,109,0.15)':'rgba(0,212,255,0.06)',border:`1px solid ${sv?'#ff4d6d':'rgba(0,212,255,0.25)'}`,color:sv?'#ff4d6d':'#00d4ff',fontFamily:MONO,fontSize:11,padding:'4px 10px',borderRadius:6,cursor:'pointer',display:'flex',alignItems:'center',gap:5,flexShrink:0,fontWeight:sv?700:400}}>
-              <span style={{display:'inline-block',transformOrigin:'50% 0',animation:sv?'campanaAlerta 1.6s ease-in-out infinite':'none'}}>🔔</span> {sv?`${sv} sin ver`:enc}
+              <EstiloAlertas/><span className="al-campana">🔔</span> {sv===1?'1 aviso sin ver':`${sv} avisos sin ver`}
             </button>)})()}
             <button data-tema-app onClick={alternaTema} title={(temaApp==='claro'?'Pasar a la vista oscura (estilo Finviz)':'Pasar a la vista clara (papel gris)')+'. Cambia el Screener, Estrategias y Planes (el resto de la app, más adelante).'}
               style={{background:'rgba(0,212,255,0.06)',border:'1px solid rgba(0,212,255,0.25)',color:'#00d4ff',fontFamily:MONO,fontSize:11,padding:'4px 10px',borderRadius:6,cursor:'pointer',display:'flex',alignItems:'center',gap:5,flexShrink:0}}>
@@ -7838,7 +7849,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                         isNewResultRef={isNewResultRef}
                         syncRef={chartSyncRef}
                         
-                        priceAlarms={lineasAlertasSim} estiloAlertas={estiloLineas} onAlarmaElegida={eligeAlertaGrafico} onAlarmaBorrar={borraAlertaGrafico}
+                        priceAlarms={lineasAlertasSim} estiloAlertas={estiloLineas} onAlarmaElegida={eligeAlertaGrafico} onAlarmaBorrar={borraAlertaGrafico} dibujoResaltado={alertaDelGrafico?.regla?.dibujo??null} marcasAlerta={marcasAlerta}
                         tlOpenTrades={(tlFifo.openPositions||[]).filter(p=>(p.symbol||'').toUpperCase()===(simbolo||'').toUpperCase())}
                         riskMode={sidePanel==='risk'&&riskCaptureMode?riskCaptureMode:null}
                         onRiskPrice={sidePanel==='risk'&&riskCaptureMode?onRiskPrice:null}
@@ -7873,6 +7884,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                         {...propsVer}
                       />
                       {avisoVer}
+                      {tarjetaAlerta}
                       {!replay&&lineaVivo}
                       {replay&&!chartFullscreen&&<BarraReplay velas={baseReplay} estado={replay} onIr={vaReplay} onSalir={saleReplay} ver={replayVer} onVer={cambiaVerReplay} senal={barraSenalReplay} conSalir={pesDer!=='replay'||!calcReplay}/>}
                     </div>
@@ -8006,7 +8018,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                           syncRef={chartSyncRef}
                           
                           onChartReady={api=>{chartApiFullscreenRef.current=api}}
-                          priceAlarms={lineasAlertasSim} estiloAlertas={estiloLineas} onAlarmaElegida={eligeAlertaGrafico} onAlarmaBorrar={borraAlertaGrafico}
+                          priceAlarms={lineasAlertasSim} estiloAlertas={estiloLineas} onAlarmaElegida={eligeAlertaGrafico} onAlarmaBorrar={borraAlertaGrafico} dibujoResaltado={alertaDelGrafico?.regla?.dibujo??null} marcasAlerta={marcasAlerta}
                           tlOpenTrades={(tlFifo.openPositions||[]).filter(p=>(p.symbol||'').toUpperCase()===(simbolo||'').toUpperCase())}
                           filterZones={result?.filterZones||[]}
                           {...propsReplay}
@@ -8243,12 +8255,12 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                       onMouseOut={e=>e.currentTarget.style.background='transparent'}/>
                     <div style={{padding:'0 8px',borderBottom:'1px solid var(--border)',display:'flex',alignItems:'stretch',gap:2}}>
                       {hayResumenDer&&<button data-pestana-der="resumen" onClick={()=>setPestanaDer('resumen')} style={{background:'transparent',border:'none',borderBottom:pesDer==='resumen'?'2px solid var(--accent)':'2px solid transparent',color:pesDer==='resumen'?'#b8d8f0':'var(--text3)',fontFamily:MONO,fontSize:10,letterSpacing:'0.08em',fontWeight:600,padding:'7px 6px',cursor:'pointer'}}>RESUMEN · {displayedSimbolo||simbolo}</button>}
-                      {replay?<span data-pestana-der="replay" style={{borderBottom:'2px solid #ffd166',color:'#ffd166',fontFamily:MONO,fontSize:10,letterSpacing:'0.08em',fontWeight:600,padding:'7px 6px'}}>REPLAY</span>:(()=>{const n=(alertasN.alertas||[]).filter(a=>a.activa).length,sv=alertasN.sinVer;return <button data-pestana-der="alertas" title={`Tus alertas: ${n} encendida${n===1?'':'s'}${sv?` · ${sv} saltaron y no las has visto`:''}`} onClick={()=>setPestanaDer('alertas')} style={{background:'transparent',border:'none',borderBottom:pesDer==='alertas'?'2px solid var(--accent)':'2px solid transparent',color:pesDer==='alertas'?'#b8d8f0':'var(--text3)',fontFamily:MONO,fontSize:10,letterSpacing:'0.08em',fontWeight:600,padding:'7px 6px',cursor:'pointer',display:'flex',alignItems:'center',gap:4}}>ALERTAS{n?` (${n})`:''}<style>{'@keyframes campanaAlerta{0%,60%,100%{transform:rotate(0)}10%{transform:rotate(16deg)}20%{transform:rotate(-14deg)}30%{transform:rotate(10deg)}40%{transform:rotate(-8deg)}50%{transform:rotate(4deg)}}'}</style><span data-campana-pestana style={{fontSize:12,lineHeight:1,display:'inline-block',transformOrigin:'50% 0',animation:sv?'campanaAlerta 1.6s ease-in-out infinite':'none'}}>🔔</span>{sv?<span style={{color:'#ff4d6d'}}>{sv} sin ver</span>:null}</button>})()}
+                      {replay?<span data-pestana-der="replay" style={{borderBottom:'2px solid #ffd166',color:'#ffd166',fontFamily:MONO,fontSize:10,letterSpacing:'0.08em',fontWeight:600,padding:'7px 6px'}}>REPLAY</span>:(()=>{const n=(alertasN.alertas||[]).filter(a=>a.activa).length,sv=alertasN.sinVer;return <button data-pestana-der="alertas" title={`Tus alertas: ${n} encendida${n===1?'':'s'}${sv?` · ${sv} aviso${sv===1?'':'s'} sin ver`:''}`} onClick={()=>setPestanaDer('alertas')} style={{background:'transparent',border:'none',borderBottom:pesDer==='alertas'?'2px solid var(--accent)':'2px solid transparent',color:pesDer==='alertas'?'#b8d8f0':'var(--text3)',fontFamily:MONO,fontSize:10,letterSpacing:'0.08em',fontWeight:600,padding:'7px 6px',cursor:'pointer',display:'flex',alignItems:'center',gap:4}}><EstiloAlertas/><span data-campana-pestana className={sv?'al-campana':undefined} style={{fontSize:12,lineHeight:1,opacity:n||sv?1:0.4}}>🔔</span>ALERTAS{sv?<span data-sin-ver style={{background:'#ff4d6d',color:'#fff',borderRadius:8,padding:'0 6px',letterSpacing:0}}>{sv}</span>:n?<span style={{color:'#00e5a0',letterSpacing:0}}>{n}</span>:null}</button>})()}
                     </div>
                     {pesDer==='replay'&&calcReplay&&<PanelOperar onSalir={saleReplay} onAjustes={c=>{ recuerdaAjustesReplay({...replay,...c}); if((replay.acciones||[]).length) setAvisoLineaReplay(`Recalculado desde el principio con ${textoAjusteReplay(c)}.`); setReplay(r=>r?{...r,...c}:r) }} estado={replay} simbolo={replay.valores[0]} r={calcReplay} cif={cifReplay} onTerminar={v=>{ if(v) limpiaMarcaReplay(); terminaReplay(v) }}
                       form={formReplay} onForm={setFormReplay} cfg={cfgReplay} onCfg={setCfgReplay} auto={autoPanelReplay}
                       nombre={replayGuardado.nombre||nombreReplayDe(replay)} onNombre={nombraReplay} guardado={replayGuardado.estado} onMisReplays={abreMisReplays}/>}
-                    {pesDer==='alertas'&&<PanelAlertas simbolo={simbolo} ahora={ultimoPrecio} estado={alertasN} onNueva={()=>abreNuevaAlerta(null)} onEditar={a=>setVentanaAlerta({inicial:a})} elegida={alertaElegida} estiloLineas={estiloLineas} onEstiloLineas={setEstiloLineas} onIrAValor={s=>setSimbolo(s)} onElegir={eligeAlertaLista}/>}
+                    {pesDer==='alertas'&&<PanelAlertas simbolo={simbolo} ahora={ultimoPrecio} estado={alertasN} onNueva={()=>abreNuevaAlerta(null)} onEditar={a=>setVentanaAlerta({inicial:a})} elegida={alertaElegida} estiloLineas={estiloLineas} onEstiloLineas={setEstiloLineas} onElegir={eligeAlertaLista} onElegirSalto={eligeSalto}/>}
                     {pesDer==='resumen'&&<>
                     {/* Aviso de cobertura del backtest individual (ver avisoHistoricoIndiv): mismo chip ámbar */}
                     {avisoHistoricoIndiv&&<div title={`Se pidió desde ${fmtDate(avisoHistoricoIndiv.solicitadoDesde)}, pero ${result?.meta?.simbolo||simbolo} solo tiene datos desde el ${fmtDate(avisoHistoricoIndiv.realDesde)}: el backtest cubre menos años de los pedidos.\n\nCausas posibles: el activo empezó a cotizar más tarde, o la fuente de datos no tiene más histórico de ese activo. Con los datos disponibles no se puede distinguir cuál de las dos.\nLas métricas ya se calculan sobre el periodo realmente simulado.`}
@@ -10522,7 +10534,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
     }} strategies={strategies} initialTab={settingsInitTab} wlData={wlData}/>}
 
     {/* §218: ventana «Nueva alerta» / «Cambiar alerta» (alertas nuevas) */}
-    {bandejaAbierta&&<BandejaAlertas estado={alertasN} onCierra={()=>setBandejaAbierta(false)} onVer={sy=>{setBandejaAbierta(false);salirDeTesis(()=>{if(sidePanel!=='watchlist')setSidePanel('watchlist');setSimbolo(sy);setPestanaDer('alertas')})}} onGestionar={()=>{setBandejaAbierta(false);salirDeTesis(()=>{if(sidePanel!=='watchlist')setSidePanel('watchlist');setPestanaDer('alertas')})}}/>}
+    {bandejaAbierta&&<BandejaAlertas estado={alertasN} onCierra={()=>setBandejaAbierta(false)} onVer={(sy,s)=>{setBandejaAbierta(false);salirDeTesis(()=>{if(sidePanel!=='watchlist')setSidePanel('watchlist');eligeSalto(s)})}} onGestionar={()=>{setBandejaAbierta(false);salirDeTesis(()=>{if(sidePanel!=='watchlist')setSidePanel('watchlist');setPestanaDer('alertas')})}}/>}
     {ventanaAlerta&&<VentanaAlerta velasGrafico={!replay&&esHoras(velasVer)?velasVer:null} inicial={ventanaAlerta.inicial} ahora={ultimoPrecio} grupos={alertasN.grupos} estrategias={estrategiasSenalReplay} onGuardar={guardaAlertaVentana} onCerrar={()=>setVentanaAlerta(null)}/>}
 
       {/* ══ MODAL CONFIGURAR INDICADOR ══ */}

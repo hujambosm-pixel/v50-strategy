@@ -31,6 +31,7 @@ const arg = (n) => { const i = process.argv.indexOf(n); return i > 0 ? process.a
 const ENSAYO = process.argv.includes('--ensayo'), SIN_AVISO = ENSAYO || process.argv.includes('--sin-aviso')
 const SIN_REGISTRO = ENSAYO || process.argv.includes('--sin-registro')
 const USUARIO = arg('--usuario'), PRECIOS = arg('--precios')
+const PRECIO_AHORA = {}   // §420: el último precio de cada símbolo mirado, para el «le falta un X %» de la app (_precios.json)
 let AHORA = arg('--ahora') ? new Date(arg('--ahora')) : new Date()   // solo cambia si se espera al cierre de una vela (§419)
 const CARPETA = path.join(os.homedir(), 'Documents', 'TradingSimulator_alertas')
 const ESTADO_HORAS = arg('--estado-horas') || (PRECIOS ? null : path.join(CARPETA, '_horas.json'))
@@ -49,6 +50,15 @@ function guardaRegistro() {
     const antes = fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split(/\r?\n/).filter(Boolean) : []
     fs.writeFileSync(f, [...antes, ...lineas].slice(-2000).join('\r\n') + '\r\n')
   } catch (e) { console.error('no pude guardar el registro:', e.message) }
+}
+
+// §420: un símbolo sin precio en esta pasada conserva el de la anterior.
+function guardaPrecios() {
+  if (ENSAYO || PRECIOS || USUARIO) return
+  const f = path.join(CARPETA, '_precios.json')
+  let antes = {}
+  try { antes = JSON.parse(fs.readFileSync(f, 'utf8')).precios || {} } catch (_) {}
+  try { fs.mkdirSync(CARPETA, { recursive: true }); fs.writeFileSync(f, JSON.stringify({ cuando: AHORA.toISOString(), precios: { ...antes, ...PRECIO_AHORA } })) } catch (_) {}
 }
 
 // ── La base (REST de Supabase local con la clave de servicio) ──
@@ -292,6 +302,7 @@ async function pasadaDeHoras(alertas, db, { estrategias, dibujosDe, datos, inven
   const avisos = [], nuevo = {}
   for (const a of alertas) {
     const iv = H.velasAlerta(a), velas = horasDe(a.simbolo, iv)
+    if (velas?.length) PRECIO_AHORA[a.simbolo] = velas[velas.length - 1].close
     if (estado[a.id]) nuevo[a.id] = estado[a.id]
     if (!velas) continue
     let p
@@ -406,11 +417,13 @@ async function enTandas(xs, n, fn) { let i = 0; await Promise.all(Array.from({ l
         if (!ENSAYO) await db(`alertas?id=eq.${a.id}`, { metodo: 'PATCH', cuerpo: p.cambios })
       }
     }
+    for (const [s, d] of Object.entries(datos)) if (Number.isFinite(d.dia?.ahora)) PRECIO_AHORA[s] = d.dia.ahora
     let horasAvisos = []
     try { horasAvisos = await pasadaDeHoras(deHoras, db, { estrategias, dibujosDe, datos, inventadas }) } catch (e) { apunta(`✗ velas de horas: ${e.message}`) }
     saltos += horasAvisos.length
     try { madresAvisos = await pasadaPatrones(madres, db, env, M) } catch (e) { apunta(`✗ patrones: ${e.message}`) }
     await avisa([...avisos, ...horasAvisos, ...madresAvisos])
+    guardaPrecios()
     await velasDelDia()
     apunta(`Pasada${ENSAYO ? ' (ensayo)' : ''}: ${buenas.length} alertas, ${Object.keys(datos).length} símbolos con precio, ${saltos} saltan.`)
   } catch (e) {
