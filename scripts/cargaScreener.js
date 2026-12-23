@@ -134,16 +134,27 @@ async function yahooPeg(simbolo) {
 const filasPeg = (simbolo, serie) => (serie || []).map(p => `(${lit(simbolo)}, ${lit(p.fecha)}, ${num(p.peg)}, now())`)
 const SQL_PEG = (filas) => `INSERT INTO public.screener_peg (simbolo, fecha, peg, leido) VALUES ${filas.join(', ')}
 ON CONFLICT (simbolo, fecha) DO UPDATE SET peg = EXCLUDED.peg, leido = EXCLUDED.leido;`
+// §47: Yahoo a ratos deja de dar el PEG esperado (devuelve la serie vacía, sin error). Lo de hoy sale entonces del historial guardado
+// (public.screener_peg), con la misma regla: el último, si es de los últimos 40 días. Devuelve cuántas lo tienen y de cuántas.
+async function ponPegGuardado() {
+  if (ENSAYO) return null
+  await consulta(`UPDATE public.screener_empresas e SET peg_esperado = p.peg, peg_esperado_fecha = p.fecha
+    FROM (SELECT DISTINCT ON (simbolo) simbolo, peg, fecha FROM public.screener_peg WHERE fecha >= (now() AT TIME ZONE 'utc')::date - 40 ORDER BY simbolo, fecha DESC) p
+    WHERE p.simbolo = e.simbolo AND (e.peg_esperado IS NULL OR e.peg_esperado_fecha IS NULL OR e.peg_esperado_fecha < p.fecha);`)
+  return (await consulta('SELECT count(peg_esperado) AS con, count(*) AS total, max(peg_esperado_fecha)::text AS ultimo FROM public.screener_empresas;'))[0]
+}
+const PRUEBA_PEG = 15   // si las primeras no traen ninguno, es que Yahoo no lo está dando: no se pregunta por las demás
 // Solo el historial del PEG (--peg): todas las empresas del screener (o las de `simbolos`), de 50 en 50 filas.
 async function cargaPegs(simbolos = null) {
   const lista = (await consulta(`SELECT simbolo FROM public.screener_empresas${simbolos ? ` WHERE simbolo IN (${simbolos.map(lit).join(', ')})` : ''} ORDER BY simbolo;`)).map(e => e.simbolo)
   const fallan = [], filas = []
-  let conPeg = 0, puntos = 0
+  let conPeg = 0, puntos = 0, miradas = 0
   const escribe = async () => { if (filas.length && !ENSAYO) await consulta(SQL_PEG(filas)); filas.length = 0 }
   for (const s of lista) {
     try { const { serie } = await yahooPeg(s); if (serie.length) conPeg++; puntos += serie.length; filas.push(...filasPeg(s, serie)) }
     catch (err) { fallan.push(s + ' (' + err.message + ')') }
     await pausa(PAUSA_YAHOO)
+    if (++miradas === PRUEBA_PEG && !conPeg && !simbolos) return { total: lista.length, conPeg, puntos, fallan, sinServicio: true }
     if (filas.length >= 200) await escribe()
   }
   await escribe()
@@ -237,6 +248,9 @@ async function recalculaTecnico({ tecnicoDe, picoMercado, ANIOS_TECNICO }, simbo
 if (require.main === module) (async () => {
   if (SOLO_PEG) {
     const t0 = Date.now(), r = await cargaPegs(SOLO)
+    if (r.sinServicio) { const g = await ponPegGuardado(); console.log(`Yahoo no está dando el PEG esperado: se queda el guardado${g ? ` (${g.con} de ${g.total} empresas; el último, del ${g.ultimo})` : ''}.`); process.exitCode = 3 }
+    if (!ENSAYO) { if (!r.sinServicio) await ponPegGuardado(); await preparaEsm(); await recalculaMetricas(require('../lib/screener/metricas').metricasDe, SOLO) }
+    if (r.sinServicio) return
     const tot = ENSAYO ? null : (await consulta(`SELECT count(*) AS filas, count(DISTINCT simbolo) AS simbolos, min(fecha)::text AS primera FROM public.screener_peg;`))[0]
     console.log(`PEG esperado: ${r.total - r.fallan.length} de ${r.total} empresas revisadas (${r.conPeg} con algún PEG, ${r.puntos} puntos) en ${Math.round((Date.now() - t0) / 1000)} s${ENSAYO ? ' · ENSAYO: no se ha escrito nada' : ' · en la base: ' + JSON.stringify(tot)}.${r.fallan.length ? ` Fallan (${r.fallan.length}): ${r.fallan.join(', ')}.` : ''}`)
     return
@@ -328,6 +342,8 @@ if (require.main === module) (async () => {
   }
   if (!ENSAYO) {
     const { metricasDe } = require('../lib/screener/metricas')
+    const g = await ponPegGuardado()
+    console.log(`PEG esperado: ${g.con} de ${g.total} empresas (el último, del ${g.ultimo}).`)
     console.log(`Métricas: ${await recalculaMetricas(metricasDe, SOLO ? empresas.map(e => e.simbolo) : null)} empresas.`)
   }
   {

@@ -91,6 +91,11 @@ const parte = (r) => { const x = r[0]; return { bien: Number(x.bien), total: Num
       }
     }
   }
+  // §47: si la carga de la semana se quedó sin PEG esperado (Yahoo a ratos no lo da), se vuelve a preguntar una vez al día.
+  if (tecnicoHecho) {
+    const [g] = await sql("SELECT (max(leido) < now() - interval '7 days') AS viejo FROM public.screener_peg")
+    if (g?.viejo) { const x = await corre('cargaScreener.js', ['--peg']); apunta(`${x.codigo === 0 ? '' : '⚠ '}${x.ultima}`) }
+  }
   if (tecnicoHecho && !P.queToca({ estado, sesion }).faltanCuentas) {
     const x = await corre('fotosScreener.js')
     apunta(x.codigo === 0 ? `Fotos: ${x.ultima}` : `✗ Fotos: ${x.ultima}`)

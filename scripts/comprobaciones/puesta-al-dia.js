@@ -28,11 +28,13 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
   ok(P.queToca({ estado: e, sesion: '2026-12-23', ahora: new Date('2026-12-25T08:00:00Z') }).cuentas, 'al día siguiente lo vuelve a intentar')
   const av = (cuentas, precios) => P.avisoDatosViejos({ cuentas, precios, ahora })
   ok(av('2026-12-21T10:00:00Z', '2026-12-23') === null && av('2026-12-14', '2026-12-19') === null, 'pantalla: al día, o con un puente largo, sin aviso')
-  ok(av('2026-11-26T16:19:26Z', '2026-12-10') === 'los precios tienen 14 días y las cuentas tienen 28 días', `pantalla: aviso con los días (${av('2026-11-26', '2026-12-10')})`)
+  ok(av('2026-11-26T16:19:26Z', '2026-12-10') === 'los precios tienen 14 días · las cuentas tienen 28 días', `pantalla: aviso con los días (${av('2026-11-26', '2026-12-10')})`)
   ok(av(null, null) === null, 'sin datos cargados: sin aviso')
+  const pe = (peg) => P.avisoDatosViejos({ cuentas: '2026-12-23', precios: '2026-12-23', peg, ahora })
+  ok(pe('2026-12-18') === null && pe('2026-11-23') === 'el PEG esperado es del 23/11/2026: Yahoo no da otro' && pe(null) === 'Yahoo no da el PEG esperado', 'PEG esperado: reciente, de hace un mes y sin ninguno')
   // El aviso, en la pantalla
   const React = require('react'), { renderToString } = require('react-dom/server'), Pan = require(R + '/components/ScreenerPanel.js').default
-  const emp = (f, c) => [{ simbolo: 'AAA', nombre: 'Alfa', en_sp500: true, m: {}, piezas: {}, fechas: {}, actualizada: c, tecnico: { fecha: f, cierre: 10 } }]
+  const emp = (f, c) => [{ simbolo: 'AAA', nombre: 'Alfa', en_sp500: true, m: {}, piezas: {}, fechas: {}, actualizada: c, pegFecha: c, tecnico: { fecha: f, cierre: 10 } }]
   const hoy = new Date().toISOString().slice(0, 10), pinta = (f, c) => renderToString(React.createElement(Pan, { inicial: { empresas: emp(f, c) } })).split('<!-- -->').join('')
   ok(pinta('2020-01-02', '2020-01-02').includes('data-datos-viejos') && !pinta(hoy, hoy).includes('data-datos-viejos'), 'el screener avisa con datos viejos y no con datos de hoy')
   console.log(fallos ? `${fallos} FALLOS` : 'todo bien'); process.exit(fallos ? 1 : 0)
