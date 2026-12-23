@@ -4952,4 +4952,11 @@ Pedido por Sergi («No quiero restos»). La sustituyen «Validar» (§429) y «M
 - **Borrar una estrategia** (`BorrarEstrategia.js`): borra también sus resultados en «Mejores combinaciones»; los planes se quedan.
 - **En su lugar, «En tus listas»:** junto a la versión en el editor, en el selector de estrategia de los planes, en «Comparar planes» y en el texto para Claude.
 - **«Señales en el gráfico»** sin valor elegido: caja en el centro que dice qué hacer, un ejemplo y dónde está «Validar»; el buscador, más ancho.
-- **Base:** las tablas `pruebas_azar*` quedan sin uso, vacías. `sql/pruebas_azar_retirar.sql` las borra (con REVERSIÓN); sin aplicar hasta el OK de Sergi. Ninguna cifra cambia.
+- **Base:** las tablas `pruebas_azar*`, vacías, borradas el 24/12 con el OK de Sergi (`sql/pruebas_azar_retirar.sql`, con REVERSIÓN). Ninguna cifra cambia.
+
+## §431 — «Señales en el gráfico»: la compra hecha antes de las fechas
+
+Sergi vio 0 compras en AAPL con «23.2 SMA225 breakouts» en semanales (2010–2015). No es un fallo de las semanales: la regla compró el 27/07/2009, en las velas previas, y no vendió. Toda la app descarta las compras de antes del periodo (posicionesHeredadas, lib/periodo.js; multibacktest; lib/planes/estrategia.js) y, mientras duran, la regla no compra.
+
+- La pantalla lo dice (`avisoYaDentro`, lib/builder/senales.js) si por eso no hay compras o si tapa más de 60 días; con 0 operaciones, «Sin operaciones en estas fechas». Ninguna cifra cambia. Comprobación: `ya-dentro.js`.
+- MEDIDO (10 estrategias de tarjetas × 30 valores, 2016–2025, sin comisiones) frente a «empezar sin nada y poder comprar desde el primer día»: la mediana del resultado es la misma en las 10; «23.2» llega ya comprada en 23 de 30 valores y espera hasta 1.019 días. Cambiarlo en toda la app movería cifras: PENDIENTE de Sergi.

@@ -617,7 +617,7 @@ export default function BuilderSenales({ def, valores, guardado = null, interval
             <div data-titulo-cifras style={{ fontSize: 13, color: B.secundario, marginBottom: 6, display: 'flex', alignItems: 'center', gap: 4 }}>Las cifras de la regla en {simbolo}<Ayuda texto={AYUDA_TITULO_CIFRAS(simbolo)} etiqueta="Las cifras"/></div>
             {cifras ? <>
               <TablaCifras c={cifras} simbolo={simbolo}/>
-              {cifras.regla.operaciones < MIN_OPERACIONES && <div data-pocas style={{ fontSize: 12, color: B.apagado, marginTop: 6 }}>Solo {cifras.regla.operaciones} {cifras.regla.operaciones === 1 ? 'operación' : 'operaciones'}: puede ser suerte.</div>}
+              {cifras.regla.operaciones < MIN_OPERACIONES && <div data-pocas style={{ fontSize: 12, color: B.apagado, marginTop: 6 }}>{!cifras.regla.operaciones ? 'Sin operaciones en estas fechas.' : `Solo ${cifras.regla.operaciones} ${cifras.regla.operaciones === 1 ? 'operación' : 'operaciones'}: puede ser suerte.`}</div>}
             </> : <div style={S.apagado}>{fCifras || 'Calculando…'}</div>}
           </div>
           {cifras && <div style={{ ...S.tarjeta, padding: 12 }}>
