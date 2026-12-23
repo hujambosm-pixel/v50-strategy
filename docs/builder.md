@@ -4893,3 +4893,6 @@ Segunda entrega del buscador (la primera, §423). El Backtesting tiene dos pesta
 - **Abrir en «Comparar».** Pone valores, estrategia, reparto, periodo, dinero, comisiones y velas de la fila, y la ejecuta sin filtros (usa `mcPrueba`, como la Optimización, con `deBuscar`). Los filtros guardados no se tocan.
 - **Más rápido.** El Buy&Hold a partes iguales recortaba todas las velas en cada fecha: ahora una vez (mismos bits). La pausa de 400 ms entre tandas solo se hace si de verdad se ha llamado a Yahoo (`llamadasYahoo`). R1–R3 y el Nasdaq-100 entero, idénticos por md5.
 - **Comprobación:** `buscador.js` (cifras a mano, resultados, fila = «Comparar», copias y pantalla montada).
+
+## §425 — El screener se pone al día solo
+Primer paso de «Para hoy» (boceto bocetos/oportunidades-hoy.html). Tarea de Windows propia, precios cada día y cuentas cada semana. Todo en docs/screener.md §47. Ninguna cifra de backtests, planes ni estrategias cambia.

@@ -123,6 +123,7 @@ tail -1 "$SAL/plan-por-dentro.txt"
 paso plan-tu-dinero-lista node "$DIR/plan-tu-dinero-lista.js" < /dev/null
 tail -1 "$SAL/plan-tu-dinero-lista.txt"
 paso screener node "$DIR/screener.js" < /dev/null
+paso puesta-al-dia node "$DIR/puesta-al-dia.js" < /dev/null
 paso splits node "$DIR/splits.js" < /dev/null
 paso escala node "$DIR/escala.js" < /dev/null
 paso ttm node "$DIR/ttm.js" < /dev/null

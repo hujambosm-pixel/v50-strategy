@@ -9,6 +9,7 @@ import Ayuda from './BuilderAyuda'
 import ConLimpiar from './LimpiarBusqueda'
 import { ctxConSesion, fetchConSesion, hayConfigSupabase } from '../lib/supabase'
 import { sinTildes } from '../lib/builder/buscar'
+import { avisoDatosViejos } from '../lib/screener/puestaAlDia'
 import { conTecnico, empresasDeFilas, fechaDatos, fechaTecnico, leerFilasEmpresas, leerReferencias, leerVelasGrafico } from '../lib/screener/datos'
 import ScreenerCharts from './ScreenerCharts'
 import ScreenerOportunidades, { AYUDA_OPORTUNIDADES } from './ScreenerOportunidades'
@@ -317,6 +318,7 @@ export default function ScreenerPanel({ onAvisarVista = null, tema = 'oscuro', g
   const encendidos = FILTROS.filter(f => !f.proximamente && vista.filtros[f.id]?.on)
   const fecha = fechaDatos(estado.empresas)
   const fechaPrecios = fechaTecnico(estado.empresas)
+  const viejos = avisoDatosViejos({ cuentas: fecha, precios: fechaPrecios })
   const sinPrecios = estado.empresas.filter(e => !e.tecnico).length
   const mercado = refs[MERCADO] ? cifrasTecnicas(refs[MERCADO]).emaDist : null
 
@@ -591,10 +593,11 @@ export default function ScreenerPanel({ onAvisarVista = null, tema = 'oscuro', g
           </span>
           <span data-precios style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
             <span style={S.apagado}>Precios: {fechaPrecios ? `cierre del ${fechaCorta(fechaPrecios)}` : 'sin cargar'}{sinPrecios && fechaPrecios ? ` · ${sinPrecios} sin precios` : ''}</span>
+            {viejos && <span data-datos-viejos style={{ color: AMARILLO }} title="El screener se pone al día solo cuando el PC y la base están encendidos. Si el aviso sigue mañana, la puesta al día está fallando: díselo a Claude.">⚠ {viejos}</span>}
             {act && !act.fin
               ? <><span data-progreso style={{ color: B.secundario }}>Actualizando {act.hechos} de {act.total}…</span>
                   <button data-parar onClick={() => { paraRef.current = true }} style={{ ...S.boton, padding: '2px 10px', fontSize: 13 }}>Parar</button></>
-              : <button data-actualizar onClick={actualizaPrecios} disabled={estado.cargando || !!estado.error} title="Descarga el último cierre de todos los valores (unos 2–3 minutos). Los precios NO se actualizan solos: solo con este botón. Más adelante, con las Alertas, se actualizarán cada día tras el cierre de Nueva York." style={{ ...S.boton, padding: '2px 10px', fontSize: 13 }}>⟳ Actualizar precios</button>}
+              : <button data-actualizar onClick={actualizaPrecios} disabled={estado.cargando || !!estado.error} title="Descarga el último cierre de todos los valores (unos 2–3 minutos). No suele hacer falta: el screener se pone al día solo, los precios cada mañana y las cuentas cada semana, con el PC y la base encendidos." style={{ ...S.boton, padding: '2px 10px', fontSize: 13 }}>⟳ Actualizar precios</button>}
             {act?.fin && <span data-act-fin style={{ color: act.fallos.length ? AMARILLO : VERDE }} title={act.fallos.length ? 'Sin precios: ' + act.fallos.join(', ') : undefined}>
               {act.parado ? `Parado: ${act.hechos} de ${act.total}` : '✓ Hecho'}{act.fallos.length ? ` · ${act.fallos.length} sin precios` : ''}</span>}
             <AyudaFiltro a={AYUDAS.precios}/>

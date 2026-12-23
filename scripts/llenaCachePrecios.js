@@ -21,6 +21,10 @@
 //     y el motivo (solo si el símbolo no estaba; nunca se pisa una fila existente) y no se vuelve a pedir sin --forzar.
 //     Una fila así no cambia nada en la app: sin velas ni sesión, la caché sigue yendo a Yahoo como siempre.
 //
+//   … --reciente [--hasta-sesion AAAA-MM-DD]                pide solo lo último (unos 40 días) y lo compara con lo guardado, como la app
+//                                                           (decideActualizacion de lib/cachePrecios.js): guarda lo nuevo; si no
+//                                                           coincide (split o corrección), pide TODA la historia y la sustituye. Con
+//                                                           --hasta-sesion, «al día» = tener esa sesión (docs/screener.md §47)
 // A los activos se suman SIEMPRE ^GSPC y los benchmarks: el ticker por defecto de cada filtro de ámbito
 // mercado del catálogo (lib/filtros.js) y cualquier `ticker` guardado en los ajustes (user_settings).
 // Los filtros de la pantalla viven en el navegador (localStorage) y desde aquí no se ven.
@@ -123,6 +127,8 @@ const PAUSA = Number(opcion('--pausa', 1000))
 const DIAS_AL_DIA = Number(opcion('--dias-al-dia', 4))
 const FORZAR = args.includes('--forzar')
 const SCREENER = args.includes('--screener')
+const RECIENTE = args.includes('--reciente'), HASTA_SESION = opcion('--hasta-sesion')
+const DIAS_RECIENTE = 40
 // El usuario de Sergi: guardar_velas exige un usuario autenticado.
 const USUARIO = 'c006506d-084b-4c2e-a458-70c5caa35d3a'
 
@@ -143,9 +149,9 @@ const lit = (s) => "'" + String(s).replace(/'/g, "''") + "'"
 const ETIQUETA = '$velas$'
 
 // ── Yahoo: descarga y parseo IDÉNTICOS a fetchAVDetalle ─────────────────────────────────────────────
-async function descargaYahoo(simbolo) {
+async function descargaYahoo(simbolo, desde = DESDE) {
   const p2 = Math.floor(Date.now() / 1000)
-  const p1 = DESDE ? Math.floor(Date.parse(DESDE + 'T00:00:00Z') / 1000) : p2 - Math.round(ANIOS * 365.25 * 86400)
+  const p1 = desde ? Math.floor(Date.parse(desde + 'T00:00:00Z') / 1000) : p2 - Math.round(ANIOS * 365.25 * 86400)
   const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(simbolo)}?interval=1d&period1=${p1}&period2=${p2}`
   const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36', 'Accept': 'application/json' } })
   if (!r.ok) {
@@ -218,7 +224,7 @@ if (require.main === module) (async () => {
   if (!TOKEN) { console.error('No hay sesión con Supabase: ejecuta «npx.cmd supabase login» o define SUPABASE_ACCESS_TOKEN.'); process.exit(1) }
   if (!REF) { console.error('No sé a qué proyecto conectarme: define SUPABASE_URL o deja NEXT_PUBLIC_SUPABASE_URL en .env.local.'); process.exit(1) }
   await preparaEsm()
-  const { velasCerradas, esAnomala, aFilasBd, revisaHistoria } = require(path.join(RAIZ, 'lib', 'cachePrecios.js'))
+  const { velasCerradas, esAnomala, aFilasBd, revisaHistoria, decideActualizacion } = require(path.join(RAIZ, 'lib', 'cachePrecios.js'))
   const { FILTROS_CATALOGO } = require(path.join(RAIZ, 'lib', 'filtros.js'))
   const t0 = Date.now()
 
@@ -264,7 +270,7 @@ if (require.main === module) (async () => {
   const estado429 = { seguidos429: 0 }
   let parada = null
   const hoy = new Date().toISOString().slice(0, 10)
-  const alDia = new Date(Date.now() - DIAS_AL_DIA * 86400000).toISOString().slice(0, 10)
+  const alDia = HASTA_SESION || new Date(Date.now() - DIAS_AL_DIA * 86400000).toISOString().slice(0, 10)
 
   const filas = []
   let primera = true
@@ -279,7 +285,34 @@ if (require.main === module) (async () => {
       if (!FORZAR && !SIMBOLO && e0 && !e0.ultima && String(e0.motivo || '').startsWith('sin datos en Yahoo')) { fila.estado = 'anotado sin datos en Yahoo, saltado'; filas.push(fila); continue }
       if (!primera) await pausa(PAUSA)
       primera = false
-      const d = await descargaConReintentos(s, { descarga: descargaYahoo, espera: pausa, estado: estado429, log: (m) => console.log(`  ${s.padEnd(10)} ${m}`) })
+      // --reciente: lo último, comparado con las últimas velas guardadas. Si basta, se guarda y se pasa al siguiente; si no (split,
+      // corrección o hueco), se sigue abajo con toda la historia desde la primera vela guardada, sustituyéndola.
+      let desdeTodo = DESDE
+      if (RECIENTE && e0?.ultima) {
+        const [u] = (await consulta(`BEGIN READ ONLY; SET LOCAL extra_float_digits = 1;
+          SELECT (SELECT min(fecha)::text FROM precios_diarios WHERE simbolo = ${lit(s)}) AS primera, (SELECT json_agg(json_build_object('date', fecha::text, 'open', open, 'high', high, 'low', low, 'close', close, 'volume', volumen) ORDER BY fecha)
+            FROM (SELECT * FROM precios_diarios WHERE simbolo = ${lit(s)} ORDER BY fecha DESC LIMIT 45) x) AS velas; ROLLBACK;`)).filter(x => x && 'velas' in x)
+        const guardadas = u?.velas || []
+        const desde40 = new Date(Date.now() - DIAS_RECIENTE * 86400000).toISOString().slice(0, 10)
+        const r = await descargaConReintentos(s, { descarga: (x) => descargaYahoo(x, guardadas.length && guardadas[0].date < desde40 ? guardadas[0].date : desde40), espera: pausa, estado: estado429, log: (m) => console.log(`  ${s.padEnd(10)} ${m}`) })
+        if (!r.ok) throw new Error(r.error || r.motivo)
+        const a = decideActualizacion(guardadas, r.velas, { hoy })
+        if (a.accion === 'nada' || a.accion === 'guardar') {
+          if (a.paraGuardar.length) fila.guardadas = Number((await consulta(`BEGIN;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims', '{"sub":"${USUARIO}","role":"authenticated"}', true);
+SELECT public.guardar_velas(${lit(s)}, ${ETIQUETA}${JSON.stringify(aFilasBd(a.paraGuardar))}${ETIQUETA}::jsonb) AS escritas;
+COMMIT;`))?.[0]?.escritas ?? a.paraGuardar.length)
+          const cer = velasCerradas(r.velas, hoy)
+          fila.ultima = cer.length ? cer[cer.length - 1].date : e0.ultima
+          fila.estado = a.accion === 'nada' ? 'nada nuevo' : 'ok, lo último'; fila.ms = Date.now() - ts; filas.push(fila); continue
+        }
+        console.log(`  ${s.padEnd(10)} historia entera: ${a.motivo}`)
+        desdeTodo = u.primera
+        await pausa(PAUSA)
+      }
+      const reemplaza = RECIENTE && !!desdeTodo
+      const d = await descargaConReintentos(s, { descarga: (x) => descargaYahoo(x, desdeTodo), espera: pausa, estado: estado429, log: (m) => console.log(`  ${s.padEnd(10)} ${m}`) })
       if (d.sinDatos) {
         // Se anota (si no estaba) con 0 velas y el motivo: no se vuelve a pedir sin --forzar.
         if (!e0) await consulta(`INSERT INTO public.precios_simbolos (simbolo, velas, recargado_en, motivo_recarga)
@@ -300,7 +333,7 @@ if (require.main === module) (async () => {
       fila.rechazadas = crudas.length - cerradas.length
       fila.motivos = Object.entries(motivos).map(([m, n]) => `${n} ${m}`).join(', ')
       // Lo guardado en el rango que se va a tocar (desde la fecha pedida), contra lo que da Yahoo.
-      const desdePedido = DESDE || new Date((Math.floor(Date.now() / 1000) - Math.round(ANIOS * 365.25 * 86400)) * 1000).toISOString().slice(0, 10)
+      const desdePedido = desdeTodo || new Date((Math.floor(Date.now() / 1000) - Math.round(ANIOS * 365.25 * 86400)) * 1000).toISOString().slice(0, 10)
       const [g] = e0?.ultima ? await lee(`SELECT min(fecha)::text AS primera, max(fecha)::text AS ultima, count(*)::int AS velas
         FROM precios_diarios WHERE simbolo = ${lit(s)} AND fecha >= ${lit(desdePedido)};`) : [null]
       const h = revisaHistoria(g, cerradas)
@@ -316,7 +349,7 @@ if (require.main === module) (async () => {
       const r = await consulta(`BEGIN;
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims', '{"sub":"${USUARIO}","role":"authenticated"}', true);
-SELECT public.guardar_velas(${lit(s)}, ${ETIQUETA}${json}${ETIQUETA}::jsonb) AS escritas;${h.sospechosa ? `
+SELECT public.guardar_velas(${lit(s)}, ${ETIQUETA}${json}${ETIQUETA}::jsonb${reemplaza && !h.sospechosa ? `, true, 'puesta al día: split o corrección'` : ''}) AS escritas;${h.sospechosa ? `
 SELECT public.anotar_aviso_historia(${lit(s)}, ${lit(h.motivo)});` : ''}
 COMMIT;`)
       fila.guardadas = Number(r?.[0]?.escritas ?? aGuardar.length)

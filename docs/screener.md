@@ -494,3 +494,14 @@ Regla, casos y decisiones de Sergi en docs/builder.md §407. «A punto»: la vel
 
 ## 46. «VCP», 9.º patrón de «Oportunidades» (18/12)
 Regla, casos y decisiones de Sergi en docs/builder.md §409. «A punto»: la vela cerró sobre el pivote con volumen y la orden (en su máximo, bajando con cada vela de máximo más bajo) sigue viva; «Han roto hoy»: ha saltado. Se dibuja el zigzag de las contracciones con su % y el pivote. No se quita por riesgo bajo («posible OPA»). En la galería, los casos antiguos cargan sus propias velas.
+
+## 47. El screener se pone al día solo (23/12)
+La tarea de Windows «TradingSimulator - screener» (`scripts/screener/instalaTarea.ps1`; al iniciar sesión, 10 minutos después, y cada hora) lanza `scripts/screener/puestaAlDia.js` sin ventana. Si no toca nada, o si la base está apagada, termina en un segundo.
+
+- **Cuándo** (`lib/screener/puestaAlDia.js`, puro). Cuentas de la SEC, sectores, PEG y splits: una vez por semana, la primera vez que se pueda desde el lunes (~16 min). Precios y piso técnico: una vez por sesión de Nueva York (~1 min); la caché no guarda la vela del día en curso (UTC), así que la de un martes entra desde el miércoles de madrugada. Fotos semanales: detrás, las que falten, y solo con las cuentas de esa semana ya cargadas.
+- **Con los mismos scripts que a mano:** `cargaScreener.js` → `llenaCachePrecios.js --screener --reciente --hasta-sesion F` → `cargaScreener.js --tecnico` → `fotosScreener.js`.
+- **`--reciente`** (nuevo): pide unos 40 días en vez de 20 años y decide como la app (`decideActualizacion`): si lo guardado coincide, añade lo nuevo; si no (split o corrección), pide toda la historia desde la primera vela guardada y la sustituye, con la protección de siempre (`revisaHistoria`). 610 valores en unos 30 s con pausa de 200 ms (antes, ~15 min).
+- **Se da por hecho si lo confirma la base** (al menos el 95 % de las empresas), no por lo que diga el script. Yahoo a veces tarda en dar la última vela de unos cuantos valores: con la mayoría se calcula el piso técnico y se vuelve a intentar a la hora siguiente. Como mucho 3 intentos al día por paso.
+- **Registro y estado:** Documentos\TradingSimulator_screener (`_registro.txt`, `_estado.json`).
+- **En la pantalla:** junto a «Precios», ⚠ en amarillo si los precios pasan de 5 días o las cuentas de 10. «⟳ Actualizar precios» sigue igual; su ayuda dice que no suele hacer falta.
+- **Comprobación:** `puesta-al-dia.js`.
