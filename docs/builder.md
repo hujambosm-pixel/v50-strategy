@@ -4912,7 +4912,7 @@ Segundo paso del boceto aceptado el 23/12 (screener solo → **mejores combinaci
 
 ## §427 — «Para hoy» en la Watchlist y la ficha del valor
 
-Tercer paso del boceto aceptado el 23/12 (bocetos/oportunidades-hoy.html). El ranking de siempre sigue: se retira cuando Sergi haya visto esto funcionando.
+Tercer paso del boceto aceptado el 23/12 (bocetos/oportunidades-hoy.html). El ranking de siempre se retiró después (§428).
 
 - **Cálculo (`lib/paraHoy.js`, puro; `/api/para-hoy`):** `planDe` añade a las velas cerradas una vela inventada que toca cualquier orden y mira qué hace el motor de siempre: así salen la entrada y el stop de verdad, sin repetir reglas. Si no hay orden y compró en las 3 últimas sesiones (o la última semana), «ya ha entrado». Con semanales, si los días de esta semana ya han tocado la orden, también. Las órdenes que están siempre puestas (rupturas, swings, SuperTrend, línea bajista, patrón) solo salen si el precio está a un 3 % o menos.
 - **Riesgo** = (entrada − salida) ÷ entrada. Salida: el stop de la estrategia; si no pone ninguno al comprar (las «23»), la media bajo la que sale, y se avisa de que se puede perder más; si no hay ni eso, el mínimo de 10 velas.
@@ -4921,3 +4921,12 @@ Tercer paso del boceto aceptado el 23/12 (bocetos/oportunidades-hoy.html). El ra
 - **Orden de la lista:** «Cambio de hoy» y «Fuerza relativa», sin nota, medalla ni nombre de estrategia; se recuerdan en el navegador.
 - **Días que Yahoo borra** (visto el 23/12: ningún valor tenía el 22/12): si el día está guardado, se usa (`diariasConCache`); antes, lo reciente de Yahoo pisaba lo guardado y el día se perdía en señales, gráficos y backtests. Tampoco se recarga la historia porque falten uno o dos días sueltos si lo demás coincide (`MAX_HUECOS` en lib/cachePrecios.js): recargarla borraba el día de la caché. Si tampoco está guardado, la ficha lo avisa.
 - Sin cambios en la base. Comprobación: `para-hoy.js`.
+
+## §428 — Fuera el ranking antiguo de la Watchlist
+
+Pedido por Sergi el 23/12: la nota no predecía qué valores irían mejor.
+
+- La lista ya no lleva nota, medalla, nombre de la mejor estrategia ni el recuadro al pasar el ratón: nombre de la empresa, cambio de hoy y señales. El último cierre sale en el tooltip del valor.
+- Órdenes: «Fuerza relativa» (por defecto), «Cambio de hoy» y «Alfabético».
+- Fuera el aviso «N activos con las métricas desactualizadas» y sus ajustes, y el ajuste «Mostrar badge de ranking».
+- Se quedan, sin tocar: `ranking_results`, su cálculo en el mantenimiento de la Watchlist, la prioridad «score métricas» del Backtesting, su selector de valores y la lista de Estrategias. Ninguna cifra cambia.

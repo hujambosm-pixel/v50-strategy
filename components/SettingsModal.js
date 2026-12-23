@@ -334,7 +334,6 @@ export default function SettingsModal({ onClose, strategies=[], initialTab='inte
               ))}
               {sep('Apariencia')}
               {[
-                ['watchlist.showRankBadge',  'Mostrar badge de ranking (🥇#2…)', true],
                 ['watchlist.showListBadge',  'Mostrar etiqueta de lista en cada activo', true],
               ].map(([key,label,def])=>(
                 <label key={key} style={{display:'flex',alignItems:'center',gap:8,marginBottom:8,cursor:'pointer'}}>
@@ -744,45 +743,6 @@ export default function SettingsModal({ onClose, strategies=[], initialTab='inte
                           style={{width:52,background:'#080c14',border:'1px solid #1a2d45',borderRadius:4,
                             color:'#e2eaf5',fontFamily:MONO,fontSize:12,padding:'3px 6px',textAlign:'center'}}/>
                         <span style={{fontFamily:MONO,fontSize:11,color:'#7a9bc0'}}>horas sin actualizar</span>
-                      </div>
-                    )}
-                  </div>
-                )
-              })()}
-              {/* Recordatorio de métricas completas (backtest) — distinto del anterior */}
-              {(()=>{
-                const days  = settings.ranking?.metricsReminderDays  ?? 15
-                const batch = settings.ranking?.metricsReminderBatch ?? 30
-                const enabled = days > 0
-                return(
-                  <div style={{marginTop:10,paddingTop:10,borderTop:'1px solid #16233a'}}>
-                    <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:enabled?8:0}}>
-                      <input type="checkbox" checked={enabled}
-                        onChange={e=>upd('ranking.metricsReminderDays', e.target.checked ? 15 : 0)}
-                        style={{accentColor:'#f59e0b',cursor:'pointer'}}/>
-                      <span style={{fontFamily:MONO,fontSize:12,color:'#cce0f5',flex:1,cursor:'pointer'}}
-                        onClick={()=>upd('ranking.metricsReminderDays', enabled ? 0 : 15)}>
-                        Recordar recalcular métricas completas (con backtest)
-                        <span title="Recalcula las métricas de verdad: descarga precios actualizados y backtestea cada activo contra todas las estrategias habilitadas (y después recompone sus scores). Tarda varios minutos, por eso solo aparece un aviso al cargar la app con un botón para lanzarlo: nunca se ejecuta solo."
-                          onClick={e=>e.stopPropagation()}
-                          style={{marginLeft:6,fontSize:11,color:'#5a7a95',textDecoration:'none',cursor:'help'}}>ⓘ</span>
-                      </span>
-                    </div>
-                    {enabled&&(
-                      <div style={{display:'flex',alignItems:'center',gap:8,paddingLeft:22,flexWrap:'wrap'}}>
-                        <span style={{fontFamily:MONO,fontSize:11,color:'#7a9bc0'}}>Avisar si hay activos con más de</span>
-                        <input type="number" value={days} min={1} max={365}
-                          onChange={e=>upd('ranking.metricsReminderDays', Math.max(1,Number(e.target.value)))}
-                          style={{width:52,background:'#080c14',border:'1px solid #1a2d45',borderRadius:4,
-                            color:'#e2eaf5',fontFamily:MONO,fontSize:12,padding:'3px 6px',textAlign:'center'}}/>
-                        <span style={{fontFamily:MONO,fontSize:11,color:'#7a9bc0'}}>días sin recalcular</span>
-                        <span style={{fontFamily:MONO,fontSize:11,color:'var(--text3)',padding:'0 2px'}}>·</span>
-                        <span style={{fontFamily:MONO,fontSize:11,color:'#7a9bc0'}}>actualizar por lote los</span>
-                        <input type="number" value={batch} min={1} max={200}
-                          onChange={e=>upd('ranking.metricsReminderBatch', Math.max(1,Number(e.target.value)))}
-                          style={{width:52,background:'#080c14',border:'1px solid #1a2d45',borderRadius:4,
-                            color:'#e2eaf5',fontFamily:MONO,fontSize:12,padding:'3px 6px',textAlign:'center'}}/>
-                        <span style={{fontFamily:MONO,fontSize:11,color:'#7a9bc0'}}>más antiguos</span>
                       </div>
                     )}
                   </div>

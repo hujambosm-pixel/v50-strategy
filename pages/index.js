@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback, useMemo, Fragment, memo } from 'react'
 import Head from 'next/head'
 import { ListFilter, Briefcase, Star, Bell, X as LucideX } from 'lucide-react'
-import { calcMetrics, metricasSinOperaciones, MONO, fmt, fmtDate, f2, tvSym, pesosScoreHistorico, umbralesDe, scoreHistoricoDe, desgloseScoreHistorico, textoEs, AYUDA_CAGR, huecoBarras } from '../lib/utils'
+import { calcMetrics, metricasSinOperaciones, MONO, fmt, fmtDate, f2, tvSym, pesosScoreHistorico, umbralesDe, scoreHistoricoDe, textoEs, huecoBarras } from '../lib/utils'
 import { WATCHLIST_DEFAULT } from '../lib/constants'
 import { getSupaUrl, getSupaKey, getSupaH, setCurrentJwt, getCurrentJwt, fetchConSesion, setOnSesionCaducada, hayConfigSupabase, ctxConSesion } from '../lib/supabase'
 import { loadSettings, saveSettings, saveSettingsRemote, loadSettingsRemote } from '../lib/settings'
@@ -57,7 +57,7 @@ import { listasParaBuscar, reglasDeReparto, intervaloDe, DESDE as BUSCAR_DESDE, 
 import { esUniversoBt, cargaUniversoBt, estadoUniversoBt, esUniversoConLista } from '../lib/universoBacktesting'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1494'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1495'.replace('Trading Simulator ','')
 // memo: una vez montada, la pantalla 🎯 se queda montada (oculta) al cambiar de sección; así no se vuelve a pintar
 // con cada render de la página mientras sus props no cambien (todas son estables: estado, apiFetch y onProbarOptimiza).
 const OptimizacionPanelMemo = memo(OptimizacionPanel)
@@ -1071,7 +1071,7 @@ export default function Home() {
   // }
   // Orden del sidebar Watchlist: 'scoreHistorico'|'scoreCompleto'|'alfabetico'
   // §427: y 'variacion' (cambio de hoy) | 'fuerza' (fuerza relativa del screener), sin la nota ni la estrategia; se recuerdan en el navegador.
-  const [wlSortMode,setWlSortModeE]=useState('scoreHistorico')
+  const [wlSortMode,setWlSortModeE]=useState('fuerza')   // §428
   const setWlSortMode=v=>{setWlSortModeE(v);try{localStorage.setItem('watchlist.orden',v)}catch(_){}}
   useEffect(()=>{try{const v=localStorage.getItem('watchlist.orden');if(v==='variacion'||v==='fuerza'||v==='alfabetico')setWlSortModeE(v)}catch(_){}},[])
   // Dropdown para cambiar estrategia activa desde el header
@@ -1081,10 +1081,8 @@ export default function Home() {
   const [showStratManager,setShowStratManager]=useState(false)
   const [stratManagerReturn,setStratManagerReturn]=useState(false) // volver al StrategyManager al cerrar editor
   // Tooltip flotante del Watchlist — {x, y, symbol} | null
-  const [wlTooltip,setWlTooltip]=useState(null)
   // Escala del score (suelos/techos por percentil del universo completo + pesos), retenida por
   // refreshWlData para poder desglosar el score en el tooltip sin recalcular nada por fila.
-  const [scoreEscala,setScoreEscala]=useState(null)
   // Búsqueda async de nombre
   const symSearchRef=useRef(null)
   const [tradeHistMode,setTradeHistMode]=useState('compound')   // 'compound'|'simple' for trade history capital column
@@ -3450,8 +3448,6 @@ export default function Home() {
       // robustez_pct persistida (null mientras la columna no exista o la fila no se haya recalculado)
       const _mDe=(r)=>({winRate:r.win_rate,cagr:r.cagr_simple,robustez:r.robustez_pct??null,maxDD:r.max_drawdown})
       const _floorsWl=umbralesDe(_settWl)   // umbrales absolutos: ya no dependen del universo
-      // Se retienen (no cambia su uso actual) para poder mostrar el desglose del score en el tooltip
-      setScoreEscala({floors:_floorsWl,pesos:_pesosWl})
       const newWlData={}
       Object.entries(bySym).forEach(([sym,symRows])=>{
         const activeRow=currentStratIdRef.current?symRows.find(r=>r.strategy_id===currentStratIdRef.current):null
@@ -3502,66 +3498,6 @@ export default function Home() {
       calcScoreMetricas().then(r => { if(r?.ok !== false) calcScoreMetSen() }).catch(()=>{})
     }
   },[wlData]) // eslint-disable-line
-
-  // ── Recordatorio de MÉTRICAS COMPLETAS (backtest) — semiautomático: solo avisa, nunca arranca solo.
-  //    Distinto del auto-refresco de arriba: aquel recompone scores desde las métricas guardadas;
-  //    este propone RENOVAR las métricas (descarga + backtest) de los activos más desactualizados. ──
-  const METRICS_REMINDER_SNOOZE_KEY = 'wl_metrics_reminder_snoozed_until'
-  const metricsReminderChecked = useRef(false)
-  const [metricsReminder,setMetricsReminder] = useState(null)   // {total, lote:[items watchlist]}
-  const [reminderRunning,setReminderRunning] = useState(false)
-  const [reminderStep,setReminderStep]       = useState(null)   // 1|2|3 fase de la cadena
-  const [reminderDone,setReminderDone]       = useState(null)   // resumen breve al terminar
-  useEffect(()=>{
-    if(metricsReminderChecked.current) return
-    if(!watchlist?.length) return
-    if(Object.keys(wlData).length===0) return          // esperar a que refreshWlData haya cargado
-    metricsReminderChecked.current = true
-    const sett=(()=>{try{return JSON.parse(localStorage.getItem('v50_settings')||'{}')}catch(_){return {}}})()
-    const days = sett.ranking?.metricsReminderDays ?? 15
-    if(days === 0) return                              // desactivado
-    const batch = Math.max(1, sett.ranking?.metricsReminderBatch ?? 30)
-    const snoozed = Number(localStorage.getItem(METRICS_REMINDER_SNOOZE_KEY)||0)
-    if(snoozed > Date.now()) return                    // pospuesto por el usuario
-    const maxAge = days*86400000
-    const now = Date.now()
-    const aged = watchlist.map(w=>{
-      const sym=(w.symbol||'').toUpperCase()
-      const d = wlData[sym]?.top?.updatedAt ?? wlData[sym]?.active?.updatedAt
-      const ts = d ? Date.parse(d) : NaN
-      // Sin entrada en wlData o sin fecha válida = NUNCA actualizado → antigüedad infinita (lo más urgente)
-      return { w, age: Number.isFinite(ts) ? now-ts : Infinity }
-    }).filter(x=>x.age > maxAge)
-    if(!aged.length) return
-    aged.sort((a,b)=>b.age-a.age)                      // del más antiguo al menos
-    setMetricsReminder({ total: aged.length, lote: aged.slice(0,batch).map(x=>x.w) })
-  },[wlData,watchlist]) // eslint-disable-line
-
-  const snoozeMetricsReminder = ()=>{
-    try{ localStorage.setItem(METRICS_REMINDER_SNOOZE_KEY, String(Date.now()+86400000)) }catch(_){}
-    setMetricsReminder(null)
-  }
-  // MISMA cadena que el botón ↻ de Mantenimiento Watchlist, sobre el lote de activos más antiguos.
-  const runMetricsReminder = async()=>{
-    if(reminderRunning || !metricsReminder?.lote?.length) return   // sin corridas simultáneas
-    const lote = metricsReminder.lote
-    setReminderRunning(true); setReminderStep(1)
-    autoRefreshTriggered.current = true   // igual que onDisableAutoRefresh: no colisionar con el de scores
-    try{
-      const r1 = await calcMetricas(lote)
-      setReminderStep(2)
-      const r2 = await calcScoreMetricas(lote, r1?.topMetricsMap ?? null, r1?.activeMetricsMap ?? null)
-      setReminderStep(3)
-      await calcScoreMetSen(lote, r2?.activeScoreMap ?? null, r2?.topScoreMap ?? null, r1?.topMetricsMap ?? null)
-      await refreshWlData()
-      const conIncidencias = new Set((updateErrorsRef.current||[]).map(e=>e.symbol).filter(Boolean)).size
-      setReminderDone(`✓ Actualizados ${lote.length} activos`+(conIncidencias?` · ${conIncidencias} con incidencias`:''))
-    }catch(e){
-      setReminderDone('⚠ La actualización falló: '+(e?.message||'error desconocido'))
-    }finally{
-      setReminderRunning(false); setReminderStep(null); setMetricsReminder(null)
-    }
-  }
 
   function stopStrategy({skipDebounce=true}={}) {
     if(skipDebounce) skipNextRunRef.current = true
@@ -5530,7 +5466,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   const wlShowLista     = wlSettings.showFilterLista     !== false
   const wlShowFavs      = wlSettings.showFilterFavorites !== false
   const wlShowAlarmFlt  = wlSettings.showFilterAlarms    !== false
-  const wlShowRankBadge = wlSettings.showRankBadge       !== false
+
   // alarm dots now always visible when alarmDotIds has items (managed per-condition)
   const wlShowListBadge = wlSettings.showListBadge       !== false
 
@@ -5934,7 +5870,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1494</title>
+        <title>Trading Simulator V9.1495</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -6023,7 +5959,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1494
+            <span className="dot"/>Trading Simulator V9.1495
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}
@@ -6549,38 +6485,8 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                       return matchList&&matchSearch&&matchFav&&matchActive&&matchSenal
                     })
                     // Sort: según wlSortMode
-                    // scoreHistorico persiste en Supabase → disponible desde carga via bestStratBySymbol
-                    // scoreCompleto es efímero → fallback a scoreHistorico si no hay sesión activa
                     const all=filtered.slice().sort((a,b)=>{
                       const symA=(a.symbol||'').toUpperCase(), symB=(b.symbol||'').toUpperCase()
-                      if(wlSortMode==='scoreHistorico'){
-                        const sa=wlData[symA]?.active?.scoreMetricas??null
-                        const sb=wlData[symB]?.active?.scoreMetricas??null
-                        if(sa!=null&&sb!=null) return sb-sa
-                        if(sa!=null) return -1; if(sb!=null) return 1
-                        return symA.localeCompare(symB)
-                      }
-                      if(wlSortMode==='scoreCompleto'){
-                        const sa=wlData[symA]?.active?.scoreMetSeñ??wlData[symA]?.active?.scoreMetricas??null
-                        const sb=wlData[symB]?.active?.scoreMetSeñ??wlData[symB]?.active?.scoreMetricas??null
-                        if(sa!=null&&sb!=null) return sb-sa
-                        if(sa!=null) return -1; if(sb!=null) return 1
-                        return symA.localeCompare(symB)
-                      }
-                      if(wlSortMode==='scoreHistoricoTop'){
-                        const sa=wlData[symA]?.top?.scoreMetricas??null
-                        const sb=wlData[symB]?.top?.scoreMetricas??null
-                        if(sa!=null&&sb!=null) return sb-sa
-                        if(sa!=null) return -1; if(sb!=null) return 1
-                        return symA.localeCompare(symB)
-                      }
-                      if(wlSortMode==='scoreCompletoTop'){
-                        const sa=wlData[symA]?.top?.scoreMetSeñ??wlData[symA]?.top?.scoreMetricas??null
-                        const sb=wlData[symB]?.top?.scoreMetSeñ??wlData[symB]?.top?.scoreMetricas??null
-                        if(sa!=null&&sb!=null) return sb-sa
-                        if(sa!=null) return -1; if(sb!=null) return 1
-                        return symA.localeCompare(symB)
-                      }
                       if(wlSortMode==='variacion'||wlSortMode==='fuerza'){   // §427: de más a menos; sin dato, al final
                         const x=w=>wlSortMode==='fuerza'?fuerzaDe[(w.symbol||'').toUpperCase()]:(p=>p?.precio!=null&&p.anterior?p.precio/p.anterior-1:null)(preciosWl[w.symbol])
                         const xa=x(a)??null, xb=x(b)??null
@@ -6611,21 +6517,9 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                           style={{marginLeft:'auto',background:'transparent',border:'1px solid var(--border)',color:'var(--text2)',fontSize:13,lineHeight:'18px',padding:'0 6px',borderRadius:4,cursor:'pointer'}}>⚙</button>
                         <select value={wlSortMode} onChange={e=>setWlSortMode(e.target.value)}
                           style={{background:'#0d1520',border:'1px solid #1a2d45',color:'#8aadcc',fontFamily:MONO,fontSize:9,padding:'1px 3px',borderRadius:3,cursor:'pointer',width:'100%'}}>   {/* §374: el orden, en su línea; el ⚙ va en la de «N valores» */}
-                          <optgroup label="── Hoy ──">
                             <option value="variacion" title="Lo que ha subido o bajado cada valor en la última sesión">Cambio de hoy</option>
                             <option value="fuerza" title="Subida de los 12 últimos meses frente a las empresas del screener: 90 = más fuerte que el 90 %. Los que no están en el screener, al final">Fuerza relativa</option>
-                          </optgroup>
-                          <optgroup label="── Estrategia activa ──">
-                            <option value="scoreHistorico"       title="Score métricas de la estrategia activa. Se guarda en Supabase, disponible al cargar la app.">Score métricas (activa)</option>
-                            <option value="scoreCompleto"        title="Score métricas + señales de mercado de la estrategia activa. Requiere ejecutar Ranking — fallback a score métricas.">Score mét.+señales (activa)</option>
-                          </optgroup>
-                          <optgroup label="── Top estrategia ──">
-                            <option value="scoreHistoricoTop"    title="Score métricas de la top estrategia (mejor CAGR entre todas las habilitadas). Usa wlData[sym].top.scoreMetricas.">Score métricas (top)</option>
-                            <option value="scoreCompletoTop"     title="Score métricas + señales de la top estrategia. Usa wlData[sym].top.scoreMetSeñ, fallback a scoreMetricas.">Score mét.+señales (top)</option>
-                          </optgroup>
-                          <optgroup label="────────────────────">
                             <option value="alfabetico"           title="Orden alfabético por ticker">Alfabético</option>
-                          </optgroup>
                         </select>
 
                       </div>
@@ -6639,38 +6533,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                           borderLeft:`3px solid ${openSymbols.has((w.symbol||'').toUpperCase())?'#ffe500':(pendingSet.has((w.symbol||'').toUpperCase())?'#8b5a2b':'transparent')}`,
                           transition:'border-color 0.2s'}}
                         onMouseOver={e=>e.currentTarget.style.background='rgba(255,255,255,0.03)'}
-                        onMouseOut={e=>e.currentTarget.style.background=simbolo===w.symbol?'rgba(0,212,255,0.07)':'transparent'}
-                        onMouseEnter={e=>{const r=e.currentTarget.getBoundingClientRect();const x=r.right+8;setWlTooltip({x:x+220>window.innerWidth?r.left-228:x,y:r.top,symbol:w.symbol})}}
-                        onMouseLeave={()=>setWlTooltip(null)}>
-                        {/* Ranking badge — posición desde wlData según wlSortMode */}
-                        {wlShowRankBadge&&wlSortMode!=='variacion'&&wlSortMode!=='fuerza'&&(()=>{
-                          const symUp=(w.symbol||'').toUpperCase()
-                          const wd=wlData[symUp]
-                          const bsb=bestStratBySymbol[symUp]
-                          const rd=rankingData[symUp]
-                          // Score según wlSortMode activo
-                          let score=null
-                          if(wlSortMode==='scoreHistorico'||wlSortMode==='scoreHistoricoActiva'){
-                            score=rd?.scoreHistorico??bsb?.scoreHistorico??null
-                          } else if(wlSortMode==='scoreCompleto'||wlSortMode==='scoreCompletoActiva'){
-                            score=rd?.scoreCompleto??rd?.scoreHistorico??null
-                          } else if(wlSortMode==='scoreHistoricoTop'){
-                            score=wd?.top?.scoreMetricas??null
-                          } else if(wlSortMode==='scoreCompletoTop'){
-                            score=wd?.top?.scoreMetSeñ??wd?.top?.scoreMetricas??null
-                          }
-                          if(score==null) return <span style={{width:24,flexShrink:0}}/>
-                          const r=wlSortMode==='alfabetico'?null:wIdx+1
-                          const col=!r?'#5a8aaa':r===1?'#ffd700':r===2?'#c0c0c0':r===3?'#cd7f32':r<=10?'#00d4ff':'#3d5a7a'
-                          const scoreStr=fmt(score,1)+'%'
-                          return(
-                            <span title={`${r?`Rank #${r} · `:''}Score: ${scoreStr}`}
-                              style={{fontFamily:MONO,fontSize:9,fontWeight:700,color:col,flexShrink:0,minWidth:24,textAlign:'center',lineHeight:1.2,display:'flex',flexDirection:'column',alignItems:'center'}}>
-                              {r!=null&&<span style={r>3?{fontSize:11,color:'#e0e8f0',fontWeight:600}:undefined}>{r<=3?['🥇','🥈','🥉'][r-1]:`#${r}`}</span>}
-                              <span style={{fontSize:12,color:'#e0e8f0',fontWeight:600,marginTop:r!=null?1:0}}>{scoreStr}</span>
-                            </span>
-                          )
-                        })()}
+                        onMouseOut={e=>e.currentTarget.style.background=simbolo===w.symbol?'rgba(0,212,255,0.07)':'transparent'}>
                         {/* Estrella favorito */}
                         <span onClick={async(e)=>{e.stopPropagation();await upsertWatchlistItem({...w,favorite:!w.favorite});reloadWatchlist()}}
                           style={{cursor:'pointer',fontSize:12,color:w.favorite?'#ffd166':'var(--text3)',flexShrink:0}} title="Favorito">
@@ -6687,7 +6550,8 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                           const eurStr=pnlEur<0?`-€${Math.round(Math.abs(pnlEur))}`:`€${Math.round(pnlEur)}`
                           const pctStr=`${Math.round(pnlPct)}%`
                           return(
-                            <div onClick={()=>setSimbolo(w.symbol)} style={{flex:1,cursor:'pointer',minWidth:0}}>
+                            <div onClick={()=>setSimbolo(w.symbol)} style={{flex:1,cursor:'pointer',minWidth:0}}
+                              title={[w.name||w.symbol,preciosWl[w.symbol]?.precio!=null?f2(preciosWl[w.symbol].precio)+(preciosWl[w.symbol].fecha?' (cierre del '+preciosWl[w.symbol].fecha.split('-').reverse().join('/')+')':''):null].filter(Boolean).join(' · ')}>
                               {/* Ticker y precio en la MISMA línea. El precio va a la derecha con
                                   marginLeft auto y flexShrink 0, y el ticker se recorta con puntos
                                   suspensivos si hiciera falta, así que nada de lo que ya había se
@@ -6720,25 +6584,15 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                                 })()}
                               </div>
                               {(()=>{
-                                const rdSym=rankingData[(w.symbol||'').toUpperCase()]
                                 if(openPos&&hasLive) return(
                                   <div title={`P&L flotante: ${eurStr} / ${pctStr}`}
                                     style={{fontFamily:MONO,fontSize:10,color:pnlColor,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>
                                     {eurStr} / {pctStr}
                                   </div>
                                 )
-                                {/* Línea secundaria: nombre top estrategia, color según si coincide con activa */}
                                 const symUp2=(w.symbol||'').toUpperCase()
-                                if(wlSortMode==='variacion'||wlSortMode==='fuerza') return(   // §427
+                                return(   // §427–428: el nombre y, ordenando por ella, su fuerza
                                   <div style={{fontSize:11,color:'#a8bfd4',display:'flex',gap:6,fontFamily:'system-ui,sans-serif'}}><span style={{overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{w.name||''}</span>{wlSortMode==='fuerza'&&<span data-fuerza style={{marginLeft:'auto',flexShrink:0}}>fuerza {fuerzaDe[symUp2]==null?'—':Math.round(fuerzaDe[symUp2])}</span>}</div>
-                                )
-                                const topName=wlData[symUp2]?.top?.stratName
-                                const activeName=wlData[symUp2]?.active?.stratName
-                                const sameStrat=topName&&activeName&&topName===activeName
-                                return(
-                                  <div style={{fontFamily:MONO,fontSize:10,color:topName?(sameStrat?'#00c87a':'#ff9500'):'#4a7a95',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>
-                                    {topName||'—'}
-                                  </div>
                                 )
                               })()}
                             </div>
@@ -10401,216 +10255,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
       })()}
 
 
-    {/* ── Tooltip flotante Watchlist ── */}
-    {wlTooltip&&(()=>{
-      const tSym=(wlTooltip.symbol||'').toUpperCase()
-      const tItem=watchlist.find(w=>(w.symbol||'').toUpperCase()===tSym)
-      const tAct=wlData[tSym]?.active
-      const tTop=wlData[tSym]?.top
-      const sameStrat=tAct?.stratName&&tTop?.stratName&&tAct.stratName===tTop.stratName
-      const fv=(v,decimals=1)=>v!=null?fmt(v,decimals):null
-      const cagrColor=v=>v==null?'#4a7a95':v>=0?'#00e5a0':'#ff4d6d'
-      const wrColor=v=>v==null?'#4a7a95':v>=50?'#00e5a0':'#ffd166'
-      // Filas comparativas: [label, fnActiva, fnTop]
-      const rows=[
-        ['Estrategia', tAct?.stratName||null, tTop?.stratName||null, s=>s, ()=>'#ffd166'],
-        ['Temporalidad', tAct?.intervalo||null, tTop?.intervalo||null, s=>s==='semanal'?'Semanal':'Diario', ()=>'#8aadcc'],
-        ['CAGR simple', tAct?.cagr??null, tTop?.cagr??null, v=>fv(v,1)+'%', cagrColor],
-        // Componente de MAYOR peso del score (34% por defecto). Se muestra siempre (6º flag) aunque
-        // aún no esté persistido: en ese caso sale "—" y el desglose avisa de que se usó el CAGR normal.
-        ['Robustez', tAct?.robustez??null, tTop?.robustez??null, v=>fv(v,1)+'%', ()=>'#8aadcc', true],
-        ['Max DD', tAct?.maxDD??null, tTop?.maxDD??null, v=>'-'+fv(Math.abs(v),1)+'%', ()=>'#ff7eb3'],
-        ['Win Rate', tAct?.winRate??null, tTop?.winRate??null, v=>fv(v,0)+'%', wrColor],
-        ['Ops', tAct?.ops??null, tTop?.ops??null, v=>v!=null?String(Math.round(v)):null, ()=>'#8aadcc'],
-      ]
-      const tooltipUpdatedAt = tAct?.updatedAt ?? tTop?.updatedAt ?? null
-      return(
-        <div style={{position:'fixed',left:wlTooltip.x,top:wlTooltip.y,zIndex:9999,
-          background:'#090f18',border:'1px solid #1e3048',borderRadius:7,
-          padding:'10px 13px',maxWidth:320,minWidth:180,
-          boxShadow:'0 6px 24px rgba(0,0,0,0.65)',
-          fontFamily:MONO,fontSize:11,color:'#c8dff5',pointerEvents:'none',lineHeight:1.4}}>
-          {/* Encabezado */}
-          <div style={{fontWeight:700,fontSize:13,color:'#e8f4ff',marginBottom:1}}>{tItem?.name||wlTooltip.symbol}</div>
-          <div style={{fontSize:10,color:'#4a7a95',marginBottom:8}}>{wlTooltip.symbol}</div>
-          {/* Precio de cierre. Vive aquí desde que la fila enseña solo la variación: el importe exacto se
-              mira de uno en uno, y este es el sitio donde ya se mira de uno en uno. */}
-          {(()=>{
-            const pr=preciosWl[tItem?.symbol||wlTooltip.symbol]
-            if(!pr||pr.precio==null) return null
-            const vp=(pr.anterior!=null&&pr.anterior!==0)?((pr.precio-pr.anterior)/pr.anterior)*100:null
-            return (
-              <div style={{display:'flex',alignItems:'baseline',gap:8,marginBottom:8,paddingBottom:8,borderBottom:'1px solid #1a2d40'}}>
-                <span style={{fontSize:15,fontWeight:700,color:'#e8f4ff'}}>{f2(pr.precio)}</span>
-                {vp!=null&&<span style={{fontSize:12,fontWeight:600,color:vp>=0?'#00e5a0':'#ff4d6d'}}>
-                  {vp>=0?'+':''}{vp.toFixed(2)}%
-                </span>}
-                <span style={{marginLeft:'auto',fontSize:9,color:'var(--text3)'}}>
-                  {pr.fecha||''}{pr.origen?' · '+pr.origen:''}
-                </span>
-              </div>
-            )
-          })()}
-          {/* Tabla comparativa */}
-          {(tAct||tTop)&&(
-            <div style={{borderTop:'1px solid #1a2d40',paddingTop:8}}>
-              {/* Cabeceras de columna cuando hay dos estrategias distintas */}
-              {!sameStrat&&(tAct?.stratName||tTop?.stratName)&&(
-                <div style={{display:'grid',gridTemplateColumns:'70px 1fr 1fr',gap:4,marginBottom:6}}>
-                  <span/>
-                  <span style={{fontSize:9,color:'#4a7a95',textAlign:'right'}}>Activa</span>
-                  <span style={{fontSize:9,color:sameStrat?'#4a7a95':'#ff9500',textAlign:'right'}}>Top</span>
-                </div>
-              )}
-              {rows.map(([label,vAct,vTop,fmtFn,colorFn,siempre])=>{
-                const aStr=vAct!=null?fmtFn(vAct):null
-                const tStr=vTop!=null?fmtFn(vTop):null
-                if(!aStr&&!tStr&&!siempre) return null
-                return(
-                  <div key={label} style={{display:'grid',gridTemplateColumns:'70px 1fr'+(sameStrat?'':' 1fr'),gap:4,marginBottom:3,alignItems:'start'}}>
-                    <span style={{color:'var(--text3)',fontSize:10}} title={label==='CAGR simple'?AYUDA_CAGR.simple:undefined}>{label}</span>
-                    {sameStrat
-                      ? <span style={{color:colorFn(vAct),fontWeight:600,textAlign:'right',wordBreak:'break-word'}}>{aStr||'—'}</span>
-                      : <>
-                          <span style={{color:colorFn(vAct),fontWeight:600,textAlign:'right',wordBreak:'break-word'}}>{aStr||'—'}</span>
-                          <span style={{color:colorFn(vTop),fontWeight:600,textAlign:'right',wordBreak:'break-word'}}>{tStr||'—'}</span>
-                        </>
-                    }
-                  </div>
-                )
-              })}
-              {/* ── Desglose del score: cuántos puntos aporta cada métrica ── */}
-              {scoreEscala&&(()=>{
-                // Se desglosa la columna que alimenta el score visible en la lista (según wlSortMode)
-                const usarTop=wlSortMode==='scoreHistoricoTop'||wlSortMode==='scoreCompletoTop'
-                const m=usarTop?tTop:tAct
-                if(!m||m.cagr==null||m.winRate==null||m.maxDD==null) return null
-                const d=desgloseScoreHistorico(m,scoreEscala.floors,scoreEscala.pesos)
-                if(!d) return null
-                const guardado=usarTop?(tTop?.scoreMetricas??null):(tAct?.scoreMetricas??null)
-                const difiere=guardado!=null&&Math.abs(guardado-d.total)>0.5
-                const G='62px 46px 30px 1fr'
-                const comps=[
-                  ['Win rate',     d.winRate,    v=>fv(v,0)+'%'],
-                  ['CAGR simp.',   d.cagr,       v=>fv(v,1)+'%'],
-                  ['Robustez',     d.robustez,   v=>fv(v,1)+'%'],
-                  ['Max DD',       d.maxDD,      v=>'-'+fv(Math.abs(v),1)+'%'],
-                ]
-                return(
-                  <div style={{marginTop:6,paddingTop:6,borderTop:'1px solid #1a2d40'}}>
-                    <div style={{fontSize:9,color:'#4a7a95',marginBottom:4}}>
-                      Desglose del score · {usarTop?'Top':'Activa'}
-                    </div>
-                    <div style={{display:'grid',gridTemplateColumns:G,gap:3,fontSize:9,color:'#31506e',marginBottom:2}}>
-                      <span/><span style={{textAlign:'right'}}>valor</span>
-                      <span style={{textAlign:'right'}}>0-100</span><span style={{textAlign:'right'}}>puntos</span>
-                    </div>
-                    {comps.map(([label,c,f])=>(
-                      <div key={label} style={{display:'grid',gridTemplateColumns:G,gap:3,marginBottom:1,fontSize:10}}>
-                        <span style={{color:'var(--text3)'}} title={label==='CAGR simp.'?AYUDA_CAGR.simple:undefined}>{label}</span>
-                        <span style={{color:'#8aadcc',textAlign:'right'}}>{c.valor!=null?f(c.valor):'—'}</span>
-                        <span style={{color:'#5a8aaa',textAlign:'right'}}>{fv(c.norm,0)}</span>
-                        <span style={{color:c.puntos<0?'#ff7eb3':'#c8dff5',fontWeight:600,textAlign:'right'}}>
-                          {c.puntos>=0?'+':''}{fv(c.puntos,1)}
-                          <span style={{color:'#31506e',fontWeight:400}}> ({Math.round(c.peso*100)}%)</span>
-                        </span>
-                      </div>
-                    ))}
-                    <div style={{display:'flex',justifyContent:'space-between',marginTop:4,paddingTop:4,borderTop:'1px solid #131f2e'}}>
-                      <span style={{color:'#4a7a95',fontSize:10}}>Total</span>
-                      <span style={{color:'#e8f4ff',fontWeight:700,fontSize:11}}>{fv(d.total,1)}%</span>
-                    </div>
-                    {difiere&&(
-                      <div style={{fontSize:9,color:'#ffd166',marginTop:3,lineHeight:1.35}}>
-                        recalculado hoy: {fv(d.total,1)}% · guardado: {fv(guardado,1)}%
-                      </div>
-                    )}
-                    {d.robustezNoDisponible&&(
-                      <div style={{fontSize:9,color:'#5a7a95',marginTop:3,lineHeight:1.35}}>
-                        Robustez aún no calculada para esta fila: ese componente aporta 0 puntos hasta que actualices sus métricas.
-                      </div>
-                    )}
-                  </div>
-                )
-              })()}
-              {tooltipUpdatedAt&&(
-                <div style={{display:'flex',justifyContent:'space-between',marginTop:5,paddingTop:5,borderTop:'1px solid #131f2e'}}>
-                  <span style={{color:'var(--text3)',fontSize:10}}>Actualizado</span>
-                  <span style={{color:'#5a8aaa',fontSize:10}}>{new Date(tooltipUpdatedAt).toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit',year:'2-digit'})}</span>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      )
-    })()}
-
     {/* ── Modal de configuración global ── */}
-    {/* ── Aviso: métricas desactualizadas (recordatorio semiautomático — nunca arranca solo) ── */}
-    {(metricsReminder||reminderDone)&&(
-      <div style={{position:'fixed',top:56,left:'50%',transform:'translateX(-50%)',zIndex:998,
-        width:'calc(100% - 32px)',maxWidth:640,background:'#1a2a3a',
-        border:'1px solid #2a3f55',borderLeft:'3px solid #f59e0b',borderRadius:6,
-        padding:'12px 14px',boxShadow:'0 8px 30px rgba(0,0,0,0.6)',fontFamily:MONO}}>
-        {reminderDone ? (
-          <div style={{display:'flex',alignItems:'center',gap:10}}>
-            <span style={{fontSize:12,color:'#cce0f5',flex:1}}>{reminderDone}</span>
-            <button onClick={()=>setReminderDone(null)}
-              style={{background:'transparent',border:'1px solid #2a4060',color:'#94a3b8',
-                fontFamily:MONO,fontSize:11,padding:'3px 10px',borderRadius:4,cursor:'pointer'}}>Cerrar</button>
-          </div>
-        ) : reminderRunning ? (
-          <div style={{display:'flex',alignItems:'center',gap:10}}>
-            <span style={{fontSize:12,color:'#f59e0b',flex:1}}>
-              {(()=>{
-                const cnt = (reminderStep===1&&topStratRunning)
-                  ? (topStratProgress?.total?`estrategia ${topStratProgress.current||0}/${topStratProgress.total}`:'')
-                  : (rankingProgress?.total?`${rankingProgress.done||0}/${rankingProgress.total} activos`:'')
-                const fase = reminderStep===1?'Recalculando métricas':reminderStep===2?'Calculando scores':'Calculando señales'
-                return `⟳ ${fase} (${reminderStep}/3)${cnt?` · ${cnt}`:''}…`
-              })()}
-            </span>
-            <span style={{fontSize:10,color:'#7a9bc0'}}>No cierres la pestaña</span>
-          </div>
-        ) : (
-          <>
-            <div style={{display:'flex',alignItems:'flex-start',gap:8,marginBottom:8}}>
-              <span style={{fontSize:12,color:'#f59e0b',fontWeight:700,flex:1}}>
-                ⚠ {metricsReminder.total} activo{metricsReminder.total!==1?'s':''} con las métricas desactualizadas
-              </span>
-              <span onClick={snoozeMetricsReminder} title="Recordármelo mañana"
-                style={{cursor:'pointer',color:'#5a7a95',fontSize:13,lineHeight:1,padding:'0 2px'}}>✕</span>
-            </div>
-            <div style={{fontSize:11,color:'#94a3b8',lineHeight:1.6,marginBottom:10}}>
-              Llevan más de {(()=>{try{return JSON.parse(localStorage.getItem('v50_settings')||'{}')?.ranking?.metricsReminderDays ?? 15}catch(_){return 15}})()} días
-              sin recalcularse (o no se han calculado nunca).<br/>
-              Al pulsar el botón se ejecuta el <b style={{color:'#cce0f5'}}>ciclo completo</b>, igual que el botón ↻ de
-              Mantenimiento Watchlist, sobre los <b style={{color:'#cce0f5'}}>{metricsReminder.lote.length} más antiguos</b>:
-              se borran sus métricas guardadas, se vuelven a calcular backtesteando cada activo contra todas las
-              estrategias habilitadas con precios actualizados, y después se recomponen sus scores.<br/>
-              <span style={{color:'#7a9bc0'}}>No es lo mismo que el refresco automático diario</span>, que solo recompone
-              los scores a partir de las métricas ya guardadas (sin descargar ni backtestear nada); esto renueva las métricas de verdad.<br/>
-              Tarda <b style={{color:'#cce0f5'}}>varios minutos</b>: no cierres la pestaña mientras corre.
-              Puedes ajustar o desactivar este recordatorio en <b style={{color:'#cce0f5'}}>Ajustes → Ranking</b>.
-            </div>
-            <div style={{display:'flex',alignItems:'center',gap:8}}>
-              <button onClick={runMetricsReminder} disabled={reminderRunning}
-                style={{background:'rgba(245,158,11,0.12)',border:'1px solid rgba(245,158,11,0.5)',color:'#f59e0b',
-                  fontFamily:MONO,fontSize:11,fontWeight:700,padding:'5px 12px',borderRadius:4,cursor:'pointer'}}>
-                ↻ Actualizar los {metricsReminder.lote.length} más antiguos
-              </button>
-              <button onClick={snoozeMetricsReminder}
-                style={{background:'transparent',border:'1px solid #2a4060',color:'#94a3b8',
-                  fontFamily:MONO,fontSize:11,padding:'5px 12px',borderRadius:4,cursor:'pointer'}}>
-                Ahora no
-              </button>
-              <span style={{fontSize:10,color:'#5a7a95',marginLeft:'auto'}}>Se puede lanzar también desde Mantenimiento Watchlist</span>
-            </div>
-          </>
-        )}
-      </div>
-    )}
-
     {settingsOpen&&<SettingsModal onClose={()=>{
       setSettingsOpen(false);setTemaKey(k=>k+1);
     }} strategies={strategies} initialTab={settingsInitTab} wlData={wlData}/>}

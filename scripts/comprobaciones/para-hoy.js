@@ -82,6 +82,10 @@ const cerca = (a, b, e = 0.01) => a != null && Math.abs(a - b) < e
   ok(/Hoy no hay nada/.test(k3.textContent) && /Ningún valor de 2/.test(k3.textContent), 'si no hay nada, lo dice')
   const API = require(R + '/pages/api/para-hoy.js')
   ok(API.erroresPeticion({ estrategias: est, simbolos: ['AAPL'] }).length === 0 && API.erroresPeticion({ estrategias: est, simbolos: ['A', 'B'], historia: true }).length === 1 && API.erroresPeticion({ estrategias: [{ id: 1, definition: {} }], simbolos: ['A'] }).length === 1 && API.erroresPeticion({ estrategias: est, simbolos: ["A' OR"] }).length === 1, 'la ruta rechaza lo que no vale')
+  // §428: la Watchlist ya no enseña el ranking antiguo
+  { const pag = require('fs').readFileSync(require('path').join(__dirname, '../../pages/index.js'), 'utf8')
+    ok(!/scoreHistoricoTop|wlTooltip|wlShowRankBadge|metricsReminder|Score métricas \(activa\)/.test(pag), 'sin nota, medallas, recuadro ni aviso de métricas en la Watchlist')
+    ok(/wlSortMode,setWlSortModeE\]=useState\('fuerza'\)/.test(pag) && ['variacion', 'fuerza', 'alfabetico'].every(v => pag.includes('<option value="' + v + '"')), 'la lista va por fuerza relativa y ofrece los tres órdenes') }
   console.log(fallos ? `para-hoy: ${fallos} FALLOS` : 'para-hoy: todo bien')
   process.exit(fallos ? 1 : 0)
 })().catch(e => { console.error('FALLO', e); process.exit(1) })
