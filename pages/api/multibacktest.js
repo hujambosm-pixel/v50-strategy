@@ -2148,7 +2148,7 @@ async function handlePortfolioMode(req, res) {
 // La caché de precios va en un contexto por petición (lib/cachePreciosServidor.js): con el interruptor
 // de Ajustes encendido, fetchAVDetalle lee de la caché en todas las descargas del multiactivo.
 export default function handler(req, res) {
-  return conCachePrecios(req, () => handlerMultibacktest(req, res))
+  return conCachePrecios(req, () => handlerMultibacktest(req, res), { hasta: req.body?.buscador ? req.body.cfg?.toDate : null })
 }
 async function handlerMultibacktest(req, res) {
   if (req.method !== 'POST') return res.status(405).end()
@@ -2489,7 +2489,7 @@ async function handlerMultibacktest(req, res) {
       curves = buildSlotsCurves(assetResults, cfg.capitalIni, _com)
     }
     // B&H Diversificado: su caída máxima, sobre su eje completo (igual con cualquier estrategia; ver _bhDiversifEjeCompleto).
-    // «Buscar» (§424, lib/buscadorServidor.js): solo si la petición trae `buscador`: { copias, ordenes, semilla }. La respuesta es la fila de
+    // «Mejores combinaciones» (§424, lib/buscadorServidor.js): solo si la petición trae `buscador`: { copias, ordenes, semilla }. La respuesta es la fila de
     // la tabla, con las cifras de ESTA cartera (las mismas de «Comparar»), los índices y las copias al azar. Sin el campo, todo como siempre.
     if (req.body?.buscador) {
       if (modoAsig !== 'concentrado') return res.status(400).json({ error: 'El buscador solo admite capital concentrado.' })

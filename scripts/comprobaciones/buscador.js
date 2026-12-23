@@ -1,4 +1,4 @@
-// scripts/comprobaciones/buscador.js — «Buscar», en el Backtesting (docs/builder.md §424). Las corre comunes.sh. Termina en 0 si todo da lo esperado.
+// scripts/comprobaciones/buscador.js — «Mejores combinaciones», en el Backtesting (docs/builder.md §424 y §426). Las corre comunes.sh. Termina en 0 si todo da lo esperado.
 //
 // A mano: 100 € el 31/12/2016, 200 € el 31/12/2020 y 100 € el 31/12/2024. Son 1.461 días = 4 años justos cada mitad:
 //   primera mitad 2^(1/4) − 1 = 18,92 % · segunda 0,5^(1/4) − 1 = −15,91 % · entera 0 % · peor caída 0 / 50 / 50 %.
@@ -47,6 +47,12 @@ const txt = JSON.stringify, cerca = (a, b, e = 0.005) => Math.abs(a - b) < e
   E.estado.foto['^GSPC'] = serie(0.02); E.llenaCache('^GSPC', { desde: '2019-06-03' }); require(R + '/lib/cachePreciosServidor.js').vaciaMemoriaPrecios()
   const pierde = (await pide({ buscador: { copias: 40, ordenes: 10 } })).j
   ok(pierde.r[2] < pierde.sp.r[2] && pierde.azar === null && B.resultadoDe({ ...pierde, tipo: 'limpia' }) === 'no', 'si no gana al índice, no gasta tiempo en copias')
+  // §426: con el final ya cubierto por lo guardado, no se pregunta a Yahoo y la fila es la misma.
+  const C = require(R + '/lib/cachePreciosServidor.js'), ini = dias[620], fin = dias[780], conFin = async (m) => { C.vaciaMemoriaPrecios(); E.estado.yahoo.length = 0; const c = { ...cuerpo, ...m, cfg: { ...cuerpo.cfg, fromDate: ini, toDate: fin } }, r = await E.llama(H, c, { cache: true }); return { j: JSON.parse(r.cuerpo), y: [...E.estado.yahoo] } }
+  const sinSaber = await conFin({ buscador: { copias: 0, ordenes: 0 } })   // las velas guardadas no llegan al principio pedido y no se sabe desde cuándo cotiza: se pregunta
+  for (const q of [...sims, 'QQQ', '^GSPC']) E.ESTADO.set(q, { revisado_en: '2022-06-24T00:00:00Z', sesion: { firstTradeDate: Date.parse(dias[0]) / 1000 } })
+  const rap = await conFin({ buscador: { copias: 0, ordenes: 0 } }), len = await conFin({})
+  ok(sinSaber.y.length > 0 && rap.y.length === 0 && len.y.length > 0 && cerca(rap.j.final, len.j.compoundCurve.at(-1).value, 1e-6), `sin preguntar a Yahoo (${rap.y.length} llamadas; «Comparar», ${len.y.length}) y con el mismo final: ${rap.j.final?.toFixed(2)} €`)
   // 4 · Las copias: solo compran en los días permitidos, a la apertura, y venden con las reglas de la estrategia
   const q = E.estado.foto.AAA.quote, bars = dias.map((date, k) => ({ date, open: q.open[k], high: q.high[k], low: q.low[k], close: q.close[k], volume: 1 })), I = require(R + '/lib/editor/interprete.js')
   const reales = I.interpreta(DEF, bars, {}, {}).trades.filter(t => t.entryDate >= dias[150]), ar = { symbol: 'AAA', data: bars.slice(150), dataCal: bars, startDate: dias[150], trades: reales }
@@ -66,21 +72,51 @@ const txt = JSON.stringify, cerca = (a, b, e = 0.005) => Math.abs(a - b) < e
   // 5 · La pantalla
   const React = require('react'), { createRoot } = require('react-dom/client'), Pan = require(R + '/components/backtesting/Buscador.js'), espera = async (g) => { for (let k = 0; k < 400; k++) { const x = g(); if (x) return x; await new Promise(r => setTimeout(r, 50)) } return null }
   const caja = document.createElement('div'); document.body.appendChild(caja)
-  const guardado = {}, alm = { getItem: k => guardado[k] ?? null, setItem: (k, v) => { guardado[k] = v } }, pedidas = [], abiertas = []
+  const guardado = {}, BD = {}, llamadas = [], alm = { getItem: k => guardado[k] ?? null, setItem: (k, v) => { guardado[k] = v } }, pedidas = [], abiertas = []
   const base = { ...fila, sp: fila.sp }, api = async (u, o) => { const b = JSON.parse(o.body); pedidas.push(b); return { ok: true, status: 200, json: async () => b.strategyId === 'e2' ? { ...base, r: [1, 1, -50], azar: null } : base } }
+  const desordena = (x) => Array.isArray(x) ? x.map(desordena) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort((a, b) => a.length - b.length || (a < b ? -1 : 1)).map(k => [k, desordena(x[k])])) : x   // como el jsonb de la base
+  const bd = (u, o) => {   // la tabla de la base, en memoria: el upsert no toca en_hoy
+    const m = o.method || 'GET', k = decodeURIComponent((u.match(/clave=eq.([^&]+)/) || [])[1] || ''); llamadas.push(m)
+    if (bd.falla) return { ok: false, status: 500, json: async () => ({ message: 'caída' }) }
+    if (m === 'POST') for (const x of JSON.parse(o.body)) BD[x.clave] = { en_hoy: false, ...BD[x.clave], ...x }
+    if (m === 'PATCH') Object.assign(BD[k], JSON.parse(o.body))
+    if (m === 'DELETE') delete BD[k]
+    return { ok: true, status: 200, json: async () => Object.values(BD).map(x => desordena(JSON.parse(txt(x)))) }
+  }
   const props = { estrategias: [est, { ...est, id: 'e2', name: 'Q' }, { id: 'c', name: 'De código', code_js: 'x' }], vistas: [], wlLists: [{ id: 'a', name: 'L' }], watchlist: [{ symbol: 'AAA', list_ids: ['a'] }], capital: 10000, comisiones: { compra: 0.36, venta: 0, porcentaje: 0 },
-    apiFetch: api, base: () => ({ url: 'u', headers: {}, fetch: async (u) => ({ ok: true, json: async () => /miembros/.test(u) ? [{ simbolo: 'AAA', simbolo_yahoo: 'AAA', nombre: 'A', desde: '2010-01-01', hasta: null, excluido_motivo: null }] : [{ simbolo: 'AAA' }] }) }), vista: 'buscar', onVista: () => {}, onAbrir: (x) => abiertas.push(x), almacen: alm }
+    apiFetch: api, base: () => ({ url: 'u', headers: {}, fetch: async (u, o = {}) => /backtesting_combinaciones/.test(u) ? bd(u, o) : ({ ok: true, json: async () => /miembros/.test(u) ? [{ simbolo: 'AAA', simbolo_yahoo: 'AAA', nombre: 'A', desde: '2010-01-01', hasta: null, excluido_motivo: null }] : [{ simbolo: 'AAA' }] }) }), vista: 'buscar', onVista: () => {}, onAbrir: (x) => abiertas.push(x), almacen: alm }
   createRoot(caja).render(React.createElement(Pan.default, props))
-  await espera(() => caja.conAtributo('data-buscar')[0])
-  ok(/Buscar en 2 combinaciones/.test(caja.textContent) && /¿Qué combinación gana al S&P 500\?/.test(caja.textContent), 'al empezar: dos estrategias de tarjetas (la de código, no) en el Nasdaq-100')
+  await espera(() => caja.conAtributo('data-buscar')[0] && !/Leyendo/.test(caja.textContent))
+  ok(/Calcular 2 combinaciones/.test(caja.textContent) && /¿Qué combinación gana al S&P 500\?/.test(caja.textContent), 'al empezar: dos estrategias de tarjetas (la de código, no) en el Nasdaq-100')
   D.pulsa(caja.conAtributo('data-buscar')[0]); await espera(() => caja.conAtributo('data-fila').length === 2 && caja.conAtributo('data-buscar')[0])
   ok(pedidas.length === 2 && pedidas[0].buscador.copias === B.COPIAS && pedidas[0].filtros.length === 0 && pedidas[0].cfg.fromDate === B.DESDE && pedidas[0].universo.regla === 'indice' && pedidas[0].comisiones.compra === 0.36, 'pide cada combinación con el cuerpo de «Comparar», sin filtros')
   ok(caja.conAtributo('data-fila')[0].getAttribute('data-fila') === 'e1|ndx_todo' && caja.conAtributo('data-resultado', 'no').length === 1 && /comprar y mantener/.test(caja.textContent), 'la tabla: primero la que gana; la otra, «No gana al índice»')
+  ok(Object.keys(BD).length === 2 && !JSON.parse(guardado[B.CLAVE_BUSCADOR] || '{"filas":{}}').filas['e1|ndx_todo'], 'lo calculado se guarda en la base, no en el navegador')
   D.pulsa(caja.conAtributo('data-buscar')[0]); await new Promise(r => setTimeout(r, 300)); await espera(() => caja.conAtributo('data-buscar')[0])
-  ok(pedidas.length === 2 && JSON.parse(guardado[B.CLAVE_BUSCADOR]).filas['e1|ndx_todo'], 'otra vez «Buscar»: lo ya calculado no se repite (está guardado)')
+  ok(pedidas.length === 2, 'otra vez «Calcular»: lo ya calculado no se repite (está guardado)')
   D.pulsa(caja.conAtributo('data-fila')[1]); await espera(() => /Q/.test(caja.conAtributo('data-detalle-buscador')[0].textContent.slice(0, 3)))
   ok(/No se calcula, porque no gana al índice/.test(caja.conAtributo('data-detalle-buscador')[0].textContent), 'pulsar una fila enseña su detalle')
   D.pulsa(caja.conAtributo('data-abrir-comparar')[0]); ok(abiertas[0]?.clave === 'e2|ndx_todo' && abiertas[0].ajustes.posiciones === 10, '«Abrir en Comparar» manda la fila')
+  D.pulsa(caja.conAtributo('data-en-hoy')[0]); await espera(() => BD['e1|ndx_todo'].en_hoy && caja.conAtributo('data-en-hoy', 'si').length)
+  ok(BD['e1|ndx_todo'].en_hoy === true && BD['e2|ndx_todo'].en_hoy === false && caja.conAtributo('data-en-hoy', 'si').length === 1, 'el interruptor de «Para hoy» se guarda')
+  ok(/-?\d|—/.test(caja.conAtributo('data-frente-azar')[0].textContent) && caja.conAtributo('data-frente-azar')[1].textContent === '—' && caja.conAtributo('data-pastilla-velas').length === 2, 'cada fila: frente al azar (la que no gana, —), sus velas y su fecha')
+  bd.falla = true; D.pulsa(caja.conAtributo('data-en-hoy')[0]); await espera(() => caja.conAtributo('data-aviso-base')[0]); bd.falla = false
+  ok(caja.conAtributo('data-en-hoy', 'si').length === 1 && /caída/.test(caja.conAtributo('data-aviso-base')[0].textContent), 'si la base falla, lo dice y deja el interruptor como estaba')
+  // Una vista: cambiar un filtro avisa y se vuelve a pedir; cambiar sus columnas, no.
+  const V = require(R + '/lib/screener/vista.js'), v1 = V.vistaNueva({ on: ['roce'] }), v2 = V.vistaNueva({ on: ['roce'], valores: { roce: 40 } })
+  ok(B.reglaDeVista(v1) !== B.reglaDeVista(v2) && B.reglaDeVista(v1) === B.reglaDeVista({ ...v1, columnas: ['per'], pegRazonable: 3 }), 'la regla de una vista: sus filtros, no sus columnas')
+  BD['e1|vista:7'] = { clave: 'e1|vista:7', en_hoy: true, fila: { ...BD['e1|ndx_todo'].fila, clave: 'e1|vista:7', listaId: 'vista:7', lista: 'Vista «W»', tipo: 'casi', reglaLista: B.reglaDeVista(v1) } }
+  const monta = async (p) => { const c = document.createElement('div'); document.body.appendChild(c); createRoot(c).render(React.createElement(Pan.default, { ...props, ...p })); await espera(() => c.conAtributo('data-fila', 'e1|vista:7')[0]); return c }
+  const con = (v) => [{ id: 7, nombre: 'W', vista: v }], a1 = await monta({ vistas: con(v1) }), a2 = await monta({ vistas: con(v2) }), a3 = await monta({ vistas: [] }), a4 = await monta({ vistas: null })
+  const avisa = (x) => x.conAtributo('data-fila', 'e1|vista:7')[0].conAtributo('data-antigua').map(y => y.getAttribute('title')).join()
+  ok(avisa(a1) === '' && /Los filtros de esa vista han cambiado/.test(avisa(a2)) && /Esa vista del screener ya no existe/.test(avisa(a3)) && avisa(a4) === '', 'cambiar un filtro de la vista, o borrarla, lo avisa; mientras se leen, no')
+  D.pulsa(a1.conAtributo('data-borrar-fila', 'e1|vista:7')[0]); await espera(() => !BD['e1|vista:7'])
+  ok(!BD['e1|vista:7'] && Object.keys(BD).length === 2, 'la papelera borra solo esa fila')
+  // Lo de antes, guardado en el navegador: se sube una vez.
+  const viejo = { [B.CLAVE_BUSCADOR]: txt({ v: 1, filas: { 'e2|lista:a': { ...BD['e2|ndx_todo'].fila, clave: 'e2|lista:a', listaId: 'lista:a', lista: 'Tu lista «L»', tipo: 'hoy' } } }) }
+  const c3 = document.createElement('div'); document.body.appendChild(c3); createRoot(c3).render(React.createElement(Pan.default, { ...props, almacen: { getItem: k => viejo[k] ?? null, setItem: (k, v) => { viejo[k] = v } } })); await espera(() => BD['e2|lista:a'] && !/e2\|lista/.test(viejo[B.CLAVE_BUSCADOR]))
+  ok(BD['e2|lista:a'] && BD['e1|ndx_todo'].en_hoy === true && !/e2\|lista/.test(viejo[B.CLAVE_BUSCADOR]), 'lo que había en el navegador pasa a la base sin pisar lo que ya estaba')
+  delete BD['e2|lista:a']
   const c2 = document.createElement('div'); document.body.appendChild(c2); createRoot(c2).render(React.createElement(Pan.default, { ...props, estrategias: [{ ...est, definition: { ...DEF, stops: [] } }] })); await espera(() => c2.conAtributo('data-fila').length === 1)
   ok(c2.conAtributo('data-fila').length === 1 && /La estrategia ha cambiado/.test(c2.textContent), 'si la estrategia cambia, la fila lo avisa; la de una borrada no sale')
   console.log(fallos ? `buscador: ${fallos} FALLOS` : 'buscador: todo bien')

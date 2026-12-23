@@ -57,7 +57,7 @@ import { listasParaBuscar, reglasDeReparto, intervaloDe, DESDE as BUSCAR_DESDE, 
 import { esUniversoBt, cargaUniversoBt, estadoUniversoBt, esUniversoConLista } from '../lib/universoBacktesting'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1492'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1493'.replace('Trading Simulator ','')
 // memo: una vez montada, la pantalla 🎯 se queda montada (oculta) al cambiar de sección; así no se vuelve a pintar
 // con cada render de la página mientras sus props no cambien (todas son estables: estado, apiFetch y onProbarOptimiza).
 const OptimizacionPanelMemo = memo(OptimizacionPanel)
@@ -1294,7 +1294,7 @@ export default function Home() {
   const debounceRef=useRef(null),chartApiRef=useRef(null),chartApiFullscreenRef=useRef(null),contentRef=useRef(null),skipNextRunRef=useRef(false)
   const chartLegendRef=useRef(null)   // external legend ref for integrated chart info bar
   const [indivAxisW,setIndivAxisW]=useState(72)   // measured individual EquityChart rightPriceScale width, shared with its monthly chart
-  // §424: las dos pestañas del Backtesting, «Buscar» y «Comparar» (la pantalla de siempre). Se recuerda la última.
+  // §424: las dos pestañas del Backtesting, «Mejores combinaciones» y «Comparar» (la pantalla de siempre). Se recuerda la última.
   const [mcVista,setMcVistaE]=useState('buscar')
   const setMcVista=v=>{setMcVistaE(v);try{localStorage.setItem('backtesting.pestana',v)}catch(_){}}
   useEffect(()=>{try{if(localStorage.getItem('backtesting.pestana')==='comparar')setMcVistaE('comparar')}catch(_){}},[])
@@ -5254,8 +5254,10 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
       loadStrategyLegacy(s);setSimbolo(p.simbolo);setPruebaParams(p)
     }
   }
-  // §424: una fila de «Buscar», en «Comparar»: los mismos valores, estrategia, reparto, periodo, dinero y comisiones, y sin filtros.
+  // §424: una fila de «Mejores combinaciones», en «Comparar»: los mismos valores, estrategia, reparto, periodo, dinero y comisiones, y sin filtros.
+  // §426: antes se guardan los tuyos, y el aviso de «Comparar» lleva un botón para volver a ponerlos.
   const abrirFilaBuscador=(f)=>{
+    const antes=mcPrueba?.antes||{strats:mcStratSelected,universo:mcUniverso,sel:mcSelected,modo:mcMode,modos:selectedModos,max:mcMaxPosiciones,prio:mcPrioridad,mom:mcMomentumN,uso:mcCriterioUso,calc:mcCalculoPrioridad,per:mcPeriodMode,desde:mcFromDate,hasta:mcToDate,cap:mcCapitalIni,com:mcComisiones,int:mcIntervalo}
     const l=listasParaBuscar({vistas:mcVistasScr||[],wlLists,watchlist}).find(x=>x.id===f.listaId), s=strategies.find(x=>x.id===f.estrategiaId)
     if(!l||!s){setMcError('Esa lista o esa estrategia ya no existen');setMcVista('comparar');return}
     setMcStratSelected([s.id]);setMcUniverso(l.universo);if(l.universo==='manual')setMcSelected([...l.simbolos])
@@ -5264,7 +5266,13 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
     setMcMaxPosiciones(r.maxPosiciones);setMcPrioridad(r.prioridad);setMcMomentumN(r.momentumN);setMcCriterioUso(r.criterioUso);setMcCalculoPrioridad(r.calculoPrioridad)
     setMcPeriodMode('range');setMcFromDate(BUSCAR_DESDE);setMcToDate(BUSCAR_HASTA);setMcCapitalIni(f.ajustes.capital);setMcComisiones({...f.ajustes.comisiones})
     setMcIntervalo(intervaloDe(s))
-    setMcPrueba({estrategiaId:s.id,nombre:f.lista,etiqueta:s.name,deBuscar:true,lanzar:Date.now()});setMcVista('comparar')
+    setMcPrueba({estrategiaId:s.id,nombre:f.lista,etiqueta:s.name,deBuscar:true,antes,lanzar:Date.now()});setMcVista('comparar')
+  }
+  const vuelveAMisAjustes=()=>{
+    const a=mcPrueba?.antes;setMcPrueba(null);if(!a)return
+    setMcStratSelected(a.strats);setMcUniverso(a.universo);setMcSelected(a.sel);setMcMode(a.modo);setSelectedModos(a.modos)
+    setMcMaxPosiciones(a.max);setMcPrioridad(a.prio);setMcMomentumN(a.mom);setMcCriterioUso(a.uso);setMcCalculoPrioridad(a.calc)
+    setMcPeriodMode(a.per);setMcFromDate(a.desde);setMcToDate(a.hasta);setMcCapitalIni(a.cap);setMcComisiones(a.com);setMcIntervalo(a.int)
   }
   useEffect(()=>{ if(mcPrueba?.lanzar) runBacktesting() },[mcPrueba?.lanzar])
   // onProbar estable para la pantalla 🎯 (memo): siempre llama a la versión actual de probarOptimizacion.
@@ -5913,7 +5921,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1492</title>
+        <title>Trading Simulator V9.1493</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -6002,7 +6010,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1492
+            <span className="dot"/>Trading Simulator V9.1493
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}
@@ -8318,11 +8326,11 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
             )}
 
             {/* ══ MULTICARTERA — loading / empty state ══ */}
-            {/* ══ BUSCAR (§424, components/backtesting/Buscador.js): a ancho completo; montada desde la primera visita, para que siga calculando. ══ */}
+            {/* ══ MEJORES COMBINACIONES (§424, components/backtesting/Buscador.js): a ancho completo; montada desde la primera visita, para que siga calculando. ══ */}
             {(buscadorVisitado||mcBuscar)&&(
               <div style={{display:mcBuscar?'contents':'none'}}>
-                <ProteccionPanel nombre="Buscar"><Buscador estrategias={strategies} vistas={mcVistasScr||[]} wlLists={wlLists} watchlist={watchlist} capital={mcCapitalIni} comisiones={mcComisiones}
-                  apiFetch={apiFetch} base={()=>({url:getSupaUrl(),headers:getSupaH()})} vista={mcVista} onVista={setMcVista} onAbrir={abrirFilaBuscador}/></ProteccionPanel>
+                <ProteccionPanel nombre="Mejores combinaciones"><Buscador estrategias={strategies} vistas={mcVistasScr} wlLists={wlLists} watchlist={watchlist} capital={mcCapitalIni} comisiones={mcComisiones}
+                  apiFetch={apiFetch} base={ctxConSesion} vista={mcVista} onVista={setMcVista} onAbrir={abrirFilaBuscador}/></ProteccionPanel>
               </div>
             )}
             {sidePanel==='multi'&&!mcBuscar&&mcLoading&&!mcProgress&&(
@@ -8390,8 +8398,8 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
 
             {sidePanel==='multi'&&!mcBuscar&&mcPrueba&&(
               <div style={{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap',margin:'8px 12px',padding:'7px 10px',borderRadius:6,border:'1px solid rgba(0,212,255,0.4)',background:'rgba(0,212,255,0.07)',fontFamily:MONO,fontSize:11,color:'var(--text)'}}>
-                {mcPrueba.deBuscar?<span>🔎 De «Buscar»: <b>{mcPrueba.etiqueta}</b> en {mcPrueba.nombre}. Se han puesto sus ajustes y, con esa estrategia sola, no se aplican tus filtros.</span>:<span>🎯 Probando <b>{mcPrueba.etiqueta}</b> de la Optimización en {mcPrueba.nombre}: con esa estrategia sola, se mandan sus params, sin filtros{mcPrueba.calentamiento!=null?` y calentamiento ${mcPrueba.calentamiento} velas`:''}. La estrategia guardada no cambia.</span>}
-                <button onClick={()=>setMcPrueba(null)} style={{background:'transparent',border:'1px solid var(--border)',borderRadius:4,color:'var(--text3)',fontFamily:MONO,fontSize:10,padding:'2px 8px',cursor:'pointer'}}>Quitar</button>
+                {mcPrueba.deBuscar?<span>🏆 De «Mejores combinaciones»: <b>{mcPrueba.etiqueta}</b> en {mcPrueba.nombre}. Se han puesto sus ajustes y, con esa estrategia sola, no se aplican tus filtros.</span>:<span>🎯 Probando <b>{mcPrueba.etiqueta}</b> de la Optimización en {mcPrueba.nombre}: con esa estrategia sola, se mandan sus params, sin filtros{mcPrueba.calentamiento!=null?` y calentamiento ${mcPrueba.calentamiento} velas`:''}. La estrategia guardada no cambia.</span>}
+                <button data-mis-ajustes={mcPrueba.antes?'1':undefined} title={mcPrueba.antes?'Pone otra vez los valores, el reparto, el periodo y el dinero que tenías':undefined} onClick={mcPrueba.antes?vuelveAMisAjustes:()=>setMcPrueba(null)} style={{background:'transparent',border:'1px solid var(--border)',borderRadius:4,color:mcPrueba.antes?'var(--text)':'var(--text3)',fontFamily:MONO,fontSize:mcPrueba.antes?12:10,padding:'2px 8px',cursor:'pointer'}}>{mcPrueba.antes?'↩ Volver a mis ajustes':'Quitar'}</button>
               </div>)}
             {/* ══ MULTICARTERA RESULTS ══ */}
             {mcResult&&sidePanel==='multi'&&!mcBuscar&&(

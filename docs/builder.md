@@ -4896,3 +4896,16 @@ Segunda entrega del buscador (la primera, §423). El Backtesting tiene dos pesta
 
 ## §425 — El screener se pone al día solo
 Primer paso de «Para hoy» (boceto bocetos/oportunidades-hoy.html). Tarea de Windows propia, precios cada día y cuentas cada semana. Todo en docs/screener.md §47. Ninguna cifra de backtests, planes ni estrategias cambia.
+
+## §426 — «Mejores combinaciones» (antes «Buscar»): guardado en la base, frente al azar y avisos
+
+Segundo paso del boceto aceptado el 23/12 (screener solo → **mejores combinaciones** → Watchlist con «Para hoy» → «Validar»).
+
+- **Nombre:** la pestaña «Buscar» del Backtesting pasa a «🏆 Mejores combinaciones» y su botón, a «Calcular N combinaciones».
+- **Base:** tabla nueva `backtesting_combinaciones` (sql/backtesting_combinaciones.sql, con REVERSIÓN; OK de Sergi el 23/12). Una fila por usuario y combinación: `fila` (lo calculado) y `en_hoy` (encendida para «Para hoy»; recalcular no la apaga). `lib/combinaciones.js` lee y guarda; lo que quedaba en el navegador se sube una vez. Seguridad: `combinacionesSeguridad.js`.
+- **Tabla:** interruptor «Para hoy» (se guarda; lo usará la Watchlist nueva), velas de cada estrategia, «Frente al azar» (puntos al año sobre la copia típica; en rojo, la estrategia resta), fecha del cálculo y papelera. «Frente al QQQ» sale de la tabla: sigue en el detalle y en la fila del QQQ.
+- **Avisos ⚠:** además de la regla y los ajustes, si cambian los filtros de la vista (`reglaDeVista`: filtros encendidos, sectores y universo; las columnas no cuentan) o los valores de tu lista, o si ya no existen. Antes, cambiar un filtro ni avisaba ni se volvía a pedir sin recargar la página.
+- **Más rápido:** el periodo acaba en 2025, así que si las velas guardadas ya pasan de ahí no se pregunta a Yahoo (`atajoHasta` en lib/cachePreciosServidor.js, solo con el campo `buscador`). Mismo resultado. Si faltan velas al principio y no se sabe cuándo empezó a cotizar, se pregunta como siempre.
+- **«Abrir en Comparar»** guarda antes tus ajustes, y el aviso de «Comparar» lleva «↩ Volver a mis ajustes».
+- La base devuelve los campos de un jsonb en otro orden: los ajustes se comparan por su valor (`mismosAjustes`), no como texto.
+- **PEG esperado (docs/screener.md §47):** la puesta al día avisa con una notificación de Windows 3 días antes de que caduque el guardado (del 20/11 → desde el 27/12), al caducar (31/12) y si Yahoo vuelve a darlo; una vez cada cosa (`avisoPeg`, `pegAvisado` en _estado.json).

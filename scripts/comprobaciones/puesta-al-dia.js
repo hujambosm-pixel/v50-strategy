@@ -32,6 +32,11 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
   ok(av(null, null) === null, 'sin datos cargados: sin aviso')
   const pe = (peg) => P.avisoDatosViejos({ cuentas: '2026-12-23', precios: '2026-12-23', peg, ahora })
   ok(pe('2026-12-18') === null && pe('2026-11-23') === 'el PEG esperado es del 23/11/2026: Yahoo no da otro' && pe(null) === 'Yahoo no da el PEG esperado', 'PEG esperado: reciente, de hace un mes y sin ninguno')
+  const ap = (d, avisado) => P.avisoPeg({ ultimo: '2026-11-20', avisado, ahora: new Date(d + 'T09:00:00Z') })
+  ok(ap('2026-12-26') === null && ap('2026-12-27').clave === '2026-11-20|pronto' && /hasta el 30\/12/.test(ap('2026-12-27').texto) && ap('2026-12-28', '2026-11-20|pronto') === null
+    && ap('2026-12-30', '2026-11-20|pronto') === null && ap('2026-12-31', '2026-11-20|pronto').clave === '2026-11-20|caducado' && ap('2027-01-05', '2026-11-20|caducado') === null, 'el aviso de Windows del PEG: desde el 27/12 y desde el 31/12, una vez cada uno')
+  const vu = P.avisoPeg({ ultimo: '2026-12-29', avisado: '2026-11-20|pronto', ahora: new Date('2026-12-30T09:00:00Z') })
+  ok(vu?.clave === '2026-12-29|vuelve' && P.avisoPeg({ ultimo: '2027-01-02', avisado: vu.clave, ahora: new Date('2027-01-03T09:00:00Z') }) === null, '…y si Yahoo vuelve a darlo, lo dice una vez')
   // El aviso, en la pantalla
   const React = require('react'), { renderToString } = require('react-dom/server'), Pan = require(R + '/components/ScreenerPanel.js').default
   const emp = (f, c) => [{ simbolo: 'AAA', nombre: 'Alfa', en_sp500: true, m: {}, piezas: {}, fechas: {}, actualizada: c, pegFecha: c, tecnico: { fecha: f, cierre: 10 } }]

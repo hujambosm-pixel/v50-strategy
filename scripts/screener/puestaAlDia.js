@@ -47,6 +47,18 @@ const corre = (script, args = []) => new Promise((si) => {
   h.on('error', e => si({ codigo: 1, ultima: e.message }))
   h.on('close', codigo => si({ codigo, ultima: cola.trim().split(/\r?\n/).pop().trim().slice(0, 300) }))
 })
+// §426: el aviso de Windows del PEG esperado, una vez por cosa (la misma notificación de las alertas).
+const notifica = (a) => new Promise((si) => {
+  const datos = Buffer.from(JSON.stringify([{ titulo: a.titulo, texto: a.texto, abre: 'http://localhost:3000/', botones: [] }]), 'utf8').toString('base64')
+  const h = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(RAIZ, 'scripts', 'alertas', 'notificacion.ps1'), '-Datos', datos], { windowsHide: true })
+  h.on('error', () => si(false)); h.on('close', c => si(c === 0))
+})
+async function miraPeg(P) {
+  const [g] = await sql("SELECT (percentile_disc(0.5) WITHIN GROUP (ORDER BY u))::text AS f FROM (SELECT max(fecha) AS u FROM public.screener_peg GROUP BY simbolo) x WHERE u > current_date - 120")
+  const estado = lee(), a = P.avisoPeg({ ultimo: g?.f, avisado: estado.pegAvisado })
+  if (!a || ENSAYO) return
+  if (await notifica(a)) { guarda({ ...estado, pegAvisado: a.clave }); apunta(`Aviso: ${a.titulo}`) } else apunta('⚠ No ha salido la notificación del PEG: se vuelve a intentar')
+}
 const VIVAS = '(en_sp500 OR en_ndx OR en_listas)'
 const parte = (r) => { const x = r[0]; return { bien: Number(x.bien), total: Number(x.total), vale: Number(x.total) > 0 && Number(x.bien) >= MINIMO * Number(x.total) } }
 
@@ -62,7 +74,7 @@ const parte = (r) => { const x = r[0]; return { bien: Number(x.bien), total: Num
   if (CUENTAS) estado = { ...estado, cuentas: null, intentos: { ...(estado.intentos || {}), cuentas: null } }
   const toca = P.queToca({ estado, sesion })
   if (ENSAYO) { console.log('Última sesión:', sesion, '· estado:', JSON.stringify(estado), '· toca:', JSON.stringify(toca)); return }
-  if (!toca.cuentas && !toca.precios) { console.log(`Nada que hacer: cuentas del ${estado.cuentas}, precios del ${estado.precios}.`); return }
+  if (!toca.cuentas && !toca.precios) { await miraPeg(P); console.log(`Nada que hacer: cuentas del ${estado.cuentas}, precios del ${estado.precios}.`); return }
   let tecnicoHecho = false
   const t0 = Date.now(), seg = () => Math.round((Date.now() - t0) / 1000)
 
@@ -100,4 +112,5 @@ const parte = (r) => { const x = r[0]; return { bien: Number(x.bien), total: Num
     const x = await corre('fotosScreener.js')
     apunta(x.codigo === 0 ? `Fotos: ${x.ultima}` : `✗ Fotos: ${x.ultima}`)
   }
+  await miraPeg(P)
 })().catch(e => { apunta(`✗ ERROR: ${e.message}`); process.exitCode = 1 })
