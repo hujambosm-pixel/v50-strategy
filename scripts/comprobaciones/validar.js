@@ -20,7 +20,7 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
   const T = (...f) => B.resumenDe(f, e1)?.texto ?? null
   ok(T(pro, no, hoy) === 'Prometedora en 1 de 2 listas' && T(pro, dem) === 'Demostrada en 1 de 2 listas' && T(no) === 'No gana al índice en la lista probada' && T(hoy) === 'Solo en listas hechas hoy' && T() === null, `el resumen: «${T(pro, no, hoy)}», «${T(pro, dem)}», «${T(no)}», «${T(hoy)}»`)
   ok(T(fila(e2, 'ndx_todo', 'limpia', [12, 13, 14], [96, 97, 99])) === null && T({ ...pro, regla: 'otra' }) === null, 'no cuentan las de otra estrategia ni las calculadas con otra regla')
-  const lista = async (combis) => (await M.construyeMisEstrategias({ estrategias: [e1], planes: [], pruebasAzar: [], combis }))[0]
+  const lista = async (combis) => (await M.construyeMisEstrategias({ estrategias: [e1], planes: [], combis }))[0]
   const con = await lista({ a: pro }), sin = await lista({}), nose = await lista(null)
   ok(con.listas.clave === 'pro' && con.toca.texto === 'Usar en un plan' && sin.listas === null && sin.toca.texto === 'Validarla' && nose.listas === undefined, 'la lista de Estrategias: con resultado, usarla en un plan; sin él, validarla; si la base falla, no dice «sin calcular»')
 
@@ -43,7 +43,7 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
   ok(pedidas.length === 1 && pedidas[0][0] === '/api/multibacktest' && pedidas[0][1].strategyId === 'e1' && pedidas[0][1].buscador.semilla === 'e1|ndx_todo' && pedidas[0][1].buscador.copias === B.COPIAS && pedidas[0][1].comisiones.compra === 0.36, '«Calcular» pide solo la que falta, igual que «Mejores combinaciones»')
   await espera(() => !c.conAtributo('data-parar').length)
   ok(BD['e1|ndx_todo'].regla === B.reglaDeEstrategia(e1) && c.conAtributo('data-resumen-listas')[0].textContent === 'Demostrada en 1 de 2 listas' && !c.conAtributo('data-boton', 'calcular-listas').length, 'se guarda en la misma tabla, cambia el resumen y ya no queda nada por calcular')
-  D.pulsa(c.conAtributo('data-prueba-antigua')[0]); D.pulsa(c.conAtributo('data-ir-combinaciones')[0]); ok(idas.join() === 'antigua e1,combinaciones', 'los enlaces: la prueba de antes y «Mejores combinaciones»')
+  ok(!c.conAtributo('data-prueba-antigua').length, '§430: sin restos de la prueba con un solo valor'); D.pulsa(c.conAtributo('data-ir-combinaciones')[0]); ok(idas.join() === 'combinaciones', 'el enlace a «Mejores combinaciones»')
   const c2 = await monta({ estrategias: [{ ...e1, definition: { ...DEF, stops: [] } }] }); await espera(() => c2.conAtributo('data-boton', 'calcular-listas').length && c2.conAtributo('data-antigua').length === 2)
   ok(c2.conAtributo('data-antigua').length === 2 && !c2.conAtributo('data-resumen-listas').length && /Calcular 2 listas/.test(c2.textContent), 'si la regla cambia: las dos con ⚠, sin resumen, y se pueden rehacer')
   delete BD['e1|ndx_todo']; const c4 = await monta(); await espera(() => c4.conAtributo('data-calcular-una').length); const antes = pedidas.length

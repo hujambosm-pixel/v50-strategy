@@ -361,7 +361,7 @@ async function enTandas(xs, n, fn) { let i = 0; await Promise.all(Array.from({ l
     if (idsEst.length) {
       for (const e of await db(`strategies?id=in.(${idsEst.map(encodeURIComponent).join(',')})&select=id,name,definition,params,user_id`)) estrategias[String(e.id)] = e
     }
-    const tickersEst = (a) => { const e = estrategias[String(a.regla.estrategia)]; if (!e || e.user_id !== a.user_id) return []; try { return require(path.join(RAIZ, 'lib', 'pruebaAzar.js')).tickersDe(e.definition) } catch (_) { return [] } }
+    const tickersEst = (a) => { const e = estrategias[String(a.regla.estrategia)]; if (!e || e.user_id !== a.user_id) return []; try { return require(path.join(RAIZ, 'lib', 'fotoEstrategia.js')).tickersDe(e.definition) } catch (_) { return [] } }
     // Los símbolos: los de las alertas y los que miran las condiciones y las estrategias (con toda su historia).
     const conHistoria = new Set([...listas.filter(a => a.tipo === 'condicion').flatMap(a => [a.simbolo, ...M.filasDe(a).map(f => f.quien)]),
       ...listas.filter(a => a.tipo === 'estrategia').flatMap(a => [a.simbolo, ...tickersEst(a)]),

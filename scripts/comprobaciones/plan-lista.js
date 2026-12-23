@@ -67,16 +67,15 @@ const EMA = { tipo: 'editor', motor: 1, formato: 1, nombre: 'EMA2', stops: [{ id
   ok(Pl.validaPlan({ ...pL, piezas: [{ ...pL.piezas[0], donde: 'otra' }] }).some(e => e.includes('una acción o una lista')), 'un `donde` desconocido no es válido')
   let lanza = null; try { Pl.ejecutaPlan({ ...pL, piezas: [{ ...pL.piezas[0], lista: { ...pL.piezas[0].lista, modo: 'positionsizing' } }] }, { fechas: ['2016-01-04'] }) } catch (e) { lanza = e.message }
   ok(lanza === Pl.AVISO_LISTA_MODO, `§89/§282: el motor aún no calcula una lista con «Position Sizing»: «${lanza}»`)
-  const textoL = Pa.textoParaClaudePlan({ ajustes: aL, estrategia: est, plan: pL, cifras: null, estado: null, resultadoPrueba: null, version: 'V' })
+  const textoL = Pa.textoParaClaudePlan({ ajustes: aL, estrategia: est, plan: pL, cifras: null, version: 'V' })
   ok(textoL.includes('Dónde: una lista, lista manual de 3 valores (AAPL, MSFT, NVDA) · reparto: Slots iguales · filtros: ninguno'), '«Copiar para Claude» dice la lista, el reparto y los filtros')
 
   // ── 4 · La pantalla ──
   const React = require(path.join(R, 'node_modules', 'react')), { renderToString } = require(path.join(R, 'node_modules', 'react-dom', 'server')), RDC = require(path.join(R, 'node_modules', 'react-dom', 'client'))
-  const BP = require(R + '/components/BuilderPlan.js').default, PA = require(R + '/lib/pruebaAzar.js')
+  const BP = require(R + '/components/BuilderPlan.js').default, PA = require(R + '/lib/fotoEstrategia.js')
   const datosLista = { watchlist: [{ symbol: 'AAPL', name: 'Apple', list_ids: [1] }, { symbol: 'MSFT', name: 'Microsoft', list_ids: [1] }, { symbol: 'NVDA', name: 'Nvidia', list_ids: [2] }], wlLists: [{ id: 1, name: 'Tecnológicas' }, { id: 2, name: 'Chips' }], rankingData: {} }
-  const prueba = (veredicto) => [{ id: 1, estrategia_id: 'x', estrategia_foto: PA.fotoDe(est), valor: 'AAPL', velas: 'diarias', creada_en: '2026-10-30T10:00:00Z', resultado: { veredicto } }]
   let calculos = 0, ultimoPlan = null
-  const props = (o = {}, ini = {}) => ({ estrategias: [est], estrategiaId: 'x', datosLista, deps: { ctx: null, calcula: async (p) => { calculos++; ultimoPlan = p; throw new Error('no debe calcular') } }, inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL'], pruebas: prueba('pasa'), resultadoPrueba: { periodos: [] }, cartera: { abiertas: ['e'], valores: ['e'] }, ...ini }, ...o })
+  const props = (o = {}, ini = {}) => ({ estrategias: [est], estrategiaId: 'x', datosLista, deps: { ctx: null, calcula: async (p) => { calculos++; ultimoPlan = p; throw new Error('no debe calcular') } }, inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL'], combis: {}, cartera: { abiertas: ['e'], valores: ['e'] }, ...ini }, ...o })
   const html = (ini) => renderToString(React.createElement(BP, props({}, ini))).split('<!-- -->').join('')
   const hA = html({ ajustes: { activo: 'AAPL' } })
   ok(hA.includes('data-lista="valores"') && hA.includes('1 seleccionados') && !hA.includes('prueba del paso 2') && !hA.includes('MODO DE ASIGNACIÓN') && !hA.includes('data-lista="reparto"'), '§144: con un valor: el selector con «1 seleccionados», sin reparto, y (§273) sin la línea de la prueba del paso 2')
@@ -91,8 +90,7 @@ const EMA = { tipo: 'editor', motor: 1, formato: 1, nombre: 'EMA2', stops: [{ id
   ok(!hL.includes('data-aviso="a-mano"') && !hL.includes('Acción elegida a mano'), '§85: con lista, sin «⚠ Acción elegida a mano» (es de «Una acción»)')
   ok(!hL.includes('SELECCIÓN MÚLTIPLE'), 'el reparto, un solo modo (sin «compara modos»)')
   ok(!hL.includes('+ Añadir filtro ▾') && !hL.includes('>+ ▾<') && (hL.match(/data-boton="anadir-filtro"/g) || []).length === 1, '§153: un solo «+ Añadir filtro», el de los filtros del plan')
-  ok(!html({ ajustes: aL, pruebas: prueba('noPasa') }).includes('prueba del paso 2'), '§273: no pasa: sin la línea de la prueba del paso 2')
-  ok(!html({ ajustes: aL, pruebas: [] }).includes('sin prueba del paso 2'), '§273: sin prueba: tampoco la línea')
+  ok(!html({ ajustes: aL }).includes('sin prueba del paso 2'), '§273: sin prueba: tampoco la línea')
   // §154: el selector de valores, plegado en una línea; «Cambiar ▾» lo abre con los marcados arriba.
   { const hP = html({ ajustes: { activo: 'AAPL' }, cartera: { abiertas: ['e'] } }), hPL = html({ ajustes: aL, cartera: { abiertas: ['e'] } })
     ok(hP.includes('data-resumen-valores') && hP.includes('data-abierto="no"') && !hP.includes('data-lista="valores"') && !hP.includes('seleccionados') && />AAPL<\/span>/.test(hP) && hP.includes('Cambiar ▾'), '§154: con un valor, el selector plegado: «AAPL» y «Cambiar ▾», sin la lista')

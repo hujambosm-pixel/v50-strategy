@@ -193,7 +193,7 @@ const hasta = async (cond, max = 20000) => { const t0 = Date.now(); do { await D
   const Pc = require(R + '/lib/planes/cartera.js')
   const calcula = async (plan0) => { const plan = Pc.planParaMotor(plan0) || plan0; pedidos.push(plan); const E = require(R + '/lib/planes/evalua.js'); const ev = E.evaluaPlan(plan, datos(), { detalle: true }); return { evaluacion: ev, curvas: {}, ordenesReferencias: {}, huella: 'h' } }
   const mp = D.monta(h(BPlan, { estrategias: [est()], estrategiaId: 'x', apiFetch: async () => ({ ok: true, status: 200, json: async () => ({}) }), deps: { ctx: null, calcula },
-    inicial: { planes: [], simbolos: ['VAL', 'REF'], pruebas: [], huella: 'h', huellas: { x: 'h' }, ajustes: { ...aBase } } }), RDC)
+    inicial: { planes: [], simbolos: ['VAL', 'REF'], huella: 'h', huellas: { x: 'h' }, ajustes: { ...aBase } } }), RDC)
   await hasta(() => pedidos.length >= 1)
   D.pulsa(mp.raiz.conAtributo('data-fila-pieza')[0]); await D.espera(30)   // §335: la pieza de la estrategia, abierta
   const cajaPlan = () => mp.raiz.busca(n => n.getAttribute('data-filtros-plan') != null), usoPlan = () => texto(mp.raiz.busca(n => n.getAttribute('data-uso-estrategia') != null))

@@ -66,7 +66,7 @@ const planMano = (fs, extra = {}) => ({ tipo: 'plan', formato: 1, calculo: 1, di
   const React = require(path.join(R, 'node_modules', 'react')), { renderToString } = require(path.join(R, 'node_modules', 'react-dom', 'server'))
   const BP = require(R + '/components/BuilderPlan.js').default
   const est = { id: 'x', name: 'EMA2', definition: EMA, params: { ema: 2 } }
-  const pinta = (o = {}) => renderToString(React.createElement(BP, { estrategias: [est], estrategiaId: 'x', deps: { ctx: null, calcula: async () => resp }, inicial: { planes: [], simbolos: ['TEST'], pruebas: [], huella: 'h', huellas: { x: 'h' }, ajustes: { activo: 'TEST', ocioso: 'OCI' }, resultado: { respuesta: resp, plan: p }, ...o } })).split('<!-- -->').join('')
+  const pinta = (o = {}) => renderToString(React.createElement(BP, { estrategias: [est], estrategiaId: 'x', deps: { ctx: null, calcula: async () => resp }, inicial: { planes: [], simbolos: ['TEST'], huella: 'h', huellas: { x: 'h' }, ajustes: { activo: 'TEST', ocioso: 'OCI' }, resultado: { respuesta: resp, plan: p }, ...o } })).split('<!-- -->').join('')
   const h = pinta()
   ok(h.includes('data-etiqueta="Buy&amp;Hold TEST 11.134 €"') && h.includes('Buy&amp;Hold TEST termina en 11.134 €'), 'gráfico: la etiqueta y el resumen de Buy&Hold, 11.134 €')
   const fila = h.slice(h.indexOf('data-fila="ACTIVO"')), celdas = fila.slice(0, fila.indexOf('</tr>'))
@@ -111,7 +111,7 @@ const planMano = (fs, extra = {}) => ({ tipo: 'plan', formato: 1, calculo: 1, di
   ok(c3.seis.aportado > 10000 && cerca(c3.anios[0].activo, 0.14) && cerca(prod(c3.anios, 'plan'), Math.pow(1 + c3.seis.twr, anios2), 1e-9) && cerca(prod(c3.anios, 'activo'), Math.pow(1 + f(c3, 'ACTIVO').twr, anios2), 1e-9), `con aportaciones (${Pa.euros(c3.seis.aportado, 0)}): 2021 sigue siendo +14 % en Buy&Hold y el producto sigue dando el CAGR`)
   ok(Pa.parteOciosa([]) === null && Pa.parteOciosa([1, 1, 0, 0]) === 0.5, 'parteOciosa: sin franja, nada; 2 de 4, el 50 %')
   ok(fin(c2.curva.qqq) === f(c2, 'QQQ').final && fin(c2.curva.spy) === f(c2, 'SPY').final && Pa.finalesDe(c2).qqq === fin(c2.curva.qqq) && Pa.finalesDe(c2).spy === fin(c2.curva.spy), 'SPY y QQQ: el último punto de la línea = su fila de la tabla = su etiqueta')
-  const pintaB = (o = {}) => renderToString(React.createElement(BP, { estrategias: [est], estrategiaId: 'x', deps: { ctx: null, calcula: async () => null }, inicial: { planes: [], simbolos: ['TEST'], pruebas: [], huella: 'h', huellas: { x: 'h' }, ajustes: { activo: 'TEST', ocioso: 'OCI' }, resultado: { respuesta: conResp(p2, datosMano(fs2)), plan: p2 }, ...o } })).split('<!-- -->').join('')
+  const pintaB = (o = {}) => renderToString(React.createElement(BP, { estrategias: [est], estrategiaId: 'x', deps: { ctx: null, calcula: async () => null }, inicial: { planes: [], simbolos: ['TEST'], huella: 'h', huellas: { x: 'h' }, ajustes: { activo: 'TEST', ocioso: 'OCI' }, resultado: { respuesta: conResp(p2, datosMano(fs2)), plan: p2 }, ...o } })).split('<!-- -->').join('')
   let hB = pintaB()
   ok(hB.includes('data-tabla="anios"') && hB.includes('data-anio="2021"') && hB.includes('data-anio="2022"') && hB.indexOf('data-tarjeta="grafico"') < hB.indexOf('data-tarjeta="alternativas"') && hB.indexOf('data-tarjeta="alternativas"') < hB.indexOf('data-tarjeta="anios"'), '§343: el gráfico, «Frente a no hacer nada» y «Año a año», en ese orden')
   ok(hB.slice(hB.indexOf('data-cifra="ocioso"')).includes(`${Pa.pct(5 / 12, 1)}<span style="font-size:13px;font-weight:400;color:${require(R + '/lib/builder/estilo.js').B.secundario}"> del tiempo`), `la tarjeta «En el ocioso»: ${Pa.pct(5 / 12, 1)} del tiempo`)
@@ -124,7 +124,7 @@ const planMano = (fs, extra = {}) => ({ tipo: 'plan', formato: 1, calculo: 1, di
   ok(yEts.length === 6 && yEts.every((y, i) => !i || y - yEts[i - 1] >= 15.9), `las 6 líneas: ninguna etiqueta se monta sobre otra (y: ${yEts.map(y => y.toFixed(0)).join(', ')})`)
   hB = pintaB({ lineas: { activo: false, spy: false, qqq: false, ociosoLiquidez: false, aportado: false } })
   ok(hB.includes('data-linea="plan"') && !hB.includes('data-linea="activo"') && !hB.includes('data-linea="aportado"') && !hB.includes('data-etiqueta="Lo aportado'), 'todo desmarcado: queda Tu plan, sin casilla')
-  const tx = Pa.textoParaClaudePlan({ ajustes: Pa.ajustesDe(p2), estrategia: est, plan: p2, cifras: c2, estado: null, resultadoPrueba: null, version: 'x' })
+  const tx = Pa.textoParaClaudePlan({ ajustes: Pa.ajustesDe(p2), estrategia: est, plan: p2, cifras: c2, version: 'x' })
   ok(tx.includes('En el ocioso: 41,7 % del tiempo') && tx.includes('Año a año'), '«Copiar para Claude» lleva el ocioso y el año a año')
 
   // ── 2 · Las pestañas: las piezas puras (§54) ──
@@ -199,7 +199,7 @@ const planMano = (fs, extra = {}) => ({ tipo: 'plan', formato: 1, calculo: 1, di
   ok(!/<button[^>]*data-paso/.test(cabB) && /<button[^>]*data-ruta="mi-trabajo"[^>]*disabled/.test(cabB), 'con una prueba en marcha, nada se pulsa')
 
   const est2 = { id: 'y', name: 'Otra', definition: EMA, params: { ema: 3 } }
-  const plano = (o = {}) => renderToString(React.createElement(BP, { estrategias: [est, est2], deps: { ctx: { url: 'x', headers: {} }, calcula: async () => resp }, inicial: { simbolos: ['TEST'], pruebas: [], huella: 'h', huellas: { x: 'h', y: 'h' }, anchoPestanas: 1400, ...o } })).split('<!-- -->').join('')
+  const plano = (o = {}) => renderToString(React.createElement(BP, { estrategias: [est, est2], deps: { ctx: { url: 'x', headers: {} }, calcula: async () => resp }, inicial: { simbolos: ['TEST'], huella: 'h', huellas: { x: 'h', y: 'h' }, anchoPestanas: 1400, ...o } })).split('<!-- -->').join('')
   let v = plano({ planes: tres, orden: [] })
   ok(v.includes('data-sin-pestanas') && !v.includes('data-pestana=') && v.includes('data-boton="anadir-plan"') && !v.includes('data-columna="izquierda"'), '0 pestañas: «Ningún plan abierto» y «+ Añadir plan»')
   ok(!v.includes('Convierte') && !v.includes('Tu estrategia con tu dinero') && v.includes('data-cabecera-b'), 'sin el título grande y con la cabecera B')
@@ -216,7 +216,7 @@ const planMano = (fs, extra = {}) => ({ tipo: 'plan', formato: 1, calculo: 1, di
   ok(nVistas < 12 && nVistas >= 1 && v.includes('data-pestana="g12"') && v.includes(`+${12 - nVistas} ▾`), `muchas (12): ${nVistas} a la vista, la abierta entre ellas, y «+${12 - nVistas} ▾»`)
   v = plano({ planes: muchas, orden: ['g4', 'g1'], pestana: 'g4' })
   ok(v.includes('title="Un plan con un nombre larguísimo que no cabe de ninguna manera en la pestaña"') && v.includes('text-overflow:ellipsis'), 'un nombre largo: recortado y entero en el tooltip')
-  v = renderToString(React.createElement(BP, { estrategias: [est, est2], deps: { ctx: { url: 'x', headers: {} }, calcula: async () => resp }, inicial: { simbolos: ['TEST'], pruebas: [], huella: 'h', huellas: { x: 'h', y: 'h' }, planes: [tres[0]], orden: ['g1', 'n2'], pestana: 'n2', nuevas: [{ clave: 'n2', nombre: 'Plan nuevo', base: 'otra' }] } })).split('<!-- -->').join('')
+  v = renderToString(React.createElement(BP, { estrategias: [est, est2], deps: { ctx: { url: 'x', headers: {} }, calcula: async () => resp }, inicial: { simbolos: ['TEST'], huella: 'h', huellas: { x: 'h', y: 'h' }, planes: [tres[0]], orden: ['g1', 'n2'], pestana: 'n2', nuevas: [{ clave: 'n2', nombre: 'Plan nuevo', base: 'otra' }] } })).split('<!-- -->').join('')
   ok(v.includes('sin guardar: se perderá al recargar') && v.includes('data-sin-guardar-pestana') && v.includes('data-aviso="sin-guardar"') && !v.includes('data-papelera="n2"') && v.includes('data-cerrar="n2"') && v.includes('data-boton="guardar"'), 'un plan nuevo: lo dice su pestaña, sin papelera y con «Guardar este plan»')
   ok(v.includes('data-sucia') && v.includes('data-boton="descartar"'), 'con cambios: ● amarillo y «Descartar cambios»')
   v = plano({ planes: tres, orden: ['g1'], pestana: 'g1', pregunta: { tipo: 'abrir', clave: 'g2' } })
@@ -229,11 +229,8 @@ const planMano = (fs, extra = {}) => ({ tipo: 'plan', formato: 1, calculo: 1, di
   ok(v.includes('data-aviso="plan-no-existe"'), 'un plan que ya no existe: un aviso de una línea')
 
   // Los avisos de la línea de debajo
-  const conEst = (estado) => plano({ planes: [tres[0]], orden: ['g1'], pestana: 'g1', pruebas: estado === 'sin' ? [] : [{ id: 1, estrategia_id: 'x', estrategia_foto: est, resultado: { veredicto: estado } }], resultadoPrueba: { veredicto: estado } })
-  v = conEst('sin')
+  v = plano({ planes: [tres[0]], orden: ['g1'], pestana: 'g1', combis: {} })
   ok(!v.includes('sin prueba del paso 2') && !v.includes('Probarla ahora') && !v.includes('Acción elegida a mano') && !v.includes('Volver al paso 2'), '§273: sin prueba: ni la línea de la prueba, ni «Acción elegida a mano», ni «Volver al paso 2»')
-  v = conEst('noPasa')
-  ok(!v.includes('Estrategia: prueba del paso 2') && !v.includes('Ver la prueba'), '§273: no pasa: tampoco la línea de la prueba (queda el «no pasa» del desplegable)')
 
   // §97: un resultado de OTROS ajustes (aún no ha llegado el cálculo de los de ahora) se ve atenuado; el de los ajustes de ahora, no.
   // §335: el plan de los ajustes de ahora es la cartera (formato 2), como lo arma la pantalla, y la clave, la de su petición.

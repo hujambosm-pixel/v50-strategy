@@ -3,8 +3,8 @@
 // que su pestaña) llegan de components/BuilderPlan.js, que es quien los pide.
 // Con los dos tonos del screener (lib/screener/colores.js, botón «☀ Claro / ☾ Oscuro» de la barra de arriba): variables CSS en el div.
 //   planes: los guardados ([{ id, nombre, plan }]); elegidos: sus ids (hasta 4); refs: los ids de QQQ/SPY marcados.
-//   resultados: { id: { estado: 'calculando' | 'error' | 'motivo' | 'ok', texto?, respuesta?, plan? } }; prueba(id): la línea de la
-//   prueba del paso 2 de su estrategia ({ texto, clave } o null). log / modo (null = el de por defecto) del gráfico.
+//   resultados: { id: { estado: 'calculando' | 'error' | 'motivo' | 'ok', texto?, respuesta?, plan? } }; enListas(id): cómo le va en
+//   tus listas a su estrategia ({ texto, clave } o null). log / modo (null = el de por defecto) del gráfico.
 //   §137: sin franja amarilla arriba: cada aviso va en el tooltip del ⚠ de sus cifras (avisoCelda); QQQ/SPY, «CAGR Buy&Hold …» con sus cuentas en el tooltip (textoRef).
 //   plegado (§135; boceto bocetos/comparar-planes-v3.html, opción A): las tarjetas, en una línea por plan, y el gráfico más alto (470 px en vez de 330).
 import { useMemo, useState, useEffect, useRef } from 'react'
@@ -90,7 +90,7 @@ const tituloTabla = (k, c) => k === 'ganancia' && Number.isFinite(c?.gananciaPct
   : k === 'enValores' && Number.isFinite(c?.enValoresEur) ? `De media, ${euros(c.enValoresEur, 0)}` : undefined
 const colorTabla = (k, x) => !Number.isFinite(x) ? undefined : k === 'caidaPct' || k === 'caidaEur' ? (x < 0 ? v('rojo') : undefined) : k === 'pf' ? (x >= 1 ? v('verde') : v('rojo')) : k === 'cagr' || k === 'ganancia' ? (x >= 0 ? v('verde') : v('rojo')) : undefined
 
-export default function ComparaPlanes({ planes = [], elegidos = [], refs = [], resultados = {}, prueba = () => null, log = true, modo = null, plegado = false, tema = 'oscuro', vista = 'tarjetas',
+export default function ComparaPlanes({ planes = [], elegidos = [], refs = [], resultados = {}, enListas = () => null, log = true, modo = null, plegado = false, tema = 'oscuro', vista = 'tarjetas',
   onVista, onGuardarCopia, onElegir, onPlegar, onRef, onLog, onModo, onAbrir, onDuplicar, onVolver }) {
   const col = COLORES[tema === 'claro' ? 'claro' : 'oscuro']
   // §169: ids como texto (los guardados son números; las copias sin guardar, «v-…»).
@@ -155,7 +155,7 @@ export default function ComparaPlanes({ planes = [], elegidos = [], refs = [], r
         {refsVis.map(rf => <th key={rf.id} title={`Puntos de CAGR que cada plan le saca (verde) o le pierde (rojo) a ${rf.nombre} (comprar y mantener ${rf.id} con el mismo dinero, periodo, impuestos y comisiones de ese plan). Pasa el ratón por cada cifra para ver sus cuentas.`} style={{ ...celda, textAlign: 'right', background: v('cabecera'), color: B.secundario, fontSize: 12 }}>CAGR frente a {rf.id}</th>)}
         <th style={{ ...celda, background: v('cabecera') }}/></tr></thead>
       <tbody>{elegidas.map(p => {
-        const r = resultados[p.id], cc = porId[p.id], pr = prueba(p.id), distinto = !dif.dinero || !dif.periodo
+        const r = resultados[p.id], cc = porId[p.id], pr = enListas(p.id), distinto = !dif.dinero || !dif.periodo
         return <tr key={p.id} data-linea-plan={p.id}>
           <td style={{ ...celda, minWidth: 200 }} title={pr?.texto}><div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: '50%', background: colorDe(p.id), flex: 'none' }}/>
             <div style={{ minWidth: 0 }}><div style={{ fontWeight: 700, color: B.titulo, overflowWrap: 'anywhere' }}>{p.nombre}</div>
@@ -175,7 +175,7 @@ export default function ComparaPlanes({ planes = [], elegidos = [], refs = [], r
     </table></div>)
 
   const tarjeta = (p) => {
-    const r = resultados[p.id], cc = porId[p.id], pr = prueba(p.id), distinto = !dif.dinero || !dif.periodo
+    const r = resultados[p.id], cc = porId[p.id], pr = enListas(p.id), distinto = !dif.dinero || !dif.periodo
     return (
       <div key={p.id} data-tarjeta-plan={p.id} style={{ ...S.tarjeta, borderTop: `3px solid ${colorDe(p.id)}`, display: 'flex', flexDirection: 'column' }}>
         <div style={{ background: v('cabecera'), padding: '8px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 6 }}>
@@ -205,7 +205,7 @@ export default function ComparaPlanes({ planes = [], elegidos = [], refs = [], r
               <td style={{ ...celda, textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', color: B.texto }}>{pct(b.twr)} <span data-puntos={rf.id} style={{ fontSize: 12, color: gana ? v('verde') : v('rojo') }}>({puntosFrente(cc.c.valores.twr, b.twr)})</span></td></tr> })}
         </tbody></table>}
         <div style={{ flex: 1 }}/>
-        {pr && <div data-prueba-plan={pr.clave} style={{ padding: '6px 12px', fontSize: 12, color: pr.clave === 'pasa' ? v('verde') : pr.clave === 'noPasa' ? v('rojo') : B.apagado }}>{pr.texto}</div>}
+        {pr && <div data-en-listas={pr.clave} style={{ padding: '6px 12px', fontSize: 12, color: pr.clave === 'dem' ? v('verde') : pr.clave === 'no' ? v('rojo') : B.apagado }}>Estrategia: {pr.texto}</div>}
       </div>
     )
   }

@@ -190,7 +190,7 @@ function universoPrueba(SIMB, regla, n) {
   pedidas = []; let dineros = 0
   const datosLista = { watchlist: simbolosFoto.map(s => ({ symbol: s, name: s, list_ids: [1] })), wlLists: [{ id: 1, name: 'Degiro' }], rankingData: {} }
   const props = { estrategias: [est], estrategiaId: est.id, datosLista, deps: { ctx: null, calcula: async () => { dineros++; throw new Error('sin motor en esta comprobación') }, calculaPorDentro: calcula },
-    inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL'], pruebas: [], resultadoPrueba: { periodos: [] }, ajustes: aFoto } }
+    inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL'], ajustes: aFoto } }
   const b = D.monta(React.createElement(BP, props), RDC); await D.espera(1300)
   const pest = (id) => b.raiz.busca(n => n.nodeName === 'BUTTON' && n.getAttribute?.('data-vista-der') === id)
   ok(!pest('dinero') && !pest('detalle') && !pest('dentro') && !b.raiz.conAtributo('data-cartera-por-dentro').length, '§168/§343: con lista, una sola página a la derecha (sin pestañas) y sin «La cartera por dentro»')

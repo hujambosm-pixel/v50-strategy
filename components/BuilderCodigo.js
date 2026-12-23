@@ -8,7 +8,7 @@
 import { useState } from 'react'
 import { B, C, S } from '../lib/builder/estilo'
 import { AVISO_CODIGO, AVISO_LEER, PASO2_CODIGO, leeParametros, estadoCodigo, erroresParametros, planGuardadoCodigo, paramsNuevos, mensajesResumen } from '../lib/builder/codigo'
-import { partesNombre, avisoVersion } from '../lib/builder/versiones'
+import { partesNombre } from '../lib/builder/versiones'
 import { aTexto, deTexto } from '../lib/builder/tarjetas'
 import { llamaGroq, textoErrorGroq } from '../lib/groq'
 import Ayuda from './BuilderAyuda'
@@ -34,22 +34,20 @@ function Tarjeta({ titulo, children, datos }) {
   )
 }
 
-export default function BuilderCodigo({ fila, estrategias = [], apiFetch, onVolver, onGuardada, estadoInicial = null, enPruebaInicial = null, codigoAbierto = false }) {
+export default function BuilderCodigo({ fila, estrategias = [], apiFetch, onVolver, onGuardada, estadoInicial = null, codigoAbierto = false }) {
   const [est, setEst] = useState(() => estadoInicial || estadoCodigo(fila))
   const [verCodigo, setVerCodigo] = useState(codigoAbierto)
   const [guardando, setGuardando] = useState(false)
   const [resumiendo, setResumiendo] = useState(false)
   const [msg, setMsg] = useState(null)
-  // Las pruebas congeladas solo guardan estrategias de tarjetas: una de código no está en ninguna (salvo en las pruebas de montaje).
-  const enPrueba = enPruebaInicial || []
   const lectura = leeParametros(fila)
   const errores = erroresParametros(lectura, est.valores)
   const errNombre = !String(est.nombre).trim() ? 'Ponle un nombre a la estrategia (por ejemplo, «Cruce de medias 50/200»).' : null
   const nErrores = Object.keys(errores).length + (errNombre ? 1 : 0)
-  const plan = planGuardadoCodigo({ fila, est, enPrueba, estrategias })
+  const plan = planGuardadoCodigo({ fila, est })
   const version = partesNombre(fila?.name).version
   const estado = fila?.copiaDe ? `Copia de «${fila.copiaDe}». La original no cambia.`
-    : `Versión ${version} · ${enPrueba.length ? `probada en ${enPrueba.length > 1 ? 'las pruebas' : 'la prueba'} ${enPrueba.map(x => `«${x}»`).join(', ')}` : 'no está en ninguna prueba'}`
+    : `Versión ${version}`
   const pon = (k, v) => setEst(e => ({ ...e, valores: { ...e.valores, [k]: v } }))
 
   const guarda = async () => {
@@ -61,7 +59,7 @@ export default function BuilderCodigo({ fila, estrategias = [], apiFetch, onVolv
       const res = await apiFetch('/api/strategies', { method: plan.metodo, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(plan.cuerpo) })
       const j = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(j.errores ? j.errores.join(' ') : (j.error || `HTTP ${res.status}`))
-      onGuardada?.({ ...fila, ...plan.cuerpo, ...j, id: j?.id || plan.cuerpo.id || fila.id }, { version: plan.version })
+      onGuardada?.({ ...fila, ...plan.cuerpo, ...j, id: j?.id || plan.cuerpo.id || fila.id })
     } catch (e) { setMsg(`No se pudo guardar: ${e.message}`) }
     setGuardando(false)
   }
@@ -151,10 +149,8 @@ export default function BuilderCodigo({ fila, estrategias = [], apiFetch, onVolv
               <li data-comprueba="paso2" style={{ color: AMARILLO }}>✕ {PASO2_CODIGO}</li>
             </ul>
           </Tarjeta>
-          {plan.version && <div data-aviso="version" style={{ background: C.avisoFondo, border: `1px solid ${AMARILLO}`, borderRadius: B.radioBoton, padding: 12, marginBottom: 12, color: B.texto }}>{avisoVersion(plan.version)}</div>}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <button style={nErrores || guardando ? S.botonDesactivado : S.botonVerde} disabled={!!nErrores || guardando} onClick={guarda}>{guardando ? 'Guardando…' : plan.metodo === 'ninguno' ? 'Guardar (no hay cambios)' : 'Guardar'}</button>
-            <button data-boton="paso2" style={S.botonDesactivado} disabled title={PASO2_CODIGO}>Pasar al paso 2</button>
             <div data-aviso="paso2" style={{ ...S.secundario, fontSize: 13 }}>{PASO2_CODIGO}</div>
           </div>
           {msg && <div style={{ color: ROJO, marginTop: 8 }}>{msg}</div>}

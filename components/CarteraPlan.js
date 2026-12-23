@@ -7,7 +7,7 @@
 //   estrategia: estrategia, velas, valores, reparto entre sus valores, filtros, «Espera en…» con su regla y «Si llega una aportación…»).
 //   «＋ Añadir ▾» (Un activo / Una estrategia / Liquidez), la suma con «Repartir el resto», a dónde van las aportaciones (solo si hay),
 //   las REGLAS de toda la cartera (components/NormasPesos.js, que nombran cada estrategia por su nombre) y «Así se lee».
-//   Props: c (la cartera), onCambia(c), capital (el dinero inicial, para los €), conAportaciones, estrategias (las de tarjetas), estadosLista
+//   Props: c (la cartera), onCambia(c), capital (el dinero inicial, para los €), conAportaciones, estrategias (las de tarjetas), resumenes
 //   ({ id: 'pasa' | 'noPasa' | … }), valores ([{ simbolo, nombre }] con precios guardados), datosLista, vistaLista, ponVista(k)(v),
 //   watchlistDe(lista), nombreVista(universo), estrategiaDe(id) y los componentes de la pantalla del plan Segmentos, CampoNumero, Etiqueta.
 //   inicial (para las pruebas de montaje): { abiertas: [id…], valores: [id…], menu, otroEspera: [id…], pideEjemplo }.
@@ -27,7 +27,8 @@ import PanelPesos from './backtesting/PanelPesos'
 import PanelUniverso from './backtesting/PanelUniverso'
 import SelectorValores from './backtesting/SelectorValores'
 import { COLORES_BLOQUE } from './PlanDetalle'
-import { AYUDA_PLAN, ETIQUETA_PRUEBA, OCIOSOS_FIJOS, esSemanal, sinVelasDe, velasDeEstrategia, velasDelPlan, estrategiaBloque, euros } from '../lib/builder/planPantalla'
+import { RESULTADOS } from '../lib/buscador'
+import { AYUDA_PLAN, OCIOSOS_FIJOS, esSemanal, sinVelasDe, velasDeEstrategia, velasDelPlan, estrategiaBloque, euros } from '../lib/builder/planPantalla'
 import { ETIQUETA_BORRADA } from '../lib/builder/planesGuardados'
 import { esUniversoVista, universoDeVista } from '../lib/planes/vistaUniverso'
 import { AYUDA_VISTA, avisoVista, cuentaVista, lineaFiltros, textoCuenta } from '../lib/builder/vistaPlan'
@@ -45,7 +46,7 @@ const APORTACIONES_CARTERA = [['ahora', 'Según los pesos de ahora'], ['partida'
 const listaDeAccion = (p) => ({ ...(p.lista || {}), universo: 'manual', simbolos: p.activo ? [p.activo] : [] })
 const colorDe = (k) => COLORES_BLOQUE[k % COLORES_BLOQUE.length]
 
-export default function CarteraPlan({ c, onCambia, capital = 0, conAportaciones = false, estrategias = [], estadosLista = {}, valores = [], datosLista = null, vistaLista = {}, ponVista = () => () => {},
+export default function CarteraPlan({ c, onCambia, capital = 0, conAportaciones = false, estrategias = [], resumenes = {}, valores = [], datosLista = null, vistaLista = {}, ponVista = () => () => {},
   watchlistDe = () => [], nombreVista = null, estrategiaDe = null, Segmentos, CampoNumero, Etiqueta, inicial = null, vistas = null, periodo = null, onAbrirEstrategia = null,
   pieEstrategias = null, asiSeLee = true }) {
   const [abiertas, setAbiertas] = useState(() => new Set(inicial?.abiertas || []))
@@ -129,8 +130,8 @@ export default function CarteraPlan({ c, onCambia, capital = 0, conAportaciones 
             <Etiqueta texto="Estrategia" ayuda={AYUDA_PLAN.estrategia}/>
             <SelectorEstrategia valor={p.estId} onElige={id => pon(p.id, { estId: String(id), foto: null })} estiloBoton={{ ...campo, maxWidth: '100%' }}
               extra={p.foto && String(p.foto.id) === String(p.estId) && !estrategias.some(s => String(s.id) === String(p.estId)) ? { id: p.estId, name: p.foto.name, etiqueta: ETIQUETA_BORRADA, colorEtiqueta: AMARILLO } : null}
-              estrategias={estrategias.map(s => { const ep = estadosLista[s.id], xs = [ETIQUETA_PRUEBA[ep], esSemanal(s) ? 'semanal' : null].filter(Boolean)
-                return { id: s.id, name: s.name, etiqueta: xs.join(' · ') || null, colorEtiqueta: ep === 'pasa' ? VERDE : ep === 'noPasa' ? ROJO : undefined } })} pie={pieEstrategias}/>
+              estrategias={estrategias.map(s => { const res = resumenes[s.id], xs = [res && RESULTADOS[res.clave].nombre, esSemanal(s) ? 'semanal' : null].filter(Boolean)
+                return { id: s.id, name: s.name, etiqueta: xs.join(' · ') || null, colorEtiqueta: res?.clave === 'dem' ? VERDE : res?.clave === 'pro' ? AMARILLO : res?.clave === 'no' ? ROJO : undefined } })} pie={pieEstrategias}/>
             {onAbrirEstrategia && est && estrategias.some(s => String(s.id) === String(p.estId)) && <div style={{ marginTop: 6 }}><button data-boton="abrir-estrategia" type="button" style={{ ...S.enlace, fontSize: 13 }} onClick={() => onAbrirEstrategia(p)}
               title="Abre esta estrategia para verla o cambiarla; si el plan tiene cambios sin guardar, pregunta antes">Abrir la estrategia ›</button></div>}
             {(() => { const es = est ? entraSale(est) : null; return es && <div data-entra-sale title={es.larga} style={{ ...S.secundario, fontSize: 12.5, marginTop: 6 }}>🔁 {es.corta}</div> })()}

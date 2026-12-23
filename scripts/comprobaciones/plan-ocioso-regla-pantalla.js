@@ -51,7 +51,7 @@ const FOTO = { id: 'x', name: 'Cruce de medias 50/200', definition: EMA, params:
     const BP = require(R + '/components/BuilderPlan.js').default
     let pedidos = []
     const props = (ini) => ({ estrategias: [FOTO], estrategiaId: 'x', datosLista: { watchlist: [{ symbol: 'AAPL', name: 'Apple', list_ids: [] }], wlLists: [], rankingData: {} },
-      deps: { ctx: null, calcula: async (...xs) => { pedidos.push(xs); throw new Error('sin motor en la prueba') } }, inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL', 'SPY', 'QQQ', 'GLD', 'SHV'], pruebas: [], resultadoPrueba: null, ...ini } })
+      deps: { ctx: null, calcula: async (...xs) => { pedidos.push(xs); throw new Error('sin motor en la prueba') } }, inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL', 'SPY', 'QQQ', 'GLD', 'SHV'], ...ini } })
     const hasta = async (cond, max = 20000) => { const t0 = Date.now(); do { await D.espera(5); try { if (cond()) { await D.espera(5); return true } } catch (_) {} } while (Date.now() - t0 < max); return false }
     const pieza = () => pedidos[pedidos.length - 1]?.[0]?.cartera?.piezas?.find(z => z.tipo === 'estrategia')   // §335: formato 2 (la cartera)
     const abre = async (m) => { await hasta(() => m.raiz.conAtributo('data-fila-pieza').length === 1); D.pulsa(m.raiz.conAtributo('data-fila-pieza')[0]); await hasta(() => m.raiz.conAtributo('data-cuerpo-pieza').length === 1) }

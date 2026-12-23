@@ -7,7 +7,7 @@
 // No guarda nada.
 import { exigeAuth } from '../../lib/verificaJwt'
 import { velasCerradasDe } from './screener-tecnico'
-import { tickersDe } from '../../lib/pruebaAzar'
+import { tickersDe } from '../../lib/fotoEstrategia'
 import { esDefinicionEditor } from '../../lib/editor/fuente'
 import { validaDefinicion } from '../../lib/editor/definicion'
 import { MERCADO } from '../../lib/screener/tecnico'

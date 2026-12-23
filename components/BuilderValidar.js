@@ -1,8 +1,7 @@
 // components/BuilderValidar.js — «Validar», el paso 2 de una estrategia (docs/builder.md §429): cómo le va en tus listas. Enseña sus filas de
 // «Mejores combinaciones» (Backtesting) y calcula las que faltan con la misma pieza (lib/calculaCombinaciones.js), guardadas en la misma tabla.
-// La prueba de antes, con un solo valor (components/BuilderAzar.js), sigue detrás de un enlace hasta que Sergi vea esta.
-//   estrategias, estrategiaId: como en BuilderAzar. datosLista: { watchlist, wlLists }. ajustesCombi: { capital, comisiones } del Backtesting.
-//   onAntigua(id): la prueba con un solo valor. onCombinaciones(): «Mejores combinaciones». deps (pruebas): { ctx, almacen }.
+//   estrategias, estrategiaId: todas las estrategias y la abierta. datosLista: { watchlist, wlLists }. ajustesCombi: { capital, comisiones } del Backtesting.
+//   onCombinaciones(): «Mejores combinaciones». deps (pruebas): { ctx, almacen }.
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { B, C, S } from '../lib/builder/estilo'
 import { CabeceraPasos } from './BuilderPanel'
@@ -35,7 +34,7 @@ export function fraseDe(resumen, faltan) {
   return t + (faltan ? ` Falta${faltan === 1 ? '' : 'n'} ${faltan} ${faltan === 1 ? 'lista' : 'listas'} por calcular.` : '')
 }
 
-export default function BuilderValidar({ estrategias = [], estrategiaId = null, datosLista = null, ajustesCombi = null, apiFetch, onVolver, onPaso1, onPaso3 = null, onAntigua = null, onCombinaciones = null, enlaceTesis = null, deps = null }) {
+export default function BuilderValidar({ estrategias = [], estrategiaId = null, datosLista = null, ajustesCombi = null, apiFetch, onVolver, onPaso1, onPaso3 = null, onCombinaciones = null, enlaceTesis = null, deps = null }) {
   const tarjetas = useMemo(() => estrategias.filter(esDeTarjetas).sort((a, b) => String(a.name).localeCompare(String(b.name), 'es')), [estrategias])
   const [estId, setEstId] = useState(() => String((tarjetas.find(s => String(s.id) === String(estrategiaId)) || tarjetas[0])?.id ?? ''))
   const est = tarjetas.find(s => String(s.id) === estId) || null
@@ -106,7 +105,6 @@ export default function BuilderValidar({ estrategias = [], estrategiaId = null, 
             <div style={{ ...S.apagado, padding: '10px 12px', display: 'flex', gap: 14, flexWrap: 'wrap' }}>
               <span>{posiciones} posiciones · {ajustes.capital.toLocaleString('es-ES')} € · {nu(ajustes.comisiones.compra, 2)} € por compra</span>
               {onCombinaciones && <button type="button" data-ir-combinaciones style={{ ...S.enlace, fontSize: 13 }} onClick={onCombinaciones}>Comparar con otras estrategias en «Mejores combinaciones» ›</button>}
-              {onAntigua && <button type="button" data-prueba-antigua disabled={!!marcha} style={{ ...S.enlace, fontSize: 13, color: B.secundario }} title="La prueba de antes: la estrategia en un solo valor, contra copias al azar" onClick={() => onAntigua(est.id)}>Prueba de antes, con un solo valor ›</button>}
             </div>
           </div>
           {elegida && <div style={{ flex: '2 1 360px', minWidth: 0, background: '#0d1520', color: '#e2eaf5', border: `1px solid ${B.borde}`, borderRadius: B.radioTarjeta, padding: 14 }}><Detalle f={elegida} estrategia={est} antigua={antiguaDe(elegida)}/></div>}

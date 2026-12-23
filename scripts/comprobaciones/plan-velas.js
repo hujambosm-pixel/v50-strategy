@@ -99,12 +99,12 @@ const EMA = { tipo: 'editor', motor: 1, formato: 1, nombre: 'EMA2', stops: [{ id
     const p = Pa.planDe(a, e), a2 = Pa.ajustesDe(p)
     ok(a2.velas === esp && Lt.jsonCanonico(Pa.planDe(a2, e)) === Lt.jsonCanonico(p), `ida y vuelta (${t}): ajustesDe da velas ${esp} y planDe(ajustesDe(plan)) es idéntico`)
   }
-  ok(Pa.textoParaClaudePlan({ ajustes: { ...a0, velas: 'semanales' }, estrategia: estD, plan: Pa.planDe({ ...a0, velas: 'semanales' }, estD), cifras: null, estado: null, resultadoPrueba: null, version: 'V' }).includes('velas semanales'), '«Copiar para Claude» dice las velas del plan')
+  ok(Pa.textoParaClaudePlan({ ajustes: { ...a0, velas: 'semanales' }, estrategia: estD, plan: Pa.planDe({ ...a0, velas: 'semanales' }, estD), cifras: null, version: 'V' }).includes('velas semanales'), '«Copiar para Claude» dice las velas del plan')
   const React = require(path.join(R, 'node_modules', 'react')), { renderToString } = require(path.join(R, 'node_modules', 'react-dom', 'server')), RDC = require(path.join(R, 'node_modules', 'react-dom', 'client'))
   const BP = require(R + '/components/BuilderPlan.js').default
   let calculos = 0, ultimo = null
   const props = (ests, id, ini = {}) => ({ estrategias: ests, estrategiaId: id, datosLista: { watchlist: [{ symbol: 'AAPL', name: 'Apple', list_ids: [] }, { symbol: 'MSFT', name: 'Microsoft', list_ids: [] }], wlLists: [], rankingData: {} },
-    deps: { ctx: null, calcula: async (x) => { calculos++; ultimo = x; throw new Error('sin motor en la prueba') } }, inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL'], pruebas: [], resultadoPrueba: null, ajustes: { activo: 'AAPL' }, ...ini } })
+    deps: { ctx: null, calcula: async (x) => { calculos++; ultimo = x; throw new Error('sin motor en la prueba') } }, inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL'], ajustes: { activo: 'AAPL' }, ...ini } })
   // §335: «Velas» está en la pieza de la estrategia (id «e», la del plan de antes), abierta; lo que cambia el plan lo dice en azul la línea
   // «La estrategia, tal como la usa este plan» (ya no hay aviso aparte).
   const abierta = { cartera: { abiertas: ['e'] } }
@@ -181,7 +181,7 @@ const EMA = { tipo: 'editor', motor: 1, formato: 1, nombre: 'EMA2', stops: [{ id
     ok(cS?.intervalo === 'semanal' && cD?.intervalo === 'diario' && Lt.jsonCanonico({ ...cS, intervalo: 'diario' }) === Lt.jsonCanonico(cD), 'la petición de la lista: «semanal» con velas semanales y, en lo demás, idéntica a la diaria')
     const pS2 = Pa.planDe(aL('semanales'), est), pD2 = Pa.planDe(aL(null), est)
     ok(Api.errorCuerpoLista(pS2, pS2.piezas[0], cS) === null && Api.errorCuerpoLista(pD2, pD2.piezas[0], cD) === null && Api.errorCuerpoLista(pS2, pS2.piezas[0], cD) !== null && Api.errorCuerpoLista(pD2, pD2.piezas[0], cS) !== null, '/api/plan solo acepta la petición con las velas de su plan')
-    const txt = Pa.textoParaClaudePlan({ ajustes: aL('semanales'), estrategia: est, plan: pS2, cifras: null, estado: null, resultadoPrueba: null, version: 'V' })
+    const txt = Pa.textoParaClaudePlan({ ajustes: aL('semanales'), estrategia: est, plan: pS2, cifras: null, version: 'V' })
     ok(txt.includes('una lista') && txt.includes('velas semanales'), '«Copiar para Claude» dice las velas del plan también con lista')
   }
 

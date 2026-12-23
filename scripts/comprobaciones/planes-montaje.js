@@ -165,7 +165,7 @@ const EMA = { tipo: 'editor', motor: 1, formato: 1, nombre: 'EMA2', stops: [{ id
   const datos = { fechas: todas, qqq: plano, spy: plano, etf: todas.map(() => null), qqqVelas: plano, velas: { TEST: todas.map((f, i) => vela(f, i < 300 ? [100, 100, 100, 100] : PERIODO[i - 300])), OCI: todas.map(f => vela(f, [50, 50, 50, 50])) } }
   const calcula = async (plan) => { const ev = E.evaluaPlan(plan, datos, { detalle: true }), ej = Object.fromEntries(E.referenciasDe(plan).filter(x => ['OCIOSO_LIQUIDEZ', 'ACTIVO', 'QQQ', 'SPY'].includes(x.id)).map(x => [x.id, Pl.ejecutaPlan(x.plan, datos, { detalle: false })]))
     return { evaluacion: ev, curvas: Object.fromEntries(Object.entries(ej).map(([id, r]) => [id, { patrimonio: r.serie.map(x => x.patrimonio), vl: r.serie.map(x => x.vl) }])), ordenesReferencias: Object.fromEntries(Object.entries(ej).map(([id, r]) => [id, r.costes.ordenes])), huella: 'h' } }
-  const montaPlan = () => D.monta(h(BPlan, { estrategias: [est('e', 'EMA2')], estrategiaId: 'e', apiFetch: api, deps: { ctx: null, calcula }, inicial: { planes: [], simbolos: ['TEST'], pruebas: [], huella: 'h', huellas: { e: 'h' }, ajustes: { activo: 'TEST', ocioso: 'OCI', capital: 10000, aportacion: 0, periodo: 'otras', desde: fs2[0], hasta: fs2[11], impuestos: 'ES-ahorro', comision: 0 } } }), RDC)
+  const montaPlan = () => D.monta(h(BPlan, { estrategias: [est('e', 'EMA2')], estrategiaId: 'e', apiFetch: api, deps: { ctx: null, calcula }, inicial: { planes: [], simbolos: ['TEST'], huella: 'h', huellas: { e: 'h' }, ajustes: { activo: 'TEST', ocioso: 'OCI', capital: 10000, aportacion: 0, periodo: 'otras', desde: fs2[0], hasta: fs2[11], impuestos: 'ES-ahorro', comision: 0 } } }), RDC)
   const lineas = (x) => x.raiz.conAtributo('data-linea').map(n => n.getAttribute('data-linea')).sort().join()
   const marca = (x, k) => { const c = x.raiz.busca(n => n.getAttribute('data-casilla') === k); c.checked = !c.checked; D.propsDe(c).onChange({ target: c }) }
   localStorage.clear(); m = montaPlan(); await D.espera(800)
@@ -182,14 +182,15 @@ const EMA = { tipo: 'editor', motor: 1, formato: 1, nombre: 'EMA2', stops: [{ id
   ok(lineas(m).includes('qqq'), 'y se puede marcar igual'); m.quita(); await D.espera(5); window.localStorage = lsBueno
 
   // ── 4 · «Mi trabajo» compacto (§58) ──
-  const Az = require(R + '/lib/pruebaAzar.js')
+  const Az = require(R + '/lib/fotoEstrategia.js')
   const eC = { id: 'c1', name: 'Código con acentó', definition: null, code_js: 'x', description: 'Una regla escrita a mano', params: {} }
   const lista = [est('e4', 'Copia editor 23'), est('e7', 'Línea bajista'), est('e6', 'SuperTrend 10/3'), est('e9', 'Sin planes'), eC]
   const conPlan = (id, nombre, e) => fila(id, nombre, e, '2026-11-01T10:00:00Z')
   const planes4 = [conPlan(4, 'Copia / gold', lista[0]), conPlan(7, 'Línea / oro', lista[1]), conPlan(8, 'Línea / liquidez', lista[1])]
-  const pruebasAz = [{ id: 1, creada_en: '2026-10-30T10:00:00Z', estrategia_id: 'e7', estrategia_nombre: 'Línea bajista', estrategia_foto: Az.fotoDe(lista[1]), valor: 'AAPL', velas: 'diarias', res: { id: 1, veredicto: 'noPasa', texto: 'x' } },
-    { id: 2, creada_en: '2026-10-29T10:00:00Z', estrategia_id: 'e6', estrategia_nombre: 'SuperTrend 10/3', estrategia_foto: Az.fotoDe(lista[2]), valor: 'NVDA', velas: 'diarias', res: { id: 2, veredicto: 'pasa', texto: 'x' } },
-    { id: 3, creada_en: '2026-10-28T10:00:00Z', estrategia_id: 'e4', estrategia_nombre: 'Copia editor 23', estrategia_foto: Az.fotoDe({ ...lista[0], params: { ema: 99 } }), valor: 'AAPL', velas: 'diarias', res: { id: 3, veredicto: 'pasa', texto: 'x' } }]
+  const { reglaDeEstrategia } = require(R + '/lib/buscador.js')
+  const CUR = [['2016-01-01', 1], ['2020-12-31', 2], ['2025-12-31', 4]]
+  const filaC = (e, r, m = {}) => ({ clave: `${e.id}|ndx_todo`, en_hoy: false, fila: { clave: `${e.id}|ndx_todo`, estrategiaId: e.id, estrategia: e.name, listaId: 'ndx_todo', lista: 'Nasdaq', tipo: 'limpia', regla: reglaDeEstrategia(e), r, d: [10, 10, 10], c: CUR, sp: { r: [10, 10, 10], d: [5, 5, 5], c: CUR }, qqq: { r: [12, 12, 12], d: [5, 5, 5], c: CUR }, azar: null, valores: 3, ops: 40, invertido: 50, cuando: '2026-12-23T10:00:00Z', ajustes: { posiciones: 10, capital: 10000, comisiones: { compra: 0.36, venta: 0, porcentaje: 0 } }, ...m } })
+  const combisAz = [filaC(lista[1], [5, 5, 5]), filaC(lista[2], [12, 13, 14]), filaC(lista[0], [12, 13, 14], { regla: 'otra' })]
   const escrituras = []
   let borraBien = true
   const baseMT = () => { const J = (x, status = 200) => ({ ok: true, status, json: async () => x, text: async () => JSON.stringify(x) })
@@ -197,7 +198,7 @@ const EMA = { tipo: 'editor', motor: 1, formato: 1, nombre: 'EMA2', stops: [{ id
       if (mt !== 'GET' && !s.includes('builder_pestanas')) escrituras.push(`${mt} ${s.replace('https://falso.invalid/rest/v1/', '')}`)
       if (s.includes('builder_pestanas')) return J(mt === 'POST' ? null : [{ planes: [4, 7, 8] }], mt === 'POST' ? 201 : 200)
       if (s.includes('planes_inversion')) return J(planes4)
-      if (s.includes('pruebas_azar')) return J(pruebasAz)
+      if (s.includes('backtesting_combinaciones')) return J(mt === 'DELETE' ? null : combisAz)
       if (mt === 'DELETE') return borraBien ? J([{ id: 'e9' }]) : { ok: false, status: 403, json: async () => ({}) }
       return J([]) } }
   const hayQ = (x, k, v) => !!x.raiz.busca(n => n.getAttribute(k) != null && (v == null || n.getAttribute(k) === String(v)))
@@ -214,14 +215,11 @@ const EMA = { tipo: 'editor', motor: 1, formato: 1, nombre: 'EMA2', stops: [{ id
   ok(!hayQ(m, 'data-regla-fila') && m.raiz.conAtributo('data-nombre').every(n => n.getAttribute('title')?.length > 5 && n.style.whiteSpace === 'nowrap'), 'una línea por estrategia: la regla, en el tooltip del nombre')
   const cabeceras = m.raiz.busca(n => n.getAttribute('data-tabla') === 'estrategias').todos(n => n.nodeName === 'TH').map(n => n.textContent.replace('?', '').trim()).join(' · ')
   ok(cabeceras.startsWith('Estrategia · Versión · Velas · En tus listas · Planes · Tesis · Qué toca ahora'), `columnas: ${cabeceras}`)
-  // Sin prueba, no pasa, pasa, y una prueba de una regla anterior (otra huella): esa no cuenta.
-  const az = (id) => filaDe(m, id).busca(n => n.getAttribute('data-azar') != null)
-  ok(!az('e9') && filaDe(m, 'e9').textContent.includes('Sin calcular'), '§429: sin nada: «Sin calcular»')
-  ok(az('e7').textContent === 'No pasa30/10 · AAPLVer', `no pasa: «${az('e7').textContent}»`)
-  ok(az('e6').textContent === 'Pasa29/10 · NVDAVer', `pasa: «${az('e6').textContent}»`)
-  ok(!az('e4'), 'una prueba de la regla de antes no cuenta')
+  const enL = (id) => filaDe(m, id).textContent
+  ok(enL('e9').includes('Sin calcular') && enL('e4').includes('Sin calcular'), '§429: sin nada, o con la regla de antes: «Sin calcular»')
+  ok(enL('e7').includes('No gana al índice en la lista probada') && enL('e6').includes('Prometedora en'), `en tus listas: «${enL('e7')}» / «${enL('e6')}»`)
   const toca = (id) => filaDe(m, id).busca(n => n.getAttribute('data-toca') != null)?.textContent
-  ok(toca('e9') === 'Validarla' && toca('e4') === 'Validarla' && toca('e7') === 'Usar en un plan' && toca('e6') === 'Usar en un plan', '«Qué toca ahora»: sin prueba, probarla; con ella, usarla en un plan (§139)')
+  ok(toca('e9') === 'Validarla' && toca('e4') === 'Validarla' && toca('e7') === 'Usar en un plan' && toca('e6') === 'Usar en un plan', '«Qué toca ahora»: sin resultados con la regla de ahora, validarla; con ellos, usarla en un plan')
   const nPl = (id) => filaDe(m, id).busca(n => n.getAttribute('data-planes-n') != null)
   ok(nPl('e9').getAttribute('data-planes-n') === '0' && nPl('e4').getAttribute('data-planes-n') === '1' && nPl('e7').getAttribute('data-planes-n') === '2' && nPl('e7').getAttribute('title') === 'Línea / oro · Línea / liquidez', 'planes: cuántos, con los nombres en el tooltip')
   ok(filaDe(m, 'e4').busca(n => n.getAttribute('data-borrar-estrategia') != null).busca(n => n.getAttribute('stroke') === '#f85149') != null && !!filaDe(m, 'e4').busca(n => n.getAttribute('data-duplicar-estrategia') != null).busca(n => n.nodeName === 'svg'), 'iconos: duplicar y papelera ROJA')
@@ -250,7 +248,7 @@ const EMA = { tipo: 'editor', motor: 1, formato: 1, nombre: 'EMA2', stops: [{ id
   vent = m.raiz.busca(n => n.getAttribute('data-pregunta') === 'borrar-estrategia')
   ok(!!vent && vent.busca(n => n.getAttribute('data-aviso-pregunta') != null)?.textContent.includes('HTTP 403') && nFilas() === 5, 'si la base no deja borrar: lo dice y la fila sigue')
   borraBien = true; escrituras.length = 0; pulsaAtr('data-boton', 'si-borrar-estrategia'); await D.espera(20)
-  ok(escrituras.join() === 'DELETE ranking_results?strategy_id=eq.e9,DELETE strategies?id=eq.e9,DELETE pruebas_azar?estrategia_id=eq.e9' && !filaDe(m, 'e9') && nFilas() === 4, `borra solo esa, y sus pruebas: ${escrituras.join()}`); escrituras.length = 0
+  ok(escrituras.join() === 'DELETE ranking_results?strategy_id=eq.e9,DELETE strategies?id=eq.e9,DELETE backtesting_combinaciones?clave=like.e9%7C*' && !filaDe(m, 'e9') && nFilas() === 4, `borra solo esa, y sus resultados: ${escrituras.join()}`); escrituras.length = 0
   // Abrir un plan
   D.pulsa(filaDe(m, 'e4').busca(n => n.getAttribute('data-abrir-plan-fila') === '4')); await D.espera(LARGO)
   ok(vista(m).activa === 'g4' && hayQ(m, 'data-pantalla', 'plan'), 'con un plan: «Abrir» lleva al paso 3 con ese plan activo'); m.quita(); await D.espera(5)
@@ -265,8 +263,8 @@ const EMA = { tipo: 'editor', motor: 1, formato: 1, nombre: 'EMA2', stops: [{ id
   D.pulsa(filaDe(m, 'e9').busca(n => n.getAttribute('data-toca') != null)); await D.espera(LARGO)
   ok(m.raiz.conAtributo('data-pantalla', 'validar').length === 1 && m.raiz.busca(n => n.getAttribute('aria-current') === 'step')?.getAttribute('data-paso') === '2', '«Validarla» lleva al paso 2'); m.quita(); await D.espera(5)
   m = await portada()
-  D.pulsa(filaDe(m, 'e6').busca(n => n.getAttribute('data-ver-prueba') != null)); await D.espera(LARGO)
-  ok(m.raiz.busca(n => n.getAttribute('aria-current') === 'step')?.getAttribute('data-paso') === '2', '«Ver» lleva al paso 2'); m.quita(); await D.espera(5)
+  D.pulsa(filaDe(m, 'e6').busca(n => n.getAttribute('data-listas') != null)); await D.espera(LARGO)
+  ok(m.raiz.busca(n => n.getAttribute('aria-current') === 'step')?.getAttribute('data-paso') === '2', 'el resumen lleva a «Validar»'); m.quita(); await D.espera(5)
   m = await portada()
   D.pulsa(filaDe(m, 'e7').busca(n => n.getAttribute('data-toca') != null)); await D.espera(LARGO)
   ok(vista(m).activa === 'g7' || vista(m).activa === 'g8', '«Convertirla en plan» con planes: abre el suyo'); m.quita(); await D.espera(5)
@@ -285,14 +283,14 @@ const EMA = { tipo: 'editor', motor: 1, formato: 1, nombre: 'EMA2', stops: [{ id
   ok(!hayQ(m, 'data-tabla', 'pruebas') && !m.raiz.busca(n => n.getAttribute('role') === 'tab' && n.textContent.startsWith('Mis pruebas')) && hayQ(m, 'data-buscar', 'mi-trabajo') && m.raiz.conAtributo('data-titulo-lista')[0]?.textContent.startsWith('Mis estrategias'), 'sin la pestaña «Mis pruebas», con el buscador')
   m.quita(); await D.espera(5)
   ok(!escrituras.length, `mirar y navegar por «Mi trabajo» no escribe nada en estrategias ni en planes (${escrituras.join() || 'ninguna'})`)
-  // Sin poder leer las pruebas del paso 2: la fila dice «—» y sigue «Qué toca ahora» de antes.
+  // Sin poder leer los resultados: no dice «sin calcular» y sigue «Validarla».
   const Ml = require(R + '/lib/builder/misListas.js')
-  const sinLeer = await Ml.construyeMisEstrategias({ estrategias: [lista[3]], planes: [], pruebasAzar: null })
-  ok(sinLeer[0].azar === null && sinLeer[0].toca.texto === 'Validarla' && sinLeer[0].toca.accion.tipo === 'azar', 'sin las pruebas del paso 2: «—» y lleva al paso 2')
+  const sinLeer = await Ml.construyeMisEstrategias({ estrategias: [lista[3]], planes: [], combis: null })
+  ok(sinLeer[0].listas === undefined && sinLeer[0].toca.texto === 'Validarla' && sinLeer[0].toca.accion.tipo === 'azar', 'sin los resultados: no se sabe, y lleva a «Validar»')
   // §393: a una semanal sin prueba le toca, como a una diaria, «Probarla contra el azar» (el paso 2 admite las dos).
   { const pS = (() => { try { return typeof lista[3].params === 'string' ? JSON.parse(lista[3].params || '{}') : (lista[3].params || {}) } catch (_) { return {} } })()
     const sem = { ...lista[3], params: { ...pS, intervalo: 'semanal' } }, dia = { ...lista[3], params: { ...pS, intervalo: 'diario' } }
-    const [fS] = await Ml.construyeMisEstrategias({ estrategias: [sem], planes: [], pruebasAzar: [] }), [fD] = await Ml.construyeMisEstrategias({ estrategias: [dia], planes: [], pruebasAzar: [] })
+    const [fS] = await Ml.construyeMisEstrategias({ estrategias: [sem], planes: [], combis: {} }), [fD] = await Ml.construyeMisEstrategias({ estrategias: [dia], planes: [], combis: {} })
     ok(fS.toca.texto === 'Validarla' && fS.toca.accion?.tipo === 'azar' && fD.toca.texto === 'Validarla', `semanal y diaria sin prueba: probarla (${fS.toca.texto} / ${fD.toca.texto})`)
     const fuentes = ['components/BuilderEditor.js', 'components/BuilderSenales.js', 'lib/builder/misListas.js'].map(x => require('fs').readFileSync(path.join(R, x), 'utf8')).join('\n')
     ok(!fuentes.includes('aún no admite velas semanales') && !fuentes.includes('solo admite velas diarias') && !fuentes.includes('AVISO_SEMANAL_PASO2'), 'ya no queda ningún «el paso 2 no admite semanales» en el creador, sus señales ni la lista')

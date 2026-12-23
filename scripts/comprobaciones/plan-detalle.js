@@ -347,7 +347,7 @@ const sum = (xs, f) => xs.reduce((s, x) => s + f(x), 0)
     if (!globalThis.IntersectionObserver) globalThis.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} }
     const calcula = async (p, c) => { const r = await E.llama(HP, { plan: p, curvas: true, cuerpoLista: c, ...(conLibro ? { libro: true } : {}) }); const j = JSON.parse(r.cuerpo); if (r.status !== 200) throw new Error(j.error); ultima = j; return j }
     const monta = (inicial) => D.monta(React.createElement(BP, { estrategias: [est], estrategiaId: est.id, datosLista, onIrAValor: (s) => { ido = s }, deps: { ctx: null, calcula, calculaPorDentro: async () => { throw new Error('no') } },
-      inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL'], pruebas: [], resultadoPrueba: { periodos: [] }, ajustes: aPant, detalle: { apartados: 'abiertos' }, ...inicial } }), RDC)
+      inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL'], ajustes: aPant, detalle: { apartados: 'abiertos' }, ...inicial } }), RDC)
     const b = monta({})
     for (let k = 0; k < 120 && !b.raiz.conAtributo('data-vista-detalle').length; k++) await D.espera(250)
     const quitaVelas = async () => { const sel = b.raiz.conAtributo('data-elige-velas')[0]; D.propsDe(sel).onChange({ target: { value: '' } }); await D.espera(30) }

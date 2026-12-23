@@ -12,7 +12,7 @@ const canon = (x) => JSON.stringify(x, (k, v) => v && typeof v === 'object' && !
   await C0.prepara(); C0.registra(R)
   const CP = require(R + '/lib/builder/carteraPantalla.js'), NP = require(R + '/lib/builder/normasPesos.js'), K = require(R + '/lib/planes/cartera.js'), Pl = require(R + '/lib/planes/plan.js')
   const f = require('./estrategias-congeladas.json').filas[0]
-  const foto = require(R + '/lib/pruebaAzar.js').fotoDe({ id: f.id, name: f.name, definition: f.definition, params: f.params || {} })
+  const foto = require(R + '/lib/fotoEstrategia.js').fotoDe({ id: f.id, name: f.name, definition: f.definition, params: f.params || {} })
 
   // 1 · A mano
   {

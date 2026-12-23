@@ -12,7 +12,7 @@ import { useState, useEffect, useMemo, useRef } from 'react'
 import dynamic from 'next/dynamic'
 import { B, S } from '../lib/builder/estilo'
 import Ayuda from './BuilderAyuda'
-import { esDeTarjetas } from '../lib/pruebaAzar'
+import { esDeTarjetas } from '../lib/fotoEstrategia'
 import { ctxConSesion, hayConfigSupabase } from '../lib/supabase'
 import { trozosResaltados } from '../lib/builder/buscar'
 import { AYUDA_RELACIONADO, AYUDA_TESIS, COLORES_RESALTE, ESTADOS_TESIS, HOJA, TITULO_NUEVA, borrarTesis, buscaTesis, cambiarTesis, crearTesis, cuentaRelacionados, cuentasTesis, estadoTesis, fechaCorta, fechaHora,

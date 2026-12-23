@@ -1,6 +1,5 @@
 // components/BuilderPlan.js — el paso 3 del Builder, «Convertirla en plan» (opción A del boceto, versión 2; docs/builder.md, §48). Se
-// entra desde el paso 3 de la barra de pasos y desde «Paso 3 · Convertirla en plan» del resultado del paso 2 (siempre activo, también si
-// la prueba no pasa). Una estrategia de tarjetas en UNA acción con el dinero de la persona: a la izquierda los bloques y «Tu dinero»; a
+// entra desde el paso 3 de la barra de pasos y desde «Paso 3 · Convertirla en plan» de «Validar» (siempre activo). Una estrategia de tarjetas en UNA acción con el dinero de la persona: a la izquierda los bloques y «Tu dinero»; a
 // la derecha, el resultado, que se recalcula solo ~600 ms después del último cambio (/api/plan, el motor de lib/planes/ sin tocar; si
 // hay un cálculo en marcha, manda el último). Los números y los textos, en lib/builder/planPantalla.js. NORMA de esta pantalla: las
 // explicaciones no ocupan sitio fijo; cada término lleva su «?» (components/BuilderAyuda.js) con un ejemplo con números, y los avisos
@@ -35,11 +34,13 @@ import { Pregunta } from './VentanaPregunta'
 import Ayuda from './BuilderAyuda'
 import BotonCopiar from './BotonCopiar'
 import { marcasLog, separaEtiquetas } from '../lib/builder/escalaGrafico'
-import { esDeTarjetas, leerResultado } from '../lib/pruebaAzar'
+import { leerCombinaciones } from '../lib/combinaciones'
+import { resumenDe } from '../lib/buscador'
+import { esDeTarjetas } from '../lib/fotoEstrategia'
 import { validaPlan, paraHuellaPlan, planListaCalculable } from '../lib/planes/plan'
 import { jsonCanonico } from '../lib/lotesLab'
 import { valoresDe as valoresDeDef } from '../lib/editor/definicion'   // §294
-import { AVISO_BORRADA, AVISO_CAMBIADA, AYUDA_CAMBIADA, borrarPlan, cambiarPlan, comparaEstrategia, crearPlan, fotoDelPlan, guardarPestanasConReintento, leerPestanas, listarPlanes, listarPruebasUsuario, nombreLimpio } from '../lib/builder/planesGuardados'
+import { AVISO_BORRADA, AVISO_CAMBIADA, AYUDA_CAMBIADA, borrarPlan, cambiarPlan, comparaEstrategia, crearPlan, fotoDelPlan, guardarPestanasConReintento, leerPestanas, listarPlanes, nombreLimpio } from '../lib/builder/planesGuardados'
 import { cambiaClave, claveDe, conPestana, eligeEntrada, idDe, idsDe, ordenInicial, sinPestana, trasDe, vecina } from '../lib/builder/pestanasPlan'
 import { respondeSalida } from '../lib/tesis'
 import { esDeCodigo } from '../lib/builder/codigo'
@@ -65,7 +66,7 @@ import { AYUDA_BH_VISTA, AYUDA_REVES, DESDE_FOTOS, cuentaVista, filtrosParaReves
 import { filtrosPropios, respetaPropios, usoDeLaEstrategia } from '../lib/builder/filtrosPlan'
 import { sinTildes } from '../lib/builder/buscar'
 import { numeroEs } from '../lib/utils'
-import { AJUSTES_PLAN, AVISO_NO_EXISTE, avisoPrueba as textoAvisoPrueba, AYUDA_COMISION, AYUDA_PLAN, PERIODOS_PLAN, SIN_OCIOSO, SUBIDA_DEFECTO, TIPOS_COMISION, avisoListaSimple, reglaDe, baseNueva, cifrasPlan, conCambios, conComa, nombreNueva, creaCalculador, estadoPrueba, estadosPrueba, velasDeEstrategia, velasDelPlan, euros, fechaCorta, fechasDe, finalesDe, fraseCaidas, pct, planDe, puntos, textoCampo, textoEuros, CLAVE_LINEAS, CLAVE_FRANJA, LINEAS_DEFECTO, textoCodigo, textoParaClaudePlan, TITULO_ALTERNATIVAS, resumenDinero, estrategiaBloque, AYUDA_BLOQUES, AYUDA_PESOS, filaDeMedidas, AYUDA_ASI_SE_LEE, TIPOS_EVENTO } from '../lib/builder/planPantalla'
+import { AJUSTES_PLAN, AVISO_NO_EXISTE, AYUDA_COMISION, AYUDA_PLAN, PERIODOS_PLAN, SIN_OCIOSO, SUBIDA_DEFECTO, TIPOS_COMISION, avisoListaSimple, baseNueva, cifrasPlan, conCambios, conComa, nombreNueva, creaCalculador, velasDeEstrategia, velasDelPlan, euros, fechaCorta, fechasDe, finalesDe, fraseCaidas, pct, planDe, puntos, textoCampo, textoEuros, CLAVE_LINEAS, CLAVE_FRANJA, LINEAS_DEFECTO, textoCodigo, textoParaClaudePlan, TITULO_ALTERNATIVAS, resumenDinero, estrategiaBloque, AYUDA_BLOQUES, AYUDA_PESOS, filaDeMedidas, AYUDA_ASI_SE_LEE, TIPOS_EVENTO } from '../lib/builder/planPantalla'
 import { AYUDA_OCIOSO_SIEMPRE } from '../lib/builder/ociosoReglaPantalla'
 // §187: los colores de los bloques (el 1, azul, como siempre): COLORES_BLOQUE de PlanDetalle (§188: los mismos en «Detalle»).
 
@@ -441,12 +442,11 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
   const [falloGuardar, setFalloGuardar] = useState(null)
   const [simbolos, setSimbolos] = useState(inicial?.simbolos || ['AAPL', 'GLD', 'QQQ'])
   const [calc, setCalc] = useState({ calculando: !!inicial?.calculando, resultado: inicial?.resultado || null, error: inicial?.error || null })
-  const [todasPruebas, setTodasPruebas] = useState(inicial?.pruebas || null)
+  const [combis, setCombis] = useState(inicial?.combis || null)   // §430: «Mejores combinaciones», para decir cómo le va a cada estrategia. null: no se sabe
   // §57: las líneas marcadas del gráfico, recordadas en este navegador (si no se puede leer o escribir, las de por defecto).
   const [lineasVisibles, setLineasVisibles] = useState(inicial?.lineas || LINEAS_DEFECTO)
   useEffect(() => { if (inicial?.lineas) return; try { const g = JSON.parse(window.localStorage.getItem(CLAVE_LINEAS)); if (g && typeof g === 'object') setLineasVisibles({ ...LINEAS_DEFECTO, ...g }) } catch (_) {} }, [])
   const marcaLinea = (k, si) => { const x = { ...lineasVisibles, [k]: si }; setLineasVisibles(x); try { window.localStorage.setItem(CLAVE_LINEAS, JSON.stringify(x)) } catch (_) {} }
-  const [resPrueba, setResPrueba] = useState(inicial?.resultadoPrueba || null)
   // §84: con «Una lista», la columna derecha tiene dos pestañas: «Tu dinero» y «La cartera por dentro» (boceto C). Solo de la vista.
   // §165: el panel de la izquierda plegado o no, recordado en este navegador.
   const [panelOculto, setPanelOculto] = useState(!!inicial?.panelOculto)
@@ -629,23 +629,14 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
     : revesRes.clave === claveReves && revesRes.error ? 'No se pudo calcular (' + revesRes.error + ').' : 'Calculando… (con muchos valores, medio minuto o más)')
   const cuentaReves = datosRev && !datosRev.error && plan?.periodo ? textoCuenta(cuentaVista(datosRev.semanas, plan.periodo.desde, plan.periodo.hasta)) : ''
 
-  // Los símbolos de la caché (para la acción y el ocioso) y la prueba del paso 2 de la estrategia (con su regla de ahora).
+  // Los símbolos de la caché (para la acción y el ocioso).
   useEffect(() => { if (!inicial?.simbolos && cargaSimbolos) cargaSimbolos().then(xs => { if (vivo.current && xs?.length) setSimbolos(xs) }).catch(() => {}) }, [])
-  // §49: las pruebas de TODAS las estrategias (una lectura) y la regla de ahora de cada una: la etiqueta del desplegable y el aviso.
+  // §430: cómo le va a cada estrategia en tus listas, con su regla de ahora: la etiqueta del selector, «Comparar planes» y el texto para Claude.
   useEffect(() => {
-    if (inicial?.pruebas || !ctx) return
-    listarPruebasUsuario(ctx).then(xs => { if (vivo.current) setTodasPruebas(xs) }).catch(() => { if (vivo.current) setTodasPruebas([]) })
+    if (inicial?.combis || !ctx) return
+    leerCombinaciones(ctx).then(x => { if (vivo.current) setCombis(x) }).catch(() => {})
   }, [ctx])
-  const estadosLista = useMemo(() => estadosPrueba(tarjetas, todasPruebas), [tarjetas, todasPruebas])
-  const pruebas = useMemo(() => todasPruebas && todasPruebas.filter(p => String(p.estrategia_id) === String(estrategia?.id ?? estIdP1)), [todasPruebas, estrategia, estIdP1])
-  useEffect(() => { setResPrueba(inicial?.resultadoPrueba || null) }, [estIdP1])
-  const estado = useMemo(() => estadoPrueba(pruebas, estrategia ? reglaDe(estrategia) : null), [pruebas, estrategia])
-  useEffect(() => {
-    if (inicial?.resultadoPrueba || !ctx || !estado?.fila) return
-    let v = true
-    leerResultado(ctx, estado.fila.id).then(r => { if (v && r) setResPrueba(r.resultado) }).catch(() => {})
-    return () => { v = false }
-  }, [estado?.fila?.id])
+  const resumenes = useMemo(() => !combis ? {} : Object.fromEntries(tarjetas.map(s => [s.id, resumenDe(Object.values(combis), s)])), [tarjetas, combis])
 
   // ── Los planes guardados y las pestañas ──
   const aplica = (e) => { setA(e.a); setEstId(e.estId); setCualVersion(e.version) }
@@ -857,7 +848,7 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
   const cifrasViejas = !!clave && !!claveDelResultado && clave !== claveDelResultado
   // Lo que se enseña en «+ Añadir plan»: el final de los planes guardados ya calculados.
   useEffect(() => { if (fila && cifras && !hayCambios && clave === (calc.resultado?.clave || JSON.stringify(calc.resultado?.plan))) setFinales(x => ({ ...x, [fila.id]: cifras.seis.final })) }, [cifras, fila?.id, hayCambios])
-  const texto = () => textoParaClaudePlan({ ajustes: a1, estrategia, plan: planMotor, cifras: enLista || multi ? null : cifras, estado, resultadoPrueba: resPrueba, version, nombre: fila?.nombre || null })
+  const texto = () => textoParaClaudePlan({ ajustes: a1, estrategia, plan: planMotor, cifras: enLista || multi ? null : cifras, enListas: combis && estrategia ? resumenDe(Object.values(combis), estrategia) : undefined, version, nombre: fila?.nombre || null })
 
   // ── §128: «Comparar planes» (los planes GUARDADOS, tal como están guardados; mismo motor y misma respuesta que su pestaña) ──
   const compLeido = useRef(false), enCurso = useRef(new Map())   // §335: { clave en cálculo: los ids que la esperan }
@@ -927,12 +918,11 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
         .finally(() => enCurso.current.delete(p.clave))
     })
   }, [clavesComp])
-  // La línea de la prueba del paso 2 de la estrategia de cada plan (la de su foto), como arriba en su pestaña.
-  const pruebaComp = (id) => {
+  // Cómo le va en tus listas a la estrategia de cada plan (la de su foto).
+  const enListasDe= (id) => {
     const f = todosComp.find(p => mismoId(p.id, id)), foto = f && fotoDelPlan(f.plan)
-    if (!foto || !todasPruebas) return null
-    const e = estadoPrueba(todasPruebas.filter(p => String(p.estrategia_id) === String(foto.id)), reglaDe(foto))
-    return e ? { texto: textoAvisoPrueba(e), clave: e.clave } : null
+    if (!foto || !combis) return null
+    return resumenDe(Object.values(combis), foto) || { clave: 'sin', texto: 'Sin validar' }
   }
   const hayComparar = (planes || []).length >= 2
 
@@ -1017,7 +1007,7 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
     <div data-tarjeta="bloques" style={{ ...S.tarjeta, marginTop: 16, overflow: 'visible' }}>
       <div style={{ ...S.cabeceraTarjeta, borderRadius: `${B.radioTarjeta}px ${B.radioTarjeta}px 0 0`, display: 'flex', alignItems: 'center', gap: 2 }}>Cartera<Ayuda texto={AYUDA_PLAN.cartera} etiqueta="Cartera"/><span data-subtitulo style={{ ...S.apagado, fontWeight: 400, marginLeft: 8 }}>en qué se invierte</span></div>
       <div style={S.cuerpo}>
-        <CarteraPlan c={c} onCambia={nc => setA(x => ({ ...x, cartera: nc }))} capital={a.capital} conAportaciones={Number(a.aportacion) > 0} estrategias={tarjetas} estadosLista={estadosLista}
+        <CarteraPlan c={c} onCambia={nc => setA(x => ({ ...x, cartera: nc }))} capital={a.capital} conAportaciones={Number(a.aportacion) > 0} estrategias={tarjetas} resumenes={resumenes}
           valores={valoresLista} datosLista={datosLista} vistaLista={vistaLista} ponVista={ponVista} watchlistDe={watchlistDe} nombreVista={nombreVistaDe} estrategiaDe={estrategiaDe}
           Segmentos={Segmentos} CampoNumero={CampoNumero} Etiqueta={Etiqueta} vistas={vistasScr || []} periodo={fechasDe(a)} asiSeLee={false} inicial={inicial?.cartera || null}
           onAbrirEstrategia={p => pide({ tipo: 'paso1', est: estrategiaDe(p.estId) })}
@@ -1184,7 +1174,7 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
       {/* §135: al comparar, sin la cabecera de pasos (es de la estrategia) ni las pestañas de planes (se eligen con los círculos). */}
       {!comparando && <CabeceraPasos zona="plan" plan={nombreDe(actual) || null} onVolver={(donde) => pide({ tipo: 'volver', donde })}/>}
       {comparando ? falloPlanes && <div data-fallo-planes style={{ color: ROJO, marginBottom: 10 }}>✕ {falloPlanes}</div> : pestanasPlanes}
-      {comparando ? <ComparaPlanes planes={todosComp} elegidos={comp.elegidos || []} refs={comp.refs} resultados={resComp} prueba={pruebaComp} log={comp.log} modo={comp.modo} plegado={comp.plegado} tema={tema} vista={comp.vista || 'tarjetas'}
+      {comparando ? <ComparaPlanes planes={todosComp} elegidos={comp.elegidos || []} refs={comp.refs} resultados={resComp} enListas={enListasDe} log={comp.log} modo={comp.modo} plegado={comp.plegado} tema={tema} vista={comp.vista || 'tarjetas'}
         onVista={x => setComp(c => ({ ...c, vista: x }))} onGuardarCopia={ctx ? pideGuardarCopia : null} onPlegar={x => setComp(c => ({ ...c, plegado: x }))}
         onElegir={id => setComp(c => ({ ...c, elegidos: alterna(c.elegidos || [], id) }))} onRef={id => setComp(c => ({ ...c, refs: c.refs.includes(id) ? c.refs.filter(x => x !== id) : [...c.refs, id] }))}
         onLog={x => setComp(c => ({ ...c, log: x }))} onModo={x => setComp(c => ({ ...c, modo: x }))} onVolver={() => setComparando(false)}

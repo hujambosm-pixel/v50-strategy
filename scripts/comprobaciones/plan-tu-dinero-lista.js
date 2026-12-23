@@ -319,7 +319,7 @@ const cerca = (x, y, tol = 1e-9) => Math.abs(x - y) < tol
   const aPant = { ...aP, aportacion: 300, impuestos: 'ES-ahorro', ocioso: 'GLD', apalancamiento: 2 }   // §91: con aportaciones y oro (GLD = las velas de MA, solo para probar)
   const datosLista = { watchlist: SIMB.map(s => ({ symbol: s, name: s, list_ids: [1] })), wlLists: [{ id: 1, name: 'Degiro' }], rankingData: {} }
   const b = D.monta(React.createElement(BP, { estrategias: [est], estrategiaId: est.id, datosLista, deps: { ctx: null, calcula, calculaPorDentro: async () => { throw new Error('no') } },
-    inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL'], pruebas: [], resultadoPrueba: { periodos: [] }, ajustes: aPant } }), RDC)
+    inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL'], ajustes: aPant } }), RDC)
   for (let k = 0; k < 120 && !b.raiz.conAtributo('data-fila-cifras').length; k++) await D.espera(250)
   const txt = b.raiz.textContent
   ok(llamadas.length === 1 && JSON.stringify(llamadas[0].c) === JSON.stringify(PD.peticionPorDentro({ a: aPant, estrategia: est, wlData: {} })) && llamadas[0].p.impuestos.regimen === 'ES-ahorro' && llamadas[0].p.cartera.piezas[0].apalancamiento === 1 && llamadas[0].p.cartera.piezas[0].ocioso === 'GLD' && llamadas[0].p.dinero.aportaciones.frecuencia === 'mensual' && llamadas[0].p.dinero.aportaciones.importe === 300,
@@ -380,7 +380,7 @@ const cerca = (x, y, tol = 1e-9) => Math.abs(x - y) < tol
     const calculaU = async (p, c) => { llamadasU.push({ p, c }); const r = await E.llama(HP, { plan: p, curvas: true, cuerpoLista: c, libro: true }); const j = JSON.parse(r.cuerpo); if (r.status !== 200) throw new Error(j.error); return j }   // §343: como la app, siempre con el libro
     const aU = { ...aP, lista: Li.mergeLista({ universo: 'ndx_vol_10', modo: 'concentrado', maxPosiciones: 4 }) }
     const bU = D.monta(React.createElement(BP, { estrategias: [est], estrategiaId: est.id, datosLista, deps: { ctx: ctxU, calcula: calculaU, calculaPorDentro: async () => { throw new Error('no') } },
-      inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL'], pruebas: [], resultadoPrueba: { periodos: [] }, ajustes: aU } }), RDC)
+      inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL'], ajustes: aU } }), RDC)
     for (let k = 0; k < 120 && !bU.raiz.conAtributo('data-fila-cifras').length; k++) await D.espera(250)
     const txtU = bU.raiz.textContent
     ok(leidas.filter(x => /universo_screener/.test(x)).length === 1 && llamadasU.length === 1 && JSON.stringify(llamadasU[0].c) === JSON.stringify(PD.peticionPorDentro({ a: aU, estrategia: est, universoDatos: UD })) && !!llamadasU[0].c.universo,

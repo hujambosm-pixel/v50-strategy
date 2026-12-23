@@ -91,7 +91,7 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
     const props = { estrategias: [est], estrategiaId: 7, datosLista: { watchlist: [], wlLists: [], rankingData: {} },
       deps: { ctx: null, calcula: async (p) => { pedidos.push(p); if ((p.cartera?.piezas || []).length !== 1) throw new Error('sin motor en la prueba')
         const F2 = ['2016-01-04', '2020-01-02', '2025-12-31'], pl = (x) => F2.map(() => ({ open: x, close: x }))
-        return { evaluacion: Ev.evaluaPlan(Pc.planParaMotor(p), { fechas: F2, qqq: pl(100), etf: F2.map(() => null), spy: pl(100) }, { detalle: true }) } } }, inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL', 'SPY'], pruebas: [], resultadoPrueba: null, ajustes: ini } }
+        return { evaluacion: Ev.evaluaPlan(Pc.planParaMotor(p), { fechas: F2, qqq: pl(100), etf: F2.map(() => null), spy: pl(100) }, { detalle: true }) } } }, inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL', 'SPY'], ajustes: ini } }
     const hasta = async (cond, max = 20000) => { const t0 = Date.now(); do { await D.espera(5); try { if (cond()) { await D.espera(5); return true } } catch (_) {} } while (Date.now() - t0 < max); return false }
     const m = D.monta(React.createElement(BP, props), RDC)
     const boton = (id) => m.raiz.conAtributo('data-boton', id)[0]
@@ -148,7 +148,7 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
     const path = require('path'), React = require(path.join(R, 'node_modules', 'react')), RDC = require(path.join(R, 'node_modules', 'react-dom', 'client'))
     const BP = require(R + '/components/BuilderPlan.js').default, CP = require(R + '/lib/builder/carteraPantalla.js')
     const props = { estrategias: [est], estrategiaId: 7, datosLista: { watchlist: [], wlLists: [], rankingData: {} }, deps: { ctx: null, calcula: async () => { throw new Error('sin motor en la prueba') } },
-      inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL', 'SPY'], pruebas: [], resultadoPrueba: null, ajustes: { ...Pa.AJUSTES_PLAN, cartera: CP.carteraVacia() } } }
+      inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL', 'SPY'], ajustes: { ...Pa.AJUSTES_PLAN, cartera: CP.carteraVacia() } } }
     const m = D.monta(React.createElement(BP, props), RDC); await D.espera(60)
     ok(!m.raiz.conAtributo('data-pregunta-parte').length && m.raiz.conAtributo('data-cartera-vacia').length === 1, 'plan nuevo: la cartera vacía, sin preguntar')
     D.pulsa(m.raiz.conAtributo('data-boton', 'anadir-pieza')[0]); await D.espera(10); D.pulsa(m.raiz.conAtributo('data-anadir', 'activo')[0]); await D.espera(30)

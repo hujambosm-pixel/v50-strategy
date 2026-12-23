@@ -22,7 +22,7 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
 
 ;(async () => {
   await C0.prepara(); C0.registra(R)
-  const I = require(R + '/lib/editor/interprete.js'), Df = require(R + '/lib/editor/definicion.js'), H = require(R + '/lib/editor/historia.js'), F = require(R + '/lib/editor/fuente.js'), Az = require(R + '/lib/pruebaAzar.js'), Ex = require(R + '/lib/editor/exporta.js')
+  const I = require(R + '/lib/editor/interprete.js'), Df = require(R + '/lib/editor/definicion.js'), H = require(R + '/lib/editor/historia.js'), F = require(R + '/lib/editor/fuente.js'), Az = require(R + '/lib/fotoEstrategia.js'), Ex = require(R + '/lib/editor/exporta.js')
 
   const dias = []; for (let d = new Date('2020-03-02T00:00:00Z'); dias.length < 30; d = new Date(d.getTime() + 864e5)) { const w = d.getUTCDay(); if (w >= 1 && w <= 5) dias.push(d.toISOString().slice(0, 10)) }
   const serie = (cierres) => cierres.map((c, i) => { const o = i ? cierres[i - 1] : c; return { date: dias[i], open: o, high: Math.max(o, c), low: Math.min(o, c), close: c, volume: 1000 } })

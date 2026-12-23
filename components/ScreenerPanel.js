@@ -29,7 +29,7 @@ import { anadirAWatchlist, guardarComoLista, nombrePropuesto } from '../lib/scre
 import { guardarAlerta } from '../lib/alertas/guardadas'
 import { alertaNueva } from '../lib/alertas/pantalla'
 import { SETUPS } from '../lib/screener/oportunidades'
-import { esDeTarjetas, fotoDe } from '../lib/pruebaAzar'
+import { esDeTarjetas, fotoDe } from '../lib/fotoEstrategia'
 import TesisEnlace from './TesisEnlace'
 import BuscadorEstrategia from './BuscadorEstrategia'
 import { FilaVelas } from './BarraGrafico'

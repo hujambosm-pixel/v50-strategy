@@ -21,21 +21,20 @@ import { useState, useEffect, useMemo, useRef } from 'react'
 import { patronesDeRegla } from '../lib/patronesGrafico'   // §400
 import { B, C, S } from '../lib/builder/estilo'
 import { CabeceraPasos } from './BuilderPanel'
-import { validaDefinicion, valoresDe, esquemaDe, paraHuella } from '../lib/editor/definicion'
-import { jsonCanonico } from '../lib/lotesLab'
+import { validaDefinicion, valoresDe, esquemaDe } from '../lib/editor/definicion'
 import { GRUPOS, buscaCatalogo, nombreCond, explicacionCond, filaNueva, soloDelValor, leeCompra, escribeCompra, leeFiltro, escribeFiltro, cambiaIndice, INDICES, nombreQuien,
   leeVenta, escribeVenta, leeProteccion, leeOrden, ponModoOrden, ponAjuste, ponVelasOrden, CANCELAR_DEFECTO, ponCancelar, vigilaDesdeLaCompra, ponVigilancia, AJUSTES, fraseCompra, TIPOS_STOP, CAMPOS_STOP_TARJETA, numeroStop, anadeStopDef, cambiaTipoStopDef, quitaStopDef, ponNumeroStop, ponSalida, DEFECTO_PROTECCION,
   opcionesClasico, frasesClasico, fraseStopTarjeta, erroresFila, erroresProteccion, cuentaErroresProteccion, fraseRegla, faltaPatronOrden,
   datosSuficientes, aTexto, mueve, ORDEN_IGUAL, ORDEN_VENTA, ORDEN_STOPS, ORDEN_STOPS_MAS_ALTO, AYUDA_MODO_STOPS, leeModoStops, ponModoStops, PIEZAS, TIPOS_ORDEN, ponNivelOrden, avisoIndices, COMO_FILTRAR_INDICE, combinacionesImposibles, emaDelNivel, ponEmaNivel, trailingDe, ponDesdeAtr, trailingClasico, condTrailing, ponCondTrailing, TRAILING_CLASICO, ponRetira, ponSinPerdidas, limpiaRetira, camposStop, AYUDA_EMA_NIVEL, AYUDA_RETIRA, AYUDA_SIN_PERDIDAS } from '../lib/builder/tarjetas'
-import { partesNombre, planGuardado, avisoVersion, pruebasDeLaRegla } from '../lib/builder/versiones'
-import { listarPruebas } from '../lib/pruebaAzar'
+import { partesNombre, planGuardado } from '../lib/builder/versiones'
+import { leerCombinaciones } from '../lib/combinaciones'
+import { resumenDe } from '../lib/buscador'
 import { ctxConSesion, hayConfigSupabase } from '../lib/supabase'
 import { respondeSalida } from '../lib/tesis'
 import { Pregunta } from './VentanaPregunta'
 import { PERIODOS_DEFECTO } from '../lib/editor/lotes'
 import Ayuda from './BuilderAyuda'
 import { SelectorVelasDefecto } from './BarraGrafico'   // §398
-import BuilderGuia from './BuilderGuia'
 import BuilderDibujo from './BuilderDibujo'
 import BuilderSenales from './BuilderSenales'
 import ConLimpiar from './LimpiarBusqueda'
@@ -72,7 +71,6 @@ const etiquetaCampo = { display: 'inline-flex', flexDirection: 'row', alignItems
 const fechaCorta = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
 const AYUDA_FILTRO = 'Cada fila dice de quién es: un índice (QQQ, SPY…) o «Este valor». Se tienen que cumplir todas. Si no se cumplen, no compro nada, aunque se cumpla «Compro cuando…». No obligan a vender lo que ya tengo.'
 // La línea de ejecución dice lo que esté elegido en «Cómo compro» y en la vigilancia de los stops.
-// V9.1067: las velas semanales funcionan en el paso 1, pero no en el paso 2.
 // V9.1067: el «?» de la orden en la línea del SuperTrend.
 // §403: la orden en la entrada del patrón.
 export const AYUDA_ORDEN_PATRON = 'Compra el mismo día en que rompe el patrón que pusiste en «Compro cuando…», como una orden puesta de antemano en su nivel: el techo de la base ajustada, el asa de la taza, la línea de arriba de la bandera el máximo de la vela de la señal de «Rompe el retroceso» o la orden del triángulo, la cuña, el cambio de estructura, la base plana larga o el VCP (en el máximo de la vela que cerró sobre su línea de arriba, sobre el último máximo más bajo, sobre el techo de la base o sobre el pivote del VCP, y que baja con cada vela de máximo más bajo). Si ese día la vela abre ya por encima, compras a la apertura. Las demás condiciones de «Compro cuando…» (y los filtros) se miran al cierre del día anterior. El pivote episódico compra al cierre del día del hueco. Son los mismos días que «Han roto hoy» del screener. Ejemplo: base con techo en 108 € y suelo en 100 €, lista al cierre del lunes; el martes abre a 107,50 € y sube a 110 € → compras a 108 €; con el stop del patrón, en 100 € (arriesgas 8 ÷ 108 = 7,4 %). Si el martes abriera a 109 €, comprarías a 109 €. Con «a la apertura de la vela siguiente» comprarías el miércoles, más tarde y normalmente más caro.'
@@ -105,7 +103,7 @@ function Tarjeta({ titulo, color, derecha, children, datos, soltar = null }) {
   )
 }
 
-export default function BuilderEditor({ fila, estrategias = [], apiFetch, enlaceTesis = null, salida = null, onVolver, onGuardada, onEditorClasico, onPaso2 = null, onPaso3 = null, estadoInicial = null, enPruebaInicial = null, buscarInicial = '', menuInicial = null, abiertosInicial = null, ayudaInicial = null, anadiendoInicial = null, arrastreInicial = null, cargaSimbolos = null, cargaVelas = null, comisiones = null, pestanaInicial = 'tarjetas', panelInicial = null, senalesInicial = null, dibujoInicial = null, cambiosInicial = null, entradaBuilder = 0, sueltosInicial = null }) {
+export default function BuilderEditor({ fila, estrategias = [], apiFetch, enlaceTesis = null, salida = null, onVolver, onGuardada, onEditorClasico, onPaso2 = null, onPaso3 = null, estadoInicial = null, buscarInicial = '', menuInicial = null, abiertosInicial = null, ayudaInicial = null, anadiendoInicial = null, arrastreInicial = null, cargaSimbolos = null, cargaVelas = null, comisiones = null, pestanaInicial = 'tarjetas', panelInicial = null, senalesInicial = null, dibujoInicial = null, cambiosInicial = null, entradaBuilder = 0, sueltosInicial = null }) {
   const [est, setEst] = useState(() => estadoInicial || estadoDe(fila))
   const orig = useRef(null); if (!orig.current) orig.current = estadoDe(fila)
   const { def, valores } = est
@@ -157,16 +155,14 @@ export default function BuilderEditor({ fila, estrategias = [], apiFetch, enlace
     document.addEventListener('mousedown', fuera); document.addEventListener('touchstart', fuera); document.addEventListener('keydown', tecla)
     return () => { document.removeEventListener('mousedown', fuera); document.removeEventListener('touchstart', fuera); document.removeEventListener('keydown', tecla) }
   }, [anadiendo])
-  const [guia, setGuia] = useState(false)
   const [guardando, setGuardando] = useState(false)
   const [msg, setMsg] = useState(null)
-  // §63: las pruebas del paso 2 de la estrategia de partida, con su regla de ahora. Con alguna, cambiar la regla crea «· versión 2» y la original se queda como está.
-  const [enPrueba, setEnPrueba] = useState(enPruebaInicial || [])
-  const [falloPruebas, setFalloPruebas] = useState(false)
+  // §430: cómo le va en tus listas con la regla guardada («Mejores combinaciones»), para decirlo junto a la versión. undefined: no se sabe.
+  const [enListas, setEnListas] = useState(undefined)
   useEffect(() => {
-    if (enPruebaInicial || !fila?.id || !hayConfigSupabase()) return
+    if (!fila?.id || !hayConfigSupabase()) return
     let vivo = true
-    listarPruebas(ctxConSesion(), fila.id).then(xs => { if (vivo) setEnPrueba(pruebasDeLaRegla(xs, orig.current.def, orig.current.valores)) }).catch(() => { if (vivo) setFalloPruebas(true) })
+    leerCombinaciones(ctxConSesion()).then(x => { if (vivo) setEnListas(resumenDe(Object.values(x), fila)) }).catch(() => {})
     return () => { vivo = false }
   }, [fila?.id])
   const [preguntaTesis, setPreguntaTesis] = useState(null)   // §63: la ventana de cambios sin guardar al ir a una tesis: { seguir, fallo }
@@ -209,19 +205,18 @@ export default function BuilderEditor({ fila, estrategias = [], apiFetch, enlace
   // V9.1069: las filas que, con esta forma de comprar, nunca (o casi nunca) dejan comprar: junto a la fila y en «Comprobación».
   const imposibles = useMemo(() => { try { return combinacionesImposibles(def, valoresEf) } catch (_) { return [] } }, [def, valoresEf])
   const imposible = (tarjeta, k) => imposibles.find(x => x.tarjeta === tarjeta && x.k === k) || null
-  const cambiaRegla = jsonCanonico(paraHuella(def, valores)) !== jsonCanonico(paraHuella(orig.current.def, orig.current.valores))
-  const plan = planGuardado({ fila, est, orig: orig.current, enPrueba, estrategias, cambiaRegla })
+
+  const plan = planGuardado({ fila, est, orig: orig.current })
   const version = partesNombre(fila?.name).version
   // V9.1073: la barra de arriba. conPrueba: las tarjetas con las casillas de prueba (lo que guardaría «Guardar en la estrategia»).
   const conPrueba = useMemo(() => { try { return conCasillas(est, cambiosPrueba, opcionesCasillas(est.def, valoresEf, sueltos)) } catch (_) { return est } }, [est, cambiosPrueba, valoresEf, sueltos])
   const errConPrueba = useMemo(() => { try { return validaDefinicion(conPrueba.def, conPrueba.valores) } catch (e) { return [e.message] } }, [conPrueba])
   const cambiado = hayCambios(orig.current, conPrueba), nueva = !fila?.id
   const cambiosBarra = useMemo(() => cambiado ? listaCambios(orig.current, conPrueba) : [], [cambiado, conPrueba])
-  const planBarra = (cambiado || nueva) ? planGuardado({ fila, est: conPrueba, orig: orig.current, enPrueba, estrategias, cambiaRegla: jsonCanonico(paraHuella(conPrueba.def, conPrueba.valores)) !== jsonCanonico(paraHuella(orig.current.def, orig.current.valores)) }) : null
   const puedeGuardarBarra = (cambiado || nueva) && !hayErrores && !errConPrueba.length && !guardando
-  const estado = fila?.copiaDe ? `Copia de «${fila.copiaDe}». La original y sus pruebas no cambian.`
+  const estado = fila?.copiaDe ? `Copia de «${fila.copiaDe}». La original no cambia.`
     : !fila?.id ? 'Estrategia nueva · todavía sin guardar'
-    : `Versión ${version} · ${enPrueba.length ? `probada en ${enPrueba.length > 1 ? 'las pruebas' : 'la prueba'} ${enPrueba.map(x => `«${x}»`).join(', ')}` : 'sin probar todavía'}`
+    : `Versión ${version}${enListas === undefined ? '' : ` · ${enListas ? enListas.texto : 'sin validar todavía'}`}`
   const indiceActual = filtro.filas.find(f => f.quien !== 'valor')?.quien
 
   // ── Cambios desde las tarjetas ──
@@ -270,8 +265,8 @@ export default function BuilderEditor({ fila, estrategias = [], apiFetch, enlace
       const res = await apiFetch('/api/strategies', { method: pl.metodo, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(pl.cuerpo) })
       const j = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(j.errores ? j.errores.join(' ') : (j.error || `HTTP ${res.status}`))
-      guardada.current = { ...pl.cuerpo, ...j, id: j?.id || pl.cuerpo.id }   // §72: tras «Guardar», los pasos de arriba siguen con esta (puede ser «· versión 2»)
-      onGuardada?.(guardada.current, { version: pl.version, ...info })
+      guardada.current = { ...pl.cuerpo, ...j, id: j?.id || pl.cuerpo.id }   // §72: tras «Guardar», los pasos de arriba siguen con esta
+      onGuardada?.(guardada.current, { ...info })
       setGuardando(false)
       return true
     } catch (e) { alFallar(`No se pudo guardar: ${e.message}`) }
@@ -285,7 +280,7 @@ export default function BuilderEditor({ fila, estrategias = [], apiFetch, enlace
     await guardaPlan(plan)
   }
   // «Guardar en la estrategia» (V9.1054; V9.1073: en la barra de arriba): las tarjetas con las casillas de prueba pasan a la
-  // estrategia con la regla de versiones de siempre (si está en una prueba, «· versión 2») y se sigue en la misma pestaña, con la
+  // estrategia y se sigue en la misma pestaña, con la
   // estrategia guardada.
   const guardaValores = async () => {
     if (guardando) return false
@@ -293,8 +288,7 @@ export default function BuilderEditor({ fila, estrategias = [], apiFetch, enlace
     const est2 = conPrueba   // V9.1067: con los enlazados
     let errs = []; try { errs = validaDefinicion(est2.def, est2.valores) } catch (e) { errs = [e.message] }
     if (errs.length || errNombre) { setMsgValores(`No se puede guardar: ${errNombre || errs[0]}`); return false }
-    const cambia2 = jsonCanonico(paraHuella(est2.def, est2.valores)) !== jsonCanonico(paraHuella(orig.current.def, orig.current.valores))
-    const plan2 = planGuardado({ fila, est: est2, orig: orig.current, enPrueba, estrategias, cambiaRegla: cambia2 })
+    const plan2 = planGuardado({ fila, est: est2, orig: orig.current })
     if (plan2.metodo === 'ninguno') { volverGuardados(); return true }
     return guardaPlan(plan2, { quedarse: true, pestana }, setMsgValores)
   }
@@ -306,7 +300,7 @@ export default function BuilderEditor({ fila, estrategias = [], apiFetch, enlace
   // §63: ir a una tesis con cambios sin guardar: la misma ventana que en el paso 3. §72: también con la ruta de arriba, los pasos, el menú, el
   // logo y «Salir» (salida: un ref; la página pregunta por él antes de salir del Builder, como en el paso 3).
   const guardiaTesis = (seguir) => { if (cambiado) { setMsgValores(null); setPreguntaTesis({ seguir }) } else seguir() }
-  useEffect(() => { if (salida) salida.current = (seguir) => { if (!cambiado) return false; setGuia(false); setMsgValores(null); setPreguntaTesis({ seguir }); return true } })
+  useEffect(() => { if (salida) salida.current = (seguir) => { if (!cambiado) return false; setMsgValores(null); setPreguntaTesis({ seguir }); return true } })
   useEffect(() => () => { if (salida) salida.current = null }, [])
   const respondeTesis = async (que) => {
     const d = preguntaTesis
@@ -316,7 +310,7 @@ export default function BuilderEditor({ fila, estrategias = [], apiFetch, enlace
   }
   const abreClasico = () => onEditorClasico?.({ id: fila?.id ?? null, name: est.nombre, description: est.descripcion, definition: def, params: { ...valores } })
 
-  if (guia) return <BuilderGuia onVolver={() => setGuia(false)} volverTexto="← Volver a la estrategia"/>
+
 
   const busqueda = buscaCatalogo(buscar), grupos = busqueda.grupos
   const enlaceModo = (modo, onClick) => <>{modo === 'todas' ? 'se cumplen todas' : 'basta con una'} · <button style={{ ...S.enlace, fontSize: 13 }} onClick={onClick}>cambiar a «{modo === 'todas' ? 'al menos una' : 'todas'}»</button></>
@@ -376,7 +370,7 @@ export default function BuilderEditor({ fila, estrategias = [], apiFetch, enlace
 
   return (
     <div style={S.pagina}>
-      {/* §45 y §54: la cabecera B; el paso 2 («Probarla contra el azar») abre la estrategia GUARDADA (una nueva, al guardarla). */}
+      {/* §45 y §54: la cabecera B; el paso 2 («Validar») abre la estrategia GUARDADA (una nueva, al guardarla). */}
       <CabeceraPasos actual={1} estrategia={est.nombre.trim() || null} onVolver={(donde) => guardiaTesis(() => onVolver?.(donde))} enlace={enlaceTesis?.('estrategia', fila?.id, guardiaTesis)} onPaso={onPaso2 ? (n) => guardiaTesis(() => { const f = guardada.current || fila; if (n === 2 && f?.id) onPaso2(f) }) : null}
         desactivados={nueva ? { 2: 'Guárdala primero: se valida la estrategia tal como está guardada' } : {}}
         onUsar={onPaso3 ? (destino) => guardiaTesis(() => { const f = guardada.current || fila; if (f?.id) onPaso3(f, destino) }) : null}
@@ -402,11 +396,11 @@ export default function BuilderEditor({ fila, estrategias = [], apiFetch, enlace
             {cambiado ? <>● Probando cambios sin guardar: {resumenCambios(cambiosBarra)}</> : nueva ? '● Estrategia nueva: todavía sin guardar' : '✓ Sin cambios: ves la estrategia guardada'}
           </span>
           {msgValores && <span data-error-barra style={{ color: ROJO, fontSize: 13 }}>{msgValores}</span>}
-          {falloPruebas && <span data-aviso="pruebas-sin-leer" style={{ color: AMARILLO, fontSize: 13 }}>⚠ No se han podido leer sus pruebas: si cambias la regla, se guardará sobre esta misma</span>}
+
           <button data-boton="volver" style={cambiado && !guardando ? S.boton : S.botonDesactivado} disabled={!cambiado || guardando} onClick={volverGuardados}
             title="Deshace los cambios de las tarjetas y de las casillas de prueba: la estrategia queda como está guardada">Descartar cambios</button>
           <button data-boton="guardar-valores" style={puedeGuardarBarra ? S.botonVerde : S.botonDesactivado} disabled={!puedeGuardarBarra} onClick={guardaValores}
-            title={hayErrores || errConPrueba.length ? 'La regla tiene errores: corrígelos para guardar' : planBarra?.version ? avisoVersion(planBarra.version) : 'Guarda las tarjetas y las casillas de prueba en la estrategia; sigues en esta pestaña'}>{guardando ? 'Guardando…' : 'Guardar'}</button>
+            title={hayErrores || errConPrueba.length ? 'La regla tiene errores: corrígelos para guardar' : 'Guarda las tarjetas y las casillas de prueba en la estrategia; sigues en esta pestaña'}>{guardando ? 'Guardando…' : 'Guardar'}</button>
         </span>
       </div>
       {/* V9.1054: tres pestañas. «Tarjetas» es el editor; las otras dos dibujan la regla de la pantalla (con sus cambios sin guardar) y,
@@ -670,14 +664,14 @@ export default function BuilderEditor({ fila, estrategias = [], apiFetch, enlace
                 ? `✓ Hay datos suficientes: la condición más larga necesita ${datos.necesita} velas previas.`
                 : `✓ Necesita ${datos.necesita} velas previas: se cargarán automáticamente.`}</li>}
               {datos?.falta && <li data-comprueba="faltan" style={{ color: ROJO }}>{datos.falta.sinDatos
-                ? `✕ ${nombreQuien(datos.falta.ticker)} todavía no está en los precios guardados de la app: el backtest lo descarga, pero la prueba contra el azar (paso 2) no lo puede usar y el filtro no dejaría comprar nunca.`
+                ? `✕ ${nombreQuien(datos.falta.ticker)} todavía no está en los precios guardados de la app: el backtest lo descarga, pero sin él el filtro no dejaría comprar nunca.`
                 : `✕ Para empezar el ${fechaCorta(datos.desdePeriodo)} hacen falta datos desde el ${fechaCorta(datos.falta.hace)}, y ${nombreQuien(datos.falta.ticker)} solo tiene desde el ${fechaCorta(datos.falta.tiene)}.`}</li>}
               {imposibles.map((x, k) => <li key={`imp${k}`} data-comprueba="combinacion" data-nivel={x.nivel} style={{ color: AMARILLO }}>⚠ {x.texto}</li>)}
               {nErrores > 0 && <li data-comprueba="errores" style={{ color: ROJO }}>✕ {plural(nErrores, 'error', 'errores')} en {zonas.map(([z]) => z).join(', ').replace(/, ([^,]*)$/, ' y $1')}</li>}
               {errClasico.map((e, k) => <li key={k} data-error-clasico style={{ color: ROJO, fontSize: 13 }}>{e}</li>)}
             </ul>
           </Tarjeta>
-          {plan.version && <div data-aviso="version" style={{ background: C.avisoFondo, border: `1px solid ${AMARILLO}`, borderRadius: B.radioBoton, padding: 12, marginBottom: 12, color: B.texto }}>{avisoVersion(plan.version)}</div>}
+
           {<button style={hayErrores || guardando ? S.botonDesactivado : S.botonVerde} disabled={hayErrores || guardando} onClick={guarda}>{guardando ? 'Guardando…' : 'Guardar y validar ›'}</button>}
           {hayErrores && <div data-aviso="corrige" style={{ ...S.secundario, marginTop: 6 }}>Corrige lo que está en rojo para continuar.</div>}
           {msg && <div style={{ color: ROJO, marginTop: 6 }}>{msg}</div>}
@@ -686,7 +680,7 @@ export default function BuilderEditor({ fila, estrategias = [], apiFetch, enlace
       </>}
 
       {preguntaTesis && (
-        <Pregunta id="sin-guardar" texto={`Tienes cambios sin guardar en «${est.nombre.trim() || 'Sin nombre'}».`} detalle={planBarra?.version ? avisoVersion(planBarra.version) : null} aviso={preguntaTesis.fallo ? msgValores : null}>
+        <Pregunta id="sin-guardar" texto={`Tienes cambios sin guardar en «${est.nombre.trim() || 'Sin nombre'}».`} aviso={preguntaTesis.fallo ? msgValores : null}>
           <button data-salida="guardar" disabled={!puedeGuardarBarra} onClick={() => respondeTesis('guardar')} style={puedeGuardarBarra ? S.botonVerde : S.botonDesactivado}>{guardando ? 'Guardando…' : 'Guardar'}</button>
           <button data-salida="salir" disabled={guardando} onClick={() => respondeTesis('salir')} style={S.boton}>Salir sin guardar</button>
           <button data-salida="cancelar" disabled={guardando} onClick={() => respondeTesis('cancelar')} style={S.boton}>Cancelar</button>

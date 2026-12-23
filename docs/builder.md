@@ -4941,3 +4941,15 @@ Cuarto y último paso del plan del 23/12 (bocetos/oportunidades-hoy.html).
 - **Lista de Estrategias:** la columna «En tus listas» sustituye a «Prueba contra el azar»; sin nada calculado, a la estrategia le toca «Validarla».
 - **La prueba con un solo valor** (`BuilderAzar.js`, tabla `pruebas_azar`) sigue detrás de «Prueba de antes, con un solo valor ›» hasta que Sergi vea la nueva. En los planes, la etiqueta «sin prueba / no pasa» del selector de estrategia sigue mirando esa prueba: cambiarla al retirarla.
 - Sin cambios en la base. Ninguna cifra cambia. Comprobación: `validar.js`.
+
+## §430 — Fuera la prueba contra el azar con un solo valor
+
+Pedido por Sergi («No quiero restos»). La sustituyen «Validar» (§429) y «Mejores combinaciones» (§426), que comparan con copias al azar sobre listas enteras. Lo de §43–§46, §49, §59 y §63–§64 sobre esa prueba queda como historia.
+
+- **Retirado:** `BuilderAzar*.js`, `BuilderGuia.js`, `BorrarPrueba.js`, `lib/pruebaAzar.js`, `azarReglas.js`, `azarGraficos.js`, `resultadoAzar.js`, `lib/builder/ayuda.js` y sus comprobaciones (`prueba-azar`, `azar-reglas`, `azar-graficos`, `azar-stops`, `pruebasAzarSeguridad`, `prueba-ema20/`). Siguen los azares de Optimización y Backtesting (`lib/azar.js`, `lib/azarCartera.js`).
+- **`lib/fotoEstrategia.js`** (nuevo): la foto de una estrategia, su regla, sus índices y `preparaPeriodo`, sin cambios; lo usan los planes, las alertas, las señales y «Para hoy».
+- **Guardar:** siempre sobre la misma estrategia (ya no se crea «· versión 2», que solo existía para no tocar una regla con prueba congelada). Para conservar la anterior, «Duplicar».
+- **Borrar una estrategia** (`BorrarEstrategia.js`): borra también sus resultados en «Mejores combinaciones»; los planes se quedan.
+- **En su lugar, «En tus listas»:** junto a la versión en el editor, en el selector de estrategia de los planes, en «Comparar planes» y en el texto para Claude.
+- **«Señales en el gráfico»** sin valor elegido: caja en el centro que dice qué hacer, un ejemplo y dónde está «Validar»; el buscador, más ancho.
+- **Base:** las tablas `pruebas_azar*` quedan sin uso, vacías. `sql/pruebas_azar_retirar.sql` las borra (con REVERSIÓN); sin aplicar hasta el OK de Sergi. Ninguna cifra cambia.

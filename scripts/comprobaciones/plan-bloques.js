@@ -199,7 +199,7 @@ const FOTO = { id: 'x', name: 'Cruce de medias 50/200', definition: EMA, params:
     let pedidos = []
     const a2 = { activo: 'AAPL', ocioso: 'GLD', peso: 60, dineroLibre: 'tope', bloques: [Pa.bloqueNuevo('b2', 40, 'MSFT', 'y')] }
     const props = (ini) => ({ estrategias: [FOTO, estS], estrategiaId: 'x', datosLista: { watchlist: [{ symbol: 'AAPL', name: 'Apple', list_ids: [] }, { symbol: 'MSFT', name: 'Microsoft', list_ids: [] }], wlLists: [], rankingData: {} },
-      deps: { ctx: null, calcula: async (...xs) => { pedidos.push(xs); throw new Error('sin motor en la prueba') } }, inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL', 'MSFT', 'GLD'], pruebas: [], resultadoPrueba: null, ...ini } })
+      deps: { ctx: null, calcula: async (...xs) => { pedidos.push(xs); throw new Error('sin motor en la prueba') } }, inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL', 'MSFT', 'GLD'], ...ini } })
     const hasta = async (cond, max = 20000) => { const t0 = Date.now(); do { await D.espera(5); try { if (cond()) { await D.espera(5); return true } } catch (_) {} } while (Date.now() - t0 < max); return false }
     // §335: la pantalla con la CARTERA ÚNICA: un plan de dos partes se abre como una cartera de dos piezas con estrategia (60 % y 40 %).
     const m = D.monta(React.createElement(BP, props({ ajustes: a2 })), RDC); await hasta(() => m.raiz.conAtributo('data-pieza').length === 2)
@@ -233,7 +233,7 @@ const FOTO = { id: 'x', name: 'Cruce de medias 50/200', definition: EMA, params:
     const pGuardado = Pa.planDe({ ...Pa.AJUSTES_PLAN, ...conLista, periodo: 'todo' }, FOTO, null, deId), pUno = Pa.planDe({ ...Pa.ajustesDe(pGuardado), bloques: undefined, peso: undefined }, FOTO)
     const filasC = [{ id: 1, nombre: 'Dos bloques', huella: 'h', created_at: '2026-10-01T10:00:00Z', updated_at: '2026-10-01T10:00:00Z', plan: pGuardado },
       { id: 2, nombre: 'Uno', huella: 'h2', created_at: '2026-10-01T10:00:00Z', updated_at: '2026-10-01T10:00:00Z', plan: pUno }]
-    const m3 = D.monta(React.createElement(BP, { ...props({}), inicial: { planes: filasC, orden: ['g1', 'g2'], pestana: 'g1', simbolos: ['AAPL', 'MSFT', 'GLD'], pruebas: [], anchoPestanas: 1400, comparando: true, compararElegidos: [1, 2] } }), RDC)
+    const m3 = D.monta(React.createElement(BP, { ...props({}), inicial: { planes: filasC, orden: ['g1', 'g2'], pestana: 'g1', simbolos: ['AAPL', 'MSFT', 'GLD'], anchoPestanas: 1400, comparando: true, compararElegidos: [1, 2] } }), RDC)
     await hasta(() => pedidos.some(x => x[2]))
     const pc = pedidos.find(x => x[2])
     ok(pc && pc[0].cartera?.piezas?.length === 2 && pc[2].b2 && pc[2].b2.cfg.capitalIni === 10000 * 0.4 && JSON.stringify(pc[2].b2.symbols) === '["AAPL","MSFT"]' && !pc[2].e, `«Comparar planes» calcula el plan de dos bloques con lista: petición del bloque 2 con 4.000 € (${pc ? Object.keys(pc[2]) : 'nada'})`)

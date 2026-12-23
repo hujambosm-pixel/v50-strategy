@@ -10,7 +10,7 @@
 import { exigeAuth } from '../../lib/verificaJwt'
 import { velasCerradasDe } from './screener-tecnico'
 import { senalConVelas } from '../../lib/screener/senales'
-import { tickersDe } from '../../lib/pruebaAzar'
+import { tickersDe } from '../../lib/fotoEstrategia'
 import { esDefinicionEditor } from '../../lib/editor/fuente'
 import { validaDefinicion } from '../../lib/editor/definicion'
 

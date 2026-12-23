@@ -107,7 +107,7 @@ const txt = (x) => JSON.stringify(x)
   const aV = { ...Pa.AJUSTES_PLAN, activo: 'AAPL', aportacion: 300, activo: 'AAPL', ocioso: 'LIQUIDEZ', donde: 'lista', lista: Li.mergeLista({ universo: 'vista:5', modo: 'concentrado' }) }
   const props = (ini = {}) => ({ estrategias: [est], estrategiaId: est.id, datosLista: { watchlist: [], wlLists: [], rankingData: {} },
     deps: { ctx: null, calcula: async (p, cuerpoLista) => { cuerpos.push(cuerpoLista); throw new Error('no calcula') }, semanasVista: async (v) => { pedidas.push(v); return datosSem } },
-    inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL'], pruebas: [], resultadoPrueba: { periodos: [] }, cartera: { abiertas: ['e'], valores: ['e'] }, ajustes: aV, vistasScreener: vistas, ...ini } })
+    inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL'], cartera: { abiertas: ['e'], valores: ['e'] }, ajustes: aV, vistasScreener: vistas, ...ini } })
   const h = renderToString(React.createElement(BP, props())).split('<!-- -->').join('')
   ok(h.includes('la vista «Poca deuda»') && h.includes('data-elige-vista') && h.includes('>Poca deuda</option>') && h.includes('>Crecer barato</option>') && h.includes('Leyendo la vista del screener…') && !h.includes('seleccionados'),
     'con una vista: el resumen la nombra, el desplegable lista tus vistas, se está leyendo y no sale el selector de valores')
@@ -149,7 +149,7 @@ const txt = (x) => JSON.stringify(x)
     let revesDe = datosRev
     const props2 = () => ({ estrategias: [est], estrategiaId: est.id, datosLista: { watchlist: [], wlLists: [], rankingData: {} },
       deps: { ctx: null, calcula: async (p, cu) => { cuerpos2.push(cu); return { evaluacion: Ev.evaluaPlan(p, datosDe(p, cu), { detalle: true }) } }, semanasVista: async (v, f) => { pedidas2.push(f || null); return f ? revesDe : datosNorm } },
-      inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL'], pruebas: [], resultadoPrueba: { periodos: [] }, cartera: { abiertas: ['e'], valores: ['e'] }, ajustes: { ...aV, aportacion: 0 }, vistasScreener: vistas2 } })
+      inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL'], cartera: { abiertas: ['e'], valores: ['e'] }, ajustes: { ...aV, aportacion: 0 }, vistasScreener: vistas2 } })
     const m3 = D.monta(React.createElement(BP, props2()), RDC)
     const t3 = () => m3.raiz.textContent, selR = () => m3.raiz.busca(n => n.hasAttribute && n.hasAttribute('data-select-reves'))
     await hasta(() => !!selR())

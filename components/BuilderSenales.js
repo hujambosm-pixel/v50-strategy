@@ -56,8 +56,8 @@ const AYUDA_LINEA = `${QUE_ES_LINEA_BAJISTA} En el gráfico: AMARILLA la línea 
 const AYUDA_ETIQUETAS = 'Cada operación lleva arriba su resultado: (precio de venta / precio de compra − 1) × 100, la misma cuenta que las etiquetas de «Backtest de un valor». Verde si gana, rojo si pierde. La que sigue abierta al final, con el cierre de la última vela y «(abierta)». Ejemplo: compras a 100 € y vendes a 98,40 € → «−1,6 %».'
 // V9.1062: el «?» de los swings de la leyenda: los dos tramos y el stop rojo.
 const AYUDA_SWINGS = `${NOTA_LINEA_SWING} El stop activo (rojo) solo se dibuja mientras hay una operación abierta; donde coincide con el mínimo de swing en vigor, se ve solo el rojo.`
-const AYUDA = 'Las flechas son las compras (▲ verde, en la vela en que se compra) y las ventas (▼ naranja) que hace el motor con esta regla en este valor y estas fechas: las mismas de «Backtest de un valor» y de la prueba del paso 2. Las franjas de debajo de las velas dicen, vela a vela, si se cumple cada condición y cada pieza (la ruptura, tocar el stop, tener una operación abierta; pintado = sí) y van en la misma escala de tiempo: cada marca queda justo debajo de su vela, también al hacer zoom. La zona gris es donde el filtro no deja comprar.'
-const AYUDA_ENSAYO = 'El ensayo son los años 2010–2015, ANTES de los que usa el paso 2 (2016–2025). Ajustar la regla mirando 2016–2025 y luego probarla en esos mismos años sería hacer trampa sin querer: la regla saldría bien porque se ha hecho a la medida de esos años. Ejemplo: si aquí cambias el máximo de 20 a 25 velas porque en 2010–2015 compra mejor, el paso 2 dirá después si eso funciona en años que no has mirado.'
+const AYUDA = 'Las flechas son las compras (▲ verde, en la vela en que se compra) y las ventas (▼ naranja) que hace el motor con esta regla en este valor y estas fechas: las mismas de «Backtest de un valor». Las franjas de debajo de las velas dicen, vela a vela, si se cumple cada condición y cada pieza (la ruptura, tocar el stop, tener una operación abierta; pintado = sí) y van en la misma escala de tiempo: cada marca queda justo debajo de su vela, también al hacer zoom. La zona gris es donde el filtro no deja comprar.'
+const AYUDA_ENSAYO = 'El ensayo son los años 2010–2015, ANTES de los que usa «Validar» (2016–2025). Ajustar la regla mirando 2016–2025 y luego probarla en esos mismos años sería hacer trampa sin querer: la regla saldría bien porque se ha hecho a la medida de esos años. Ejemplo: si aquí cambias el máximo de 20 a 25 velas porque en 2010–2015 compra mejor, el paso 2 dirá después si eso funciona en años que no has mirado.'
 // V9.1080: «Últimos N años», como en «Backtest de un valor» (lib/periodo.js normalizaPeriodo: desde hoy − N años hasta hoy).
 const AYUDA_ANIOS = (ejemplo) => `Últimos N años: desde hoy hacia atrás. Ejemplo: N = 5 → del ${ejemplo} al último día con cotización. Son las mismas fechas que «Últimos N años» en «Backtest de un valor», así que las dos pantallas se pueden comparar. No se guarda en la estrategia.`
 const AYUDA_CASILLAS = 'Cada casilla es un número de la regla. Cambiarla es solo para probar: el gráfico y las cifras se recalculan al momento, pero la estrategia no cambia. Ejemplo: con «Compro: máximo de 20 velas», escribe 25 y verás las compras con 25; la estrategia sigue con 20 hasta que pulses «Guardar» (arriba). Al salir del paso 1 y volver a entrar, salen siempre los valores guardados.'
@@ -523,6 +523,7 @@ export default function BuilderSenales({ def, valores, guardado = null, interval
   const distintos = casillas.filter(y => { const g = enGuardado(y.campo), v = valorCampo(prueba.def, prueba.valores, y.campo); return g != null && v !== g })
   const velasCambiadas = intervalo !== intervaloGuardado
 
+  const hayValor = (s) => valoresLista.some(v => v.simbolo === s)
   if (error) return <div data-senales="error" style={{ color: ROJO, padding: '12px 4px' }}>{error}</div>
   const seg = (activo) => ({ fontFamily: B.letra, fontSize: 13, minHeight: 34, padding: '0 12px', cursor: 'pointer', border: `1px solid ${activo ? AZUL : B.borde}`, background: activo ? C.hover : B.fondo, color: activo ? B.titulo : B.secundario, fontWeight: activo ? 600 : 400 })
   const nombreEnsayo = ensayo.aviso ? `Ensayo · ${ensayo.desde.slice(0, 4)}–${ensayo.hasta.slice(0, 4)}` : 'Ensayo · 2010–2015'
@@ -533,7 +534,7 @@ export default function BuilderSenales({ def, valores, guardado = null, interval
       <div data-columna-izquierda style={{ flex: '999 1 700px', minWidth: 0 }}>
       <div data-fila-arriba style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600, color: B.titulo, fontFamily: B.letra, fontSize: B.base }}>Valor:
-          <BuscadorValor valores={valoresLista} valor={simbolo} onCambia={setSimbolo}/>
+          <BuscadorValor valores={valoresLista} valor={simbolo} onCambia={setSimbolo} anchoCampo="18ch"/>
         </span>
         <span role="group" aria-label="Fechas" style={{ display: 'inline-flex', alignItems: 'center' }}>
           <button data-fechas="ensayo" aria-pressed={!otras && !anios} onClick={() => { setOtras(false); setAnios(false) }} style={{ ...seg(!otras && !anios), borderRadius: '6px 0 0 6px' }}>{nombreEnsayo}</button>
@@ -571,7 +572,13 @@ export default function BuilderSenales({ def, valores, guardado = null, interval
       {errPrueba.length > 0 && <div data-error-prueba style={{ color: ROJO, marginTop: 6 }}>{errPrueba.map((e, k) => <div key={k}>{e}</div>)}</div>}
       {cargando && <div style={{ ...S.apagado, marginTop: 8 }}>Leyendo los precios guardados…</div>}
       {fallo && <div style={{ color: ROJO, marginTop: 8 }}>{fallo}</div>}
-      {!cargando && !vs.length && !fallo && <div style={{ ...S.apagado, marginTop: 8 }}>Elige un valor para ver las señales.</div>}
+      {!cargando && !vs.length && !fallo && (simbolo ? <div style={{ ...S.apagado, marginTop: 8 }}>Elige un valor para ver las señales.</div>
+        : <div data-sin-valor style={{ margin: '28px auto', maxWidth: 520, textAlign: 'center', border: `1px dashed ${B.borde}`, borderRadius: B.radioTarjeta, padding: '28px 20px', color: B.secundario }}>
+          <div style={{ fontSize: 17, fontWeight: 700, color: B.titulo, marginBottom: 6 }}>Elige un valor para ver las señales</div>
+          <div style={{ marginBottom: 14 }}>Verás en su gráfico dónde habría comprado y vendido esta estrategia, y cómo le fue.</div>
+          {hayValor('AAPL') && <button type="button" data-ver-ejemplo style={S.boton} onClick={() => setSimbolo('AAPL')}>Ver un ejemplo con Apple (AAPL)</button>}
+          <div style={{ ...S.apagado, marginTop: 14 }}>Para saber si funciona en listas enteras, ve a «2 Validar», arriba a la derecha.</div>
+        </div>)}
       {r && !conVelas && !errPrueba.length && r.avisos.map((a, k) => <div key={k} data-aviso-senales style={{ color: AMARILLO, fontSize: 13, marginTop: 8 }}>{a}</div>)}
       {conVelas && !errPrueba.length && <section data-columna-grafico style={{ marginTop: 10, minWidth: 0 }}>
           <div data-contador style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center', margin: '0 0 6px', color: B.texto, fontSize: 13 }}>

@@ -1,4 +1,4 @@
-// components/BuilderAyuda.js — el «?» de ayuda del Builder (los textos, en lib/builder/ayuda.js). Se abre al pasar el ratón
+// components/BuilderAyuda.js — el «?» de ayuda del Builder. Se abre al pasar el ratón
 // y al tocarlo (en el móvil), y se cierra al tocar fuera, con Escape o si la página se desplaza.
 // V9.1065: la ventana SIEMPRE cabe entera en la pantalla. Va en un portal (fuera de su tarjeta: nada la recorta) y con posición fija.
 // Se mide con el texto puesto: debajo del «?» si cabe, si no encima; si no cabe en ninguno de los dos lados, se ensancha (300, 420 y
