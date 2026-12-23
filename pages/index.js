@@ -57,7 +57,7 @@ import { listasParaBuscar, reglasDeReparto, intervaloDe, DESDE as BUSCAR_DESDE, 
 import { esUniversoBt, cargaUniversoBt, estadoUniversoBt, esUniversoConLista } from '../lib/universoBacktesting'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1493'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1494'.replace('Trading Simulator ','')
 // memo: una vez montada, la pantalla 🎯 se queda montada (oculta) al cambiar de sección; así no se vuelve a pintar
 // con cada render de la página mientras sus props no cambien (todas son estables: estado, apiFetch y onProbarOptimiza).
 const OptimizacionPanelMemo = memo(OptimizacionPanel)
@@ -86,6 +86,7 @@ import GanttChart from '../components/GanttChart'
 import MetricRow from '../components/MetricRow'
 import DiagnosticoPanel, { AvisoSinOperaciones } from '../components/DiagnosticoPanel'
 import { destinoDeUrl } from '../lib/alertas/notificacion'
+import { useParaHoy, PanelParaHoy, FichaValor, lineasDePlan } from '../components/ParaHoy'   // §427: «Para hoy» y la ficha del valor
 import { useAlertas, PanelAlertas, VentanaAlerta, useEstiloLineas, BandejaAlertas, TarjetaAlerta, EstiloAlertas, alertaDeGrupo } from '../components/PanelAlertas'   // §218: las alertas nuevas
 import { lineasDeAlertas, reglaArrastrada, alertaNueva, velaDeSalto, precioDeAlerta } from '../lib/alertas/pantalla'
 import { esHoras } from '../lib/alertas/motor'
@@ -1069,7 +1070,10 @@ export default function Home() {
   //   top:    { scoreMetricas, scoreMetSeñ, cagr, profit, winRate, maxDD, ops, stratName, stratId, intervalo, updatedAt }
   // }
   // Orden del sidebar Watchlist: 'scoreHistorico'|'scoreCompleto'|'alfabetico'
-  const [wlSortMode,setWlSortMode]=useState('scoreHistorico')
+  // §427: y 'variacion' (cambio de hoy) | 'fuerza' (fuerza relativa del screener), sin la nota ni la estrategia; se recuerdan en el navegador.
+  const [wlSortMode,setWlSortModeE]=useState('scoreHistorico')
+  const setWlSortMode=v=>{setWlSortModeE(v);try{localStorage.setItem('watchlist.orden',v)}catch(_){}}
+  useEffect(()=>{try{const v=localStorage.getItem('watchlist.orden');if(v==='variacion'||v==='fuerza'||v==='alfabetico')setWlSortModeE(v)}catch(_){}},[])
   // Dropdown para cambiar estrategia activa desde el header
   const [stratDropOpen,setStratDropOpen]=useState(false)
   // Panel de gestión de Watchlist (reemplaza el área de gráfico)
@@ -1104,7 +1108,7 @@ export default function Home() {
   const [saltoElegido,setSaltoElegido]=useState(null)      // §420: el aviso pulsado en «Saltaron» o en la bandeja (se marca en su vela)
   const setAlertaElegida=id=>{setAlertaElegidaS(id);setSaltoElegido(null)}
   const [pestanaDer,setPestanaDerS]=useState('resumen') // pestaña del panel derecho: 'resumen' | 'alertas' (se recuerda en el navegador)
-  useEffect(()=>{try{const v=localStorage.getItem('panelDerecho');if(v==='alertas'||v==='resumen')setPestanaDerS(v)}catch(_){}},[])
+  useEffect(()=>{try{const v=localStorage.getItem('panelDerecho');if(v==='alertas'||v==='resumen'||v==='ficha')setPestanaDerS(v)}catch(_){}},[])
   // §377: la notificación de Windows de una alerta abre la app con ?valor=X (el gráfico de ese valor) o ?alertas=1; las dos, en la
   // Watchlist con la pestaña «Alertas» (lo que acaba de saltar, arriba). El enlace se quita de la barra de direcciones al leerlo.
   useEffect(()=>{try{const d=destinoDeUrl(window.location.search);if(!d)return;setSidePanel('watchlist');if(d.valor)setSimbolo(d.valor);if(d.velas)setVelasVer(d.velas);setPestanaDerS('alertas');window.history.replaceState(null,'',window.location.pathname+window.location.hash)}catch(_){}},[])
@@ -3698,6 +3702,8 @@ export default function Home() {
   const _senSims=useMemo(()=>_senVisible?[...new Set(filteredWlItems.map(w=>(w.symbol||'').toUpperCase()).filter(Boolean))]:[],[filteredWlItems,_senVisible])
   const _senListas=useMemo(()=>Object.fromEntries(watchlist.map(w=>[(w.symbol||'').toUpperCase(),w.list_ids||[]])),[watchlist])
   const senalesWl=useSenalesWatchlist({simbolos:_senSims,listaDe:sym=>_senListas[sym]||[]})
+  const paraHoy=useParaHoy({activo:sidePanel==='watchlist'&&!!session?.access_token,estrategias:strategies,watchlist})   // §427
+  const fuerzaDe=useMemo(()=>Object.fromEntries(paraHoy.empresas.map(e=>[e.simbolo,e.t?.frPct])),[paraHoy.empresas])
   const senConds=useMemo(()=>comoCondiciones(senalesWl.activas),[senalesWl.activas])
   const senStatus=useMemo(()=>comoEstado(senalesWl.estados),[senalesWl.estados])
 
@@ -5340,7 +5346,14 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   const saltoDelGrafico=saltoElegido?.simbolo===simMay?saltoElegido:null
   const marcasAlerta=useMemo(()=>{const xs=saltoDelGrafico?[saltoDelGrafico]:alertaDelGrafico?(alertasN.saltos||[]).filter(s=>s.alerta_id===alertaDelGrafico.id):[];if(!xs.length) return null;const fs=(dataGrafico||result?.chartData||[]).map(d=>d.date);const v=[...new Set(xs.map(s=>velaDeSalto(fs,s)).filter(x=>x!=null))];return v.length?v:null},[saltoDelGrafico,alertaDelGrafico?.id,alertasN.saltos,dataGrafico,result?.chartData])
   const tarjetaAlerta=!replay&&(saltoDelGrafico||alertaDelGrafico)?<TarjetaAlerta alerta={alertaDelGrafico} salto={saltoDelGrafico} ahora={ultimoPrecio} grupos={alertasN.grupos} arriba={verActivo?64:36} onCerrar={()=>setAlertaElegida(null)}/>:null
-  const pesDer=replay?'replay':hayResumenDer?pestanaDer:'alertas'
+  const pesDer=replay?'replay':pestanaDer==='ficha'&&sidePanel==='watchlist'?'ficha':hayResumenDer?(pestanaDer==='ficha'?'resumen':pestanaDer):'alertas'
+  // Lo que arriesgas por operación en tu perfil de Risk Mgmt (posición larga de los dibujos y ficha de «Para hoy»); null si no lo has puesto.
+  const capitalValor=()=>(contributions||[]).reduce((s,c)=>s+(c.type==='aportacion'?1:c.type==='retirada'?-1:0)*Number(c.amount||0),0)+(tlFifo.closedTrades||[]).reduce((s,t)=>s+(t.pnl_eur||t._pnl_eur||0),0)+(tlFifo.openPositions||[]).reduce((s,p)=>s+(p._pnl_float_eur||0),0)
+  const arriesgoValor=()=>{const _a=capitalValor();const _v=riskActiveProfile?.risk_per_trade_value;if(_v==null)return null;return (riskActiveProfile?.risk_per_trade_type||'%')==='%'?_a*_v/100:Number(_v)}
+  // §427: «Para hoy» y la ficha del valor (components/ParaHoy.js).
+  const planHoy=pesDer==='ficha'?(paraHoy.filas.find(x=>x.simbolo===simMay)?.motivos[0].plan||null):null
+  const lineasHoy=useMemo(()=>lineasDePlan(planHoy),[planHoy])
+  const eligeParaHoy=x=>{ setSimbolo(x.simbolo); setPestanaDer('ficha'); if(!replay) cambiaVelasBarra(x.motivos[0].plan.semanal?'semanal':'diario') }
   const abreNuevaAlerta=(price,ultimo)=>setVentanaAlerta({inicial:alertaNueva(simbolo,price,ultimo??ultimoPrecio)})
   // §388: la 🔔 de una línea: si ya tiene una alerta encendida, se abre para cambiarla; si no, una nueva «toca tu línea».
   const alertasDeDibujos=useMemo(()=>(alertasN.alertas||[]).filter(a=>a.activa&&esAlertaDibujo(a)&&String(a.simbolo).toUpperCase()===String(simbolo||'').toUpperCase()).map(a=>a.regla.dibujo),[alertasN.alertas,simbolo])
@@ -5921,7 +5934,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1493</title>
+        <title>Trading Simulator V9.1494</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -6010,7 +6023,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1493
+            <span className="dot"/>Trading Simulator V9.1494
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}
@@ -6499,6 +6512,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                 })()}
 
 
+                {sidePanel==='watchlist'&&!replay&&<PanelParaHoy estado={paraHoy} simbolo={simMay} onElegir={eligeParaHoy} onCombinaciones={()=>{setMcVista('buscar');setSidePanel('multi')}}/>}
                 {/* §368: las señales (una pastilla por señal; pulsarla filtra) */}
                 {sidePanel==='watchlist'&&<PastillasSenales senales={senalesWl.senales} estados={senalesWl.estados} filtro={senalFiltro} onFiltro={setSenalFiltro} progreso={senalesWl.progreso}
                   onNueva={()=>setVentanaSenal({inicial:null})} onEditar={x=>setVentanaSenal({inicial:x})} onAjustes={()=>setAjustesSenales(true)}/>}
@@ -6567,6 +6581,13 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                         if(sa!=null) return -1; if(sb!=null) return 1
                         return symA.localeCompare(symB)
                       }
+                      if(wlSortMode==='variacion'||wlSortMode==='fuerza'){   // §427: de más a menos; sin dato, al final
+                        const x=w=>wlSortMode==='fuerza'?fuerzaDe[(w.symbol||'').toUpperCase()]:(p=>p?.precio!=null&&p.anterior?p.precio/p.anterior-1:null)(preciosWl[w.symbol])
+                        const xa=x(a)??null, xb=x(b)??null
+                        if(xa!=null&&xb!=null) return xb-xa||symA.localeCompare(symB)
+                        if(xa!=null) return -1; if(xb!=null) return 1
+                        return symA.localeCompare(symB)
+                      }
                       if(wlSortMode==='alfabetico') return symA.localeCompare(symB)
                       return symA.localeCompare(symB)
                     })
@@ -6590,6 +6611,10 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                           style={{marginLeft:'auto',background:'transparent',border:'1px solid var(--border)',color:'var(--text2)',fontSize:13,lineHeight:'18px',padding:'0 6px',borderRadius:4,cursor:'pointer'}}>⚙</button>
                         <select value={wlSortMode} onChange={e=>setWlSortMode(e.target.value)}
                           style={{background:'#0d1520',border:'1px solid #1a2d45',color:'#8aadcc',fontFamily:MONO,fontSize:9,padding:'1px 3px',borderRadius:3,cursor:'pointer',width:'100%'}}>   {/* §374: el orden, en su línea; el ⚙ va en la de «N valores» */}
+                          <optgroup label="── Hoy ──">
+                            <option value="variacion" title="Lo que ha subido o bajado cada valor en la última sesión">Cambio de hoy</option>
+                            <option value="fuerza" title="Subida de los 12 últimos meses frente a las empresas del screener: 90 = más fuerte que el 90 %. Los que no están en el screener, al final">Fuerza relativa</option>
+                          </optgroup>
                           <optgroup label="── Estrategia activa ──">
                             <option value="scoreHistorico"       title="Score métricas de la estrategia activa. Se guarda en Supabase, disponible al cargar la app.">Score métricas (activa)</option>
                             <option value="scoreCompleto"        title="Score métricas + señales de mercado de la estrategia activa. Requiere ejecutar Ranking — fallback a score métricas.">Score mét.+señales (activa)</option>
@@ -6618,7 +6643,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                         onMouseEnter={e=>{const r=e.currentTarget.getBoundingClientRect();const x=r.right+8;setWlTooltip({x:x+220>window.innerWidth?r.left-228:x,y:r.top,symbol:w.symbol})}}
                         onMouseLeave={()=>setWlTooltip(null)}>
                         {/* Ranking badge — posición desde wlData según wlSortMode */}
-                        {wlShowRankBadge&&(()=>{
+                        {wlShowRankBadge&&wlSortMode!=='variacion'&&wlSortMode!=='fuerza'&&(()=>{
                           const symUp=(w.symbol||'').toUpperCase()
                           const wd=wlData[symUp]
                           const bsb=bestStratBySymbol[symUp]
@@ -6704,6 +6729,9 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                                 )
                                 {/* Línea secundaria: nombre top estrategia, color según si coincide con activa */}
                                 const symUp2=(w.symbol||'').toUpperCase()
+                                if(wlSortMode==='variacion'||wlSortMode==='fuerza') return(   // §427
+                                  <div style={{fontSize:11,color:'#a8bfd4',display:'flex',gap:6,fontFamily:'system-ui,sans-serif'}}><span style={{overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{w.name||''}</span>{wlSortMode==='fuerza'&&<span data-fuerza style={{marginLeft:'auto',flexShrink:0}}>fuerza {fuerzaDe[symUp2]==null?'—':Math.round(fuerzaDe[symUp2])}</span>}</div>
+                                )
                                 const topName=wlData[symUp2]?.top?.stratName
                                 const activeName=wlData[symUp2]?.active?.stratName
                                 const sameStrat=topName&&activeName&&topName===activeName
@@ -7876,7 +7904,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                         customMarkers={[...(result.customMarkers??[]), ...openEntryMarkers]}
                         pendingOrders={pendingOrdersForSym}
                         simbolo={simbolo}
-                        dibujar dibujarArriba={30} arriesgoDefecto={(()=>{const _a=(contributions||[]).reduce((s,c)=>s+(c.type==='aportacion'?1:c.type==='retirada'?-1:0)*Number(c.amount||0),0)+(tlFifo.closedTrades||[]).reduce((s,t)=>s+(t.pnl_eur||t._pnl_eur||0),0)+(tlFifo.openPositions||[]).reduce((s,p)=>s+(p._pnl_float_eur||0),0);const _v=riskActiveProfile?.risk_per_trade_value;if(_v==null)return null;return (riskActiveProfile?.risk_per_trade_type||'%')==='%'?_a*_v/100:Number(_v)})()}
+                        dibujar dibujarArriba={30} arriesgoDefecto={arriesgoValor()}
                         onAlertaPrecio={(price,ultimo)=>abreNuevaAlerta(price,ultimo)} onAlertaDibujo={abreAlertaDibujo} alertasDibujo={alertasDeDibujos}
                         trades={result.isBareChart?[]:result.trades||[]}
                         isBareChart={result.isBareChart??false}
@@ -7921,6 +7949,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                           return {entry:_e,stop:_s,tp:_t,shares:_shs,tradeRiskEur:_trReur,rrRatio:_rr}
                         })()}
                         filterZones={result?.filterZones||[]}
+                        lineasReplay={lineasHoy||undefined} lineasFijas={!replay}   /* §427 */
                         {...propsReplay}
                         {...propsVer}
                       />
@@ -8048,7 +8077,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                           customMarkers={[...(result.customMarkers??[]), ...openEntryMarkers]}
                         pendingOrders={pendingOrdersForSym}
                         simbolo={simbolo}
-                        dibujar arriesgoDefecto={(()=>{const _a=(contributions||[]).reduce((s,c)=>s+(c.type==='aportacion'?1:c.type==='retirada'?-1:0)*Number(c.amount||0),0)+(tlFifo.closedTrades||[]).reduce((s,t)=>s+(t.pnl_eur||t._pnl_eur||0),0)+(tlFifo.openPositions||[]).reduce((s,p)=>s+(p._pnl_float_eur||0),0);const _v=riskActiveProfile?.risk_per_trade_value;if(_v==null)return null;return (riskActiveProfile?.risk_per_trade_type||'%')==='%'?_a*_v/100:Number(_v)})()}
+                        dibujar arriesgoDefecto={arriesgoValor()}
                         onAlertaPrecio={(price,ultimo)=>abreNuevaAlerta(price,ultimo)} onAlertaDibujo={abreAlertaDibujo} alertasDibujo={alertasDeDibujos}
                           trades={result.isBareChart?[]:result.trades||[]}
                           isBareChart={result.isBareChart??false}
@@ -8295,6 +8324,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                       onMouseOver={e=>e.currentTarget.style.background='rgba(0,212,255,0.25)'}
                       onMouseOut={e=>e.currentTarget.style.background='transparent'}/>
                     <div data-pestanas-der style={{padding:'0 8px',borderBottom:'1px solid var(--border)',display:'flex',alignItems:'stretch',gap:2,flexShrink:0}}>
+                      {sidePanel==='watchlist'&&!replay&&<button data-pestana-der="ficha" onClick={()=>setPestanaDer('ficha')} style={{background:'transparent',border:'none',borderBottom:pesDer==='ficha'?'2px solid var(--accent)':'2px solid transparent',color:pesDer==='ficha'?'#b8d8f0':'var(--text3)',fontFamily:MONO,fontSize:10,letterSpacing:'0.08em',fontWeight:600,padding:'7px 6px',cursor:'pointer'}}>FICHA</button>}
                       {hayResumenDer&&<button data-pestana-der="resumen" onClick={()=>setPestanaDer('resumen')} style={{background:'transparent',border:'none',borderBottom:pesDer==='resumen'?'2px solid var(--accent)':'2px solid transparent',color:pesDer==='resumen'?'#b8d8f0':'var(--text3)',fontFamily:MONO,fontSize:10,letterSpacing:'0.08em',fontWeight:600,padding:'7px 6px',cursor:'pointer'}}>RESUMEN · {displayedSimbolo||simbolo}</button>}
                       {replay?<span data-pestana-der="replay" style={{borderBottom:'2px solid #ffd166',color:'#ffd166',fontFamily:MONO,fontSize:10,letterSpacing:'0.08em',fontWeight:600,padding:'7px 6px'}}>REPLAY</span>:(()=>{const n=(alertasN.alertas||[]).filter(a=>a.activa).length,sv=alertasN.sinVer;return <button data-pestana-der="alertas" title={`Tus alertas: ${n} encendida${n===1?'':'s'}${sv?` · ${sv} aviso${sv===1?'':'s'} sin ver`:''}`} onClick={()=>setPestanaDer('alertas')} style={{background:'transparent',border:'none',borderBottom:pesDer==='alertas'?'2px solid var(--accent)':'2px solid transparent',color:pesDer==='alertas'?'#b8d8f0':'var(--text3)',fontFamily:MONO,fontSize:10,letterSpacing:'0.08em',fontWeight:600,padding:'7px 6px',cursor:'pointer',display:'flex',alignItems:'center',gap:4}}><EstiloAlertas/><span data-campana-pestana className={sv?'al-campana':undefined} style={{fontSize:12,lineHeight:1,opacity:n||sv?1:0.4}}>🔔</span>ALERTAS{sv?<span data-sin-ver style={{background:'#ff4d6d',color:'#fff',borderRadius:8,padding:'0 6px',letterSpacing:0}}>{sv}</span>:n?<span style={{color:'#00e5a0',letterSpacing:0}}>{n}</span>:null}</button>})()}
                     </div>
@@ -8304,6 +8334,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                       form={formReplay} onForm={setFormReplay} cfg={cfgReplay} onCfg={setCfgReplay} auto={autoPanelReplay}
                       nombre={replayGuardado.nombre||nombreReplayDe(replay)} onNombre={nombraReplay} guardado={replayGuardado.estado} onMisReplays={abreMisReplays}/>}
                     {pesDer==='alertas'&&<PanelAlertas simbolo={simbolo} ahora={ultimoPrecio} estado={alertasN} onNueva={()=>abreNuevaAlerta(null)} onEditar={a=>setVentanaAlerta({inicial:a})} elegida={alertaElegida} estiloLineas={estiloLineas} onEstiloLineas={setEstiloLineas} onElegir={eligeAlertaLista} onElegirSalto={eligeSalto}/>}
+                    {pesDer==='ficha'&&<FichaValor simbolo={simMay} nombre={watchlist.find(w=>(w.symbol||'').toUpperCase()===simMay)?.name||''} estado={paraHoy} estrategias={strategies} arriesgo={arriesgoValor()} capital={capitalValor()} onAlerta={p=>abreNuevaAlerta(p)}/>}
                     {pesDer==='resumen'&&<>
                     {/* Aviso de cobertura del backtest individual (ver avisoHistoricoIndiv): mismo chip ámbar */}
                     {avisoHistoricoIndiv&&<div title={`Se pidió desde ${fmtDate(avisoHistoricoIndiv.solicitadoDesde)}, pero ${result?.meta?.simbolo||simbolo} solo tiene datos desde el ${fmtDate(avisoHistoricoIndiv.realDesde)}: el backtest cubre menos años de los pedidos.\n\nCausas posibles: el activo empezó a cotizar más tarde, o la fuente de datos no tiene más histórico de ese activo. Con los datos disponibles no se puede distinguir cuál de las dos.\nLas métricas ya se calculan sobre el periodo realmente simulado.`}

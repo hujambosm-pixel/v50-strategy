@@ -4909,3 +4909,15 @@ Segundo paso del boceto aceptado el 23/12 (screener solo → **mejores combinaci
 - **«Abrir en Comparar»** guarda antes tus ajustes, y el aviso de «Comparar» lleva «↩ Volver a mis ajustes».
 - La base devuelve los campos de un jsonb en otro orden: los ajustes se comparan por su valor (`mismosAjustes`), no como texto.
 - **PEG esperado (docs/screener.md §47):** la puesta al día avisa con una notificación de Windows 3 días antes de que caduque el guardado (del 20/11 → desde el 27/12), al caducar (31/12) y si Yahoo vuelve a darlo; una vez cada cosa (`avisoPeg`, `pegAvisado` en _estado.json).
+
+## §427 — «Para hoy» en la Watchlist y la ficha del valor
+
+Tercer paso del boceto aceptado el 23/12 (bocetos/oportunidades-hoy.html). El ranking de siempre sigue: se retira cuando Sergi haya visto esto funcionando.
+
+- **Cálculo (`lib/paraHoy.js`, puro; `/api/para-hoy`):** `planDe` añade a las velas cerradas una vela inventada que toca cualquier orden y mira qué hace el motor de siempre: así salen la entrada y el stop de verdad, sin repetir reglas. Si no hay orden y compró en las 3 últimas sesiones (o la última semana), «ya ha entrado». Con semanales, si los días de esta semana ya han tocado la orden, también. Las órdenes que están siempre puestas (rupturas, swings, SuperTrend, línea bajista, patrón) solo salen si el precio está a un 3 % o menos.
+- **Riesgo** = (entrada − salida) ÷ entrada. Salida: el stop de la estrategia; si no pone ninguno al comprar (las «23»), la media bajo la que sale, y se avisa de que se puede perder más; si no hay ni eso, el mínimo de 10 velas.
+- **Qué valores:** los de cada combinación encendida (`backtesting_combinaciones.en_hoy`, §426), HOY: los que pasan la vista, el Nasdaq-100 del screener o la lista. Orden: pendientes antes que entradas y, dentro, los de más fuerza relativa.
+- **Pantalla (`components/ParaHoy.js`):** «Para hoy» arriba de la lista (se pliega y lo recuerda; se recalcula cada media hora y al volver), pestaña «Ficha» a la derecha (por qué está, la operación, acciones para arriesgar lo de tu perfil de Risk Mgmt, la empresa y, plegado, cómo fue cada estrategia en 4 años) y líneas de entrada y salida en el gráfico (`lineasFijas` de CandleChart: no se arrastran).
+- **Orden de la lista:** «Cambio de hoy» y «Fuerza relativa», sin nota, medalla ni nombre de estrategia; se recuerdan en el navegador.
+- **Días que Yahoo borra** (visto el 23/12: ningún valor tenía el 22/12): si el día está guardado, se usa (`diariasConCache`); antes, lo reciente de Yahoo pisaba lo guardado y el día se perdía en señales, gráficos y backtests. Tampoco se recarga la historia porque falten uno o dos días sueltos si lo demás coincide (`MAX_HUECOS` en lib/cachePrecios.js): recargarla borraba el día de la caché. Si tampoco está guardado, la ficha lo avisa.
+- Sin cambios en la base. Comprobación: `para-hoy.js`.

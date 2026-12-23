@@ -53,6 +53,12 @@ const txt = JSON.stringify, cerca = (a, b, e = 0.005) => Math.abs(a - b) < e
   for (const q of [...sims, 'QQQ', '^GSPC']) E.ESTADO.set(q, { revisado_en: '2022-06-24T00:00:00Z', sesion: { firstTradeDate: Date.parse(dias[0]) / 1000 } })
   const rap = await conFin({ buscador: { copias: 0, ordenes: 0 } }), len = await conFin({})
   ok(sinSaber.y.length > 0 && rap.y.length === 0 && len.y.length > 0 && cerca(rap.j.final, len.j.compoundCurve.at(-1).value, 1e-6), `sin preguntar a Yahoo (${rap.y.length} llamadas; «Comparar», ${len.y.length}) y con el mismo final: ${rap.j.final?.toFixed(2)} €`)
+  // §427: Yahoo deja un día sin precio, pero está guardado: se queda, en su sitio.
+  const ultD = dias.at(-3), F0 = E.estado.foto.AAA, entera = F0.quote.close; C.vaciaMemoriaPrecios(); E.ESTADO.clear()
+  E.estado.foto.AAA = { ...F0, quote: { ...F0.quote, close: entera.map((x, k) => dias[k] === ultD ? null : x) } }
+  const DD = require(R + '/pages/api/datos.js'), pideAAA = () => C.conCachePrecios({ headers: { 'x-supa-jwt': 'h.e.y', [C.CABECERA_CACHE]: '1' } }, () => DD.fetchAVDetalle('AAA', 6))
+  const lg = console.log; console.log = () => {}; const cd = await pideAAA(); console.log = lg; E.estado.foto.AAA = F0; C.vaciaMemoriaPrecios()
+  ok(cd.origen === 'cache' && cd.data.some(v => v.date === ultD) && cd.data.every((v, k) => !k || v.date > cd.data[k - 1].date), `un día que Yahoo borra (${ultD}) sale de lo guardado`)
   // 4 · Las copias: solo compran en los días permitidos, a la apertura, y venden con las reglas de la estrategia
   const q = E.estado.foto.AAA.quote, bars = dias.map((date, k) => ({ date, open: q.open[k], high: q.high[k], low: q.low[k], close: q.close[k], volume: 1 })), I = require(R + '/lib/editor/interprete.js')
   const reales = I.interpreta(DEF, bars, {}, {}).trades.filter(t => t.entryDate >= dias[150]), ar = { symbol: 'AAA', data: bars.slice(150), dataCal: bars, startDate: dias[150], trades: reales }

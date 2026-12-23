@@ -586,10 +586,10 @@ export function propsDelGrafico(props,sinEstrategia,ponSin,apuntando=false,ponAp
   if(!props.dibujar) return props
   const p={...props,sinEstrategia,onSinEstrategia:ponSin,onApuntando:ponApuntando}
   // §234: en el Replay (lineasReplay), las operaciones y marcas son las tuyas, no las de la estrategia: el 👁 no las oculta.
-  if((sinEstrategia||apuntando)&&!props.lineasReplay) Object.assign(p,{trades:VACIO,customMarkers:VACIO,slopeChanges:VACIO,filterZones:VACIO,razonamiento:false})
+  if((sinEstrategia||apuntando)&&(!props.lineasReplay||props.lineasFijas)) Object.assign(p,{trades:VACIO,customMarkers:VACIO,slopeChanges:VACIO,filterZones:VACIO,razonamiento:false})
   return p
 }
-function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rulerActive, onChartReady, onPriceAlarm, onAlarmPriceDrag, syncRef, savedRangeRef, isNewResultRef=null, chartHeight=480, priceAlarms=[], tlOpenTrades=[], ackedAlarms, externalLegendRef, riskMode=null, onRiskPrice, riskLevels=null, riskLineActive=null, onRiskLevelChange, fillHeight=false, definition=null, isBareChart=false, visuals=null, filterZones=[], slopeChanges=[], customMarkers=[], pendingOrders=[], simbolo=null, riskPanelOpen=false, onRiskLineFocus=null, indicadoresUsuario=[], onIndicadores=null, onConfigurarIndicador=null, nombresIndicadores=null, grafico=null, razonamiento=true, dibujar=false, dibujarArriba=0, onAlertaPrecio=null, arriesgoDefecto=null, sinEstrategia=false, onSinEstrategia=null, onApuntando=null, onAlarmaElegida=null, estiloAlertas=null, alarmaElegidaId, onAlarmaBorrar=null, lineasReplay=null, onLineaReplay=null, textoCaptura=null, margenDerecha=0, anchoReplayRef=null, onAnchoReplay=null, cajasReplay=null, mini=false, onAlertaDibujo=null, alertasDibujo=null, diariasPatrones=null, rangoBarras=null, vistaVivaRef=null, dibujoResaltado=null, marcasAlerta=null }) {
+function CandleChartBase({ lineasFijas=false, data, emaRPeriod, emaLPeriod, trades, labelMode, rulerActive, onChartReady, onPriceAlarm, onAlarmPriceDrag, syncRef, savedRangeRef, isNewResultRef=null, chartHeight=480, priceAlarms=[], tlOpenTrades=[], ackedAlarms, externalLegendRef, riskMode=null, onRiskPrice, riskLevels=null, riskLineActive=null, onRiskLevelChange, fillHeight=false, definition=null, isBareChart=false, visuals=null, filterZones=[], slopeChanges=[], customMarkers=[], pendingOrders=[], simbolo=null, riskPanelOpen=false, onRiskLineFocus=null, indicadoresUsuario=[], onIndicadores=null, onConfigurarIndicador=null, nombresIndicadores=null, grafico=null, razonamiento=true, dibujar=false, dibujarArriba=0, onAlertaPrecio=null, arriesgoDefecto=null, sinEstrategia=false, onSinEstrategia=null, onApuntando=null, onAlarmaElegida=null, estiloAlertas=null, alarmaElegidaId, onAlarmaBorrar=null, lineasReplay=null, onLineaReplay=null, textoCaptura=null, margenDerecha=0, anchoReplayRef=null, onAnchoReplay=null, cajasReplay=null, mini=false, onAlertaDibujo=null, alertasDibujo=null, diariasPatrones=null, rangoBarras=null, vistaVivaRef=null, dibujoResaltado=null, marcasAlerta=null }) {
   const containerRef=useRef(null), svgRef=useRef(null), legendRef=useRef(null), tooltipRef=useRef(null)
   // Dibujar (§208): el contenedor de las velas (para los clics) y el hueco de la izquierda donde va su barra lateral.
   const wrapRef=useRef(null), barraDibujosRef=useRef(null)
@@ -2456,7 +2456,7 @@ function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rule
     if(!candles) return
     if(lineasReplayTick.current!==chartReadyTick){ lineasReplayTick.current=chartReadyTick; lineasReplayRef.current=new Map() }
     const m=lineasReplayRef.current, lista=Array.isArray(lineasReplay)?lineasReplay:[]
-    datosLineasReplay.current=lista
+    datosLineasReplay.current=lineasFijas?[]:lista   // §427: las de «Para hoy» solo se ven: ni se arrastran ni se eligen
     const vistos=new Set()
     for(const l of lista){
       vistos.add(l.id)
@@ -2467,7 +2467,7 @@ function CandleChartBase({ data, emaRPeriod, emaLPeriod, trades, labelMode, rule
       try{ m.set(l.id,candles.createPriceLine(op)) }catch(_){}
     }
     for(const [id,pl] of [...m]) if(!vistos.has(id)){ try{candles.removePriceLine(pl)}catch(_){}; m.delete(id) }
-  },[lineasReplay,data,chartReadyTick])
+  },[lineasReplay,lineasFijas,data,chartReadyTick])
   useEffect(()=>{
     const container=containerRef.current
     if(!container) return

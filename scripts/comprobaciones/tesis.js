@@ -333,7 +333,8 @@ const cuenta = (html, s) => html.split(s).length - 1
   // §377: el 25.º abre la Watchlist desde el enlace de la notificación de una alerta (?valor= / ?alertas=1): solo al abrir la app,
   // antes de poder estar en una tesis con cambios, así que no necesita la guardia.
   ok(fuenteIndex.includes("const d=destinoDeUrl(window.location.search);if(!d)return;setSidePanel('watchlist')"), "§377: el enlace de la notificación solo al abrir la app")
-  ok(llamadasPanel === 25,`los sitios que cambian de pestaña siguen siendo los revisados (${llamadasPanel}; si cambia, mirar si el nuevo saca de Tesis sin preguntar: docs/tesis.md)`)
+  ok(fuenteIndex.includes("{sidePanel==='watchlist'&&!replay&&<PanelParaHoy") && fuenteIndex.includes("onCombinaciones={()=>{setMcVista('buscar');setSidePanel('multi')}}"), "§427: el salto de «Para hoy» a «Mejores combinaciones» solo está en la Watchlist: no puede sacar de Tesis")
+  ok(llamadasPanel === 26,`los sitios que cambian de pestaña siguen siendo los revisados (${llamadasPanel}; si cambia, mirar si el nuevo saca de Tesis sin preguntar: docs/tesis.md)`)
   ok(fuenteIndex.includes(`const atras=()=>{ const {destino,pila}=vuelveAtras(pilaAtras,sidePanel); if(!destino) return; salirDeTesis(()=>{ volviendo.current=true; setPilaAtras(pila); setSidePanel(destino) }) }`) && fuenteIndex.includes('<button data-atras onClick={atras}'), '§124: «← Atrás» también pregunta si hay cambios sin guardar')
   {
     const N = require('../../lib/navegacion')
