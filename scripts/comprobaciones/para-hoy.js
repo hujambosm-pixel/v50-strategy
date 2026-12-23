@@ -85,7 +85,8 @@ const cerca = (a, b, e = 0.01) => a != null && Math.abs(a - b) < e
   // §428: la Watchlist ya no enseña el ranking antiguo
   { const pag = require('fs').readFileSync(require('path').join(__dirname, '../../pages/index.js'), 'utf8')
     ok(!/scoreHistoricoTop|wlTooltip|wlShowRankBadge|metricsReminder|Score métricas \(activa\)/.test(pag), 'sin nota, medallas, recuadro ni aviso de métricas en la Watchlist')
-    ok(/wlSortMode,setWlSortModeE\]=useState\('fuerza'\)/.test(pag) && ['variacion', 'fuerza', 'alfabetico'].every(v => pag.includes('<option value="' + v + '"')), 'la lista va por fuerza relativa y ofrece los tres órdenes') }
+    ok(/wlSortMode,setWlSortModeE\]=useState\('fuerza'\)/.test(pag) && ['variacion', 'fuerza', 'alfabetico'].every(v => pag.includes('<option value="' + v + '"')), 'la lista va por fuerza relativa y ofrece los tres órdenes')
+    ok(/ahora-\(pedidos\[s\]\|\|0\)>=60000/.test(pag) && !/preciosPedidosRef\.current<60000/.test(pag), 'el minuto de espera de los precios va por valor: la lista de muestra no deja sin precio a la tuya') }
   console.log(fallos ? `para-hoy: ${fallos} FALLOS` : 'para-hoy: todo bien')
   process.exit(fallos ? 1 : 0)
 })().catch(e => { console.error('FALLO', e); process.exit(1) })

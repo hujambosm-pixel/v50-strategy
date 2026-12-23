@@ -57,7 +57,7 @@ import { listasParaBuscar, reglasDeReparto, intervaloDe, DESDE as BUSCAR_DESDE, 
 import { esUniversoBt, cargaUniversoBt, estadoUniversoBt, esUniversoConLista } from '../lib/universoBacktesting'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1495'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1496'.replace('Trading Simulator ','')
 // memo: una vez montada, la pantalla 🎯 se queda montada (oculta) al cambiar de sección; así no se vuelve a pintar
 // con cada render de la página mientras sus props no cambien (todas son estables: estado, apiFetch y onProbarOptimiza).
 const OptimizacionPanelMemo = memo(OptimizacionPanel)
@@ -1761,7 +1761,7 @@ export default function Home() {
   // {SYM: {precio, anterior, fecha, origen}} o {SYM: {sinDato:true}}. Los pide /api/precios por lotes:
   // 163 activos en cinco llamadas en vez de 163.
   const [preciosWl,setPreciosWl]=useState({})
-  const preciosPedidosRef=useRef(0)   // cuándo se pidieron por última vez, para no repetir dentro de la caché
+  const preciosPedidosRef=useRef({})   // cuándo se pidieron por última vez, para no repetir dentro de la caché
   const [tlLivePrices,setTlLivePrices]=useState({})
   const [tlLiveFx,setTlLiveFx]=useState({})
   const tlFifo = useMemo(()=>computeFifo(tlTrades, tlLivePrices), [tlTrades, tlLivePrices])
@@ -2356,9 +2356,12 @@ export default function Home() {
     // contra el proveedor, para siempre. Se piden al entrar en la watchlist o en el Dashboard, y no se
     // repiten si hace menos de 60 s —que es justo lo que dura la caché del servidor, así que repetir
     // antes no traería nada nuevo—. Cambiar de sección y volver refresca.
-    if(Date.now()-preciosPedidosRef.current<60000) return
-    preciosPedidosRef.current=Date.now()
-    cargarPrecios(syms)
+    // §428: el minuto se cuenta POR VALOR. Contado para la lista entera, los 8 valores de muestra con que arranca la app dejaban sin
+    // precio a los tuyos, que llegan un instante después.
+    const ahora=Date.now(), pedidos=preciosPedidosRef.current, tocan=syms.filter(s=>ahora-(pedidos[s]||0)>=60000)
+    if(!tocan.length) return
+    for(const s of tocan) pedidos[s]=ahora
+    cargarPrecios(tocan)
   },[sidePanel,tlTab,tlTrades,watchlist,cargarPrecios]) // eslint-disable-line
 
   // ── Carga ligera de históricos SOLO de las posiciones abiertas (Nivel 1 del gráfico P&L) ──
@@ -5870,7 +5873,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1495</title>
+        <title>Trading Simulator V9.1496</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -5959,7 +5962,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1495
+            <span className="dot"/>Trading Simulator V9.1496
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}

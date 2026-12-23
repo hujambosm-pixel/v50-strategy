@@ -4929,4 +4929,5 @@ Pedido por Sergi el 23/12: la nota no predecía qué valores irían mejor.
 - La lista ya no lleva nota, medalla, nombre de la mejor estrategia ni el recuadro al pasar el ratón: nombre de la empresa, cambio de hoy y señales. El último cierre sale en el tooltip del valor.
 - Órdenes: «Fuerza relativa» (por defecto), «Cambio de hoy» y «Alfabético».
 - Fuera el aviso «N activos con las métricas desactualizadas» y sus ajustes, y el ajuste «Mostrar badge de ranking».
+- Arreglado: a veces la lista se quedaba sin el cambio de hoy, porque el límite de un minuto se contaba para toda la lista y lo gastaban los 8 valores de muestra del arranque. Ahora va por valor.
 - Se quedan, sin tocar: `ranking_results`, su cálculo en el mantenimiento de la Watchlist, la prioridad «score métricas» del Backtesting, su selector de valores y la lista de Estrategias. Ninguna cifra cambia.
