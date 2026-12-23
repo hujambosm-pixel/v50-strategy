@@ -1,0 +1,56 @@
+// scripts/comprobaciones/validar.js — «Validar»: cómo le va a una estrategia en tus listas (docs/builder.md §429). Las corre comunes.sh. Termina en 0 si todo da lo esperado.
+process.env.NEXT_PUBLIC_SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://arnes.invalid'; process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'clave-falsa-del-arnes'
+const C0 = require('./cargador'), R = C0.RAIZ, D = require('./domFalso')
+let fallos = 0
+const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallos++ }
+;(async () => {
+  D.pon(); await C0.prepara(); C0.registra(R)
+  const B = require(R + '/lib/buscador.js'), M = require(R + '/lib/builder/misListas.js'), V = require(R + '/components/BuilderValidar.js'), { vistaNueva } = require(R + '/lib/screener/vista.js')
+  const React = require('react'), { createRoot } = require('react-dom/client')
+  const espera = async (g) => { for (let k = 0; k < 400; k++) { const x = g(); if (x) return x; await new Promise(r => setTimeout(r, 25)) } return null }
+  const DEF = { tipo: 'editor', motor: 1, formato: 1, nombre: 'P', entrada: { orden: { tipo: 'apertura' }, senal: { c: 'precioVsMedia', p: { tipo: 'SMA', periodo: 3, lado: 'encima' } } }, stops: [{ id: 'inicial', tipo: 'porcentaje', pct: 5, motivo: 'stop' }],
+    salidas: [{ id: 'media', tipo: 'condicion', si: { c: 'precioVsMedia', p: { tipo: 'SMA', periodo: 3, lado: 'debajo' } }, precio: 'apertura', motivo: 'media' }], parametros: { version: 1, lista: [] } }
+  const e1 = { id: 'e1', name: 'P', definition: DEF, params: {} }, e2 = { ...e1, id: 'e2', name: 'Q' }, vista = vistaNueva({ on: ['roce'] })
+  const curva = [['2016-01-01', 1], ['2020-12-31', 2], ['2025-12-31', 4]], aj = { posiciones: 10, capital: 10000, comisiones: { compra: 0.36, venta: 0, porcentaje: 0 } }
+  const cifras = (r, pct = null) => ({ r, d: [10, 20, 20], c: curva, sp: { r: [10, 10, 10], d: [5, 5, 5], c: curva }, qqq: { r: [12, 12, 12], d: [5, 5, 5], c: curva }, azar: pct && { pct, n: 200, mediana: [8, 8, 9] }, valores: 3, ops: 40, invertido: 50 })
+  const fila = (e, listaId, tipo, r, pct, m = {}) => ({ ...cifras(r, pct), clave: `${e.id}|${listaId}`, estrategiaId: e.id, estrategia: e.name, listaId, lista: listaId, tipo, regla: B.reglaDeEstrategia(e), ajustes: aj, cuando: '2026-12-23T10:00:00Z', ...m })
+
+  // 1 · El resumen
+  const pro = fila(e1, 'vista:7', 'casi', [11, 13, 12], [50, 50, 60]), no = fila(e1, 'ndx_todo', 'limpia', [5, 5, 5]), dem = fila(e1, 'ndx_todo', 'limpia', [12, 13, 14], [96, 97, 99]), hoy = fila(e1, 'lista:a', 'hoy', [40, 40, 40])
+  const T = (...f) => B.resumenDe(f, e1)?.texto ?? null
+  ok(T(pro, no, hoy) === 'Prometedora en 1 de 2 listas' && T(pro, dem) === 'Demostrada en 1 de 2 listas' && T(no) === 'No gana al índice en la lista probada' && T(hoy) === 'Solo en listas hechas hoy' && T() === null, `el resumen: «${T(pro, no, hoy)}», «${T(pro, dem)}», «${T(no)}», «${T(hoy)}»`)
+  ok(T(fila(e2, 'ndx_todo', 'limpia', [12, 13, 14], [96, 97, 99])) === null && T({ ...pro, regla: 'otra' }) === null, 'no cuentan las de otra estrategia ni las calculadas con otra regla')
+  const lista = async (combis) => (await M.construyeMisEstrategias({ estrategias: [e1], planes: [], pruebasAzar: [], combis }))[0]
+  const con = await lista({ a: pro }), sin = await lista({}), nose = await lista(null)
+  ok(con.listas.clave === 'pro' && con.toca.texto === 'Usar en un plan' && sin.listas === null && sin.toca.texto === 'Validarla' && nose.listas === undefined, 'la lista de Estrategias: con resultado, usarla en un plan; sin él, validarla; si la base falla, no dice «sin calcular»')
+
+  // 2 · La pantalla
+  let BD = { 'e1|vista:7': { ...pro, reglaLista: B.reglaDeVista(vista) }, 'e2|ndx_todo': fila(e2, 'ndx_todo', 'limpia', [5, 5, 5]) }, falla = false
+  const pedidas = [], base = () => ({ url: 'u', headers: {}, fetch: async (u, o = {}) => {
+    const J = (x) => ({ ok: true, status: 200, json: async () => x })
+    if (/backtesting_combinaciones/.test(u)) { if (falla) return { ok: false, status: 500, json: async () => ({ message: 'caída' }) }
+      if (o.method === 'POST') { for (const x of JSON.parse(o.body)) BD[x.clave] = x.fila; return J(null) }
+      return J(Object.entries(BD).map(([clave, f]) => ({ clave, fila: f, en_hoy: false }))) }
+    if (/screener_vistas/.test(u)) return J([{ id: 7, nombre: 'W', vista }])
+    return J(/miembros/.test(u) ? [{ simbolo: 'AAA', simbolo_yahoo: 'AAA', nombre: 'A', desde: '2010-01-01', hasta: null, excluido_motivo: null }] : [{ simbolo: 'AAA' }]) } })
+  const api = async (u, o) => { pedidas.push([u, JSON.parse(o.body)]); return { ok: true, status: 200, json: async () => cifras([12, 13, 14], [96, 97, 99]) } }, idas = []
+  const monta = async (p = {}) => { const c = document.createElement('div'); document.body.appendChild(c); createRoot(c).render(React.createElement(V.default, { estrategias: [e1, e2, { id: 'c', name: 'De código', code_js: 'x' }], estrategiaId: 'e1', datosLista: { watchlist: [], wlLists: [] },
+    ajustesCombi: { capital: 10000, comisiones: aj.comisiones }, apiFetch: api, deps: { ctx: base, almacen: { getItem: () => null, setItem() {} } }, onAntigua: id => idas.push('antigua ' + id), onCombinaciones: () => idas.push('combinaciones'), ...p })); return c }
+  const c = await monta(); await espera(() => c.conAtributo('data-sin-calcular').length)
+  ok(c.conAtributo('data-lista-validar').map(x => x.getAttribute('data-lista-validar')).join() === 'vista:7' && c.conAtributo('data-sin-calcular')[0].getAttribute('data-sin-calcular') === 'ndx_todo' && c.conAtributo('data-resumen-listas')[0].textContent === 'Prometedora en 1 de 1 lista', 'sus listas: la calculada y la que falta; las de otra estrategia no salen')
+  ok(/no está demostrado/.test(c.conAtributo('data-frase')[0].textContent) && /Falta 1 lista por calcular/.test(c.conAtributo('data-frase')[0].textContent) && c.conAtributo('data-azar-validar')[0].textContent === '+3,0' && c.conAtributo('data-detalle-buscador').length === 1 && !c.conAtributo('data-abrir-comparar').length, 'la frase en claro, frente al azar (12 − 9 = +3,0) y el detalle')
+  D.pulsa(c.conAtributo('data-boton', 'calcular-listas')[0]); await espera(() => BD['e1|ndx_todo'] && c.conAtributo('data-lista-validar').length === 2)
+  ok(pedidas.length === 1 && pedidas[0][0] === '/api/multibacktest' && pedidas[0][1].strategyId === 'e1' && pedidas[0][1].buscador.semilla === 'e1|ndx_todo' && pedidas[0][1].buscador.copias === B.COPIAS && pedidas[0][1].comisiones.compra === 0.36, '«Calcular» pide solo la que falta, igual que «Mejores combinaciones»')
+  await espera(() => !c.conAtributo('data-parar').length)
+  ok(BD['e1|ndx_todo'].regla === B.reglaDeEstrategia(e1) && c.conAtributo('data-resumen-listas')[0].textContent === 'Demostrada en 1 de 2 listas' && !c.conAtributo('data-boton', 'calcular-listas').length, 'se guarda en la misma tabla, cambia el resumen y ya no queda nada por calcular')
+  D.pulsa(c.conAtributo('data-prueba-antigua')[0]); D.pulsa(c.conAtributo('data-ir-combinaciones')[0]); ok(idas.join() === 'antigua e1,combinaciones', 'los enlaces: la prueba de antes y «Mejores combinaciones»')
+  const c2 = await monta({ estrategias: [{ ...e1, definition: { ...DEF, stops: [] } }] }); await espera(() => c2.conAtributo('data-boton', 'calcular-listas').length && c2.conAtributo('data-antigua').length === 2)
+  ok(c2.conAtributo('data-antigua').length === 2 && !c2.conAtributo('data-resumen-listas').length && /Calcular 2 listas/.test(c2.textContent), 'si la regla cambia: las dos con ⚠, sin resumen, y se pueden rehacer')
+  delete BD['e1|ndx_todo']; const c4 = await monta(); await espera(() => c4.conAtributo('data-calcular-una').length); const antes = pedidas.length
+  D.pulsa(c4.conAtributo('data-calcular-una', 'ndx_todo')[0]); await espera(() => BD['e1|ndx_todo'])
+  ok(pedidas.length === antes + 1 && !!BD['e1|ndx_todo'], 'cada lista sin calcular tiene su «Calcular»')
+  falla = true; const c3 = await monta(); await espera(() => c3.conAtributo('data-fallo').length)
+  ok(/caída/.test(c3.conAtributo('data-fallo')[0].textContent), 'si la base falla, lo dice')
+  console.log(fallos ? `validar: ${fallos} FALLOS` : 'validar: todo bien')
+  process.exit(fallos ? 1 : 0)
+})().catch(e => { console.error('FALLO', e); process.exit(1) })

@@ -4931,3 +4931,13 @@ Pedido por Sergi el 23/12: la nota no predecía qué valores irían mejor.
 - Fuera el aviso «N activos con las métricas desactualizadas» y sus ajustes, y el ajuste «Mostrar badge de ranking».
 - Arreglado: a veces la lista se quedaba sin el cambio de hoy, porque el límite de un minuto se contaba para toda la lista y lo gastaban los 8 valores de muestra del arranque. Ahora va por valor.
 - Se quedan, sin tocar: `ranking_results`, su cálculo en el mantenimiento de la Watchlist, la prioridad «score métricas» del Backtesting, su selector de valores y la lista de Estrategias. Ninguna cifra cambia.
+
+## §429 — «Validar» enseña cómo le va a la estrategia en tus listas
+
+Cuarto y último paso del plan del 23/12 (bocetos/oportunidades-hoy.html).
+
+- **«Validar» (`components/BuilderValidar.js`):** las filas de esa estrategia en «Mejores combinaciones» (misma tabla `backtesting_combinaciones`), con un resumen («Prometedora en 2 de 3 listas»), una frase en claro y el detalle de la lista elegida. «Calcular» hace solo las que faltan o han cambiado, en el Nasdaq-100 de cada momento y tus vistas; las listas hechas hoy se ven si ya están calculadas, pero no cuentan.
+- **Pieza común (`lib/calculaCombinaciones.js`):** el bucle que estaba en `Buscador.js`, igual; lo usan las dos pantallas. `porQueAntigua` y `resumenDe`, en lib/buscador.js. Una fila calculada con otra regla no entra en el resumen.
+- **Lista de Estrategias:** la columna «En tus listas» sustituye a «Prueba contra el azar»; sin nada calculado, a la estrategia le toca «Validarla».
+- **La prueba con un solo valor** (`BuilderAzar.js`, tabla `pruebas_azar`) sigue detrás de «Prueba de antes, con un solo valor ›» hasta que Sergi vea la nueva. En los planes, la etiqueta «sin prueba / no pasa» del selector de estrategia sigue mirando esa prueba: cambiarla al retirarla.
+- Sin cambios en la base. Ninguna cifra cambia. Comprobación: `validar.js`.

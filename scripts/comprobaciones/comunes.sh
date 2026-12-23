@@ -112,6 +112,8 @@ paso universo-backtesting node "$DIR/universo-backtesting.js" < /dev/null
 tail -1 "$SAL/universo-backtesting.txt"
 paso buscador node "$DIR/buscador.js" < /dev/null
 tail -1 "$SAL/buscador.txt"
+paso validar node "$DIR/validar.js" < /dev/null
+tail -1 "$SAL/validar.txt"
 paso para-hoy node "$DIR/para-hoy.js" < /dev/null
 tail -1 "$SAL/para-hoy.txt"
 paso plan-solo-pesos node "$DIR/plan-solo-pesos.js" < /dev/null

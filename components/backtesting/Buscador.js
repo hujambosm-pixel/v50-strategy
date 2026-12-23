@@ -9,14 +9,14 @@ import { DesplegableBuscador, PastillaVelas } from '../BarraGrafico'
 import { Papelera } from '../VentanaPregunta'
 import { leerCombinaciones, guardarCombinaciones, encenderCombinacion, borrarCombinacion } from '../../lib/combinaciones'
 import { sinTildes } from '../../lib/builder/buscar'
-import { cargaUniversoBt, estadoUniversoBt } from '../../lib/universoBacktesting'
-import { DESDE, HASTA, PERIODOS, COPIAS, ORDENES, LISTON_AZAR, RESULTADOS, resultadoDe, ordenaFilas, listasParaBuscar, esDeTarjetas, cuerpoDe, intervaloDe, huellaDe, mismosAjustes, claveDe, leeBuscador, guardaBuscador } from '../../lib/buscador'
+import { calculaCombinaciones } from '../../lib/calculaCombinaciones'
+import { DESDE, HASTA, PERIODOS, COPIAS, LISTON_AZAR, RESULTADOS, resultadoDe, ordenaFilas, listasParaBuscar, esDeTarjetas, intervaloDe, porQueAntigua, leeBuscador, guardaBuscador } from '../../lib/buscador'
 
 const LETRA = "system-ui,-apple-system,'Segoe UI',sans-serif"
 const T = 'var(--text)', G = '#a8bfd4', BORDE = 'var(--border)', F = 'var(--bg2)', AZ = '#00d4ff', VE = '#2fd08d', RO = '#ff6078', AM = '#ffcf5c'
 const boton = { fontFamily: LETRA, fontSize: 13, padding: '6px 12px', borderRadius: 6, border: `1px solid ${BORDE}`, background: 'var(--bg3)', color: T, cursor: 'pointer' }
-const nu = (x, d = 1) => x == null ? '—' : x.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d }).replace('-', '−')
-const sg = (x) => x == null ? '—' : (x > 0 ? '+' : '') + nu(x)
+export const nu = (x, d = 1) => x == null ? '—' : x.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d }).replace('-', '−')
+export const sg = (x) => x == null ? '—' : (x > 0 ? '+' : '') + nu(x)
 const color = (x) => x > 0 ? VE : RO
 
 const AYUDA = `Prueba cada estrategia en cada lista como una sola cartera, de 2016 a 2025, y la compara con comprar y mantener el S&P 500.
@@ -81,10 +81,10 @@ const Interruptor = ({ si, onCambia, nombre }) => <button type="button" role="sw
   title={si ? 'Encendida: sus señales saldrán en «Para hoy», la parte de arriba de la Watchlist nueva, en cuanto esté lista' : 'Apagada. Enciéndela para que sus señales salgan en «Para hoy», la parte de arriba de la Watchlist nueva, en cuanto esté lista'}
   style={{ width: 34, height: 18, borderRadius: 9, border: `1px solid ${si ? VE : '#6b7488'}`, background: si ? 'rgba(47,208,141,.35)' : 'transparent', position: 'relative', cursor: 'pointer', padding: 0, verticalAlign: 'middle' }}>
   <i style={{ position: 'absolute', top: 2, left: si ? 17 : 2, width: 12, height: 12, borderRadius: 6, background: si ? VE : '#9db1c8', transition: 'left .15s' }}/></button>
-const dia = (iso) => iso ? new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: '2-digit' }) : '—'
+export const dia = (iso) => iso ? new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: '2-digit' }) : '—'
 export const frenteAlAzar = (f) => f.azar?.mediana?.[2] != null ? f.r[2] - f.azar.mediana[2] : null
 
-const Etiqueta = ({ r }) => <span data-resultado={r} style={{ display: 'inline-block', whiteSpace: 'nowrap', borderRadius: 10, padding: '1px 9px', fontSize: 12, border: `1px solid ${RESULTADOS[r].color}88`, background: `${RESULTADOS[r].color}18`, color: RESULTADOS[r].color }}>{RESULTADOS[r].nombre}</span>
+export const Etiqueta = ({ r }) => <span data-resultado={r} style={{ display: 'inline-block', whiteSpace: 'nowrap', borderRadius: 10, padding: '1px 9px', fontSize: 12, border: `1px solid ${RESULTADOS[r].color}88`, background: `${RESULTADOS[r].color}18`, color: RESULTADOS[r].color }}>{RESULTADOS[r].nombre}</span>
 
 function Grafico({ f }) {
   const W = 640, H = 240, X0 = 40, series = [[f.qqq?.c, '#ff9f43', 'QQQ'], [f.sp.c, '#9db1c8', 'S&P 500'], [f.c, AZ, 'Esta combinación']].filter(s => s[0]?.length)
@@ -105,13 +105,13 @@ function Pregunta({ ok, titulo, children }) {
   return <div style={{ borderLeft: `3px solid ${c}`, padding: '1px 0 1px 11px', margin: '0 0 11px' }}><b>{ok == null ? '' : ok ? '✓ ' : '✕ '}{titulo}</b><div style={{ color: G }}>{children}</div></div>
 }
 
-function Detalle({ f, estrategia, onAbrir, antigua }) {
+export function Detalle({ f, estrategia, onAbrir = null, antigua }) {
   const r = resultadoDe(f), dos = f.r[0] > f.sp.r[0] && f.r[1] > f.sp.r[1], az = f.azar
   return <div data-detalle-buscador style={{ fontSize: 13, lineHeight: 1.45 }}>
     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 4 }}><b style={{ fontSize: 15 }}>{f.estrategia}</b><Etiqueta r={r}/></div>
     <div style={{ color: G, marginBottom: 8 }}>{f.lista} · {f.valores} valores · {f.ajustes.posiciones} posiciones · {estrategia && intervaloDe(estrategia) === 'semanal' ? 'velas semanales' : 'velas diarias'} · calculada el {dia(f.cuando)}</div>
     {antigua && <div style={{ color: AM, marginBottom: 8 }}>⚠ {antigua}</div>}
-    <button type="button" data-abrir-comparar title="Pone en «Comparar» los ajustes de esta combinación. Allí tienes un botón para volver a los tuyos." disabled={!estrategia} onClick={() => onAbrir(f)} style={{ ...boton, borderColor: AZ, color: AZ, fontWeight: 600, marginBottom: 12 }}>Abrir en «Comparar» ›</button>
+    {onAbrir && <button type="button" data-abrir-comparar title="Pone en «Comparar» los ajustes de esta combinación. Allí tienes un botón para volver a los tuyos." disabled={!estrategia} onClick={() => onAbrir(f)} style={{ ...boton, borderColor: AZ, color: AZ, fontWeight: 600, marginBottom: 12 }}>Abrir en «Comparar» ›</button>}
     <Grafico f={f}/>
     <div style={{ marginTop: 12 }}>
       <Pregunta ok={f.r[2] > f.sp.r[2]} titulo="¿Gana al S&P 500 en los 10 años?">{nu(f.r[2])} % al año frente a {nu(f.sp.r[2])} %. El QQQ, {nu(f.qqq?.r[2])} %.</Pregunta>
@@ -160,18 +160,7 @@ export default function Buscador({ estrategias = [], vistas: vistasLeidas = null
   const ajustes = { posiciones, capital: Number(capital) || 10000, comisiones: { compra: Number(comisiones?.compra) || 0, venta: Number(comisiones?.venta) || 0, porcentaje: Number(comisiones?.porcentaje) || 0 } }
   const total = eIds.length * lIds.length
 
-  const reglaDe = (e) => huellaDe({ estrategia: e, simbolos: [], ajustes: null })
-  const antiguaDe = (f) => {
-    const e = ests.find(x => x.id === f.estrategiaId)
-    if (!e) return 'Esa estrategia ya no existe.'
-    const l = listas.find(x => x.id === f.listaId)
-    if (!l && (f.listaId.startsWith('vista:') ? !vistasLeidas : !watchlist.length)) return null   // aún leyéndose
-    if (!l) return f.listaId.startsWith('vista:') ? 'Esa vista del screener ya no existe.' : 'Esa lista ya no existe o está vacía.'
-    if (f.regla !== reglaDe(e)) return 'La estrategia ha cambiado desde que se calculó: vuelve a pulsar «Calcular».'
-    if (f.reglaLista && f.reglaLista !== l.regla) return `${l.tipo === 'hoy' ? 'Los valores de esa lista han cambiado' : 'Los filtros de esa vista han cambiado'} desde que se calculó: vuelve a pulsar «Calcular».`
-    if (!mismosAjustes(f.ajustes, ajustes)) return 'Calculada con otros ajustes (posiciones, dinero o comisión): vuelve a pulsar «Calcular».'
-    return null
-  }
+  const antiguaDe = (f) => porQueAntigua({ fila: f, estrategia: ests.find(x => x.id === f.estrategiaId), lista: listas.find(x => x.id === f.listaId), listaLeida: f.listaId.startsWith('vista:') ? !!vistasLeidas : !!watchlist.length, ajustes })
   const filas = useMemo(() => ordenaFilas(Object.values(filasBd).filter(f => ests.some(e => e.id === f.estrategiaId))), [filasBd, ests])
   const nombresListas = [...new Set(filas.map(f => f.lista))]
   const visibles = filas.filter(f => (!fLista || f.lista === fLista) && (!fRes || resultadoDe(f) === fRes))
@@ -180,37 +169,10 @@ export default function Buscador({ estrategias = [], vistas: vistasLeidas = null
 
   const busca = async () => {
     para.current = false; setAvisos([])
-    const errs = []; let hechas = 0
-    for (const lid of lIds) {
-      const l = listas.find(x => x.id === lid)
-      let simbolos = l.simbolos, peticion = null, sinPrecios = 0
-      setMarcha({ hechas, total, nombre: l.nombre })
-      if (l.universo !== 'manual') {
-        const cu = `${lid}|${l.regla}`   // con los filtros de ahora: si cambian, se vuelve a pedir
-        try { universos.current[cu] ||= await cargaUniversoBt(l.universo, { ...base(), pideApi: apiFetch, vistas }) } catch (e) { errs.push(`${l.nombre}: ${e.message}`); hechas += eIds.length; setAvisos([...errs]); continue }
-        const u = estadoUniversoBt({ universo: l.universo, datos: universos.current[cu], fromDate: DESDE, toDate: HASTA, estrategias: ['x'] })
-        if (!u.activo) { errs.push(`${l.nombre}: ${u.motivo}`); hechas += eIds.length; setAvisos([...errs]); continue }
-        simbolos = u.universo.simbolos; peticion = u.peticion; sinPrecios = u.universo.sinPrecios?.length || 0
-      }
-      for (const eid of eIds) {
-        if (para.current) { setMarcha(null); return }
-        const e = ests.find(x => x.id === eid), clave = claveDe(eid, lid), huella = huellaDe({ estrategia: e, simbolos, peticion, ajustes })
-        setMarcha({ hechas, total, nombre: `${e.name} en ${l.nombre}` })
-        const ya = filasRef.current[clave], pon = async (f) => { ponFilas(p => ({ ...p, [clave]: { ...f, enHoy: !!p[clave]?.enHoy } })); await guardarCombinaciones(base(), [f]) }
-        if (ya?.huella === huella) {   // ya calculada: si el cambio no toca a los valores del periodo, sigue valiendo
-          if (ya.reglaLista !== l.regla) { try { await pon({ ...ya, reglaLista: l.regla }) } catch (x) { setAvisoBase(x.message) } }
-        } else {
-          try {
-            const res = await apiFetch('/api/multibacktest', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ ...cuerpoDe({ estrategia: e, simbolos, peticion, ajustes }), buscador: { copias: l.tipo === 'hoy' ? 0 : COPIAS, ordenes: ORDENES, semilla: clave } }) })
-            const j = await res.json().catch(() => null)
-            if (!res.ok || !j?.r || !j.sp) throw new Error(j?.error || `error ${res.status}`)
-            await pon({ ...j, clave, huella, regla: reglaDe(e), reglaLista: l.regla, estrategiaId: eid, estrategia: e.name, listaId: lid, lista: l.nombre, tipo: l.tipo, sinPrecios, ajustes, cuando: new Date().toISOString() })
-          } catch (x) { errs.push(`${e.name} en ${l.nombre}: ${x.message}`); setAvisos([...errs]) }
-        }
-        hechas++
-      }
-    }
+    const pares = lIds.flatMap(lid => eIds.map(eid => ({ estrategia: ests.find(x => x.id === eid), lista: listas.find(x => x.id === lid) })))
+    await calculaCombinaciones({ pares, vistas, ajustes, base, apiFetch, universos: universos.current, para: () => para.current, filas: () => filasRef.current,
+      guarda: async (f) => { ponFilas(p => ({ ...p, [f.clave]: { ...f, enHoy: !!p[f.clave]?.enHoy } })); await guardarCombinaciones(base(), [f]) },
+      onMarcha: setMarcha, onAviso: (t) => setAvisos(p => [...p, t]), onBase: setAvisoBase })
     setMarcha(null)
   }
 

@@ -57,7 +57,7 @@ import { listasParaBuscar, reglasDeReparto, intervaloDe, DESDE as BUSCAR_DESDE, 
 import { esUniversoBt, cargaUniversoBt, estadoUniversoBt, esUniversoConLista } from '../lib/universoBacktesting'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1496'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1497'.replace('Trading Simulator ','')
 // memo: una vez montada, la pantalla 🎯 se queda montada (oculta) al cambiar de sección; así no se vuelve a pintar
 // con cada render de la página mientras sus props no cambien (todas son estables: estado, apiFetch y onProbarOptimiza).
 const OptimizacionPanelMemo = memo(OptimizacionPanel)
@@ -1298,6 +1298,7 @@ export default function Home() {
   const [indivAxisW,setIndivAxisW]=useState(72)   // measured individual EquityChart rightPriceScale width, shared with its monthly chart
   // §424: las dos pestañas del Backtesting, «Mejores combinaciones» y «Comparar» (la pantalla de siempre). Se recuerda la última.
   const [mcVista,setMcVistaE]=useState('buscar')
+  const ajustesCombi=useMemo(()=>({capital:mcCapitalIni,comisiones:mcComisiones}),[mcCapitalIni,mcComisiones])   // §429: para «Validar»
   const setMcVista=v=>{setMcVistaE(v);try{localStorage.setItem('backtesting.pestana',v)}catch(_){}}
   useEffect(()=>{try{if(localStorage.getItem('backtesting.pestana')==='comparar')setMcVistaE('comparar')}catch(_){}},[])
   const [buscadorVisitado,setBuscadorVisitado]=useState(false)
@@ -5873,7 +5874,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1496</title>
+        <title>Trading Simulator V9.1497</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -5962,7 +5963,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1496
+            <span className="dot"/>Trading Simulator V9.1497
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}
@@ -8264,7 +8265,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                 página recarga sus estrategias. ══ */}
             {(builderVisitado||sidePanel==='builder')&&(
               <div style={{display:sidePanel==='builder'?'contents':'none'}}>
-                <ProteccionPanel nombre="Builder"><BuilderPanel tema={temaApp} estrategias={strategies} salida={builderSalida} visible={sidePanel==='builder'} apiFetch={apiFetch} version={VERSION_APP} abrir={builderAbrir} ir={builderIr} onZona={setBuilderZona} comisiones={indComisiones} onAbrirTesis={abrirTesis} datosLista={datosListaPlan}
+                <ProteccionPanel nombre="Builder"><BuilderPanel ajustesCombi={ajustesCombi} onCombinaciones={()=>{setMcVista('buscar');setSidePanel('multi')}} tema={temaApp} estrategias={strategies} salida={builderSalida} visible={sidePanel==='builder'} apiFetch={apiFetch} version={VERSION_APP} abrir={builderAbrir} ir={builderIr} onZona={setBuilderZona} comisiones={indComisiones} onAbrirTesis={abrirTesis} datosLista={datosListaPlan}
                   onIrAValor={(sym)=>salirDeTesis(()=>{setSimbolo(sym);setSidePanel('watchlist')})}
                   onGuardada={()=>reloadStrategies()}
                   onAbrirEstrategia={(s,como)=>{if(como==='editor'){setEditorFila({...s});setSidePanel('editor')}}}

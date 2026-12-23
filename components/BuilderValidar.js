@@ -1,0 +1,117 @@
+// components/BuilderValidar.js — «Validar», el paso 2 de una estrategia (docs/builder.md §429): cómo le va en tus listas. Enseña sus filas de
+// «Mejores combinaciones» (Backtesting) y calcula las que faltan con la misma pieza (lib/calculaCombinaciones.js), guardadas en la misma tabla.
+// La prueba de antes, con un solo valor (components/BuilderAzar.js), sigue detrás de un enlace hasta que Sergi vea esta.
+//   estrategias, estrategiaId: como en BuilderAzar. datosLista: { watchlist, wlLists }. ajustesCombi: { capital, comisiones } del Backtesting.
+//   onAntigua(id): la prueba con un solo valor. onCombinaciones(): «Mejores combinaciones». deps (pruebas): { ctx, almacen }.
+import { useState, useEffect, useMemo, useRef } from 'react'
+import { B, C, S } from '../lib/builder/estilo'
+import { CabeceraPasos } from './BuilderPanel'
+import Ayuda from './BuilderAyuda'
+import { SelectorEstrategia } from './ListaEstrategias'
+import { PastillaVelas } from './BarraGrafico'
+import { Detalle, frenteAlAzar, nu, sg, dia } from './backtesting/Buscador'
+import { RESULTADOS, LISTON_AZAR, COPIAS, resultadoDe, ordenaFilas, resumenDe, porQueAntigua, listasParaBuscar, esDeTarjetas, intervaloDe, leeBuscador, claveDe } from '../lib/buscador'
+import { calculaCombinaciones } from '../lib/calculaCombinaciones'
+import { leerCombinaciones, guardarCombinaciones } from '../lib/combinaciones'
+import { listarVistas } from '../lib/screener/vistasBase'
+import { ctxConSesion, hayConfigSupabase } from '../lib/supabase'
+
+export const CHIP_LISTAS = Object.freeze({ dem: 'supera', pro: 'borrador', no: 'noSupera', info: 'neutro' })
+const AYUDA = `La app usa tu estrategia en cada lista como una sola cartera, de 2016 a 2025, y la compara con comprar y mantener el S&P 500. Son las mismas cifras que en «Mejores combinaciones».
+
+DEMOSTRADA: gana al S&P 500 en 2016–2020 y en 2021–2025, gana al ${LISTON_AZAR} % de ${COPIAS} copias al azar en los dos periodos, y la lista tiene los valores que había en cada momento.
+PROMETEDORA: gana al S&P 500 en los 10 años, pero falla en algo de lo anterior.
+NO GANA AL ÍNDICE: en los 10 años gana lo mismo o menos.
+
+FRENTE AL AZAR: lo que gana de más, en puntos al año, que comprar esos mismos valores en días al azar. Ejemplo: tu estrategia gana un 14 % al año y la copia típica, un 11 %: +3. En rojo, la estrategia resta: lo bueno es la lista.`
+const td = { padding: '8px 10px', borderBottom: `1px solid ${B.borde}`, textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }
+const izq = { ...td, textAlign: 'left', whiteSpace: 'normal' }
+
+// La frase de arriba: qué se sabe de la estrategia, en claro.
+export function fraseDe(resumen, faltan) {
+  if (!resumen) return 'Todavía no se ha calculado en ninguna lista. Pulsa «Calcular» y la app la prueba en todas.'
+  const t = { dem: 'Gana al S&P 500 en los dos periodos y por algo más que suerte.', pro: 'Gana al S&P 500 en los 10 años, pero no está demostrado que sea por mérito suyo.',
+    no: 'Con estas listas te habría ido mejor comprando el S&P 500 y esperando.', info: 'Esas listas las hiciste sabiendo ya qué valores habían subido: no sirven de prueba.' }[resumen.clave]
+  return t + (faltan ? ` Falta${faltan === 1 ? '' : 'n'} ${faltan} ${faltan === 1 ? 'lista' : 'listas'} por calcular.` : '')
+}
+
+export default function BuilderValidar({ estrategias = [], estrategiaId = null, datosLista = null, ajustesCombi = null, apiFetch, onVolver, onPaso1, onPaso3 = null, onAntigua = null, onCombinaciones = null, enlaceTesis = null, deps = null }) {
+  const tarjetas = useMemo(() => estrategias.filter(esDeTarjetas).sort((a, b) => String(a.name).localeCompare(String(b.name), 'es')), [estrategias])
+  const [estId, setEstId] = useState(() => String((tarjetas.find(s => String(s.id) === String(estrategiaId)) || tarjetas[0])?.id ?? ''))
+  const est = tarjetas.find(s => String(s.id) === estId) || null
+  const ctx = useMemo(() => deps?.ctx || (hayConfigSupabase() ? ctxConSesion : null), [deps])   // una función: el token vigente en cada llamada
+  const [filas, setFilas] = useState({}), [vistas, setVistas] = useState(null), [leido, setLeido] = useState(false)
+  const [fallo, setFallo] = useState(null), [avisos, setAvisos] = useState([]), [marcha, setMarcha] = useState(null), [sel, setSel] = useState(null)
+  const ref = useRef({}), para = useRef(false), universos = useRef({}), vivo = useRef(true)
+  const pon = (fn) => { ref.current = fn(ref.current); if (vivo.current) setFilas(ref.current) }
+  const siVivo = (fn) => (x) => { if (vivo.current) fn(x) }
+  useEffect(() => {
+    vivo.current = true
+    if (!ctx) { setLeido(true); setFallo('Sin conexión con la base de datos: no se pueden ver ni calcular los resultados.'); return () => { vivo.current = false } }
+    leerCombinaciones(ctx()).then(x => pon(p => ({ ...x, ...p })), e => siVivo(setFallo)(e.message)).finally(() => siVivo(setLeido)(true))
+    listarVistas(ctx()).then(siVivo(setVistas), e => siVivo(setFallo)(e.message))
+    return () => { vivo.current = false; para.current = true }
+  }, [ctx])
+
+  const posiciones = useMemo(() => { try { return leeBuscador(deps?.almacen || window.localStorage).ajustes?.posiciones || 10 } catch (_) { return 10 } }, [deps])
+  const com = ajustesCombi?.comisiones
+  const ajustes = { posiciones, capital: Number(ajustesCombi?.capital) || 10000, comisiones: { compra: Number(com?.compra) || 0, venta: Number(com?.venta) || 0, porcentaje: Number(com?.porcentaje) || 0 } }
+  const listas = useMemo(() => listasParaBuscar({ vistas: vistas || [], wlLists: datosLista?.wlLists || [], watchlist: datosLista?.watchlist || [] }), [vistas, datosLista])
+  const mias = est ? ordenaFilas(Object.values(filas).filter(f => f.estrategiaId === est.id)) : []
+  const antiguaDe = (f) => porQueAntigua({ fila: f, estrategia: est, lista: listas.find(l => l.id === f.listaId), listaLeida: f.listaId.startsWith('vista:') ? !!vistas : !!datosLista?.watchlist?.length, ajustes })
+  // Las que se calculan aquí: las que sirven de prueba (las listas hechas hoy, solo desde «Mejores combinaciones»).
+  const prueba = est ? listas.filter(l => l.tipo !== 'hoy') : []
+  const porHacer = prueba.filter(l => { const f = filas[claveDe(est.id, l.id)]; return !f || antiguaDe(f) }), sinCalcular = prueba.filter(l => !filas[claveDe(est.id, l.id)])
+  const resumen = est ? resumenDe(mias, est) : null, elegida = mias.find(f => f.clave === sel) || mias[0] || null, listo = leido && !!vistas
+
+  const calcula = async (cuales) => {
+    para.current = false; setAvisos([]); setFallo(null)
+    await calculaCombinaciones({ pares: cuales.map(lista => ({ estrategia: est, lista })), vistas: vistas || [], ajustes, base: ctx, apiFetch, universos: universos.current, para: () => para.current, filas: () => ref.current,
+      guarda: async (f) => { pon(p => ({ ...p, [f.clave]: { ...f, enHoy: !!p[f.clave]?.enHoy } })); await guardarCombinaciones(ctx(), [f]) },
+      onMarcha: siVivo(setMarcha), onAviso: siVivo(t => setAvisos(p => [...p, t])), onBase: siVivo(setFallo) })
+    siVivo(setMarcha)(null)
+  }
+  const cab = (t, a = 'right', title) => <th key={t} title={title} style={{ ...td, textAlign: a, color: B.secundario, fontWeight: 600, fontSize: 12, background: B.cabecera, whiteSpace: 'normal' }}>{t}</th>
+  return (
+    <div style={S.pagina} data-pantalla="validar">
+      <CabeceraPasos actual={2} estrategia={est?.name || null} onVolver={onVolver} bloqueada={!!marcha} enlace={enlaceTesis?.('estrategia', est?.id)} onPaso={(n) => { if (n === 1) onPaso1?.(est) }} onUsar={est ? (destino) => onPaso3?.(est.id, destino) : null}/>
+      {!est ? <div style={{ ...S.secundario, marginTop: 12 }}>No tienes estrategias de tarjetas. Crea una en el paso 1.</div> : <>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8, fontSize: 20, fontWeight: 700, color: B.titulo }}>¿Funciona en tus listas?<Ayuda texto={AYUDA} etiqueta="Cómo se valida"/></div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', margin: '10px 0 14px' }}>
+          <span style={{ width: 340, maxWidth: '100%', pointerEvents: marcha ? 'none' : undefined, opacity: marcha ? 0.6 : 1 }}><SelectorEstrategia estrategias={tarjetas} valor={estId} onElige={id => { setEstId(String(id)); setSel(null); setAvisos([]) }} estiloBoton={{ ...S.boton, padding: '7px 10px' }}/></span>
+          <PastillaVelas porDefecto={intervaloDe(est)} title="Las velas con las que se calcula"/>
+          {resumen && <span data-resumen-listas={resumen.clave} style={{ ...S.chip(CHIP_LISTAS[resumen.clave]), fontSize: 14 }}>{resumen.texto}</span>}
+          {marcha ? <button type="button" data-parar style={S.boton} onClick={() => { para.current = true }}>■ Parar</button>
+            : porHacer.length > 0 && <button type="button" data-boton="calcular-listas" disabled={!listo || !ctx} style={listo && ctx ? S.botonVerde : S.botonDesactivado} onClick={() => calcula(porHacer)}>▶ Calcular {porHacer.length === 1 ? 'la lista que falta' : `${porHacer.length} listas`}</button>}
+        </div>
+        <div data-frase style={{ ...S.secundario, marginBottom: 12 }}>{listo || resumen ? fraseDe(resumen, sinCalcular.length) : fallo ? '' : 'Leyendo lo guardado…'}</div>
+        {marcha && <div data-marcha style={{ marginBottom: 12 }}><div style={{ ...S.secundario, marginBottom: 5 }}>{marcha.hechas} de {marcha.total} · {marcha.nombre}… Puede tardar cerca de un minuto por lista.</div>
+          <div style={{ height: 6, borderRadius: 3, background: B.borde }}><div style={{ width: `${marcha.hechas / Math.max(1, marcha.total) * 100}%`, height: '100%', borderRadius: 3, background: B.verde, transition: 'width .3s' }}/></div></div>}
+        {fallo && <div role="status" data-fallo style={{ color: C.amarillo, marginBottom: 10 }}>⚠ {fallo}</div>}
+        {avisos.map((a, i) => <div key={i} role="status" style={{ color: C.amarillo, marginBottom: 6 }}>⚠ No se ha podido probar. {a}</div>)}
+        <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+          <div style={{ ...S.tarjeta, flex: '3 1 520px', minWidth: 0 }}>
+            <div style={{ overflowX: 'auto' }}><table data-tabla="validar" style={{ borderCollapse: 'collapse', width: '100%', fontSize: 13 }}>
+              <thead><tr>{cab('Lista', 'left')}{cab('Resultado', 'left')}{cab('Al año', 'right', 'Lo que gana al año, de media, de 2016 a 2025')}{cab('Frente al S&P 500', 'right', 'Puntos al año de más o de menos que comprar y mantener el S&P 500')}{cab('Frente al azar', 'right', 'Puntos al año de más que comprar esos mismos valores en días al azar. En rojo, la estrategia resta.')}{cab('Peor caída')}{cab('Calculada')}</tr></thead>
+              <tbody>
+                {mias.map(f => { const r = resultadoDe(f), ant = antiguaDe(f), az = frenteAlAzar(f), v = f.r[2] - f.sp.r[2], on = f === elegida
+                  return <tr key={f.clave} data-lista-validar={f.listaId} tabIndex={0} aria-selected={on} onClick={() => setSel(f.clave)} onKeyDown={e => { if (e.key === 'Enter') setSel(f.clave) }} style={{ cursor: 'pointer', background: on ? B.siguienteFondo : undefined }}>
+                    <td style={izq}>{f.lista}</td><td style={izq}><span style={S.chip(CHIP_LISTAS[r])}>{RESULTADOS[r].nombre}</span>{ant && <span data-antigua title={ant} style={{ color: C.amarillo, marginLeft: 6 }}>⚠</span>}</td>
+                    <td style={{ ...td, fontWeight: 700 }}>{nu(f.r[2])} %</td><td style={{ ...td, color: v > 0 ? C.verde : C.rojo }}>{sg(v)}</td>
+                    <td data-azar-validar title={az == null ? (f.tipo === 'hoy' ? 'Con una lista hecha hoy no se calcula' : 'No se calcula, porque no gana al índice') : undefined} style={{ ...td, color: az == null ? B.apagado : az > 0 ? C.verde : C.rojo }}>{az == null ? '—' : sg(az)}</td>
+                    <td style={{ ...td, color: C.rojo }}>−{nu(f.d[2])} %</td><td style={{ ...td, color: B.secundario }}>{dia(f.cuando)}</td></tr> })}
+                {listo && sinCalcular.map(l => <tr key={l.id} data-sin-calcular={l.id} style={{ color: B.apagado }}><td style={izq}>{l.nombre}</td><td style={izq} colSpan={5}>Sin calcular</td><td style={td}>{!marcha && <button type="button" data-calcular-una={l.id} disabled={!ctx} title={`Calcular solo en ${l.nombre}`} style={{ ...S.enlace, fontSize: 13 }} onClick={() => calcula([l])}>Calcular</button>}</td></tr>)}
+                {!mias.length && !listo && <tr><td style={{ ...izq, color: B.secundario }} colSpan={7}>{fallo ? '—' : 'Leyendo lo guardado…'}</td></tr>}
+              </tbody></table></div>
+            <div style={{ ...S.apagado, padding: '10px 12px', display: 'flex', gap: 14, flexWrap: 'wrap' }}>
+              <span>{posiciones} posiciones · {ajustes.capital.toLocaleString('es-ES')} € · {nu(ajustes.comisiones.compra, 2)} € por compra</span>
+              {onCombinaciones && <button type="button" data-ir-combinaciones style={{ ...S.enlace, fontSize: 13 }} onClick={onCombinaciones}>Comparar con otras estrategias en «Mejores combinaciones» ›</button>}
+              {onAntigua && <button type="button" data-prueba-antigua disabled={!!marcha} style={{ ...S.enlace, fontSize: 13, color: B.secundario }} title="La prueba de antes: la estrategia en un solo valor, contra copias al azar" onClick={() => onAntigua(est.id)}>Prueba de antes, con un solo valor ›</button>}
+            </div>
+          </div>
+          {elegida && <div style={{ flex: '2 1 360px', minWidth: 0, background: '#0d1520', color: '#e2eaf5', border: `1px solid ${B.borde}`, borderRadius: B.radioTarjeta, padding: 14 }}><Detalle f={elegida} estrategia={est} antigua={antiguaDe(elegida)}/></div>}
+        </div>
+      </>}
+    </div>
+  )
+}

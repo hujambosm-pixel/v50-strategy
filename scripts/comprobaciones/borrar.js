@@ -58,14 +58,14 @@ const AVISO = 'puedes estar quedándote con una que pasó por suerte'
   ok(!ventana(m, 'borrar-prueba') && !b.borrados.length, '«Cancelar»: no borra nada')
   D.pulsa(q(m, 'data-borrar-prueba', 1)); await D.espera(5); D.pulsa(q(m, 'data-boton', 'si-borrar-prueba')); await D.espera(LARGO)
   ok(b.borrados.join() === 'pruebas_azar?id=eq.1' && !ventana(m, 'borrar-prueba'), '«Borrar la prueba»: borra solo esa')
-  ok(fila().textContent.includes('Sin probar') && !q(m, 'data-borrar-prueba', 1), 'y la fila vuelve a «Sin probar»')
+  ok(!fila().textContent.includes('No pasa') && !q(m, 'data-borrar-prueba', 1), 'y la fila se queda sin ella')
   m.quita(); await D.espera(5)
   b = base({ falla: 'pruebas_azar?id=' }); m = D.monta(h(BP, props()), RDC); await D.espera(LARGO)
   D.pulsa(q(m, 'data-borrar-prueba', 1)); await D.espera(5); D.pulsa(q(m, 'data-boton', 'si-borrar-prueba')); await D.espera(30)
   ok(ventana(m, 'borrar-prueba')?.textContent.includes('No se pudo borrar') && fila().textContent.includes('No pasa'), 'si la base no la borra: lo dice y sigue ahí'); m.quita(); await D.espera(5)
 
   // ── 2 · El paso 2: sus pruebas anteriores ──
-  b = base(); m = D.monta(h(BP, props({ vistaInicial: { azar: { estrategiaId: 'e1' } } })), RDC); await D.espera(LARGO)
+  b = base(); m = D.monta(h(BP, props({ vistaInicial: { azar: { estrategiaId: 'e1', antigua: true } } })), RDC); await D.espera(LARGO)
   ok(!!q(m, 'data-prueba-azar', 1)?.busca(n => n.getAttribute('data-borrar-prueba') === '1'), 'Pruebas anteriores: papelera en cada fila')
   ok(!(m.raiz.textContent || '').includes('no se podrá borrar'), 'ya no dice que no se puede borrar')
   D.pulsa(q(m, 'data-borrar-prueba', 1)); await D.espera(5); D.pulsa(q(m, 'data-boton', 'si-borrar-prueba')); await D.espera(LARGO)

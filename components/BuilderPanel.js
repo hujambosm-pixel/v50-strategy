@@ -16,6 +16,8 @@ import { resumenCarteraGuardada, carteraConLista } from '../lib/builder/carteraP
 import { CLAVE_COMPARAR, MAX_COMPARAR, cifrasComparacion, elegidosIniciales, pieza as piezaPlan, pct, euros as eurosPlan, puntosFrente, textoDinero, textoPeriodo } from '../lib/builder/comparaPlanes'
 import { B, C, S, varsBuilder } from '../lib/builder/estilo'
 import BuilderAzar from './BuilderAzar'
+import BuilderValidar, { CHIP_LISTAS } from './BuilderValidar'
+import { leerCombinaciones } from '../lib/combinaciones'
 import BuilderPlan from './BuilderPlan'
 import BuilderEditor from './BuilderEditor'
 import BuilderCodigo from './BuilderCodigo'
@@ -38,7 +40,7 @@ import { borrarPrueba, borrarPruebasDeEstrategia } from '../lib/pruebaAzar'
 export const PASOS = ['Crear la estrategia', 'Probarla contra el azar', 'Convertirla en plan']
 export const PASOS_CORTOS = ['Crear', 'Probar contra el azar', 'Convertirla en plan']   // §56: el nombre al lado de cada círculo de la cabecera B
 // §139: los pasos de una estrategia en la cabecera (el plan ya no es su paso 3: se llega con «Usar en un plan»).
-export const PASOS_ESTRATEGIA = ['Crear la estrategia', 'Validarla contra el azar'], PASOS_ESTRATEGIA_CORTOS = ['Crear', 'Validar']
+export const PASOS_ESTRATEGIA = ['Crear la estrategia', 'Validarla en tus listas'], PASOS_ESTRATEGIA_CORTOS = ['Crear', 'Validar']
 // §140: los «?» de la portada de Planes (ejemplos con nombres inventados).
 const AYUDA_PORTADA_PLANES = 'Un plan es en qué inviertes (la cartera) y con qué dinero (cuánto, cuándo, comisiones e impuestos). Ejemplo: «Plan · Cruce de medias / oro» aplica la estrategia «Cruce de medias 50/200» a AAPL, con 10.000 € de inicio y 300 € al mes: en 10 años aportas 10.000 + 300 × 119 = 45.700 €. «Abrir» lo enseña con sus cifras; «Comparar planes» pone varios uno al lado del otro.'
 const AYUDA_PORTADA_CARTERA = 'En qué se invierte el dinero del plan: qué parte, con qué estrategia y dónde (una acción o una lista de valores). Ejemplo: «100 % · «Cruce de medias 50/200» en AAPL» quiere decir que todo el dinero del plan sigue esa estrategia en Apple.'
@@ -47,7 +49,7 @@ const AYUDA_PORTADA_CIFRAS = 'Lo que tendrías el último día del periodo si lo
 const AYUDA_PORTADA_QQQ = 'Los puntos de CAGR que el plan saca (+) o pierde (−) frente a comprar QQQ el primer día (y con cada aportación) y no vender hasta el final, con el mismo dinero, periodo, impuestos y comisiones. Ejemplo: plan 21,40 % y QQQ 17,60 %: 21,40 − 17,60 = +3,80 puntos.'
 export const SUBTITULOS_PASOS = ['Cuándo compro, cuándo vendo y cuánto arriesgo', '¿Gana por algo más que suerte?', 'Dinero real, aportaciones e impuestos']
 // La firma de lo leído de la base (id y fecha o resultado): si no cambia, no se recalcula «Mi trabajo».
-export const firmaDatos = (planes, pruebasAzar, tesis) => JSON.stringify([(planes || []).map(p => [p.id, p.updated_at]), pruebasAzar && pruebasAzar.map(p => [p.id, p.resultado?.id ?? null]), (tesis || []).map(t => [t.id, t.updated_at])])
+export const firmaDatos = (planes, pruebasAzar, tesis, combis = null) => JSON.stringify([combis && Object.values(combis).map(f => [f.clave, f.cuando]), (planes || []).map(p => [p.id, p.updated_at]), pruebasAzar && pruebasAzar.map(p => [p.id, p.resultado?.id ?? null]), (tesis || []).map(t => [t.id, t.updated_at])])
 const campoSel = { fontFamily: B.letra, fontSize: B.base, background: B.fondo, color: B.texto, border: `1px solid ${B.borde}`, borderRadius: B.radioBoton, padding: '7px 10px' }
 const celda = { padding: '10px 12px', borderBottom: `1px solid ${B.borde}`, verticalAlign: 'top', textAlign: 'left' }
 const cabecera = { ...celda, color: B.secundario, fontWeight: 600, fontSize: 12, position: 'sticky', top: 0, background: B.cabecera }
@@ -84,7 +86,13 @@ function MenuPlantillas({ plantillas, onElige }) {
     </span>
   )
 }
-// La columna «Prueba contra el azar»: el resultado corto, cuándo y en qué valor (solo en el tooltip si no cabe) y «Ver».
+// §429: la columna «En tus listas»: el mejor resultado de la estrategia en «Mejores combinaciones»; pulsarlo abre «Validar».
+function CeldaListas({ f, onVer }) {
+  if (f.origen === 'código') return <span style={{ color: B.apagado }}>No se prueba aquí</span>
+  if (!f.listas) return <span data-listas="sin" style={{ color: B.apagado }}>{f.listas === null ? 'Sin calcular' : '—'}</span>
+  return <button data-listas={f.listas.clave} title="Ver cómo le va en cada lista" onClick={onVer} style={{ ...S.chip(CHIP_LISTAS[f.listas.clave]), border: 'none', cursor: 'pointer', fontFamily: B.letra }}>{f.listas.texto}</button>
+}
+// La prueba de antes, con un solo valor (solo si la hay): el resultado corto, cuándo y en qué valor (solo en el tooltip si no cabe) y «Ver».
 function CeldaAzar({ f, onVer, onBorrar }) {
   if (!f.azar) return <span style={{ color: B.apagado }}>{f.origen === 'código' ? 'No se prueba aquí' : '—'}</span>
   const [tipo, txt] = CHIP_AZAR[f.azar.clave]
@@ -218,7 +226,7 @@ export default function BuilderPanel(props) {
   const t = TEMA_BUILDER_LISTO && props.tema === 'claro' ? 'claro' : 'oscuro'
   return <div data-tema-builder={t} style={{ display: 'contents', ...varsBuilder(t) }}>{t === 'claro' && <style>{CSS_CLARO_BUILDER}</style>}<PanelDelBuilder {...props}/></div>
 }
-function PanelDelBuilder({ estrategias = [], salida = null, onAbrirEstrategia, onAbrirTesis = null, onBacktestValor, onGuardada, datosIniciales = null, listasIniciales = null, visible, apiFetch, version, vistaInicial = null, abrir = null, comisiones = null, buscarInicial = '', datosLista = null, onIrAValor = null, tema = 'oscuro', zonaInicial = 'estrategias', ir = null, onZona = null }) {
+function PanelDelBuilder({ ajustesCombi = null, onCombinaciones = null, estrategias = [], salida = null, onAbrirEstrategia, onAbrirTesis = null, onBacktestValor, onGuardada, datosIniciales = null, listasIniciales = null, visible, apiFetch, version, vistaInicial = null, abrir = null, comisiones = null, buscarInicial = '', datosLista = null, onIrAValor = null, tema = 'oscuro', zonaInicial = 'estrategias', ir = null, onZona = null }) {
   // §58: planes y pruebasAzar (null: no se han podido leer; entonces la fila dice «—»).
   const [datos, setDatos] = useState(() => datosIniciales || { planes: [], pruebasAzar: null, tesis: [], cargando: !datosIniciales, error: null })
   const [filasE, setFilasE] = useState(listasIniciales?.estrategias || null)
@@ -241,11 +249,11 @@ function PanelDelBuilder({ estrategias = [], salida = null, onAbrirEstrategia, o
     if (datosIniciales) return
     if (!hayConfigSupabase()) { setDatos({ planes: [], pruebasAzar: null, tesis: [], cargando: false, error: 'Sin conexión con la base de datos: solo se ven las estrategias.' }); return }
     try {
-      const ctx = ctxConSesion(), [planes, pruebasAzar, tesis] = await Promise.all([listarPlanes(ctx).catch(() => []), listarPruebasUsuario(ctx).catch(() => null), listarEnlacesTesis(ctx).catch(() => [])])
-      const f = firmaDatos(planes, pruebasAzar, tesis)
+      const ctx = ctxConSesion(), [planes, pruebasAzar, tesis, combis] = await Promise.all([listarPlanes(ctx).catch(() => []), listarPruebasUsuario(ctx).catch(() => null), listarEnlacesTesis(ctx).catch(() => []), leerCombinaciones(ctx).catch(() => null)])
+      const f = firmaDatos(planes, pruebasAzar, tesis, combis)
       if (f === firma.current) return   // nada nuevo: no se toca
       firma.current = f
-      setDatos({ planes, pruebasAzar, tesis, cargando: false, error: null })
+      setDatos({ planes, pruebasAzar, tesis, combis, cargando: false, error: null })
     } catch (e) { setDatos(d => ({ ...d, cargando: false, error: e.message })) }
   }, [datosIniciales])
   useEffect(() => { if (visible !== false) recarga() }, [visible, recarga])
@@ -262,9 +270,9 @@ function PanelDelBuilder({ estrategias = [], salida = null, onAbrirEstrategia, o
   useEffect(() => {
     if (listasIniciales) return
     let vivo = true
-    construyeMisEstrategias({ estrategias, planes: datos.planes, pruebasAzar: datos.pruebasAzar }).then(f => { if (vivo) setFilasE(f) }).catch(() => { if (vivo) setFilasE([]) })
+    construyeMisEstrategias({ estrategias, planes: datos.planes, pruebasAzar: datos.pruebasAzar, combis: datos.combis }).then(f => { if (vivo) setFilasE(f) }).catch(() => { if (vivo) setFilasE([]) })
     return () => { vivo = false }
-  }, [estrategias, datos.planes, datos.pruebasAzar, listasIniciales])
+  }, [estrategias, datos.planes, datos.pruebasAzar, datos.combis, listasIniciales])
   const estrategiasEf = useMemo(() => [...estrategias.map(s => guardadas.find(g => String(g.id) === String(s.id)) || s), ...guardadas.filter(g => !estrategias.some(s => String(s.id) === String(g.id)))], [estrategias, guardadas])
   // Las plantillas disponibles (la desactivada no sale).
   const disponibles = PLANTILLAS.filter(p => !p.desactivada && p.definicion)
@@ -336,7 +344,7 @@ function PanelDelBuilder({ estrategias = [], salida = null, onAbrirEstrategia, o
   const seccionMiTrabajo = useRef(null)
   useEffect(() => { if (irMiTrabajo) seccionMiTrabajo.current?.scrollIntoView?.({ block: 'start' }) }, [irMiTrabajo])
   const alVolver = (cierra, z) => (donde) => { cierra(); setZona(z); recarga(); if (donde === 'miTrabajo') setIrMiTrabajo(Date.now()) }
-  const abreAzar = (estrategiaId) => setAzar({ estrategiaId, n: Date.now() })
+  const abreAzar = (estrategiaId, antigua = false) => setAzar({ estrategiaId, antigua, n: Date.now() })   // §429: «Validar»; antigua, la prueba con un solo valor
   // §285: destino de «Usar en un plan ▾»: { nuevo: true } (plan nuevo con ella) o { planId } (añadirla como parte a ese plan).
   const abrePlan = (estrategiaId, destino = null) => setPlan({ estrategiaId, n: Date.now(), ...(destino?.planId != null ? { planId: destino.planId, anadirParte: true } : destino?.nuevo ? { nuevaCon: true } : {}) })
   const planesUsar = useMemo(() => (datos.planes || []).map(p => ({ id: p.id, nombre: p.nombre })), [datos.planes])
@@ -387,6 +395,8 @@ function PanelDelBuilder({ estrategias = [], salida = null, onAbrirEstrategia, o
     onVolver={() => { setEditor(null); recarga() }} onGuardada={alGuardarCodigo}/></ProteccionPanel>
   if (editor) return <PlanesUsarCtx.Provider value={planesUsar}><ProteccionPanel nombre="Editor por tarjetas"><BuilderEditor key={editor.n} fila={editor.fila} estrategias={estrategiasEf} apiFetch={apiFetch}
     salida={salida} onVolver={alVolver(() => setEditor(null), 'estrategias')} onGuardada={alGuardar} onEditorClasico={f => onAbrirEstrategia?.(f, 'editor')} onPaso2={f => { setEditor(null); abreAzar(f.id) }} onPaso3={(f, destino) => { setEditor(null); abrePlan(f.id, destino) }} cargaSimbolos={cargaSimbolos} cargaVelas={cargaVelas} comisiones={comisiones} pestanaInicial={editor.pestana || 'tarjetas'} entradaBuilder={entrada} enlaceTesis={enlaceTesis}/></ProteccionPanel></PlanesUsarCtx.Provider>
+  if (azar && !azar.antigua) return <PlanesUsarCtx.Provider value={planesUsar}><ProteccionPanel nombre="Validar"><BuilderValidar key={azar.n} estrategias={estrategiasEf} estrategiaId={azar.estrategiaId} datosLista={datosLista} ajustesCombi={ajustesCombi} apiFetch={apiFetch}
+    onVolver={alVolver(() => setAzar(null), 'estrategias')} onPaso1={f => { setAzar(null); if (f) abreEditor(f); else recarga() }} onPaso3={(id, destino) => { setAzar(null); abrePlan(id, destino) }} onAntigua={id => abreAzar(id, true)} onCombinaciones={onCombinaciones} enlaceTesis={enlaceTesis}/></ProteccionPanel></PlanesUsarCtx.Provider>
   if (azar) return <PlanesUsarCtx.Provider value={planesUsar}><ProteccionPanel nombre="Probarla contra el azar"><BuilderAzar key={azar.n} estrategias={estrategiasEf} estrategiaId={azar.estrategiaId} version={version}
     cargaSimbolos={cargaSimbolos} cargaVelas={cargaVelas} onVolver={alVolver(() => setAzar(null), 'estrategias')} onPaso1={f => { setAzar(null); if (f) abreEditor(f); else recarga() }} onPaso3={(id, destino) => { setAzar(null); abrePlan(id, destino) }} enlaceTesis={enlaceTesis}/></ProteccionPanel></PlanesUsarCtx.Provider>
   if (plan) return <ProteccionPanel nombre="Convertirla en plan"><BuilderPlan key={plan.n} estrategias={estrategiasEf} estrategiaId={plan.estrategiaId} planId={plan.planId ?? null} nuevo={!!plan.nuevo} nuevaCon={!!plan.nuevaCon} anadirParte={!!plan.anadirParte} comparar={!!plan.comparar} salida={salida} apiFetch={apiFetch} version={version}
@@ -478,7 +488,7 @@ function PanelDelBuilder({ estrategias = [], salida = null, onAbrirEstrategia, o
           </div>
           <div style={{ overflowX: 'auto', maxHeight: 560, overflowY: 'auto' }}>
             <table style={{ borderCollapse: 'collapse', width: '100%' }} data-tabla="estrategias">
-              <thead><tr>{[['Estrategia'], ['Versión'], ['Velas', AYUDA_MI_TRABAJO.velas], ['Prueba contra el azar', AYUDA_MI_TRABAJO.azar], ['Planes', AYUDA_MI_TRABAJO.planes], ['Tesis', AYUDA_MI_TRABAJO.tesis], ['Qué toca ahora'], ['']].map(([h, a]) => <th key={h} style={{ ...cabecera, verticalAlign: 'middle', padding: '7px 12px', whiteSpace: 'nowrap' }}>{a ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>{h}<Ayuda texto={a} etiqueta={h}/></span> : h}</th>)}</tr></thead>
+              <thead><tr>{[['Estrategia'], ['Versión'], ['Velas', AYUDA_MI_TRABAJO.velas], ['En tus listas', AYUDA_MI_TRABAJO.listas], ['Planes', AYUDA_MI_TRABAJO.planes], ['Tesis', AYUDA_MI_TRABAJO.tesis], ['Qué toca ahora'], ['']].map(([h, a]) => <th key={h} style={{ ...cabecera, verticalAlign: 'middle', padding: '7px 12px', whiteSpace: 'nowrap' }}>{a ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>{h}<Ayuda texto={a} etiqueta={h}/></span> : h}</th>)}</tr></thead>
               <tbody>
                 {visiblesE.map(f => (
                   <tr key={f.clave} data-fila-estrategia={f.estrategia.id}>
@@ -488,7 +498,7 @@ function PanelDelBuilder({ estrategias = [], salida = null, onAbrirEstrategia, o
                     </td>
                     <td style={{ ...fila, color: B.secundario }}>{f.version}</td>
                     <td data-celda-velas style={fila}><PastillaVelas porDefecto={velasPorDefecto(f.estrategia)}/></td>
-                    <td style={fila}><CeldaAzar f={f} onVer={() => abreAzar(f.estrategia.id)} onBorrar={() => { setFalloBorrar(null); setBorrandoP(f.azar.fila) }}/></td>
+                    <td style={fila}><CeldaListas f={f} onVer={() => abreAzar(f.estrategia.id)}/>{f.azar?.hay && ' '}{f.azar?.hay && <CeldaAzar f={f} onVer={() => abreAzar(f.estrategia.id, true)} onBorrar={() => { setFalloBorrar(null); setBorrandoP(f.azar.fila) }}/>}</td>
                     <td style={fila}><CeldaPlanes planes={f.planes || []} onAbrir={id => setPlan({ planId: id, n: Date.now() })}/></td>
                     <td data-celda-tesis style={{ ...fila, maxWidth: 200 }}><TesisEnlace lista={tesisDe(datos.tesis, 'estrategia', f.estrategia.id)} onAbrir={onAbrirTesis} corto/></td>
                     <td style={fila}>{f.toca?.accion ? <button data-toca style={{ ...S.enlace, fontSize: 13, fontWeight: 700 }} title={f.toca.nota} onClick={() => accion(f)}>{f.toca.texto}</button> : <span title={f.toca?.nota} style={{ color: B.apagado }}>{f.toca?.texto || '—'}</span>}</td>
@@ -503,7 +513,7 @@ function PanelDelBuilder({ estrategias = [], salida = null, onAbrirEstrategia, o
               </tbody>
             </table>
           </div>
-          {hayDeCodigo && <div data-nota-codigo style={{ ...S.apagado, padding: '10px 12px' }}>Las estrategias de código no entran en el paso 2: no se pueden probar contra el azar aquí, en el Builder. Para probarla aquí, rehazla en tarjetas.</div>}
+          {hayDeCodigo && <div data-nota-codigo style={{ ...S.apagado, padding: '10px 12px' }}>Las estrategias de código no se pueden validar aquí. Para hacerlo, rehazla en tarjetas.</div>}
       </div>
       </>}
       {borrando && <VentanaBorrarEstrategia nombre={borrando.estrategia.name} pruebas={datos.pruebasAzar && datos.pruebasAzar.filter(p => String(p.estrategia_id) === String(borrando.estrategia.id))} planes={borrando.planes || []} deTarjetas={borrando.origen !== 'código'} ocupado={borrandoYa} fallo={falloBorrar}

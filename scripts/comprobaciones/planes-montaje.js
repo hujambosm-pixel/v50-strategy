@@ -213,15 +213,15 @@ const EMA = { tipo: 'editor', motor: 1, formato: 1, nombre: 'EMA2', stops: [{ id
   ok(m.raiz.busca(n => n.getAttribute('data-tabla') === 'estrategias').parentNode.parentNode.conAtributo('data-buscar', 'mi-trabajo').length === 1, 'el buscador, dentro de la tarjeta de la lista')
   ok(!hayQ(m, 'data-regla-fila') && m.raiz.conAtributo('data-nombre').every(n => n.getAttribute('title')?.length > 5 && n.style.whiteSpace === 'nowrap'), 'una línea por estrategia: la regla, en el tooltip del nombre')
   const cabeceras = m.raiz.busca(n => n.getAttribute('data-tabla') === 'estrategias').todos(n => n.nodeName === 'TH').map(n => n.textContent.replace('?', '').trim()).join(' · ')
-  ok(cabeceras.startsWith('Estrategia · Versión · Velas · Prueba contra el azar · Planes · Tesis · Qué toca ahora'), `columnas: ${cabeceras}`)
+  ok(cabeceras.startsWith('Estrategia · Versión · Velas · En tus listas · Planes · Tesis · Qué toca ahora'), `columnas: ${cabeceras}`)
   // Sin prueba, no pasa, pasa, y una prueba de una regla anterior (otra huella): esa no cuenta.
   const az = (id) => filaDe(m, id).busca(n => n.getAttribute('data-azar') != null)
-  ok(az('e9').getAttribute('data-azar') === 'sinPrueba' && az('e9').textContent === 'Sin probar' && !filaDe(m, 'e9').busca(n => n.getAttribute('data-ver-prueba') != null), 'sin prueba: «Sin probar», sin «Ver»')
+  ok(!az('e9') && filaDe(m, 'e9').textContent.includes('Sin calcular'), '§429: sin nada: «Sin calcular»')
   ok(az('e7').textContent === 'No pasa30/10 · AAPLVer', `no pasa: «${az('e7').textContent}»`)
   ok(az('e6').textContent === 'Pasa29/10 · NVDAVer', `pasa: «${az('e6').textContent}»`)
-  ok(az('e4').getAttribute('data-azar') === 'sinPrueba', 'una prueba de la regla de antes no cuenta: «Sin probar»')
+  ok(!az('e4'), 'una prueba de la regla de antes no cuenta')
   const toca = (id) => filaDe(m, id).busca(n => n.getAttribute('data-toca') != null)?.textContent
-  ok(toca('e9') === 'Probarla contra el azar' && toca('e4') === 'Probarla contra el azar' && toca('e7') === 'Usar en un plan' && toca('e6') === 'Usar en un plan', '«Qué toca ahora»: sin prueba, probarla; con ella, usarla en un plan (§139)')
+  ok(toca('e9') === 'Validarla' && toca('e4') === 'Validarla' && toca('e7') === 'Usar en un plan' && toca('e6') === 'Usar en un plan', '«Qué toca ahora»: sin prueba, probarla; con ella, usarla en un plan (§139)')
   const nPl = (id) => filaDe(m, id).busca(n => n.getAttribute('data-planes-n') != null)
   ok(nPl('e9').getAttribute('data-planes-n') === '0' && nPl('e4').getAttribute('data-planes-n') === '1' && nPl('e7').getAttribute('data-planes-n') === '2' && nPl('e7').getAttribute('title') === 'Línea / oro · Línea / liquidez', 'planes: cuántos, con los nombres en el tooltip')
   ok(filaDe(m, 'e4').busca(n => n.getAttribute('data-borrar-estrategia') != null).busca(n => n.getAttribute('stroke') === '#f85149') != null && !!filaDe(m, 'e4').busca(n => n.getAttribute('data-duplicar-estrategia') != null).busca(n => n.nodeName === 'svg'), 'iconos: duplicar y papelera ROJA')
@@ -263,7 +263,7 @@ const EMA = { tipo: 'editor', motor: 1, formato: 1, nombre: 'EMA2', stops: [{ id
   // «Qué toca ahora» y «Ver» llevan al paso 2; el nombre y duplicar, al paso 1 (la copia, sin id)
   m = await portada()
   D.pulsa(filaDe(m, 'e9').busca(n => n.getAttribute('data-toca') != null)); await D.espera(LARGO)
-  ok(m.raiz.busca(n => n.getAttribute('aria-current') === 'step')?.getAttribute('data-paso') === '2', '«Probarla contra el azar» lleva al paso 2'); m.quita(); await D.espera(5)
+  ok(m.raiz.conAtributo('data-pantalla', 'validar').length === 1 && m.raiz.busca(n => n.getAttribute('aria-current') === 'step')?.getAttribute('data-paso') === '2', '«Validarla» lleva al paso 2'); m.quita(); await D.espera(5)
   m = await portada()
   D.pulsa(filaDe(m, 'e6').busca(n => n.getAttribute('data-ver-prueba') != null)); await D.espera(LARGO)
   ok(m.raiz.busca(n => n.getAttribute('aria-current') === 'step')?.getAttribute('data-paso') === '2', '«Ver» lleva al paso 2'); m.quita(); await D.espera(5)
@@ -288,12 +288,12 @@ const EMA = { tipo: 'editor', motor: 1, formato: 1, nombre: 'EMA2', stops: [{ id
   // Sin poder leer las pruebas del paso 2: la fila dice «—» y sigue «Qué toca ahora» de antes.
   const Ml = require(R + '/lib/builder/misListas.js')
   const sinLeer = await Ml.construyeMisEstrategias({ estrategias: [lista[3]], planes: [], pruebasAzar: null })
-  ok(sinLeer[0].azar === null && sinLeer[0].toca.texto === 'Probarla contra el azar' && sinLeer[0].toca.accion.tipo === 'azar', 'sin las pruebas del paso 2: «—» y lleva al paso 2')
+  ok(sinLeer[0].azar === null && sinLeer[0].toca.texto === 'Validarla' && sinLeer[0].toca.accion.tipo === 'azar', 'sin las pruebas del paso 2: «—» y lleva al paso 2')
   // §393: a una semanal sin prueba le toca, como a una diaria, «Probarla contra el azar» (el paso 2 admite las dos).
   { const pS = (() => { try { return typeof lista[3].params === 'string' ? JSON.parse(lista[3].params || '{}') : (lista[3].params || {}) } catch (_) { return {} } })()
     const sem = { ...lista[3], params: { ...pS, intervalo: 'semanal' } }, dia = { ...lista[3], params: { ...pS, intervalo: 'diario' } }
     const [fS] = await Ml.construyeMisEstrategias({ estrategias: [sem], planes: [], pruebasAzar: [] }), [fD] = await Ml.construyeMisEstrategias({ estrategias: [dia], planes: [], pruebasAzar: [] })
-    ok(fS.toca.texto === 'Probarla contra el azar' && fS.toca.accion?.tipo === 'azar' && fD.toca.texto === 'Probarla contra el azar', `semanal y diaria sin prueba: probarla (${fS.toca.texto} / ${fD.toca.texto})`)
+    ok(fS.toca.texto === 'Validarla' && fS.toca.accion?.tipo === 'azar' && fD.toca.texto === 'Validarla', `semanal y diaria sin prueba: probarla (${fS.toca.texto} / ${fD.toca.texto})`)
     const fuentes = ['components/BuilderEditor.js', 'components/BuilderSenales.js', 'lib/builder/misListas.js'].map(x => require('fs').readFileSync(path.join(R, x), 'utf8')).join('\n')
     ok(!fuentes.includes('aún no admite velas semanales') && !fuentes.includes('solo admite velas diarias') && !fuentes.includes('AVISO_SEMANAL_PASO2'), 'ya no queda ningún «el paso 2 no admite semanales» en el creador, sus señales ni la lista')
     const fE = require('fs').readFileSync(path.join(R, 'components/BuilderEditor.js'), 'utf8') + require('fs').readFileSync(path.join(R, 'components/BuilderPlan.js'), 'utf8')
