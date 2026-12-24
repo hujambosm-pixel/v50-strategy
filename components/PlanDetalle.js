@@ -16,6 +16,7 @@ import { AYUDA_DETALLE, textoSenales, filtraMovimientos, historial, nombreOcioso
 import { defDeFilas } from '../lib/indicadoresGrafico'   // §345
 import ConLimpiar from './LimpiarBusqueda'
 import BotonCopiar from './BotonCopiar'
+import { textoEspera } from '../lib/esperaCompra'
 import GanttChart from './GanttChart'
 import { AssetSignalChart, EstrategiaGraficoCtx } from './BacktestCharts'
 import { euros, fechaCorta, numero, pct } from '../lib/builder/planPantalla'
@@ -687,6 +688,7 @@ function PlanDetalleDentro({ detalle, grafico = null, leyenda = null, extraCifra
             {!s.cuadra && <span data-suma-nota style={{ color: ROJO, fontSize: 12 }}>✕ no cuadra con lo que tienes al final (no debería pasar)</span>}
             <Ayuda etiqueta="La suma del plan" texto={`${bloques ? AYUDA_DETALLE.sumaBloques : AYUDA_DETALLE.suma} ${AYUDA_PAGINA.costes} En este plan, al céntimo: ${euros(s.aportado, 2)} ${bloques ? bloques.map(b => `${b.aporto < 0 ? '−' : '+'} ${euros(Math.abs(b.aporto), 2)} (parte ${b.n})`).join(' ') : `${s.valores < 0 ? '−' : '+'} ${euros(Math.abs(s.valores), 2)}`} ${sinOcioso ? '' : `${s.ocioso < 0 ? '−' : '+'} ${euros(Math.abs(s.ocioso), 2)} `}− ${euros(s.costes, 2)} − ${euros(s.impuestos, 2)} = ${euros(s.final, 2)}.`}/>
           </div>
+          {detalle.espera && <div data-espera={detalle.espera.dias} style={{ color: AMARILLO, fontSize: 13, marginTop: 8 }}>{textoEspera(detalle.espera, detalle.espera.con === 'ACTIVO' ? `comprar y mantener ${detalle.simbolo}` : 'comprar y mantener el S&P 500')}</div>}
           {/* §162: la fila de cifras (las de la tabla del Backtesting que más se miran) + §343: la TIR y «En el ocioso» de «Tu dinero» */}
           {detalle.cifras && <FilaCifras c={detalle.cifras} extra={extraCifras} fechaCaida={fechaCaida}/>}
           <div data-detalle-cabecera style={{ ...S.secundario, fontSize: 12, display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', marginTop: 8 }}>

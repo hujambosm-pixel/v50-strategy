@@ -22,6 +22,7 @@ import { calculaSenales } from '../lib/builder/senales'
 import { leeFiltro, aTexto, deTexto, combinacionesImposibles } from '../lib/builder/tarjetas'
 import { validaDefinicion, valoresDe } from '../lib/editor/definicion'
 import { fechasEnsayo, tocaPaso2, NOTA_PASO2, camposDePrueba, valorCampo, aplicaPrueba, cifrasRegla, MIN_OPERACIONES, MODOS_ORDEN } from '../lib/builder/ensayo'
+import { esperaCompra, textoEspera } from '../lib/esperaCompra'
 import { opcionesCasillas } from '../lib/builder/enlaces'
 import { fmt, MONO } from '../lib/utils'
 import CampoFecha from './CampoFecha'
@@ -617,6 +618,7 @@ export default function BuilderSenales({ def, valores, guardado = null, interval
             <div data-titulo-cifras style={{ fontSize: 13, color: B.secundario, marginBottom: 6, display: 'flex', alignItems: 'center', gap: 4 }}>Las cifras de la regla en {simbolo}<Ayuda texto={AYUDA_TITULO_CIFRAS(simbolo)} etiqueta="Las cifras"/></div>
             {cifras ? <>
               <TablaCifras c={cifras} simbolo={simbolo}/>
+              {(() => { const v = r.velas, c = r.compras[0]?.date, i = v.findIndex(x => x.date === c), e = i > 0 && esperaCompra({ inicio: v[0].date, compra: c, cambio: v[i - 1].close / v[0].open - 1 }); return e && <div data-espera={e.dias} style={{ fontSize: 12, color: AMARILLO, marginTop: 6 }}>{textoEspera(e, simbolo)}</div> })()}
               {cifras.regla.operaciones < MIN_OPERACIONES && <div data-pocas style={{ fontSize: 12, color: B.apagado, marginTop: 6 }}>{!cifras.regla.operaciones ? 'Sin operaciones en estas fechas.' : `Solo ${cifras.regla.operaciones} ${cifras.regla.operaciones === 1 ? 'operación' : 'operaciones'}: puede ser suerte.`}</div>}
             </> : <div style={S.apagado}>{fCifras || 'Calculando…'}</div>}
           </div>

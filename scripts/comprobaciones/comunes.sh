@@ -38,6 +38,8 @@ paso version-paso2 node "$DIR/version-paso2.js" < /dev/null
 tail -1 "$SAL/version-paso2.txt"
 paso ya-dentro node "$DIR/ya-dentro.js" < /dev/null
 tail -1 "$SAL/ya-dentro.txt"
+paso espera-compra node "$DIR/espera-compra.js" < /dev/null
+tail -1 "$SAL/espera-compra.txt"
 paso borrar node "$DIR/borrar.js" < /dev/null
 tail -1 "$SAL/borrar.txt"
 paso catalogo node "$DIR/catalogo.js" < /dev/null

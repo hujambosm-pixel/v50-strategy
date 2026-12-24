@@ -4960,3 +4960,9 @@ Sergi vio 0 compras en AAPL con «23.2 SMA225 breakouts» en semanales (2010–2
 
 - La pantalla lo dice (`avisoYaDentro`, lib/builder/senales.js) si por eso no hay compras o si tapa más de 60 días; con 0 operaciones, «Sin operaciones en estas fechas». Ninguna cifra cambia. Comprobación: `ya-dentro.js`.
 - MEDIDO (10 estrategias de tarjetas × 30 valores, 2016–2025, sin comisiones) frente a «empezar sin nada y poder comprar desde el primer día»: la mediana del resultado es la misma en las 10; «23.2» llega ya comprada en 23 de 30 valores y espera hasta 1.019 días. Cambiarlo en toda la app movería cifras: PENDIENTE de Sergi.
+
+## §432 — La espera hasta la primera compra
+
+Pedido por Sergi: comprar y mantener trabaja desde el primer día y una estrategia espera a su señal; hay que decirlo. Si pasa una semana o más, sale una línea con la fecha, los días y lo que hizo mientras el valor (con varios valores, el S&P 500): en «Resumen» de los planes y en las cifras de «Señales en el gráfico» (lib/esperaCompra.js; `espera-compra.js`). Ninguna cifra cambia.
+
+De dónde sale la regla de «llegar ya comprada»: del calentamiento de los indicadores (V del 04/10/2026, commit daf8fad). Las velas de antes hacen falta para las medias; que la estrategia opere en ellas fue un efecto secundario. PROPUESTO a Sergi (medido, sin aplicar): ctx.desde en el intérprete, sin compras antes del periodo.
