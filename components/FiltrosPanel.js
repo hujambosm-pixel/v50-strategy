@@ -1,3 +1,4 @@
+import { T } from '../lib/tono'   // §435: el tono claro
 import { useState, useRef, useEffect } from 'react'
 import { MONO } from '../lib/utils'
 import { FILTROS_CATALOGO, defDe, nuevoFiltro, filtrosDe, cuentaActivos, tiposDisponibles, CALCULOS_FILTRO } from '../lib/filtros'
@@ -152,7 +153,7 @@ export default function FiltrosPanel({ ambito, titulo, filtros, setFiltros, open
           fila es toda la sección. */}
       <div onClick={()=>setOpen(v=>!v)}
         style={{padding:`8px ${V.padX}px`,borderBottom:(V.bordeCabeceraSiempre||open)?'1px solid var(--border)':'none',display:'flex',alignItems:'center',gap:6,cursor:'pointer',background:'var(--bg2)',userSelect:'none'}}
-        onMouseOver={e=>e.currentTarget.style.background='rgba(0,212,255,0.04)'}
+        onMouseOver={e=>e.currentTarget.style.background=T('rgba(0,212,255,0.04)')}
         onMouseOut={e=>e.currentTarget.style.background='var(--bg2)'}>
         <span style={{fontFamily:MONO,fontSize:9,color:'#4a7a9a',width:10,flexShrink:0}}>{open?'▼':'▶'}</span>
         {/* El título es el ÚNICO hijo que podía envolver —los demás llevan flexShrink:0—, así que
@@ -187,7 +188,7 @@ export default function FiltrosPanel({ ambito, titulo, filtros, setFiltros, open
               {puedeAnadir.map(t=>(
                 <div key={t} onClick={()=>anadir(t)}
                   style={{padding:'5px 10px',fontFamily:MONO,fontSize:11,color:'#c8dff5',cursor:'pointer',whiteSpace:'nowrap'}}
-                  onMouseOver={e=>e.currentTarget.style.background='rgba(0,212,255,0.08)'}
+                  onMouseOver={e=>e.currentTarget.style.background=T('rgba(0,212,255,0.08)')}
                   onMouseOut={e=>e.currentTarget.style.background='transparent'}>
                   {defDe(t, ambito).label}
                 </div>
@@ -225,8 +226,8 @@ export default function FiltrosPanel({ ambito, titulo, filtros, setFiltros, open
                   <span style={lbl(f.activo)}>{def.label}</span>
                   <span onClick={()=>quitar(f.id)} title={`Quitar ${def.label}`}
                     style={{fontFamily:MONO,fontSize:11,color:'#4a6a88',cursor:'pointer',padding:'0 3px',flexShrink:0,userSelect:'none'}}
-                    onMouseOver={e=>e.currentTarget.style.color='#ff6b9d'}
-                    onMouseOut={e=>e.currentTarget.style.color='#4a6a88'}>✕</span>
+                    onMouseOver={e=>e.currentTarget.style.color=T('#ff6b9d')}
+                    onMouseOut={e=>e.currentTarget.style.color=T('#4a6a88')}>✕</span>
                 </div>
                 {f.activo&&(
                   <div style={{display:'flex',alignItems:'center',flexWrap:'wrap',gap:4,rowGap:4,paddingLeft:34}}>

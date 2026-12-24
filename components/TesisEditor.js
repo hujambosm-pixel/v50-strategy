@@ -16,6 +16,7 @@ import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table
 import Placeholder from '@tiptap/extension-placeholder'
 import { Baseline, Bold, Columns3, Eraser, Highlighter, ImagePlus, IndentDecrease, IndentIncrease, Italic, Link2, List, ListOrdered, Minus, Redo2, Rows3, Strikethrough, Table as IconoTabla, Trash2, TriangleAlert, Underline, Undo2 } from 'lucide-react'
 import { B } from '../lib/builder/estilo'
+import { aClaro } from '../lib/tono/color'
 import { COLORES_LETRA, COLORES_RESALTE, HOJA, TAMANOS_IMAGEN, direccionEnlace, imagenEnPegado, limpiarPegado, quitarImagenesAjenas, rutaImagenValida, tamanoImagen, textoAHtml, valorDelEditor } from '../lib/tesis'
 import { ACEPTA_IMAGENES, AVISO_SIN_GUARDAR, AVISO_TIPO, avisoDe, borrar, carpetaDe, descargar, esImagenAdmitida, espacioUsado, listar, subir, tiendaUrls, urlFirmada, urlsFirmadas, usuarioDe } from '../lib/tesisArchivos'
 
@@ -131,6 +132,9 @@ export const extensionesTesis = (imagen = {}) => [
   Placeholder.configure({ placeholder: PISTA }),
 ]
 
+// §435: los colores de letra y de resalte van escritos en el texto guardado («color: #ffaaa3»): en claro se cambian aquí, sin tocar la tesis.
+const rgbDe = (h) => `rgb(${[1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(', ')})`
+export const CSS_TEXTO_CLARO = [...COLORES_LETRA.map(c => ['color', c.color]), ...COLORES_RESALTE.map(c => ['background-color', c.color])].map(([p, c]) => [c, rgbDe(c)].map(v => `[data-tono="claro"] .ts-zona [style*="${p}: ${v}"]`).join(', ') + ` { ${p}: ${aClaro(c)} !important }`).join('\n')
 const CSS = `.ts-editor { display: flex; flex-direction: column; width: 100%; box-sizing: border-box; height: calc(100vh - 380px); min-height: 400px; resize: vertical; overflow: hidden; border: 1px solid ${B.borde}; border-radius: ${B.radioBoton}px; background: ${HOJA.fondo} }
 .ts-barra { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 6px 8px; background: ${B.cabecera}; border-bottom: 1px solid ${B.borde} }
 .ts-boton { display: inline-flex; align-items: center; justify-content: center; gap: 1px; min-width: 30px; height: 30px; padding: 0 5px; box-sizing: border-box; border: 1px solid transparent; border-radius: 6px; background: transparent; color: ${B.texto}; font-family: ${B.letra}; font-size: 13px; cursor: pointer }
@@ -282,7 +286,7 @@ export default function TesisEditor({ valor, onCambio, tesisId = null, ctx = nul
     return () => { document.removeEventListener('mousedown', fuera); document.removeEventListener('keydown', tecla) }
   }, [menu, editor])
 
-  if (!editor) return <div data-texto className="ts-editor ts-texto"><style>{CSS}</style></div>
+  if (!editor) return <div data-texto className="ts-editor ts-texto"><style>{CSS}</style><style>{CSS_TEXTO_CLARO}</style></div>
 
   const c = () => editor.chain().focus()
   const estilo = [1, 2, 3].find(level => editor.isActive('heading', { level })) || (editor.isActive('paragraph') ? 'p' : '')
@@ -308,7 +312,7 @@ export default function TesisEditor({ valor, onCambio, tesisId = null, ctx = nul
 
   return (
     <div data-texto className="ts-editor ts-texto">
-      <style>{CSS}</style>
+      <style>{CSS}</style><style>{CSS_TEXTO_CLARO}</style>
       <div className="ts-barra" role="toolbar" aria-label="Formato del texto">
         <Boton id="deshacer" pista="Deshacer (Ctrl+Z)" activo={editor.can().undo()} accion={() => c().undo().run()}><Undo2 {...I}/></Boton>
         <Boton id="rehacer" pista="Rehacer (Ctrl+Y)" activo={editor.can().redo()} accion={() => c().redo().run()}><Redo2 {...I}/></Boton>

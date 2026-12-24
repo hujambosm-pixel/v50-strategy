@@ -1,3 +1,4 @@
+import { T, ponTono } from '../lib/tono'   // §435: el tono claro
 import { useState, useRef, useEffect, useCallback, useMemo, Fragment, memo } from 'react'
 import Head from 'next/head'
 import { ListFilter, Briefcase, Star, Bell, X as LucideX } from 'lucide-react'
@@ -57,7 +58,7 @@ import { listasParaBuscar, reglasDeReparto, intervaloDe, DESDE as BUSCAR_DESDE, 
 import { esUniversoBt, cargaUniversoBt, estadoUniversoBt, esUniversoConLista } from '../lib/universoBacktesting'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1502'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1503'.replace('Trading Simulator ','')
 // memo: una vez montada, la pantalla 🎯 se queda montada (oculta) al cambiar de sección; así no se vuelve a pintar
 // con cada render de la página mientras sus props no cambien (todas son estables: estado, apiFetch y onProbarOptimiza).
 const OptimizacionPanelMemo = memo(OptimizacionPanel)
@@ -897,7 +898,7 @@ export default function Home() {
   // la barra de arriba. Se recuerda en el navegador. DE MOMENTO solo cambia el Screener (lib/screener/colores.js); más adelante, toda la app.
   const [temaApp,setTemaApp]=useState('oscuro')
   useEffect(()=>{ try{ if(localStorage.getItem('app.tema')==='claro') setTemaApp('claro') }catch(_){} },[])
-  const alternaTema=()=>setTemaApp(t=>{ const n=t==='claro'?'oscuro':'claro'; try{ localStorage.setItem('app.tema',n) }catch(_){} return n })
+  const alternaTema=()=>setTemaApp(t=>{ const n=t==='claro'?'oscuro':'claro'; try{ localStorage.setItem('app.tema',n) }catch(_){} ponTono(n); return n })   // §435: toda la app; al cargar lo pone lib/tono
   // builderAbrir (V9.1048): la estrategia que el Builder tiene que abrir (al pulsar su nombre en «Backtest de un valor»). { fila, n }
   const [builderAbrir,setBuilderAbrir]=useState(null)
   const [builderIr,setBuilderIr]=useState(null)   // §140: el menú pide una portada del Builder: { zona: 'estrategias' | 'planes', n }
@@ -5486,7 +5487,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
       el.scrollTop=0
       // Flash visual en el chart-wrap para confirmar navegación
       if(chartWrapRef.current){
-        chartWrapRef.current.style.outline='1px solid #ffd166'
+        chartWrapRef.current.style.outline=T('1px solid #ffd166')
         setTimeout(()=>{if(chartWrapRef.current)chartWrapRef.current.style.outline=''},600)
       }
     }
@@ -5876,7 +5877,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1502</title>
+        <title>Trading Simulator V9.1503</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -5965,7 +5966,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1502
+            <span className="dot"/>Trading Simulator V9.1503
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}
@@ -6000,7 +6001,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               style={{background:sv?'rgba(255,77,109,0.15)':'rgba(0,212,255,0.06)',border:`1px solid ${sv?'#ff4d6d':'rgba(0,212,255,0.25)'}`,color:sv?'#ff4d6d':'#00d4ff',fontFamily:MONO,fontSize:11,padding:'4px 10px',borderRadius:6,cursor:'pointer',display:'flex',alignItems:'center',gap:5,flexShrink:0,fontWeight:sv?700:400}}>
               <EstiloAlertas/><span className="al-campana">🔔</span> {sv===1?'1 aviso sin ver':`${sv} avisos sin ver`}
             </button>)})()}
-            <button data-tema-app onClick={alternaTema} title={(temaApp==='claro'?'Pasar a la vista oscura (estilo Finviz)':'Pasar a la vista clara (papel gris)')+'. Cambia el Screener, Estrategias y Planes (el resto de la app, más adelante).'}
+            <button data-tema-app onClick={alternaTema} title={(temaApp==='claro'?'Pasar a la vista oscura (estilo Finviz)':'Pasar a la vista clara (papel gris)')+'. Cambia toda la app.'}
               style={{background:'rgba(0,212,255,0.06)',border:'1px solid rgba(0,212,255,0.25)',color:'#00d4ff',fontFamily:MONO,fontSize:11,padding:'4px 10px',borderRadius:6,cursor:'pointer',display:'flex',alignItems:'center',gap:5,flexShrink:0}}>
               {temaApp==='claro'?'☾ Oscuro':'☀ Claro'}
             </button>
@@ -6031,8 +6032,8 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               style={{background:'rgba(255,77,109,0.06)',border:'1px solid rgba(255,77,109,0.2)',color:'#ff4d6d',
                 fontFamily:MONO,fontSize:11,padding:'4px 10px',borderRadius:6,cursor:'pointer',
                 display:'flex',alignItems:'center',gap:5,transition:'background 0.15s,border-color 0.15s'}}
-              onMouseOver={e=>{e.currentTarget.style.background='rgba(255,77,109,0.14)';e.currentTarget.style.borderColor='#ff4d6d'}}
-              onMouseOut={e=>{e.currentTarget.style.background='rgba(255,77,109,0.06)';e.currentTarget.style.borderColor='rgba(255,77,109,0.2)'}}>
+              onMouseOver={e=>{e.currentTarget.style.background=T('rgba(255,77,109,0.14)');e.currentTarget.style.borderColor=T('#ff4d6d')}}
+              onMouseOut={e=>{e.currentTarget.style.background=T('rgba(255,77,109,0.06)');e.currentTarget.style.borderColor=T('rgba(255,77,109,0.2)')}}>
               ⏻ Salir
             </button>
             <button onClick={()=>setSettingsOpen(true)} title="Settings"
@@ -6040,8 +6041,8 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                 fontFamily:MONO,fontSize:20,padding:'4px 10px',borderRadius:6,cursor:'pointer',
                 lineHeight:1,display:'flex',alignItems:'center',justifyContent:'center',
                 transition:'background 0.15s,border-color 0.15s,color 0.15s'}}
-              onMouseOver={e=>{e.currentTarget.style.background='rgba(0,212,255,0.14)';e.currentTarget.style.borderColor='#00d4ff'}}
-              onMouseOut={e=>{e.currentTarget.style.background='rgba(0,212,255,0.06)';e.currentTarget.style.borderColor='rgba(0,212,255,0.25)'}}>
+              onMouseOver={e=>{e.currentTarget.style.background=T('rgba(0,212,255,0.14)');e.currentTarget.style.borderColor=T('#00d4ff')}}
+              onMouseOut={e=>{e.currentTarget.style.background=T('rgba(0,212,255,0.06)');e.currentTarget.style.borderColor=T('rgba(0,212,255,0.25)')}}>
               ⚙
             </button>
           </div>
@@ -6123,7 +6124,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
             <div onMouseDown={e=>{sidebarResizing.current=true;sidebarStartX.current=e.clientX;sidebarStartW.current=sidebarW;document.body.style.cursor='col-resize';document.body.style.userSelect='none'}}
               style={{position:'absolute',top:0,right:0,width:4,height:'100%',cursor:'col-resize',zIndex:20,
                 background:'transparent',transition:'background 0.15s'}}
-              onMouseOver={e=>e.currentTarget.style.background='rgba(0,212,255,0.25)'}
+              onMouseOver={e=>e.currentTarget.style.background=T('rgba(0,212,255,0.25)')}
               onMouseOut={e=>e.currentTarget.style.background='transparent'}/>
             {/* Zoom wrapper — escala el contenido del panel activo con Ctrl+Scroll */}
             <div style={{zoom:panelScale[sidePanel]||1,display:'flex',flexDirection:'column',flex:1,overflow:'hidden',height:'100%'}}>
@@ -6216,7 +6217,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                             opacity: isDisabled ? 0.45 : 1,
                             cursor:'pointer',
                           }}
-                          onMouseOver={e=>{if(!isActive)e.currentTarget.style.background='rgba(255,255,255,0.03)'}}
+                          onMouseOver={e=>{if(!isActive)e.currentTarget.style.background=T('rgba(255,255,255,0.03)')}}
                           onMouseOut={e=>{if(!isActive)e.currentTarget.style.background='transparent'}}>
                           {/* Color dot */}
                           <span style={{width:8,height:8,borderRadius:'50%',background:col,
@@ -6258,8 +6259,8 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                               color:isActive?'#ff4d6d':'var(--accent)',
                               fontFamily:MONO,fontSize:12,padding:'2px 7px',borderRadius:3,cursor:'pointer',
                               flexShrink:0,transition:'all 0.1s'}}
-                            onMouseOver={e=>{e.currentTarget.style.background=isActive?'rgba(255,77,109,0.25)':`${col}33`}}
-                            onMouseOut={e=>{e.currentTarget.style.background=isActive?'rgba(255,77,109,0.15)':'rgba(0,212,255,0.08)'}}>
+                            onMouseOver={e=>{e.currentTarget.style.background=T(isActive?'rgba(255,77,109,0.25)':`${col}33`)}}
+                            onMouseOut={e=>{e.currentTarget.style.background=T(isActive?'rgba(255,77,109,0.15)':'rgba(0,212,255,0.08)')}}>
                             {isActive?'■':'▶'}
                           </button>
                         </div>
@@ -6320,8 +6321,8 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                             <button onClick={e=>{const r=e.currentTarget.getBoundingClientRect();setListDropOpen(prev=>prev?null:{x:r.left,y:r.bottom+4})}}
                               title={listBtnTitle}
                               style={iBtn(selectedLists.length>0,'#00d4ff')}
-                              onMouseOver={e=>{if(!selectedLists.length)e.currentTarget.style.color='#00d4ff'}}
-                              onMouseOut={e=>{if(!selectedLists.length)e.currentTarget.style.color='#4a6a88'}}>
+                              onMouseOver={e=>{if(!selectedLists.length)e.currentTarget.style.color=T('#00d4ff')}}
+                              onMouseOut={e=>{if(!selectedLists.length)e.currentTarget.style.color=T('#4a6a88')}}>
                               <ListFilter size={16}/>
                             </button>
                             {listDropOpen&&(
@@ -6372,8 +6373,8 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                                           }}
                                           title="Renombrar lista"
                                           style={{color:'var(--text3)',fontSize:11,cursor:'pointer',padding:'2px 4px',borderRadius:2,flexShrink:0,lineHeight:1}}
-                                          onMouseOver={e=>e.currentTarget.style.color='#ffd166'}
-                                          onMouseOut={e=>e.currentTarget.style.color='#3d5a7a'}>✏</span>
+                                          onMouseOver={e=>e.currentTarget.style.color=T('#ffd166')}
+                                          onMouseOut={e=>e.currentTarget.style.color=T('#3d5a7a')}>✏</span>
                                         <span onClick={async e=>{
                                             e.stopPropagation()
                                             if(!window.confirm(`¿Eliminar lista "${l.name}"?\nLos activos no se eliminarán.`)) return
@@ -6385,8 +6386,8 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                                           }}
                                           title="Eliminar lista"
                                           style={{color:'#3d3a3a',fontSize:11,cursor:'pointer',padding:'2px 4px',borderRadius:2,flexShrink:0,lineHeight:1}}
-                                          onMouseOver={e=>e.currentTarget.style.color='#ff4d6d'}
-                                          onMouseOut={e=>e.currentTarget.style.color='#3d3a3a'}>✕</span>
+                                          onMouseOver={e=>e.currentTarget.style.color=T('#ff4d6d')}
+                                          onMouseOut={e=>e.currentTarget.style.color=T('#3d3a3a')}>✕</span>
                                       </div>
                                     )
                                   })}
@@ -6417,8 +6418,8 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                       <button onClick={()=>setOnlyOpen(f=>!f)}
                         title={onlyOpen?'Cartera y pendientes (activo — click para quitar)':'Mostrar solo cartera y pendientes'}
                         style={iBtn(onlyOpen,'#00d4ff')}
-                        onMouseOver={e=>{if(!onlyOpen)e.currentTarget.style.color='#00d4ff'}}
-                        onMouseOut={e=>{if(!onlyOpen)e.currentTarget.style.color='#4a6a88'}}>
+                        onMouseOver={e=>{if(!onlyOpen)e.currentTarget.style.color=T('#00d4ff')}}
+                        onMouseOut={e=>{if(!onlyOpen)e.currentTarget.style.color=T('#4a6a88')}}>
                         <Briefcase size={16}/>
                       </button>
 
@@ -6426,8 +6427,8 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                       <button onClick={()=>setOnlyFavs(f=>!f)}
                         title={onlyFavs?'Solo favoritos (activo — click para quitar)':'Filtrar solo favoritos'}
                         style={iBtn(onlyFavs,'#ffd166')}
-                        onMouseOver={e=>{if(!onlyFavs)e.currentTarget.style.color='#ffd166'}}
-                        onMouseOut={e=>{if(!onlyFavs)e.currentTarget.style.color='#4a6a88'}}>
+                        onMouseOver={e=>{if(!onlyFavs)e.currentTarget.style.color=T('#ffd166')}}
+                        onMouseOut={e=>{if(!onlyFavs)e.currentTarget.style.color=T('#4a6a88')}}>
                         <Star size={16}/>
                       </button>
 
@@ -6436,8 +6437,8 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                         title={condFilterActive?'Con alertas activas (click para quitar)':'Mostrar solo activos con alertas activas'}
                         style={{...iBtn(condFilterActive,'#ff4d6d'),
                           animation:anyAlarmFired&&!condFilterActive?'bellSwing 1.2s ease-in-out infinite':undefined}}
-                        onMouseOver={e=>{if(!condFilterActive)e.currentTarget.style.color='#ff4d6d'}}
-                        onMouseOut={e=>{if(!condFilterActive)e.currentTarget.style.color='#4a6a88'}}>
+                        onMouseOver={e=>{if(!condFilterActive)e.currentTarget.style.color=T('#ff4d6d')}}
+                        onMouseOut={e=>{if(!condFilterActive)e.currentTarget.style.color=T('#4a6a88')}}>
                         <Bell size={16}/>
                       </button>
 
@@ -6445,8 +6446,8 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                       <button onClick={()=>{setWlSearch('');setSelectedLists([]);setOnlyFavs(false);setCondFilterActive(false);setOnlyOpen(false);setListDropOpen(null)}}
                         title="Limpiar filtros"
                         style={anyFilterActive?iBtn(true,'#ff9a3c'):{...iBtn(false,'#ff9a3c'),opacity:0.3,cursor:'default'}}
-                        onMouseOver={e=>{if(anyFilterActive)e.currentTarget.style.background='rgba(255,154,60,0.2)'}}
-                        onMouseOut={e=>{if(anyFilterActive)e.currentTarget.style.background='rgba(255,154,60,0.13)'}}>
+                        onMouseOver={e=>{if(anyFilterActive)e.currentTarget.style.background=T('rgba(255,154,60,0.2)')}}
+                        onMouseOut={e=>{if(anyFilterActive)e.currentTarget.style.background=T('rgba(255,154,60,0.13)')}}>
                         <LucideX size={16}/>
                       </button>
                     </div>
@@ -6540,8 +6541,8 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                           borderLeft:`3px solid ${openSymbols.has((w.symbol||'').toUpperCase())?'#ffe500':(pendingSet.has((w.symbol||'').toUpperCase())?'#8b5a2b':'transparent')}`,
                           transition:'border-color 0.2s'}}
                         onMouseEnter={e=>recuadro.current?.entra(w,e.currentTarget)} onMouseLeave={()=>recuadro.current?.sale()} onMouseDown={()=>recuadro.current?.sale()}
-                        onMouseOver={e=>e.currentTarget.style.background='rgba(255,255,255,0.03)'}
-                        onMouseOut={e=>e.currentTarget.style.background=simbolo===w.symbol?'rgba(0,212,255,0.07)':'transparent'}>
+                        onMouseOver={e=>e.currentTarget.style.background=T('rgba(255,255,255,0.03)')}
+                        onMouseOut={e=>e.currentTarget.style.background=T(simbolo===w.symbol?'rgba(0,212,255,0.07)':'transparent')}>
                         {/* Estrella favorito */}
                         <span onClick={async(e)=>{e.stopPropagation();await upsertWatchlistItem({...w,favorite:!w.favorite});reloadWatchlist()}}
                           style={{cursor:'pointer',fontSize:12,color:w.favorite?'#ffd166':'var(--text3)',flexShrink:0}} title="Favorito">
@@ -6695,8 +6696,8 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                         title="Restablecer color por defecto"
                         style={{fontFamily:MONO,fontSize:10,color:'#5a8aaa',cursor:'pointer',padding:'0 2px',
                           lineHeight:1,flexShrink:0}}
-                        onMouseOver={e=>e.currentTarget.style.color='#ff4d6d'}
-                        onMouseOut={e=>e.currentTarget.style.color='#5a8aaa'}>✕</span>}
+                        onMouseOver={e=>e.currentTarget.style.color=T('#ff4d6d')}
+                        onMouseOut={e=>e.currentTarget.style.color=T('#5a8aaa')}>✕</span>}
                     </div>
                   </>)
                 })()}
@@ -6766,8 +6767,8 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                                     style={{fontFamily:MONO,fontSize:9,color:'#4a3535',background:checked?'rgba(0,212,255,0.06)':'transparent',
                                       border:`1px solid ${borderCol}`,borderRadius:'0 3px 3px 0',
                                       padding:'0 5px',cursor:'pointer',lineHeight:1,display:'flex',alignItems:'center'}}
-                                    onMouseOver={e=>{e.currentTarget.style.color='#ff4d6d';e.currentTarget.style.background='rgba(255,77,109,0.1)'}}
-                                    onMouseOut={e=>{e.currentTarget.style.color='#4a3535';e.currentTarget.style.background=checked?'rgba(0,212,255,0.06)':'transparent'}}>✕</button>
+                                    onMouseOver={e=>{e.currentTarget.style.color=T('#ff4d6d');e.currentTarget.style.background=T('rgba(255,77,109,0.1)')}}
+                                    onMouseOut={e=>{e.currentTarget.style.color=T('#4a3535');e.currentTarget.style.background=T(checked?'rgba(0,212,255,0.06)':'transparent')}}>✕</button>
                                 </div>
                               )
                             })}
@@ -8144,7 +8145,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                                   <tr key={i}
                                     style={{borderBottom:'1px solid rgba(255,255,255,0.03)',cursor:'pointer'}}
                                     onClick={()=>navigateToTrade(t)}
-                                    onMouseOver={e=>e.currentTarget.style.background='rgba(0,212,255,0.05)'}
+                                    onMouseOver={e=>e.currentTarget.style.background=T('rgba(0,212,255,0.05)')}
                                     onMouseOut={e=>e.currentTarget.style.background='transparent'}>
                                     <td style={{padding:'4px 8px',color:'#7a9bc0',fontSize:11}}>{result.trades.length-i}</td>
                                     <td style={{padding:'4px 8px',color:'#d8ecff',whiteSpace:'nowrap'}}>{fmtDate(t.entryDate)}</td>
@@ -8183,7 +8184,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                     <div onMouseDown={e=>{rightResizing.current=true;rightStartX.current=e.clientX;rightStartW.current=rightPanelW;document.body.style.cursor='col-resize';document.body.style.userSelect='none'}}
                       style={{position:'absolute',top:0,left:0,width:4,height:'100%',cursor:'col-resize',zIndex:20,
                         background:'transparent',transition:'background 0.15s'}}
-                      onMouseOver={e=>e.currentTarget.style.background='rgba(0,212,255,0.25)'}
+                      onMouseOver={e=>e.currentTarget.style.background=T('rgba(0,212,255,0.25)')}
                       onMouseOut={e=>e.currentTarget.style.background='transparent'}/>
                     <div data-pestanas-der style={{padding:'0 8px',borderBottom:'1px solid var(--border)',display:'flex',alignItems:'stretch',gap:2,flexShrink:0}}>
                       {sidePanel==='watchlist'&&!replay&&<button data-pestana-der="ficha" onClick={()=>setPestanaDer('ficha')} style={{background:'transparent',border:'none',borderBottom:pesDer==='ficha'?'2px solid var(--accent)':'2px solid transparent',color:pesDer==='ficha'?'#b8d8f0':'var(--text3)',fontFamily:MONO,fontSize:10,letterSpacing:'0.08em',fontWeight:600,padding:'7px 6px',cursor:'pointer'}}>FICHA</button>}
@@ -8323,8 +8324,8 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                         <button onClick={()=>{setTlSearch('');setTimeout(()=>tlSearchRef.current?.focus(),0)}} title="Limpiar filtro"
                           style={{background:'transparent',border:'none',color:'#ff4d6d',cursor:'pointer',
                             fontSize:12,padding:'0 3px',lineHeight:1,flexShrink:0}}
-                          onMouseOver={e=>e.currentTarget.style.color='#ff8080'}
-                          onMouseOut={e=>e.currentTarget.style.color='#ff4d6d'}>✕</button>
+                          onMouseOver={e=>e.currentTarget.style.color=T('#ff8080')}
+                          onMouseOut={e=>e.currentTarget.style.color=T('#ff4d6d')}>✕</button>
                       )}
                       <span style={{fontFamily:MONO,fontSize:9,color:'var(--text3)',flexShrink:0}}>
                         {tlTradesFiltered.length}
@@ -8518,8 +8519,8 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                             return[
                               <tr key={trade.id}
                                 style={{borderBottom:'1px solid var(--border)',background:rowBg,cursor:'pointer'}}
-                                onMouseOver={e=>e.currentTarget.style.background='rgba(255,255,255,0.03)'}
-                                onMouseOut={e=>e.currentTarget.style.background=rowBg}
+                                onMouseOver={e=>e.currentTarget.style.background=T('rgba(255,255,255,0.03)')}
+                                onMouseOut={e=>e.currentTarget.style.background=T(rowBg)}
                                 onClick={()=>{if(tlMultiMode){toggleMultiRow()}else{if(fills.length)setTlExpandedTrades(prev=>{const n=new Set(prev);n.has(trade.id)?n.delete(trade.id):n.add(trade.id);return n})}}}>
                                 {tlBulkMode&&(
                                   <td style={{padding:'0 6px',width:24}} onClick={e=>e.stopPropagation()}>
@@ -8632,7 +8633,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                                           const isFirstBuy=isBuy&&fill.id===firstBuyId
                                           return(
                                           <tr key={fill.id} style={{borderTop:'1px solid rgba(0,212,255,0.05)',cursor:'pointer'}}
-                                            onMouseOver={e=>e.currentTarget.style.background='rgba(255,255,255,0.04)'}
+                                            onMouseOver={e=>e.currentTarget.style.background=T('rgba(255,255,255,0.04)')}
                                             onMouseOut={e=>e.currentTarget.style.background=''}
                                             onClick={e=>{e.stopPropagation();if(tlMultiMode){if(fill.id)setTlMultiSel(prev=>{const n=new Set(prev);n.has(fill.id)?n.delete(fill.id):n.add(fill.id);return n});return}const df=tlDefaultForm();setTlForm({...df,id:fill.id,fill_type:fill.fill_type||'buy',symbol:fill.symbol||trade.symbol||'',broker:fill.broker||df.broker,date:toDisplayDate(fill.date)||'',price:fill.price||'',shares:fill.shares||'',currency:fill.currency||'USD',commission:fill.commission||0,fx:fill.fx?String(fill.fx):'',fx_manual:!!fill.fx,notes:fill.notes||'',strategy:fill.strategy||df.strategy,import_source:fill.import_source||'manual',_isFirstBuy:isFirstBuy});setTlFormOpen(true)}}>
                                             <td style={{width:20,padding:'4px 4px',textAlign:'center'}}
@@ -8977,8 +8978,8 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                                       color:canDelete?'#3d5a7a':'#22384f',
                                       cursor:canDelete?'pointer':'not-allowed',
                                       fontSize:12,padding:'0 4px',lineHeight:1}}
-                                    onMouseOver={e=>{if(canDelete)e.currentTarget.style.color='#ff4d6d'}}
-                                    onMouseOut={e=>{if(canDelete)e.currentTarget.style.color='#3d5a7a'}}>✕</button>
+                                    onMouseOver={e=>{if(canDelete)e.currentTarget.style.color=T('#ff4d6d')}}
+                                    onMouseOut={e=>{if(canDelete)e.currentTarget.style.color=T('#3d5a7a')}}>✕</button>
                                 </td>
                               </tr>
                             )})
@@ -9372,7 +9373,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                                   :<div style={{flex:1,display:'flex',alignItems:'center',justifyContent:'center',fontFamily:MONO,fontSize:10,color:'var(--text3)'}}>Sin datos equity</div>}
                                 <div onClick={()=>{document.getElementById('tlDetailEquity')?.scrollIntoView({behavior:'smooth'})}} title="Ir al gráfico detallado"
                                   style={{position:'absolute',top:6,right:6,zIndex:10,cursor:'pointer',color:'var(--text3)',fontSize:13,lineHeight:1,background:'rgba(13,21,32,0.75)',borderRadius:3,padding:'2px 5px',border:'1px solid #1a2d45'}}
-                                  onMouseOver={e=>e.currentTarget.style.color='#00d4ff'} onMouseOut={e=>e.currentTarget.style.color='#3d5a7a'}>⤢</div>
+                                  onMouseOver={e=>e.currentTarget.style.color=T('#00d4ff')} onMouseOut={e=>e.currentTarget.style.color=T('#3d5a7a')}>⤢</div>
                               </div>
                               {/* Divisor arrastrable */}
                               <div style={{height:6,background:'transparent',borderTop:'1px solid var(--border)',borderBottom:'1px solid var(--border)',cursor:'row-resize',flexShrink:0,zIndex:10,display:'flex',alignItems:'center',justifyContent:'center'}}
@@ -9408,7 +9409,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                                 </div>
                                 <div onClick={()=>{document.getElementById('tlDetailInvest')?.scrollIntoView({behavior:'smooth'})}} title="Ir al gráfico detallado"
                                   style={{position:'absolute',top:6,right:6,zIndex:10,cursor:'pointer',color:'var(--text3)',fontSize:13,lineHeight:1,background:'rgba(13,21,32,0.75)',borderRadius:3,padding:'2px 5px',border:'1px solid #1a2d45'}}
-                                  onMouseOver={e=>e.currentTarget.style.color='#00d4ff'} onMouseOut={e=>e.currentTarget.style.color='#3d5a7a'}>⤢</div>
+                                  onMouseOver={e=>e.currentTarget.style.color=T('#00d4ff')} onMouseOut={e=>e.currentTarget.style.color=T('#3d5a7a')}>⤢</div>
                               </div>
                             </div>
                             {/* Col métricas + P&L */}
@@ -9443,7 +9444,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                                 </div>
                                 <div onClick={()=>{document.getElementById('tlDetailPnl')?.scrollIntoView({behavior:'smooth'})}} title="Ir al P&L detallado"
                                   style={{position:'absolute',top:6,right:6,zIndex:10,cursor:'pointer',color:'var(--text3)',fontSize:13,lineHeight:1,background:'rgba(13,21,32,0.75)',borderRadius:3,padding:'2px 5px',border:'1px solid #1a2d45'}}
-                                  onMouseOver={e=>e.currentTarget.style.color='#00d4ff'} onMouseOut={e=>e.currentTarget.style.color='#3d5a7a'}>⤢</div>
+                                  onMouseOver={e=>e.currentTarget.style.color=T('#00d4ff')} onMouseOut={e=>e.currentTarget.style.color=T('#3d5a7a')}>⤢</div>
                                 {tlPnlView==='operacion'?(
                                   (()=>{
                                     const trades=[...closed.map(t=>({...t,isOpen:false})),...openTrades.map(t=>({...t,pnl_eur:t._pnl_float_eur||0,isOpen:true}))].sort((a,b)=>(a.entry_date||'').localeCompare(b.entry_date||''))
@@ -9592,7 +9593,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                               {tlDashMarkets.length===0
                                 ?<div style={{fontFamily:MONO,fontSize:8,color:'var(--text3)',lineHeight:1.5}}>No disponible</div>
                                 :tlDashMarkets.map(m=>(
-                                  <div key={m.symbol} onClick={()=>{setSimbolo(m.symbol);setSidePanel('watchlist');setTlTab('ops')}} onMouseOver={e=>e.currentTarget.style.background='rgba(255,255,255,0.04)'} onMouseOut={e=>e.currentTarget.style.background='transparent'} style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'2px 0',borderBottom:'1px solid rgba(255,255,255,0.03)',cursor:'pointer'}}>
+                                  <div key={m.symbol} onClick={()=>{setSimbolo(m.symbol);setSidePanel('watchlist');setTlTab('ops')}} onMouseOver={e=>e.currentTarget.style.background=T('rgba(255,255,255,0.04)')} onMouseOut={e=>e.currentTarget.style.background='transparent'} style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'2px 0',borderBottom:'1px solid rgba(255,255,255,0.03)',cursor:'pointer'}}>
                                     <span style={{fontFamily:MONO,fontSize:11,color:'#a8ccdf'}}>{m.name}</span>
                                     <span style={{display:'flex',alignItems:'center',gap:4,flexShrink:0}}>
                                       <span style={{fontFamily:MONO,fontSize:10,fontWeight:700,color:m.dayPct>=0?'#00e5a0':'#ff4d6d'}}>{m.dayPct>=0?'+':''}{m.dayPct.toFixed(2)}%</span>
@@ -9920,7 +9921,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                   {!tlResumenCollapsed&&<div
                     onMouseDown={e=>{rightResizing.current=true;rightStartX.current=e.clientX;rightStartW.current=rightPanelW;document.body.style.cursor='col-resize';document.body.style.userSelect='none'}}
                     style={{position:'absolute',top:0,left:0,width:4,height:'100%',cursor:'col-resize',zIndex:20,background:'transparent',transition:'background 0.15s'}}
-                    onMouseOver={e=>e.currentTarget.style.background='rgba(0,212,255,0.25)'}
+                    onMouseOver={e=>e.currentTarget.style.background=T('rgba(0,212,255,0.25)')}
                     onMouseOut={e=>e.currentTarget.style.background='transparent'}/>}
                   {/* Tira colapsada con botón de reapertura */}
                   {tlResumenCollapsed&&(
@@ -9928,8 +9929,8 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                       style={{width:'100%',height:'100%',background:'transparent',border:'none',cursor:'pointer',
                         display:'flex',alignItems:'center',justifyContent:'center',color:'var(--text3)',
                         fontSize:14,padding:0,flexDirection:'column',gap:6}}
-                      onMouseOver={e=>{e.currentTarget.style.color='#7a9bc0';e.currentTarget.style.background='rgba(255,255,255,0.02)'}}
-                      onMouseOut={e=>{e.currentTarget.style.color='#3d5a7a';e.currentTarget.style.background='transparent'}}>
+                      onMouseOver={e=>{e.currentTarget.style.color=T('#7a9bc0');e.currentTarget.style.background=T('rgba(255,255,255,0.02)')}}
+                      onMouseOut={e=>{e.currentTarget.style.color=T('#3d5a7a');e.currentTarget.style.background='transparent'}}>
                       <span style={{fontSize:10}}>◀</span>
                     </button>
                   )}
@@ -10162,8 +10163,8 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                                 style={{background:'transparent',border:'1px solid #1a2d45',color:'var(--text3)',fontFamily:MONO,
                                   fontSize:9,padding:'2px 6px',borderRadius:3,cursor:'pointer',
                                   letterSpacing:'normal',textTransform:'none',lineHeight:1}}
-                                onMouseOver={e=>{e.currentTarget.style.borderColor='#4a7fa0';e.currentTarget.style.color='#7a9bc0'}}
-                                onMouseOut={e=>{e.currentTarget.style.borderColor='#1a2d45';e.currentTarget.style.color='#3d5a7a'}}>
+                                onMouseOver={e=>{e.currentTarget.style.borderColor=T('#4a7fa0');e.currentTarget.style.color=T('#7a9bc0')}}
+                                onMouseOut={e=>{e.currentTarget.style.borderColor=T('#1a2d45');e.currentTarget.style.color=T('#3d5a7a')}}>
                                 ▶
                               </button>
                             )}
@@ -10240,8 +10241,8 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                     style={{display:'flex',alignItems:'center',gap:12,padding:'10px 16px',cursor:'pointer',
                       background:i===0?'rgba(0,212,255,0.06)':'transparent',
                       borderBottom:'1px solid rgba(255,255,255,0.03)'}}
-                    onMouseOver={e=>e.currentTarget.style.background='rgba(0,212,255,0.1)'}
-                    onMouseOut={e=>e.currentTarget.style.background=i===0?'rgba(0,212,255,0.06)':'transparent'}>
+                    onMouseOver={e=>e.currentTarget.style.background=T('rgba(0,212,255,0.1)')}
+                    onMouseOut={e=>e.currentTarget.style.background=T(i===0?'rgba(0,212,255,0.06)':'transparent')}>
                     <div style={{width:28,height:28,borderRadius:6,background:'rgba(0,212,255,0.1)',border:'1px solid rgba(0,212,255,0.25)',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
                       <span style={{fontSize:10,color:'#00d4ff',fontWeight:700}}>{r.symbol.replace('^','').slice(0,3)}</span>
                     </div>
@@ -10475,7 +10476,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                         }}
                         style={{padding:'6px 10px',cursor:'pointer',display:'flex',justifyContent:'space-between',
                           alignItems:'center',borderBottom:'1px solid rgba(255,255,255,0.04)',fontFamily:MONO,fontSize:11}}
-                        onMouseOver={e=>e.currentTarget.style.background='rgba(0,212,255,0.08)'}
+                        onMouseOver={e=>e.currentTarget.style.background=T('rgba(0,212,255,0.08)')}
                         onMouseOut={e=>e.currentTarget.style.background='transparent'}>
                           <span style={{color:'#00d4ff',fontWeight:600}}>{hit.symbol}</span>
                           <span style={{color:'#7a9bc0',fontSize:10}}>{hit.name}</span>

@@ -2,6 +2,7 @@
 // Fase 1 de «el plan con lista» (docs/builder.md §76): el bloque se sacó de pages/index.js TAL CUAL; el estado sigue allí y llega
 // por props con el mismo nombre que tenía.
 // §80 (fase 3): unSoloModo (el bloque de un plan): un solo modo, con botones (mcMode), como con varias estrategias. Sin él, igual que siempre.
+import { T } from '../../lib/tono'   // §435: el tono claro
 import { MONO } from '../../lib/utils'
 import Tip from '../Tip'
 
@@ -10,7 +11,7 @@ export default function PanelAsignacion({ mcAssumedStopPct, mcCalculoPrioridad, 
     <div style={{flexShrink:0}}>
       <div onClick={()=>setMcSectionOpen(s=>({...s,mode:!s.mode}))}
         style={{padding:'8px 12px',borderBottom:'1px solid var(--border)',display:'flex',alignItems:'center',gap:6,cursor:'pointer',background:'var(--bg2)',userSelect:'none'}}
-        onMouseOver={e=>e.currentTarget.style.background='rgba(0,212,255,0.04)'}
+        onMouseOver={e=>e.currentTarget.style.background=T('rgba(0,212,255,0.04)')}
         onMouseOut={e=>e.currentTarget.style.background='var(--bg2)'}>
         <span style={{fontFamily:MONO,fontSize:9,color:'#4a7a9a',width:10}}>{mcSectionOpen.mode?'▼':'▶'}</span>
         <span style={{fontFamily:MONO,fontSize:12,color:'#c8dff5',fontWeight:600,letterSpacing:'0.05em'}}>MODO DE ASIGNACIÓN</span>

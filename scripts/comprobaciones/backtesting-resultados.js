@@ -12,7 +12,9 @@ const VIEJO = path.resolve(process.env.VIEJO)
 const B = path.join(RAIZ, 'node_modules/next/dist/compiled/babel')
 const parser = require(path.join(B, 'parser.js')), tr = require(path.join(B, 'traverse.js')), traverse = tr.default || tr
 const gn = require(path.join(B, 'generator.js')), gen = gn.default || gn
-const compila = (codigo) => swc.transformSync(codigo, { filename: 'x.js', jsc: { parser: { syntax: 'ecmascript', jsx: true }, target: 'es2020', transform: { react: { runtime: 'automatic' } } }, module: { type: 'es6' } }).code
+// §435: los colores puestos a mano pasan por T(…) (el tono claro); se compara sin ese envoltorio.
+const sinTono = (s) => s.replace(/(\.style\.\w+ ?= ?)T\(((?:[^()]|\([^()]*\))*)\)/g, '$1$2')
+const compila = (codigo) => swc.transformSync(sinTono(codigo), { filename: 'x.js', jsc: { parser: { syntax: 'ecmascript', jsx: true }, target: 'es2020', transform: { react: { runtime: 'automatic' } } }, module: { type: 'es6' } }).code
 const retorno = (js, nombre) => { let r; traverse(parser.parse(js, { sourceType: 'module' }), { FunctionDeclaration(p) { if (p.node.id && p.node.id.name === nombre) { r = p.node.body.body.find(s => s.type === 'ReturnStatement').argument; p.stop() } } }); if (!r) throw new Error('no encuentro ' + nombre); return gen(r, { compact: true, comments: false }).code }
 // CAMBIOS QUERIDOS: si la versión anterior aún no los tiene, se aplican a su código antes de comparar (y solo eso puede cambiar).
 //   V9.1140 · las barras de «Resultados por operación» con el hueco que se encoge (huecoBarras de lib/utils.js), en sus dos sitios.

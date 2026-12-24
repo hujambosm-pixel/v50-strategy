@@ -1,6 +1,7 @@
 // components/backtesting/SelectorValores.js — Backtesting, panel izquierdo. Selector de valores (solo con «Lista manual»): buscador con ✕, ★ favoritos, listas de la Watchlist («Todas»), «Todos» / «Ninguno» y la lista con casillas y el puesto del ranking. Elemento 14 del inventario.
 // Fase 1 de «el plan con lista» (docs/builder.md §76): el bloque se sacó de pages/index.js TAL CUAL; el estado sigue allí y llega
 // por props con el mismo nombre que tenía.
+import { T } from '../../lib/tono'   // §435: el tono claro
 import ConLimpiar from '../LimpiarBusqueda'
 import { MONO } from '../../lib/utils'
 // El buscador no distingue mayúsculas ni acentos (norma de buscadores; V9.1148).
@@ -72,8 +73,8 @@ export default function SelectorValores({ mcListFilter, mcOnlyFavs, mcSearch, mc
             style={{display:'flex',alignItems:'center',gap:7,padding:'5px 6px',borderRadius:3,marginBottom:2,cursor:'pointer',
               background:sel?'rgba(0,212,255,0.07)':'transparent',
               border:`1px solid ${sel?'rgba(0,212,255,0.2)':'transparent'}`}}
-            onMouseOver={e=>e.currentTarget.style.background=sel?'rgba(0,212,255,0.1)':'rgba(255,255,255,0.03)'}
-            onMouseOut={e=>e.currentTarget.style.background=sel?'rgba(0,212,255,0.07)':'transparent'}>
+            onMouseOver={e=>e.currentTarget.style.background=T(sel?'rgba(0,212,255,0.1)':'rgba(255,255,255,0.03)')}
+            onMouseOut={e=>e.currentTarget.style.background=T(sel?'rgba(0,212,255,0.07)':'transparent')}>
             <div style={{width:14,height:14,borderRadius:3,border:`1.5px solid ${sel?'var(--accent)':'#3d5a7a'}`,
               background:sel?'var(--accent)':'transparent',flexShrink:0,
               display:'flex',alignItems:'center',justifyContent:'center'}}>

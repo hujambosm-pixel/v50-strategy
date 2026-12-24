@@ -1,3 +1,5 @@
+import { THtml } from '../lib/tono'   // §435: el tono claro
+import { cargaGraficos } from '../lib/tono/graficos'   // §435
 import { useRef, useEffect } from 'react'
 import { movidoPorTi } from '../lib/movidoPorTi'
 import { ruedaTrasClic } from '../lib/ruedaTrasClic'
@@ -15,7 +17,7 @@ export default function EquityChart({
   useEffect(()=>{
     if(!ref.current||ref.current.clientWidth<=0) return
     let cancelled=false
-    import('lightweight-charts').then(({createChart,CrosshairMode,LineStyle})=>{
+    cargaGraficos().then(({createChart,CrosshairMode,LineStyle})=>{
       if(cancelled) return
       if(chartRef.current){chartRef.current.remove();chartRef.current=null}
       const chart=createChart(ref.current,{
@@ -121,7 +123,7 @@ export default function EquityChart({
         tt.style.display='block'
         tt.style.left=((param.point.x+200>cw)?param.point.x-210:param.point.x+14)+'px'
         tt.style.top=Math.max(4,param.point.y-40)+'px'
-        tt.innerHTML=rows.join('')
+        tt.innerHTML=THtml(rows.join(''))
       })
 
       chart.timeScale().fitContent()

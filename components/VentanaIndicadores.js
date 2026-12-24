@@ -5,6 +5,7 @@
 // §305 (arreglo 3, pedido por Sergi el 01/12: en el Replay con varios valores no sabía quitarlos ni cambiar el periodo): abajo, cada
 // indicador puesto con su nombre y sus números («Medias · EMA 20»), ⚙ para configurarlo (onConfigurar) y ✕ para quitarlo (onQuitar);
 // al añadir uno, se abre su configuración (lo hace quien añade).
+import { T } from '../lib/tono'   // §435: el tono claro
 import { useEffect, useState } from 'react'
 import { CATALOGO_INDICADORES, rotuloIndicador } from '../lib/indicadores'
 import { GRUPOS, listaIndicadores, textoDonde } from '../lib/indicadoresVentana'
@@ -55,7 +56,7 @@ export default function VentanaIndicadores({ enGrafico = [], onAnadir, onCerrar,
           <div style={{ flex: 1, padding: 6, overflowY: 'auto' }}>
             {lista.map(t => (
               <div key={t} data-indicador={t} onClick={() => onAnadir?.(t)} title={onConfigurar ? 'Añadir al gráfico (se abre su configuración)' : 'Añadir al gráfico (con sus valores por defecto; doble clic en su nombre, en la leyenda, para configurarlo)'}
-                onMouseOver={e => { e.currentTarget.style.background = 'rgba(0,212,255,0.08)' }} onMouseOut={e => { e.currentTarget.style.background = 'transparent' }}
+                onMouseOver={e => { e.currentTarget.style.background = T('rgba(0,212,255,0.08)') }} onMouseOut={e => { e.currentTarget.style.background = 'transparent' }}
                 style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '7px 10px', borderRadius: 4, cursor: 'pointer' }}>
                 <span>{CATALOGO_INDICADORES[t].nombre}</span>
                 <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

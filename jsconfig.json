@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": { "@tono/*": ["lib/tono/*"] },
+    "jsxImportSource": "@tono"
+  },
+  "exclude": ["node_modules", ".next", ".next-pruebas", "bocetos", "backups"]
+}

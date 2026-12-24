@@ -1,3 +1,5 @@
+import { tinta, T, THtml } from '../lib/tono'   // §435: el tono claro
+import { cargaGraficos } from '../lib/tono/graficos'   // §435
 import { useRef, useEffect, useState, useMemo, useCallback } from 'react'
 import { MONO, f2, fmtDate } from '../lib/utils'
 // §413: velas con hora (15m, 1h, 4h): la fecha es un número de segundos que YA lleva la hora de España sumada (desfaseZona),
@@ -509,7 +511,7 @@ function createRiskPrimitive(configRef) {
                 const band = (y1, y2, color) => {
                   if (y1==null||y2==null) return
                   ctx.globalAlpha = 0.13
-                  ctx.fillStyle = color
+                  ctx.fillStyle = tinta(color)
                   ctx.fillRect(0, Math.min(y1,y2)*vpr, W, Math.abs(y1-y2)*vpr)
                   ctx.globalAlpha = 1
                 }
@@ -526,7 +528,7 @@ function createRiskPrimitive(configRef) {
                 if (yT!=null && rrRatio>0) {
                   const my = ((yE+yT)/2) * vpr
                   ctx.font = `bold ${Math.round(10*hpr)}px monospace`
-                  ctx.fillStyle = 'rgba(0,229,160,0.85)'
+                  ctx.fillStyle = tinta('rgba(0,229,160,0.85)')
                   ctx.textAlign = 'center'
                   ctx.textBaseline = 'middle'
                   ctx.fillText(`R:R  1 : ${coma(rrRatio,2)}`, W*0.38, my)
@@ -833,7 +835,7 @@ function CandleChartBase({ lineasFijas=false, data, emaRPeriod, emaLPeriod, trad
     // §232: si el efecto se rehace antes de que llegue la librería (justo al abrir la página), esta creación ya no vale: sin esta guarda
     // terminaba tarde y sus etiquetas (las de la estrategia) se colaban en el gráfico nuevo, también en el Replay.
     let efectoVivo=true
-    import('lightweight-charts').then(({createChart,CrosshairMode,LineStyle})=>{
+    cargaGraficos().then(({createChart,CrosshairMode,LineStyle})=>{
       if(!efectoVivo) return
       let disposed=false
       if(chartRef.current){chartRef.current.remove();chartRef.current=null}
@@ -1400,7 +1402,7 @@ function CandleChartBase({ lineasFijas=false, data, emaRPeriod, emaLPeriod, trad
       // Punto visual del imán en SVG
       const NS2='http://www.w3.org/2000/svg'
       const snapDot=document.createElementNS(NS2,'circle')
-      Object.entries({r:'4',fill:'none',stroke:'#ffd166','stroke-width':'1.5',display:'none',class:'snap-dot','pointer-events':'none'}).forEach(([k,v])=>snapDot.setAttribute(k,v))
+      Object.entries({r:'4',fill:'none',stroke:'#ffd166','stroke-width':'1.5',display:'none',class:'snap-dot','pointer-events':'none'}).forEach(([k,v])=>snapDot.setAttribute(k,T(v)))
       svgRef.current?.appendChild(snapDot)
 
       const ctrlState={pressed:false}
@@ -1438,7 +1440,7 @@ function CandleChartBase({ lineasFijas=false, data, emaRPeriod, emaLPeriod, trad
               const el=document.createElementNS(NS,'text')
               Object.entries({x,y,'font-size':'14','font-family':'sans-serif',
                 'text-anchor':'middle',fill:m.color,class:'obl-marker','pointer-events':'none'
-              }).forEach(([k,v])=>el.setAttribute(k,v))
+              }).forEach(([k,v])=>el.setAttribute(k,T(v)))
               el.textContent=m.text; svg.appendChild(el)
             }catch(_){}
           })
@@ -1465,20 +1467,20 @@ function CandleChartBase({ lineasFijas=false, data, emaRPeriod, emaLPeriod, trad
               const l=document.createElementNS(NS,'line')
               Object.entries({x1:midX,y1:y1start,x2:midX,y2:y2end,
                 stroke:bc,'stroke-width':'1','stroke-dasharray':'3,3','opacity':'0.45'
-              }).forEach(([k,v])=>l.setAttribute(k,v))
+              }).forEach(([k,v])=>l.setAttribute(k,T(v)))
               return l
             }
             // Helpers compartidos CAMBIO 2
             const mkRect=(x,y,w,h,fill,stroke)=>{
               const r=document.createElementNS(NS,'rect')
               Object.entries({x,y,width:w,height:h,fill,rx:'4',stroke,
-                'stroke-width':'1','pointer-events':'none'}).forEach(([k,v])=>r.setAttribute(k,v))
+                'stroke-width':'1','pointer-events':'none'}).forEach(([k,v])=>r.setAttribute(k,T(v)))
               return r
             }
             const mkTxt=(txt,x,y,sz,anchor='middle')=>{
               const el=document.createElementNS(NS,'text')
               Object.entries({x,y,'font-size':sz,'font-family':MONO,'text-anchor':anchor,
-                fill:'#ffffff','font-weight':'600','pointer-events':'none'}).forEach(([k,v])=>el.setAttribute(k,v))
+                fill:'#ffffff','font-weight':'600','pointer-events':'none'}).forEach(([k,v])=>el.setAttribute(k,T(v)))
               el.textContent=txt; return el
             }
 
@@ -1557,7 +1559,7 @@ function CandleChartBase({ lineasFijas=false, data, emaRPeriod, emaLPeriod, trad
             Object.entries({x:String(left),y:'0',width:String(right-left),
               height:String(chartH),fill:zoneFill,
               class:'filter-zone','pointer-events':'none'
-            }).forEach(([k,v])=>rect.setAttribute(k,v))
+            }).forEach(([k,v])=>rect.setAttribute(k,T(v)))
             svg.insertBefore(rect,svg.firstChild)  // detrás de labels/markers
           }catch(_){}
         })
@@ -1569,7 +1571,7 @@ function CandleChartBase({ lineasFijas=false, data, emaRPeriod, emaLPeriod, trad
 
       // ── Regla SVG ──
       const svg=svgRef.current, NS='http://www.w3.org/2000/svg'
-      const mk=(tag,attrs)=>{const el=document.createElementNS(NS,tag);Object.entries(attrs).forEach(([k,v])=>el.setAttribute(k,v));return el}
+      const mk=(tag,attrs)=>{const el=document.createElementNS(NS,tag);Object.entries(attrs).forEach(([k,v])=>el.setAttribute(k,T(v)));return el}
       const clearRuler=()=>{svg?.querySelectorAll('.ruler-el').forEach(el=>el.remove())}
       const drawRuler=(s,e)=>{
         clearRuler(); if(!svg) return
@@ -1713,7 +1715,7 @@ function CandleChartBase({ lineasFijas=false, data, emaRPeriod, emaLPeriod, trad
             if(b){
               const chg=b.close-b.open,pct=(chg/b.open)*100,cc=chg>=0?'#00e5a0':'#ff4d6d'
               leg.innerHTML=
-                `<span style="margin-right:7px">O <b>${f2(b.open)}</b></span>`+
+                THtml(`<span style="margin-right:7px">O <b>${f2(b.open)}</b></span>`+
                 `<span style="margin-right:7px">H <b style="color:#00e5a0">${f2(b.high)}</b></span>`+
                 `<span style="margin-right:7px">L <b style="color:#ff4d6d">${f2(b.low)}</b></span>`+
                 `<span style="margin-right:10px">C <b>${f2(b.close)}</b></span>`+
@@ -1727,7 +1729,7 @@ function CandleChartBase({ lineasFijas=false, data, emaRPeriod, emaLPeriod, trad
                   const v=u.valores.get(param.time)
                   return v==null?'':`<span style="margin-right:7px">${u.rotulo} <b style="color:${u.color}">${f2(v)}</b></span>`
                 }).join('')+
-                (sobranLeyenda>0?`<span style="color:#3d5a7a">+${sobranLeyenda}</span>`:'')
+                (sobranLeyenda>0?`<span style="color:#3d5a7a">+${sobranLeyenda}</span>`:''))
             }
           } else leg.innerHTML=''
           // §396: la cajita de las cifras de la vela (arriba a la izquierda, dentro del gráfico) solo se ve con algo dentro.
@@ -1750,8 +1752,8 @@ function CandleChartBase({ lineasFijas=false, data, emaRPeriod, emaLPeriod, trad
             tt.style.display='block'
             tt.style.left=((param.point.x+210>w)?param.point.x-220:param.point.x+16)+'px'
             tt.style.top=Math.max(8,param.point.y-40)+'px'
-            tt.style.borderColor='#2a3d55'
-            tt.innerHTML=`<div style="font-size:10px;color:#7a9bc0">${fmtDate(param.time)}</div>`+htmlNotas
+            tt.style.borderColor=T('#2a3d55')
+            tt.innerHTML=THtml(`<div style="font-size:10px;color:#7a9bc0">${fmtDate(param.time)}</div>`+htmlNotas)
             return
           }
           if(!trade){tt.style.display='none';return}
@@ -1763,9 +1765,9 @@ function CandleChartBase({ lineasFijas=false, data, emaRPeriod, emaLPeriod, trad
           tt.style.display='block'
           tt.style.left=((param.point.x+210>w)?param.point.x-220:param.point.x+16)+'px'
           tt.style.top=Math.max(8,param.point.y-70)+'px'
-          tt.style.borderColor=bc
+          tt.style.borderColor=T(bc)
           tt.innerHTML=
-            `<div style="font-size:10px;color:#7a9bc0;margin-bottom:4px">${typeof trade.entryDate==='number'?fechaHora(trade.entryDate):fmtDate(trade.entryDate)} → ${typeof trade.exitDate==='number'?fechaHora(trade.exitDate):fmtDate(trade.exitDate)}</div>`+
+            THtml(`<div style="font-size:10px;color:#7a9bc0;margin-bottom:4px">${typeof trade.entryDate==='number'?fechaHora(trade.entryDate):fmtDate(trade.entryDate)} → ${typeof trade.exitDate==='number'?fechaHora(trade.exitDate):fmtDate(trade.exitDate)}</div>`+
             `<div style="display:flex;justify-content:space-between;gap:16px"><span style="color:#7a9bc0">Capital inicial</span><b style="color:#e2eaf5">${capIni==null?'-':'€'+f2(capIni)}</b></div>`+
             `<div style="display:flex;justify-content:space-between;gap:16px"><span style="color:#7a9bc0">Capital final</span><b style="color:#e2eaf5">${capFin==null?'-':'€'+f2(capFin)}</b></div>`+
             `<div style="display:flex;justify-content:space-between;gap:16px"><span style="color:#7a9bc0">Profit</span><b style="color:${bc}">${trade.pnlPct>=0?'+':''}${coma(trade.pnlPct,2)}%</b></div>`+
@@ -1777,7 +1779,7 @@ function CandleChartBase({ lineasFijas=false, data, emaRPeriod, emaLPeriod, trad
             // es su sitio. Esto es lo que llegó a sufrir ESTA operación mientras estaba abierta:
             // desde su máximo hasta el mínimo posterior. La regla, en lib/ddOperacion.js.
             `<div style="display:flex;justify-content:space-between;gap:16px"><span style="color:#7a9bc0">DD operación</span><span style="color:#ff4d6d">${trade.ddOperacion==null?'-':coma(trade.ddOperacion,2)+'%'}</span></div>`+
-            htmlNotas
+            htmlNotas)
         }
       })
 
@@ -1906,25 +1908,25 @@ function CandleChartBase({ lineasFijas=false, data, emaRPeriod, emaLPeriod, trad
             const ctx = out.getContext('2d')
 
             // Background
-            ctx.fillStyle = '#080c14'
+            ctx.fillStyle = tinta('#080c14')
             ctx.fillRect(0, 0, out.width, out.height)
 
             // Header bar with symbol + price info
-            ctx.fillStyle = '#0d1520'
+            ctx.fillStyle = tinta('#0d1520')
             ctx.fillRect(0, 0, out.width, HEADER_H)
-            ctx.fillStyle = '#1a2d45'
+            ctx.fillStyle = tinta('#1a2d45')
             ctx.fillRect(0, HEADER_H - 1, out.width, 1)
 
             // Header text: SYMBOL  |  date  O H L C
             const lastBar = data[data.length - 1]
             if(lastBar) {
               ctx.font = 'bold 13px "JetBrains Mono", monospace'
-              ctx.fillStyle = '#00d4ff'
+              ctx.fillStyle = tinta('#00d4ff')
               const displaySym = captureSymbol || emaRPeriod+'·'+emaLPeriod
               ctx.fillText(displaySym, 10, 22)
               const symEnd = ctx.measureText(displaySym).width + 16
               ctx.font = '10px "JetBrains Mono", monospace'
-              ctx.fillStyle = '#3d5a7a'
+              ctx.fillStyle = tinta('#3d5a7a')
               const _fechaCap = typeof lastBar.date === 'number' ? fechaHora(lastBar.date) : (lastBar.date || '')   // §413
               ctx.fillText(_fechaCap, symEnd, 22)
               const dateEnd = symEnd + ctx.measureText(_fechaCap).width + 14
@@ -1941,14 +1943,14 @@ function CandleChartBase({ lineasFijas=false, data, emaRPeriod, emaLPeriod, trad
               let x = dateEnd + 8
               ohlc.forEach(([label, val, col])=>{
                 if(val) {
-                  ctx.fillStyle = '#5a7a95'
+                  ctx.fillStyle = tinta('#5a7a95')
                   ctx.fillText(label+' ', x, 22)
                   x += ctx.measureText(label+' ').width
-                  ctx.fillStyle = col
+                  ctx.fillStyle = tinta(col)
                   ctx.fillText(val+'  ', x, 22)
                   x += ctx.measureText(val+'  ').width
                 } else {
-                  ctx.fillStyle = col
+                  ctx.fillStyle = tinta(col)
                   ctx.fillText(label+'  ', x, 22)
                   x += ctx.measureText(label+'  ').width
                 }
@@ -1964,7 +1966,7 @@ function CandleChartBase({ lineasFijas=false, data, emaRPeriod, emaLPeriod, trad
                 const py = candlesRef.current.priceToCoordinate(entryPrice)
                 if(py != null) {
                   const lineY = HEADER_H + py
-                  ctx.strokeStyle = '#ffd166'
+                  ctx.strokeStyle = tinta('#ffd166')
                   ctx.lineWidth = 1.5
                   ctx.setLineDash([6, 4])
                   ctx.beginPath()
@@ -1976,13 +1978,13 @@ function CandleChartBase({ lineasFijas=false, data, emaRPeriod, emaLPeriod, trad
                   ctx.font = 'bold 10px "JetBrains Mono", monospace'
                   const priceLabel = coma(entryPrice, 2)
                   const lw = ctx.measureText(priceLabel).width + 8
-                  ctx.fillStyle = 'rgba(255,209,102,0.18)'
+                  ctx.fillStyle = tinta('rgba(255,209,102,0.18)')
                   ctx.fillRect(4, lineY - 9, lw, 13)
-                  ctx.strokeStyle = '#ffd166'
+                  ctx.strokeStyle = tinta('#ffd166')
                   ctx.lineWidth = 0.7
                   ctx.setLineDash([])
                   ctx.strokeRect(4, lineY - 9, lw, 13)
-                  ctx.fillStyle = '#ffd166'
+                  ctx.fillStyle = tinta('#ffd166')
                   ctx.fillText(priceLabel, 8, lineY + 2)
                 }
               } catch(_){}
@@ -2000,7 +2002,7 @@ function CandleChartBase({ lineasFijas=false, data, emaRPeriod, emaLPeriod, trad
               const out = document.createElement('canvas')
               out.width = w; out.height = h
               const ctx = out.getContext('2d')
-              ctx.fillStyle = '#080c14'
+              ctx.fillStyle = tinta('#080c14')
               ctx.fillRect(0,0,w,h)
               // Draw all same-size canvases (layers)
               canvases.filter(c=>c.width===w&&c.height===h)

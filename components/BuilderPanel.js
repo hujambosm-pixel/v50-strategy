@@ -4,6 +4,7 @@
 // (V9.1043, components/BuilderEditor.js, el paso 1) con una COPIA nueva (de la plantilla o de la estrategia elegida), que se guarda
 // al pulsar «Guardar»; una estrategia de código se abre en su apartado «Código de la estrategia» (V9.1048). El paso 2
 // («Validar») es otra pantalla: components/BuilderValidar.js (§429; la prueba con un solo valor se retiró en §430). Se edita pulsando el nombre.
+import { T } from '../lib/tono'   // §435: el tono claro
 import { useState, useEffect, useMemo, useCallback, useRef, createContext, useContext } from 'react'
 import { PLANTILLAS, VACIA } from '../lib/builder/plantillas'
 import { AYUDA_MI_TRABAJO, construyeMisEstrategias } from '../lib/builder/misListas'
@@ -116,7 +117,7 @@ export const PlanesUsarCtx = createContext([])
 function BotonUsar({ usable, usarMotivo, onUsar }) {
   const planes = useContext(PlanesUsarCtx) || [], [abierto, setAbierto] = useState(false)
   const item = { display: 'block', width: '100%', textAlign: 'left', background: 'transparent', border: 'none', borderRadius: 4, padding: '7px 10px', cursor: 'pointer', fontFamily: B.letra, fontSize: 13, color: B.texto }
-  const sobre = { onMouseEnter: e => { e.currentTarget.style.background = B.fondo }, onMouseLeave: e => { e.currentTarget.style.background = 'transparent' } }
+  const sobre = { onMouseEnter: e => { e.currentTarget.style.background = T(B.fondo) }, onMouseLeave: e => { e.currentTarget.style.background = 'transparent' } }
   return (
     <span style={{ position: 'relative', display: 'inline-flex', marginLeft: 10 }}>
       <button data-boton="usar-en-plan" aria-expanded={abierto} style={{ ...(usable ? S.boton : S.botonDesactivado), padding: '4px 12px', fontSize: 13 }} disabled={!usable}

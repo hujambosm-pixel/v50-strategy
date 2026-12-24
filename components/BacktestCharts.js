@@ -1,3 +1,5 @@
+import { THtml, T } from '../lib/tono'   // §435: el tono claro
+import { cargaGraficos } from '../lib/tono/graficos'   // §435
 import { useRef, useEffect, useState, useMemo, createContext, useContext } from 'react'
 import { graficoIndicadores } from '../lib/indicadoresGrafico'   // §294: los indicadores de la estrategia (pieza común)
 import { movidoPorTi } from '../lib/movidoPorTi'
@@ -38,7 +40,7 @@ export function MultiCartChart({simpleCurve,compoundCurve,bhCurve,sp500BHCurve,c
   useEffect(()=>{
     if(!ref.current||ref.current.clientWidth<=0) return
     let cancelled=false
-    import('lightweight-charts').then(({createChart,CrosshairMode,LineStyle})=>{
+    cargaGraficos().then(({createChart,CrosshairMode,LineStyle})=>{
       if(cancelled) return
       if(chartRef.current){chartRef.current.remove();chartRef.current=null}
       if(!ref.current||ref.current.clientWidth<=0) return
@@ -86,7 +88,7 @@ export function MultiCartChart({simpleCurve,compoundCurve,bhCurve,sp500BHCurve,c
         const _tk=afterTax?normalizeTime(param.time):''
         _seriesEntries.forEach(({s,color,name,taxByDate})=>{const d=param.seriesData.get(s);if(d?.value!=null){lines.push(`<span style="color:${color}">${name}: ${Math.round(d.value).toLocaleString('es-ES')}€</span>`);if(_tk)lines.push(...taxTooltipLines(taxByDate,_tk,color))}})
         if(!lines.length){_tip.style.display='none';return}
-        _tip.innerHTML=lines.join('<br>');_tip.style.display='block'
+        _tip.innerHTML=THtml(lines.join('<br>'));_tip.style.display='block'
         const _cw=ref.current.offsetWidth,_tw=_tip.offsetWidth||160,_goLeft=param.point.x+_tw+20>_cw
         _tip.style.left=(_goLeft?param.point.x-_tw-10:param.point.x+15)+'px';_tip.style.top=Math.max(0,param.point.y-10)+'px'
       })
@@ -149,7 +151,7 @@ export function OccupancyBarChart({trades, chartData, capitalIni, syncRef, showM
   useEffect(()=>{
     if(!ref.current||!trades?.length||!chartData?.length||ref.current.clientWidth<=0) return
     let cancelled=false
-    import('lightweight-charts').then(({createChart,CrosshairMode})=>{
+    cargaGraficos().then(({createChart,CrosshairMode})=>{
       if(cancelled) return
       if(chartRef.current){chartRef.current.__syncCleanup?.();chartRef.current.remove();chartRef.current=null}
       if(!ref.current||ref.current.clientWidth<=0) return
@@ -220,7 +222,7 @@ export function McOccupancyChart({series=[], capitalIni, syncRef, axisWidth=72})
     const validSeries=series.filter(s=>s.occupancyCurve?.length)
     if(!ref.current||!validSeries.length||ref.current.clientWidth<=0) return
     let cancelled=false
-    import('lightweight-charts').then(({createChart,CrosshairMode})=>{
+    cargaGraficos().then(({createChart,CrosshairMode})=>{
       if(cancelled) return
       if(chartRef.current){chartRef.current.__syncCleanup?.();chartRef.current.remove();chartRef.current=null}
       if(!ref.current||ref.current.clientWidth<=0) return
@@ -289,7 +291,7 @@ export function StratCompareChart({curves,capitalIni,showMaxDD=true,chartHeight=
   useEffect(()=>{
     if(!ref.current||!curves?.length||ref.current.clientWidth<=0) return
     let cancelled=false
-    import('lightweight-charts').then(({createChart,CrosshairMode,LineStyle})=>{
+    cargaGraficos().then(({createChart,CrosshairMode,LineStyle})=>{
       if(cancelled) return
       if(chartRef.current){chartRef.current.__syncCleanup?.();chartRef.current.remove();chartRef.current=null}
       if(!ref.current||ref.current.clientWidth<=0) return
@@ -339,7 +341,7 @@ export function StratCompareChart({curves,capitalIni,showMaxDD=true,chartHeight=
         const _tk=afterTax?normalizeTime(param.time):''
         _seriesEntries.forEach(({s,color,name,taxByDate})=>{const d=param.seriesData.get(s);if(d?.value!=null){lines.push(`<span style="color:${color}">${name}: ${esPct?d.value.toFixed(1)+'%':Math.round(d.value).toLocaleString('es-ES')+'€'}</span>`);if(_tk)lines.push(...taxTooltipLines(taxByDate,_tk,color))}})
         if(!lines.length){_tip.style.display='none';return}
-        _tip.innerHTML=lines.join('<br>');_tip.style.display='block'
+        _tip.innerHTML=THtml(lines.join('<br>'));_tip.style.display='block'
         const _cw=ref.current.offsetWidth,_tw=_tip.offsetWidth||160,_goLeft=param.point.x+_tw+20>_cw
         _tip.style.left=(_goLeft?param.point.x-_tw-10:param.point.x+15)+'px';_tip.style.top=Math.max(0,param.point.y-10)+'px'
       })
@@ -486,7 +488,7 @@ export function AssetSignalChart({symbol,stratSignals,years=5,height=400,syncRef
   useEffect(()=>{
     if(!ohlcv?.length||!chartDivRef.current||chartDivRef.current.clientWidth<=0) return
     let cancelled=false
-    import('lightweight-charts').then(({createChart,CrosshairMode})=>{
+    cargaGraficos().then(({createChart,CrosshairMode})=>{
       if(cancelled) return
       // Cleanup previous instance and remove from sync group
       if(chartRef.current){chartRef.current.__syncCleanup?.();chartRef.current.remove();chartRef.current=null}
@@ -607,14 +609,14 @@ export function AssetSignalChart({symbol,stratSignals,years=5,height=400,syncRef
               // el gráfico. `cc` es el hex de 2 dígitos de la opacidad.
               const fill=(bc.length===7&&bc.startsWith('#'))?bc+'66':'rgba(0,229,160,0.40)'
               Object.entries({x:caja.x1,y:caja.y1,width:w,height:BOX_H,fill,
-                rx:'3',stroke:bc,'stroke-width':'1.5'}).forEach(([k,v])=>rect.setAttribute(k,v))
+                rx:'3',stroke:bc,'stroke-width':'1.5'}).forEach(([k,v])=>rect.setAttribute(k,T(v)))
               g.appendChild(rect)
               const el=document.createElementNS(NS,'text')
               // Texto en casi blanco, como hace CandleChart en sus etiquetas. Iba del MISMO color que el
               // relleno y que el borde, así que el porcentaje se leía mal contra su propia caja. El color
               // del resultado sigue estando: lo llevan el borde y el fondo.
               Object.entries({x:cx,y:caja.y+3.5,'font-size':'9','font-family':_MONO,
-                'text-anchor':'middle',fill:'#f2f7ff','font-weight':'700'}).forEach(([k,v])=>el.setAttribute(k,v))
+                'text-anchor':'middle',fill:'#f2f7ff','font-weight':'700'}).forEach(([k,v])=>el.setAttribute(k,T(v)))
               el.textContent=txt
               g.appendChild(el)
               svg.appendChild(g)
@@ -657,9 +659,9 @@ export function AssetSignalChart({symbol,stratSignals,years=5,height=400,syncRef
         // asignación fija, mientras las dos filas de arriba ya venían en compuesto.
         const pnlComp=(Number.isFinite(mejor.inversion)&&Number.isFinite(mejor.resultado))
           ? mejor.resultado-mejor.inversion : null
-        _tip.style.borderColor=bc
+        _tip.style.borderColor=T(bc)
         _tip.innerHTML=
-          `<div style="font-size:10px;color:#7a9bc0;margin-bottom:5px">#${mejor.n} · ${_fecha(mejor.entryDate)} → ${_fecha(mejor.exitDate)}</div>`+
+          THtml(`<div style="font-size:10px;color:#7a9bc0;margin-bottom:5px">#${mejor.n} · ${_fecha(mejor.entryDate)} → ${_fecha(mejor.exitDate)}</div>`+
           _fila('Capital inicial',_eur(mejor.inversion))+
           _fila('Capital final',_eur(mejor.resultado))+
           _fila('Rendimiento',`${mejor.pnlPct>=0?'+':''}${(mejor.pnlPct||0).toFixed(2)}%`,bc)+
@@ -676,7 +678,7 @@ export function AssetSignalChart({symbol,stratSignals,years=5,height=400,syncRef
           (Number.isFinite(mejor.cesionPct)
             ? _fila('Desde máximo',`${mejor.cesionPct.toFixed(2)}%`,mejor.cesionPct<-0.005?'#ff9a3c':'#7a9bc0')
               +`<div style="font-size:9px;color:#4a6a88;text-align:right;margin-top:1px">máx ${_num(mejor.maxPx)}${mejor.maxFecha?' · '+_fecha(mejor.maxFecha):''}</div>`
-            : '')
+            : ''))
         const w=chartDivRef.current?.clientWidth||600
         _tip.style.display='block'
         _tip.style.left=((param.point.x+230>w)?Math.max(4,param.point.x-236):param.point.x+16)+'px'
@@ -749,7 +751,7 @@ export function AssetSignalChart({symbol,stratSignals,years=5,height=400,syncRef
             const rect=document.createElementNS(NSZ,'rect')
             Object.entries({x:String(left),y:'0',width:String(right-left),height:String(h),
               fill:colorZonas,class:'filter-zone','pointer-events':'none'})
-              .forEach(([k,v])=>rect.setAttribute(k,v))
+              .forEach(([k,v])=>rect.setAttribute(k,T(v)))
             svg.insertBefore(rect,svg.firstChild)
           }catch(_){}
         })

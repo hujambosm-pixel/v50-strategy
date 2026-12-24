@@ -73,7 +73,7 @@ export function Grafico({ velas, ajustes, grande, marco, conCruz = true, cruzIni
       {anota && <Anotaciones anota={anota} velas={velas} g={g} W={W}/>}
       {/* el último cierre, en azul en el eje */}
       {u && <g data-ultimo><rect x={0} y={g.y(u.c) - 6} width={g.ejeY - 1} height={12} fill={B.selBorde}/>
-        <text x={g.ejeY - 3} y={g.y(u.c) + 3} fontSize={9} fill="#ffffff" textAnchor="end">{fmt(u.c, decPrecio(u.c))}</text></g>}
+        <text x={g.ejeY - 3} y={g.y(u.c) + 3} fontSize={9} fill="var(--k-letra-clara, #ffffff)" textAnchor="end">{fmt(u.c, decPrecio(u.c))}</text></g>}
       {/* leyenda: en «Grandes», la última vela; con la cruz, la de la cruz */}
       {(c || (grande && u)) && (() => { const [l1, l2] = leyendaDe(c || u), fs = grande ? 9.5 : 8.5
         return <><text data-leyenda x={g.ejeY + 2} y={11} fontSize={fs} fill={B.texto} {...tx}>{l1}</text>

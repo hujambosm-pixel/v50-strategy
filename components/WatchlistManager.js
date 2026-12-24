@@ -1,3 +1,5 @@
+/** @jsxImportSource react */
+// §435: esta ventana ya es clara en los dos tonos: sus colores no pasan por lib/tono (la línea de arriba usa el React de siempre).
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { MONO, fmt, pesosScoreHistorico, umbralesDe, scoreHistoricoDe, AYUDA_CAGR } from '../lib/utils'
 import { getSupaUrl, getSupaH } from '../lib/supabase'

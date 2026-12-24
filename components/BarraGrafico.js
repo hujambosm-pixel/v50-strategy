@@ -7,6 +7,7 @@
 //     §413: `soloVer` = temporalidades que se pueden VER aunque la estrategia aún no se calcule con ellas (el gráfico grande:
 //     15m, 1h, 4h y M). Elegida una de ellas va en GRIS AZULADO (ni suya ni otra: la estrategia no se dibuja).
 //   · BotonBarra: «Indicadores» (morado), «Alerta» (ámbar) y «Replay» (cian), con su icono.
+import { T } from '../lib/tono'   // §435: el tono claro
 import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -70,7 +71,7 @@ export function BotonBarra({ tipo, activo = false, onClick, title, children, ...
   const e = ESTILOS[tipo]
   return (
     <button type="button" onClick={onClick} title={title} {...resto}
-      onMouseOver={ev => { ev.currentTarget.style.background = e.hover }} onMouseOut={ev => { ev.currentTarget.style.background = activo ? e.hover : e.fondo }}
+      onMouseOver={ev => { ev.currentTarget.style.background = T(e.hover) }} onMouseOut={ev => { ev.currentTarget.style.background = T(activo ? e.hover : e.fondo) }}
       style={{ pointerEvents: 'all', display: 'inline-flex', alignItems: 'center', gap: 5, height: 22, padding: '0 9px', borderRadius: 6, cursor: 'pointer', flexShrink: 0,
         background: activo ? e.hover : e.fondo, border: `1px solid ${activo ? e.color : e.borde}`, color: e.color, fontSize: 12, fontWeight: 600, lineHeight: 1 }}>
       <span style={{ color: e.icono, display: 'inline-flex' }}>{ICONOS[tipo]}</span>{children}
@@ -135,7 +136,7 @@ export function DesplegableBuscador({ opciones = [], elegida = null, onElige, et
             {os.map(o => {
               const act = o.valor === elegida
               return <div key={o.valor} onClick={() => elige(o.valor)} data-opcion={o.valor} title={o.texto}
-                onMouseOver={e => { if (!act) e.currentTarget.style.background = '#2a2e39' }} onMouseOut={e => { e.currentTarget.style.background = act ? c.act : 'transparent' }}
+                onMouseOver={e => { if (!act) e.currentTarget.style.background = T('#2a2e39') }} onMouseOut={e => { e.currentTarget.style.background = T(act ? c.act : 'transparent') }}
                 style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '5px 6px', borderRadius: 5, cursor: 'pointer', fontSize: 13,
                   background: act ? c.act : 'transparent', color: act ? c.color : (o.apagada ? '#9a9eab' : '#e2e5ec') }}>
                 <span style={{ width: 10, color: c.marca, flexShrink: 0 }}>{act ? '✓' : ''}</span>

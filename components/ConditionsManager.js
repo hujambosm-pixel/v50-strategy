@@ -1,3 +1,4 @@
+import { T } from '../lib/tono'   // §435: el tono claro
 import { useState } from 'react'
 import { MONO } from '../lib/utils'
 import ConLimpiar from './LimpiarBusqueda'
@@ -178,8 +179,8 @@ export default function ConditionsManager({ conditions, selectedCondition, onSel
                       borderLeft: isSelected ? '2px solid var(--accent)' : '2px solid transparent',
                       cursor:'pointer',transition:'background 0.1s',
                     }}
-                    onMouseOver={e=>{if(!isSelected)e.currentTarget.style.background='rgba(0,212,255,0.04)'}}
-                    onMouseOut={e=>{if(!isSelected)e.currentTarget.style.background=i%2===0?'transparent':'rgba(255,255,255,0.015)'}}
+                    onMouseOver={e=>{if(!isSelected)e.currentTarget.style.background=T('rgba(0,212,255,0.04)')}}
+                    onMouseOut={e=>{if(!isSelected)e.currentTarget.style.background=T(i%2===0?'transparent':'rgba(255,255,255,0.015)')}}
                   >
                     {/* Name */}
                     <td style={{padding:'7px 12px',color:'var(--text1)',fontWeight:isSelected?700:500,

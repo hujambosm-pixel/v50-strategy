@@ -1,6 +1,7 @@
 // components/backtesting/PanelEstrategias.js — Backtesting, panel izquierdo. ESTRATEGIAS (colapsable): la lista con casillas, la marca «activa» y, con dos o más, la casilla «◈ Multicartera». Elemento 11 del inventario.
 // Fase 1 de «el plan con lista» (docs/builder.md §76): el bloque se sacó de pages/index.js TAL CUAL; el estado sigue allí y llega
 // por props con el mismo nombre que tenía.
+import { T } from '../../lib/tono'   // §435: el tono claro
 import { MONO } from '../../lib/utils'
 import { STRAT_COMPARE_COLORS } from '../../lib/coloresCifras'
 import Tip from '../Tip'
@@ -10,7 +11,7 @@ export default function PanelEstrategias({ currentStratId, mcPortfolioTipOpen, m
     <div style={{flexShrink:0}}>
       <div onClick={()=>setMcSectionOpen(s=>({...s,strats:!s.strats}))}
         style={{padding:'8px 12px',borderBottom:'1px solid var(--border)',display:'flex',alignItems:'center',gap:6,cursor:'pointer',background:'var(--bg2)',userSelect:'none'}}
-        onMouseOver={e=>e.currentTarget.style.background='rgba(0,212,255,0.04)'}
+        onMouseOver={e=>e.currentTarget.style.background=T('rgba(0,212,255,0.04)')}
         onMouseOut={e=>e.currentTarget.style.background='var(--bg2)'}>
         <span style={{fontFamily:MONO,fontSize:9,color:'#4a7a9a',width:10}}>{mcSectionOpen.strats?'▼':'▶'}</span>
         <span style={{fontFamily:MONO,fontSize:12,color:'#c8dff5',fontWeight:600,letterSpacing:'0.05em'}}>ESTRATEGIAS</span>
@@ -49,8 +50,8 @@ export default function PanelEstrategias({ currentStratId, mcPortfolioTipOpen, m
                       background:isSel?'rgba(0,212,255,0.06)':'transparent',
                       border:`1px solid ${isSel?'rgba(0,212,255,0.2)':'transparent'}`,
                       cursor:'pointer'}}
-                    onMouseOver={e=>{if(!isActive)e.currentTarget.style.background=isSel?'rgba(0,212,255,0.09)':'rgba(255,255,255,0.03)'}}
-                    onMouseOut={e=>e.currentTarget.style.background=isSel?'rgba(0,212,255,0.06)':'transparent'}>
+                    onMouseOver={e=>{if(!isActive)e.currentTarget.style.background=T(isSel?'rgba(0,212,255,0.09)':'rgba(255,255,255,0.03)')}}
+                    onMouseOut={e=>e.currentTarget.style.background=T(isSel?'rgba(0,212,255,0.06)':'transparent')}>
                     <div style={{width:14,height:14,borderRadius:3,border:`1.5px solid ${isSel?'var(--accent)':'#3d5a7a'}`,
                       background:isSel?'var(--accent)':'transparent',flexShrink:0,
                       display:'flex',alignItems:'center',justifyContent:'center'}}>

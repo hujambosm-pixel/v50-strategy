@@ -339,10 +339,10 @@ function Leyenda({ curva, activo = null, visibles = LINEAS_DEFECTO, onMarca = nu
 // §90: el color de una cifra según su signo (verde si suma, rojo si resta; 0 o sin número, el de siempre).
 // §178: los colores de texto escritos tal cual en las piezas del Backtesting (components/backtesting/), y el del tono que los sustituye
 // dentro del plan. El navegador guarda el color del style como «color: rgb(r, g, b)»: se busca así (al principio o tras «; », para no
-// confundirlo con «background-color»).
+// confundirlo con «background-color»). §435: también como variable del tono, «color: var(--k-d0e8fa, …)».
 const MAPA_PIEZAS = [['#cde5ff', 'texto'], ['#d0e8fa', 'texto'], ['#e0e8f0', 'texto'], ['#c8dff5', 'texto'], ['#b0d0e8', 'secundario'], ['#a8ccdf', 'secundario'], ['#7aabc8', 'secundario'], ['#ffd166', 'cAmarillo'], ['#ff4d6d', 'cRojo']]
 const rgbDe = (h) => `rgb(${parseInt(h.slice(1, 3), 16)}, ${parseInt(h.slice(3, 5), 16)}, ${parseInt(h.slice(5, 7), 16)})`
-export const COLORES_PIEZAS = MAPA_PIEZAS.map(([h, k]) => `.bp-mc [style^="color: ${rgbDe(h)}"], .bp-mc [style*="; color: ${rgbDe(h)}"] { color: var(--bd-${k}) !important }`).join('\n')
+export const COLORES_PIEZAS = MAPA_PIEZAS.map(([h, k]) => `.bp-mc [style^="color: ${rgbDe(h)}"], .bp-mc [style*="; color: ${rgbDe(h)}"], .bp-mc [style^="color: var(--k-${h.slice(1)}"], .bp-mc [style*="; color: var(--k-${h.slice(1)}"] { color: var(--bd-${k}) !important }`).join('\n')
 // §174: alto de la franja de arriba de cada columna («◀ Ocultar el panel» y «Tu dinero / Detalle»), igual en las dos.
 const ALTO_BARRA_COL = 40
 const colorSigno = (v) => Number.isFinite(v) && v > 0 ? VERDE : Number.isFinite(v) && v < 0 ? ROJO : undefined

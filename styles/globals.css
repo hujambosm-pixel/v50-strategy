@@ -133,3 +133,21 @@ select option { background:var(--bg3); }
 .equity-bars { display:flex; gap:3px; align-items:flex-end; height:60px; margin-top:8px; }
 .equity-bar { flex:1; border-radius:2px 2px 0 0; min-height:4px; cursor:pointer; }
 .equity-bar:hover { opacity:0.8; }
+
+/* §435: el tono CLARO de toda la app («Papel gris», lib/temas.js). Lo pone lib/tono/index.js con data-tono="claro" en <html>; los colores
+   escritos en los componentes van aparte, en variables --k-… . En oscuro nada de esto se aplica. */
+:root[data-tono="claro"] {
+  color-scheme: light;
+  --bg:#d6d2c8; --bg2:#dedad1; --bg3:#e5e2da; --border:#b3ada1; --border2:#9b958a;
+  --text:#33302b; --text2:#5f5a52; --text3:#6b665d; --text-legible:#5f5a52;
+  --accent:#0b6a8a; --accent2:#0f6f95; --green:#2f6f35; --red:#a8322f; --yellow:#7d5a00; --orange:#9c4f00; --purple:#6a3fb5;
+}
+[data-tono="claro"] body::before { background: none; }
+[data-tono="claro"] .header { background: rgba(207,202,192,0.95); }
+[data-tono="claro"] .btn-run:hover { background: #0f7f9f; }
+[data-tono="claro"] .status-badge.ok { background: #cbd8c3; border-color: #2f6f3566; }
+[data-tono="claro"] .status-badge.bad { background: #e3c8bf; border-color: #a8322f66; }
+[data-tono="claro"] .status-badge.neutral { background: #cfcac0; }
+[data-tono="claro"] .trades-table tr:hover td { background: rgba(0,0,0,0.05); }
+[data-tono="claro"] .tag.win { background: #cbd8c3; }
+[data-tono="claro"] .tag.loss, [data-tono="claro"] .error-msg { background: #e3c8bf; }

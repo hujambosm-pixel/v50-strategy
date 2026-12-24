@@ -4,6 +4,7 @@
 // y «Copiar para Claude». Será la pestaña «La cartera por dentro» del plan (docs/builder.md §78).
 // Fase 2 de «el plan con lista»: el bloque se sacó de pages/index.js TAL CUAL; el estado, los cálculos y las constantes siguen allí y
 // llegan por props con el mismo nombre que tenían. Lo que importaba index.js se importa aquí igual.
+import { T } from '../../lib/tono'   // §435: el tono claro
 import { STRAT_COMPARE_COLORS } from '../../lib/coloresCifras'
 import { notaTemporalidad } from '../../lib/condicionesSimulacion'
 import { datosCabeceraMulticartera, textoMulticartera } from '../../lib/exportaTexto'
@@ -367,8 +368,8 @@ export default function CarteraPorDentro({ ALTO_FRANJA_RENDIMIENTO, MC_TODAS, Mc
                                 // Nunca MC_TODAS: el panel del activo necesita UNA estrategia.
                                 setMcHistStratId(_id)
                               }}
-                              onMouseOver={e=>e.currentTarget.style.background='rgba(0,212,255,0.04)'}
-                              onMouseOut={e=>e.currentTarget.style.background=fondoFila}>
+                              onMouseOver={e=>e.currentTarget.style.background=T('rgba(0,212,255,0.04)')}
+                              onMouseOut={e=>e.currentTarget.style.background=T(fondoFila)}>
                               <td style={{padding:'4px 6px 4px 22px',color:'var(--accent)',
                                 borderLeft:`2px solid ${selecc?'#00d4ff':r.color}`}}>
                                 <span style={{marginRight:6}}>{a.symbol}</span>
@@ -456,8 +457,8 @@ export default function CarteraPorDentro({ ALTO_FRANJA_RENDIMIENTO, MC_TODAS, Mc
                             <tr key={a.symbol}
                               style={{borderBottom:'1px solid rgba(255,255,255,0.02)',
                                 background:'rgba(160,180,200,0.02)'}}
-                              onMouseOver={e=>e.currentTarget.style.background='rgba(160,180,200,0.06)'}
-                              onMouseOut={e=>e.currentTarget.style.background='rgba(160,180,200,0.02)'}>
+                              onMouseOver={e=>e.currentTarget.style.background=T('rgba(160,180,200,0.06)')}
+                              onMouseOut={e=>e.currentTarget.style.background=T('rgba(160,180,200,0.02)')}>
                               <td style={{padding:'4px 6px 4px 22px',color:'#a0b4c8',borderLeft:'2px solid #a0b4c888'}}>
                                 {a.symbol}
                                 {/* El B&H no se selecciona —no es una operación de la cartera—, pero
@@ -1330,7 +1331,7 @@ export default function CarteraPorDentro({ ALTO_FRANJA_RENDIMIENTO, MC_TODAS, Mc
                             }
                           },300)
                         }}
-                        onMouseOver={e=>e.currentTarget.style.background='rgba(0,212,255,0.05)'}
+                        onMouseOver={e=>e.currentTarget.style.background=T('rgba(0,212,255,0.05)')}
                         onMouseOut={e=>e.currentTarget.style.background='transparent'}>
                         <td style={{padding:'4px 8px',color:'#7a9bc0',fontSize:11}}>{allT2.length-i}</td>
                         <td style={{padding:'4px 8px',color:'var(--accent)',fontWeight:700}}>{t.symbol}</td>
@@ -1381,7 +1382,7 @@ export default function CarteraPorDentro({ ALTO_FRANJA_RENDIMIENTO, MC_TODAS, Mc
             <div onClick={()=>setMcChartsOpen(o=>!o)}
               style={{padding:'7px 16px',display:'flex',alignItems:'center',gap:6,cursor:'pointer',
                 background:'var(--bg2)',borderBottom:'1px solid var(--border)',userSelect:'none'}}
-              onMouseOver={e=>e.currentTarget.style.background='rgba(0,212,255,0.04)'}
+              onMouseOver={e=>e.currentTarget.style.background=T('rgba(0,212,255,0.04)')}
               onMouseOut={e=>e.currentTarget.style.background='var(--bg2)'}>
               <span style={{fontFamily:MONO,fontSize:9,color:'#4a7a9a',width:10}}>{mcChartsOpen?'▼':'▶'}</span>
               <span style={{fontFamily:MONO,fontSize:11,color:'#c8dff5',fontWeight:600,letterSpacing:'0.05em'}}>VISTA DE GRÁFICOS</span>

@@ -116,6 +116,8 @@ paso para-hoy node "$DIR/para-hoy.js" < /dev/null
 tail -1 "$SAL/para-hoy.txt"
 paso recuadro-valor node "$DIR/recuadro-valor.js" < /dev/null
 tail -1 "$SAL/recuadro-valor.txt"
+paso tono node "$DIR/tono.js" < /dev/null
+tail -1 "$SAL/tono.txt"
 paso plan-solo-pesos node "$DIR/plan-solo-pesos.js" < /dev/null
 tail -1 "$SAL/plan-solo-pesos.txt"
 paso plan-escalones node "$DIR/plan-escalones.js" < /dev/null

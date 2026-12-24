@@ -4985,3 +4985,13 @@ Boceto bocetos/recuadro-watchlist.html, opción B, más las cifras de los analis
 - Sale tras 250 ms con el ratón quieto; hasta entonces no se pide nada. Lo leído vale 30 minutos. Se va al salir, pulsar o desplazar.
 - PENDIENTE (visto aquí): screener_cuentas guarda ventas INCOMPLETAS en al menos 32 de 466 empresas (lib/screener/edgar.js prefiere «RevenueFromContract…» a «Revenues», que es el total: ADM 24.956 → 80.269 M$, URI 3.695 → 16.099, SEZL 236 → 450). El recuadro solo avisa si el cambio de apartado hunde un año a menos de la mitad.
 - No sale en el Replay (enseñaría el futuro). Ninguna cifra cambia. Comprobación: `recuadro-valor.js`.
+
+## §435 — El tono claro en TODA la app
+
+Pedido por Sergi (24/12). El botón ☀/☾ cambia ya todas las pantallas, con los colores de «Papel gris» (lib/temas.js). En oscuro no cambia nada.
+
+- **Cómo** (`lib/tono/`): los ~700 colores escritos en los componentes no se han tocado. Al compilar (`jsconfig.json`, `jsxImportSource`), cada elemento pasa sus colores por `T(…)`: `#1a2d45` → `var(--k-1a2d45, #1a2d45)`. En oscuro nadie define esa variable y vale el de siempre; en claro se define con su pareja, que calcula `color.js` (fondos oscuros → papel, letras claras → oscuras; verde, rojo y amarillo conservan su color, más oscuros; los más usados, fijados a mano).
+- **Código nuevo:** no hay que hacer nada con `style={{ color: '#…' }}`, `fill` ni `stroke`. Un color puesto a mano (`el.style.color = …`, `setAttribute`) va con `T(…)`; un `innerHTML`, con `THtml(…)`; un lienzo propio, con `tinta(…)`; lightweight-charts, con `cargaGraficos()` en vez de `import('lightweight-charts')` (al cambiar de tono repinta sin perder el zoom). `tono.js` avisa si se escapa alguno.
+- **Fuera:** «Mantenimiento Watchlist» y el de estrategias ya eran claros en los dos tonos (`@jsxImportSource react`). En Tesis, los colores de letra guardados en el texto se cambian solo al verlos (`CSS_TEXTO_CLARO`).
+- **OJO:** la caché de compilación de Next no se entera si cambia `jsxImportSource` o la carpeta a la que apunta: si algún color sale sin pasar, apartar `.next/cache/webpack` y compilar.
+- Revisado en la app midiendo el contraste de todos los textos de cada pantalla. Comprobación: `tono.js`.

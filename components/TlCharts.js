@@ -1,3 +1,5 @@
+import { THtml } from '../lib/tono'   // §435: el tono claro
+import { cargaGraficos } from '../lib/tono/graficos'   // §435
 import { useRef, useEffect, useState } from 'react'
 import { movidoPorTi } from '../lib/movidoPorTi'
 import { ruedaTrasClic } from '../lib/ruedaTrasClic'
@@ -44,7 +46,7 @@ export function TlEquityChart({ curve, curveSinFx, curveSinComm, curveWithContri
     const ac = activeCurveRef.current
     if(!ref.current||!ac?.length||ref.current.clientWidth<=0) return
     let cancelled = false
-    import('lightweight-charts').then(({createChart,CrosshairMode,LineStyle})=>{
+    cargaGraficos().then(({createChart,CrosshairMode,LineStyle})=>{
       if(cancelled) return
       if(chartRef.current){chartRef.current.remove();chartRef.current=null;mainSeriesRef.current=null}
       const chart = createChart(ref.current,{
@@ -220,7 +222,7 @@ export function TlEquityChart({ curve, curveSinFx, curveSinComm, curveWithContri
         tt.style.display='block'
         tt.style.left=((point.x+200>cw)?point.x-210:point.x+14)+'px'
         tt.style.top=Math.max(4,point.y-40)+'px'
-        tt.innerHTML=rows.join('')
+        tt.innerHTML=THtml(rows.join(''))
       })
       chart.timeScale().fitContent()
       if(syncRef?.current){
@@ -364,7 +366,7 @@ export function TlInvestChart({ investData, syncRef, patrimonyCurve, compact, he
   useEffect(()=>{
     if(!ref.current||!investData?.length||ref.current.clientWidth<=0) return
     let cancelled = false
-    import('lightweight-charts').then(({createChart,CrosshairMode,LineStyle})=>{
+    cargaGraficos().then(({createChart,CrosshairMode,LineStyle})=>{
       if(cancelled) return
       if(chartRef.current){chartRef.current.remove();chartRef.current=null}
       // compact mode: inherit container height; standalone mode: use clientHeight or default 200
@@ -437,7 +439,7 @@ export function TlInvestChart({ investData, syncRef, patrimonyCurve, compact, he
         tt.style.display='block'
         tt.style.left=((param.point.x+200>cw)?param.point.x-210:param.point.x+14)+'px'
         tt.style.top=Math.max(4,param.point.y-40)+'px'
-        tt.innerHTML=rows.join('')
+        tt.innerHTML=THtml(rows.join(''))
       })
       // Cross-chart time sync (time range)
       if(syncRef?.current){
