@@ -4976,3 +4976,12 @@ Decidido por Sergi (24/12) con el antes y el después delante. Encaja con su nor
 - **`MOTOR` = 2** (lib/buscador.js): las filas de «Mejores combinaciones» de antes avisan y se rehacen.
 - **Cifras** (precios reales, 2016–2025): los 11 planes guardados y R1–R3, idénticos. En 31 combinaciones, 15 iguales y ninguna cambia de resultado; las de «23.2» son las que más se mueven (16,9 → 14,6 %; 16,5 → 15,4 %; 23,2 → 22,7 %; 11,1 → 10,0 %).
 - El aviso de §431 desaparece (ya no puede pasar en las de tarjetas); queda «La regla no compra ninguna vez en estas fechas». Comprobación: `ya-dentro.js`.
+
+## §434 — El recuadro al pasar el ratón por un valor de la Watchlist
+
+Boceto bocetos/recuadro-watchlist.html, opción B, más las cifras de los analistas (pedido por Sergi el 24/12). `components/RecuadroValor.js` + `lib/recuadroValor.js`.
+
+- **Precio** del último año con su EMA 200 (velas guardadas); **ventas y beneficio** de los 5 últimos ejercicios y «12 m» si son más nuevos (screener_cuentas); **analistas**: consenso, objetivo medio, potencial y rango (/api/fundamentales, Yahoo). Sin cuentas o sin analistas (ETF, índices, oro), no sale esa parte. La proyección dibujada sigue en Fundamentals: aquí aplastaría el precio.
+- Sale tras 250 ms con el ratón quieto; hasta entonces no se pide nada. Lo leído vale 30 minutos. Se va al salir, pulsar o desplazar.
+- PENDIENTE (visto aquí): screener_cuentas guarda ventas INCOMPLETAS en al menos 32 de 466 empresas (lib/screener/edgar.js prefiere «RevenueFromContract…» a «Revenues», que es el total: ADM 24.956 → 80.269 M$, URI 3.695 → 16.099, SEZL 236 → 450). El recuadro solo avisa si el cambio de apartado hunde un año a menos de la mitad.
+- No sale en el Replay (enseñaría el futuro). Ninguna cifra cambia. Comprobación: `recuadro-valor.js`.

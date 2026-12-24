@@ -57,7 +57,7 @@ import { listasParaBuscar, reglasDeReparto, intervaloDe, DESDE as BUSCAR_DESDE, 
 import { esUniversoBt, cargaUniversoBt, estadoUniversoBt, esUniversoConLista } from '../lib/universoBacktesting'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1501'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1502'.replace('Trading Simulator ','')
 // memo: una vez montada, la pantalla 🎯 se queda montada (oculta) al cambiar de sección; así no se vuelve a pintar
 // con cada render de la página mientras sus props no cambien (todas son estables: estado, apiFetch y onProbarOptimiza).
 const OptimizacionPanelMemo = memo(OptimizacionPanel)
@@ -86,6 +86,7 @@ import GanttChart from '../components/GanttChart'
 import MetricRow from '../components/MetricRow'
 import DiagnosticoPanel, { AvisoSinOperaciones } from '../components/DiagnosticoPanel'
 import { destinoDeUrl } from '../lib/alertas/notificacion'
+import RecuadroValor from '../components/RecuadroValor'   // §434: el recuadro al pasar el ratón por un valor
 import { useParaHoy, PanelParaHoy, FichaValor, lineasDePlan } from '../components/ParaHoy'   // §427: «Para hoy» y la ficha del valor
 import { useAlertas, PanelAlertas, VentanaAlerta, useEstiloLineas, BandejaAlertas, TarjetaAlerta, EstiloAlertas, alertaDeGrupo } from '../components/PanelAlertas'   // §218: las alertas nuevas
 import { lineasDeAlertas, reglaArrastrada, alertaNueva, velaDeSalto, precioDeAlerta } from '../lib/alertas/pantalla'
@@ -3643,6 +3644,7 @@ export default function Home() {
   const _senListas=useMemo(()=>Object.fromEntries(watchlist.map(w=>[(w.symbol||'').toUpperCase(),w.list_ids||[]])),[watchlist])
   const senalesWl=useSenalesWatchlist({simbolos:_senSims,listaDe:sym=>_senListas[sym]||[]})
   const paraHoy=useParaHoy({activo:sidePanel==='watchlist'&&!!session?.access_token,estrategias:strategies,watchlist})   // §427
+  const recuadro=useRef(null)   // §434
   const fuerzaDe=useMemo(()=>Object.fromEntries(paraHoy.empresas.map(e=>[e.simbolo,e.t?.frPct])),[paraHoy.empresas])
   const senConds=useMemo(()=>comoCondiciones(senalesWl.activas),[senalesWl.activas])
   const senStatus=useMemo(()=>comoEstado(senalesWl.estados),[senalesWl.estados])
@@ -5874,7 +5876,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1501</title>
+        <title>Trading Simulator V9.1502</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -5963,7 +5965,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1501
+            <span className="dot"/>Trading Simulator V9.1502
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}
@@ -6452,6 +6454,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                 })()}
 
 
+                {sidePanel==='watchlist'&&!replay&&<RecuadroValor mando={recuadro}/>}
                 {sidePanel==='watchlist'&&!replay&&<PanelParaHoy estado={paraHoy} simbolo={simMay} onElegir={eligeParaHoy} onCombinaciones={()=>{setMcVista('buscar');setSidePanel('multi')}}/>}
                 {/* §368: las señales (una pastilla por señal; pulsarla filtra) */}
                 {sidePanel==='watchlist'&&<PastillasSenales senales={senalesWl.senales} estados={senalesWl.estados} filtro={senalFiltro} onFiltro={setSenalFiltro} progreso={senalesWl.progreso}
@@ -6536,6 +6539,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                           background:simbolo===w.symbol?'rgba(0,212,255,0.07)':'transparent',
                           borderLeft:`3px solid ${openSymbols.has((w.symbol||'').toUpperCase())?'#ffe500':(pendingSet.has((w.symbol||'').toUpperCase())?'#8b5a2b':'transparent')}`,
                           transition:'border-color 0.2s'}}
+                        onMouseEnter={e=>recuadro.current?.entra(w,e.currentTarget)} onMouseLeave={()=>recuadro.current?.sale()} onMouseDown={()=>recuadro.current?.sale()}
                         onMouseOver={e=>e.currentTarget.style.background='rgba(255,255,255,0.03)'}
                         onMouseOut={e=>e.currentTarget.style.background=simbolo===w.symbol?'rgba(0,212,255,0.07)':'transparent'}>
                         {/* Estrella favorito */}
@@ -6555,7 +6559,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                           const pctStr=`${Math.round(pnlPct)}%`
                           return(
                             <div onClick={()=>setSimbolo(w.symbol)} style={{flex:1,cursor:'pointer',minWidth:0}}
-                              title={[w.name||w.symbol,preciosWl[w.symbol]?.precio!=null?f2(preciosWl[w.symbol].precio)+(preciosWl[w.symbol].fecha?' (cierre del '+preciosWl[w.symbol].fecha.split('-').reverse().join('/')+')':''):null].filter(Boolean).join(' · ')}>
+                              title={sidePanel==='watchlist'&&!replay?undefined:[w.name||w.symbol,preciosWl[w.symbol]?.precio!=null?f2(preciosWl[w.symbol].precio)+(preciosWl[w.symbol].fecha?' (cierre del '+preciosWl[w.symbol].fecha.split('-').reverse().join('/')+')':''):null].filter(Boolean).join(' · ')}>
                               {/* Ticker y precio en la MISMA línea. El precio va a la derecha con
                                   marginLeft auto y flexShrink 0, y el ticker se recorta con puntos
                                   suspensivos si hiciera falta, así que nada de lo que ya había se
