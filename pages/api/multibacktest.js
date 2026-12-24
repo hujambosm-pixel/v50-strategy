@@ -1419,7 +1419,7 @@ export function runCodeJsAsset(data, sp500Data, codeJs, slotCapital, years, cfg,
     // rsPercentil (V9.1005): solo si se pasa en `per` (la estrategia nombra el campo); alineado con `data`.
     const enrichedData = cerradas.map((d, i) => ({ ...d, sp500Close: sp500Map[d.date] ?? null, ...(per?.rsPercentil ? { rsPercentil: per.rsPercentil[i] ?? null } : {}) }))
     // Una estrategia del editor (V9.1014): su definición, con el intérprete; per.referencias, las velas de su filtro de mercado.
-    const runFn = esFuenteEditor(codeJs) ? runDeEditor(codeJs, { referencias: per?.referencias || {}, ...(per?.puedeEntrar ? { puedeEntrar: per.puedeEntrar } : {}) })
+    const runFn = esFuenteEditor(codeJs) ? runDeEditor(codeJs, { referencias: per?.referencias || {}, desde, ...(per?.puedeEntrar ? { puedeEntrar: per.puedeEntrar } : {}) })
       : new Function('calcEMA','calcSMA','calcRSI','calcATR','calcMACD', `"use strict";\n${codeJs}\nreturn run;`)(_libEMA, calcSMA, calcRSI, _libATR, calcMACD)
     const result = runFn(enrichedData, {
       ...(cfg || {}),

@@ -13,7 +13,7 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
   const e1 = { id: 'e1', name: 'P', definition: DEF, params: {} }, e2 = { ...e1, id: 'e2', name: 'Q' }, vista = vistaNueva({ on: ['roce'] })
   const curva = [['2016-01-01', 1], ['2020-12-31', 2], ['2025-12-31', 4]], aj = { posiciones: 10, capital: 10000, comisiones: { compra: 0.36, venta: 0, porcentaje: 0 } }
   const cifras = (r, pct = null) => ({ r, d: [10, 20, 20], c: curva, sp: { r: [10, 10, 10], d: [5, 5, 5], c: curva }, qqq: { r: [12, 12, 12], d: [5, 5, 5], c: curva }, azar: pct && { pct, n: 200, mediana: [8, 8, 9] }, valores: 3, ops: 40, invertido: 50 })
-  const fila = (e, listaId, tipo, r, pct, m = {}) => ({ ...cifras(r, pct), clave: `${e.id}|${listaId}`, estrategiaId: e.id, estrategia: e.name, listaId, lista: listaId, tipo, regla: B.reglaDeEstrategia(e), ajustes: aj, cuando: '2026-12-23T10:00:00Z', ...m })
+  const fila = (e, listaId, tipo, r, pct, m = {}) => ({ ...cifras(r, pct), clave: `${e.id}|${listaId}`, estrategiaId: e.id, estrategia: e.name, listaId, lista: listaId, tipo, motor: B.MOTOR, regla: B.reglaDeEstrategia(e), ajustes: aj, cuando: '2026-12-23T10:00:00Z', ...m })
 
   // 1 · El resumen
   const pro = fila(e1, 'vista:7', 'casi', [11, 13, 12], [50, 50, 60]), no = fila(e1, 'ndx_todo', 'limpia', [5, 5, 5]), dem = fila(e1, 'ndx_todo', 'limpia', [12, 13, 14], [96, 97, 99]), hoy = fila(e1, 'lista:a', 'hoy', [40, 40, 40])

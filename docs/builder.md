@@ -4965,4 +4965,14 @@ Sergi vio 0 compras en AAPL con «23.2 SMA225 breakouts» en semanales (2010–2
 
 Pedido por Sergi: comprar y mantener trabaja desde el primer día y una estrategia espera a su señal; hay que decirlo. Si pasa una semana o más, sale una línea con la fecha, los días y lo que hizo mientras el valor (con varios valores, el S&P 500): en «Resumen» de los planes y en las cifras de «Señales en el gráfico» (lib/esperaCompra.js; `espera-compra.js`). Ninguna cifra cambia.
 
-De dónde sale la regla de «llegar ya comprada»: del calentamiento de los indicadores (V del 04/10/2026, commit daf8fad). Las velas de antes hacen falta para las medias; que la estrategia opere en ellas fue un efecto secundario. PROPUESTO a Sergi (medido, sin aplicar): ctx.desde en el intérprete, sin compras antes del periodo.
+De dónde sale la regla de «llegar ya comprada»: del calentamiento de los indicadores (V del 04/10/2026, commit daf8fad). Las velas de antes hacen falta para las medias; que la estrategia opere en ellas fue un efecto secundario. Se corrige en §433.
+
+## §433 — La estrategia empieza SIN NADA comprado
+
+Decidido por Sergi (24/12) con el antes y el después delante. Encaja con su norma de fidelidad: el primer día del periodo él no tendría nada.
+
+- **`ctx.desde`** (lib/editor/interprete.js): ve las velas de antes (medias, filtros y órdenes, bien calculados), pero no puede comprar en ellas. Una señal «de estado» (cierre sobre la media) compra el primer día; una «de un momento» (cruce) dada antes no cuenta. Lo pasan preparaPeriodo (planes), backtestActivo (Backtest de un valor, Optimización), runCodeJsAsset (Backtesting, «Mejores combinaciones», «Validar», planes con lista), calculaSenales (creador) y historiaDe (ficha de la Watchlist). Las copias al azar ya empezaban sin nada.
+- **No cambia:** «Para hoy», alertas, screener y Replay (miran la situación de hoy) ni las 72 estrategias de código (su run() no lo admite: pueden seguir llegando «dentro»; posicionesHeredadas).
+- **`MOTOR` = 2** (lib/buscador.js): las filas de «Mejores combinaciones» de antes avisan y se rehacen.
+- **Cifras** (precios reales, 2016–2025): los 11 planes guardados y R1–R3, idénticos. En 31 combinaciones, 15 iguales y ninguna cambia de resultado; las de «23.2» son las que más se mueven (16,9 → 14,6 %; 16,5 → 15,4 %; 23,2 → 22,7 %; 11,1 → 10,0 %).
+- El aviso de §431 desaparece (ya no puede pasar en las de tarjetas); queda «La regla no compra ninguna vez en estas fechas». Comprobación: `ya-dentro.js`.

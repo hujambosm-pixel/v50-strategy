@@ -56,7 +56,7 @@ const txt = JSON.stringify
   const masc = { AAA: [[dias[0], '9999-12-31']], BBB: [[entra, '9999-12-31']] }
   const r1 = await pideS({ regla: 'indice', n: null, nombre: 'Nasdaq-100 entero, el de cada momento', conReferencias: true, mascara: masc, elegidos: { 2020: ['AAA'], 2021: ['AAA', 'BBB'] } })
   const ops = (r1.j.allTrades || []).map(o => `${o.symbol} ${o.entryDate}`)
-  ok(r1.s === 200 && txt(ops) === txt([`BBB ${entra}`]), `la señal ya dada compra BBB el día en que entra en la lista (${entra}; AAA ya estaba comprada antes de empezar el periodo): ${ops.join(' · ') || r1.j.error}`)
+  ok(r1.s === 200 && txt(ops) === txt([`AAA ${dias[60]}`, `BBB ${entra}`]), `la señal ya dada compra BBB el día en que entra en la lista (${entra}; §433: AAA, el primer día del periodo): ${ops.join(' · ') || r1.j.error}`)
   ok(r1.j.universo?.nombre?.startsWith('Nasdaq-100 entero') && r1.j.universo.qqqBHCurve?.length > 0 && r1.j.universo.bhUniversoCurve?.length > 0, 'con su nombre, el Buy&Hold del QQQ y el de los miembros')
   const r2 = await pideS({ regla: 'vista', n: 7, nombre: 'Vista «Buenas»', conReferencias: true, mascara: masc, elegidos: {} })
   ok(r2.j.universo?.qqqBHCurve?.length > 0 && r2.j.universo.bhUniversoCurve?.length === 0 && txt(r2.j.allTrades) === txt(r1.j.allTrades), 'una vista: las mismas operaciones, con el QQQ y sin Buy&Hold del universo')
