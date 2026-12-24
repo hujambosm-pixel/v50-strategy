@@ -51,6 +51,24 @@ const cerca = (a, b, tol = 1e-9) => a != null && b != null && Math.abs(a - b) <=
   ok(filas.filter(f => f.concepto === 'ventas' && f.periodo === 'FY').length === 3, 'tres ejercicios de ventas, sin repetir')
   ok(filasDeEmpresa({ cik: 1, facts: {} }).length === 0, 'una empresa sin cuentas no da filas')
 
+  // ── Ventas: el total, no una parte (§48) ──
+  const anio = (y, val, form = '10-K') => h(y + '-01-01', y + '-12-31', val, form, (y + 1) + '-02-01')
+  const vta = usd => filasDeEmpresa({ cik: 1, facts: { 'us-gaap': Object.fromEntries(Object.entries(usd).map(([k, v]) => [k, { units: { USD: v } }])) } }).filter(f => f.concepto === 'ventas')
+  const el = (fs, y, per = 'FY') => fs.find(f => f.periodo === per && f.fin.startsWith(String(y)))
+  // Alquila maquinaria: contratos 25, total 80. Lo que va de 2026: contratos 20 (15 en 2025), total 70 (60) → 12 meses = 80 + 70 − 60 = 90.
+  const CONTRATOS = 'RevenueFromContractWithCustomerExcludingAssessedTax', q = (y, val) => h(y + '-01-01', y + '-09-30', val, '10-Q', '2026-10-30')
+  const total = vta({ [CONTRATOS]: [anio(2025, 25), q(2026, 20), q(2025, 15)], Revenues: [anio(2025, 80), q(2026, 70), q(2025, 60)] })
+  ok(el(total, 2025).valor === 80 && el(total, 2025).etiqueta === 'us-gaap:Revenues', 'ventas: el total (80) y no solo los contratos (25)')
+  ok(el(total, 2026, 'TTM')?.valor === 90, `12 meses con la misma partida: 80 + 70 − 60 = 90 (sale ${el(total, 2026, 'TTM')?.valor})`)
+  ok(el(vta({ [CONTRATOS]: [anio(2025, 100)], Revenues: [anio(2025, 40)] }), 2025).valor === 100, 'si «Revenues» es la menor, valen los contratos (100)')
+  // Banco sin total: margen de intereses 30 + comisiones 12 = 42; sus contratos son solo 5.
+  ok(el(vta({ [CONTRATOS]: [anio(2025, 5)], InterestIncomeExpenseNet: [anio(2025, 30)], NoninterestIncome: [anio(2025, 12)] }), 2025).valor === 42, 'banco: intereses 30 + comisiones 12 = 42')
+  ok(!vta({ InterestIncomeExpenseNet: [anio(2025, 30)] }).length, 'banco sin las comisiones: no se inventa el total')
+  // Cifra mal declarada: 11 en los contratos y 1.235 en el total, entre 2 y 22 → vale 11. Un salto que se mantiene (3 → 900 → 950) sí vale.
+  const mal = vta({ [CONTRATOS]: [anio(2021, 2), anio(2022, 11), anio(2023, 22)], Revenues: [anio(2022, 1235)] })
+  ok(el(mal, 2022).valor === 11 && el(mal, 2023).valor === 22, 'una cifra más de 10 veces mayor que las dos de al lado no se cree')
+  ok(el(vta({ [CONTRATOS]: [anio(2021, 3), anio(2022, 4), anio(2023, 5)], Revenues: [anio(2022, 900), anio(2023, 950)] }), 2022).valor === 900, 'un salto que sigue al año siguiente sí vale')
+
   // ── Universo y sectores ──────────────────────────────────────────────────────────────────────────────────────────────
   ok(aYahoo('BRK.B') === 'BRK-B', 'BRK.B → BRK-B')
   const tickersSec = { 0: { cik_str: 1, ticker: 'AAA', title: 'Aaa Inc' }, 1: { cik_str: 2, ticker: 'BBB', title: 'Bbb Corp' }, 2: { cik_str: 3, ticker: 'BRK-B', title: 'Brk' } }

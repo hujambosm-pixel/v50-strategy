@@ -506,3 +506,12 @@ La tarea de Windows «TradingSimulator - screener» (`scripts/screener/instalaTa
 - **Registro y estado:** Documentos\TradingSimulator_screener (`_registro.txt`, `_estado.json`).
 - **En la pantalla:** junto a «Precios», ⚠ en amarillo si los precios pasan de 5 días o las cuentas de 10. «⟳ Actualizar precios» sigue igual; su ayuda dice que no suele hacer falta.
 - **Comprobación:** `puesta-al-dia.js`.
+
+## 48. Ventas completas (24/12)
+Aplicado con el OK de Sergi tras ver el antes y el después. El lector prefería los contratos con clientes (`RevenueFromContractWithCustomerExcludingAssessedTax`) al total (`Revenues`): faltaban alquileres, intereses, primas de seguros o coberturas (ADM, 12 meses: 25.208 → 84.062 M$; United Rentals: 3.983 → 17.496).
+
+- **Regla** (`lib/screener/edgar.js`, `mayor`): de las partidas que pueden ser el total, la MÁS GRANDE de cada ejercicio: contratos, Revenues, SalesRevenueNet, neto de intereses, reguladas y no reguladas, alquileres y, en bancos, margen de intereses + resto de ingresos (mismo documento y periodo).
+- **12 meses:** con la misma partida que el ejercicio de base; si no, se sumarían cosas distintas.
+- **Cifra mal declarada** (IONQ 2022: 1.235 M$ entre 2 y 22): si pasa de 10 veces las dos de al lado, vale la de antes.
+- **Efecto medido:** cambian las ventas de 75 empresas; las 6 vistas de Sergi dan hoy las mismas empresas. En las fotos semanales solo cambia «Crecer a buen precio» (ventas a 5 años): media 44,5 → 44,3 empresas.
+- Comprobación: `screener.js`.
