@@ -5045,3 +5045,14 @@ Pedido por Sergi (25/12): «Buy&Hold» y «B&H Diversif.» tienen que comprar en
 - Degiro, 27/12/2016–24/12/2026: B&H Diversif. 122.142 → 124.835,22 €, igual que «Buy&Hold» sin comisiones, en compartido y en slots. Con 0,36 € por compra, «Buy&Hold» se queda en 124.781,29 €: los B&H siguen sin pagar comisión.
 - No cambian las estrategias, ni «Mejores combinaciones», ni los planes. «B&H universo» (Nasdaq-100 por años) y «Backtest de un valor» siguen contando desde el cierre.
 - Comprobado aparte, con una cuenta escrita desde cero, el backtest de Sergi con «Buy&Hold» y «Activo > EMA 10»: 2.744 operaciones, 12,05 %, caída 24,3 %, invertido 60,0 %, final 31.166 € frente a 31.169 €.
+
+## §442 — Backtesting › Comparar: un solo desplegable «Valores»
+
+Sergi (25/12) no distinguía «Universo» del desplegable de listas. Ahora hay uno, `components/backtesting/PanelValores.js`, con buscador y cuatro grupos: marcarlos a mano · tus listas, tal como están hoy · vistas del screener, como estaban cada semana · Nasdaq-100.
+
+- Elegir una lista marca justo sus valores (antes había que elegirla y pulsar «Todos»). Si quitas alguno: «Degiro · 11 de 12».
+- «＋ Lista», junto al buscador, suma otra lista a lo marcado y pasa a «A mano», con lo marcado arriba (antes, segunda lista + «Todos»).
+- Al venir de «Mejores combinaciones» o volver a tus ajustes, si lo marcado es justo una lista, se dice cuál (`mcListFilter`: '' = deducir, null = a mano).
+- `PanelUniverso` y `SelectorValores` siguen debajo con props opcionales; los planes los usan sin ellas y no cambian. Ninguna cifra cambia. Prueba: `valores-unico.js`.
+
+Además, fuera del código: «24 Ruptura con volumen» en tarjetas y borradas las 8 de máximos y rupturas de código (backups/maximos_codigo_borradas_20261225.json). La de código compraba un día más tarde de lo que decía su descripción; la de tarjetas, a la apertura siguiente (612 de 613 operaciones iguales a la de código corregida).

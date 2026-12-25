@@ -7,7 +7,7 @@ import { MONO } from '../../lib/utils'
 // El buscador no distingue mayúsculas ni acentos (norma de buscadores; V9.1148).
 import { sinTildes } from '../../lib/builder/buscar'
 
-export default function SelectorValores({ mcListFilter, mcOnlyFavs, mcSearch, mcSelected, mcUniverso, rankingData, setMcListFilter, setMcOnlyFavs, setMcSearch, setMcSelected, watchlist, wlLists, primero = null }) {   // primero (§154, solo el plan): símbolos que salen arriba de la lista (los marcados al abrirla)
+export default function SelectorValores({ mcListFilter, mcOnlyFavs, mcSearch, mcSelected, mcUniverso, rankingData, setMcListFilter, setMcOnlyFavs, setMcSearch, setMcSelected, watchlist, wlLists, primero = null, sumaLista = null }) {   // primero (§154, solo el plan): símbolos que salen arriba de la lista (los marcados al abrirla)
   return (
     <div style={{display:mcUniverso==='manual'?'flex':'none',flexDirection:'column',flex:1,minHeight:0}}>
       {/* Filtros */}
@@ -18,7 +18,8 @@ export default function SelectorValores({ mcListFilter, mcOnlyFavs, mcSearch, mc
           style={{background:mcOnlyFavs?'rgba(255,209,102,0.15)':'transparent',border:`1px solid ${mcOnlyFavs?'#ffd166':'var(--border)'}`,color:mcOnlyFavs?'#ffd166':'var(--text3)',fontFamily:MONO,fontSize:12,padding:'3px 6px',borderRadius:4,cursor:'pointer',flexShrink:0}}>
           ★
         </button>
-        {(()=>{
+        {/* §442: en «Comparar» la lista se elige arriba, en «Valores»; aquí, un botón para sumar otra */}
+        {sumaLista||(()=>{
           return(
             <select value={mcListFilter||''} onChange={e=>setMcListFilter(e.target.value)}
               style={{background:'var(--bg3)',border:'1px solid var(--border)',color:'var(--text)',fontFamily:MONO,fontSize:10,padding:'3px 5px',borderRadius:4,maxWidth:80}}>

@@ -24,16 +24,17 @@ const AYUDA_UNIVERSO = `De dónde salen los valores.
 
 Lo comprado sigue hasta que lo vende la estrategia, aunque el valor salga de la lista.`
 
-export default function PanelUniverso({ mcUniverso, mcUniversoDatos, setMcUniverso, setMcUniversoDatos, vistas = undefined, estado = null }) {
+export default function PanelUniverso({ mcUniverso, mcUniversoDatos, setMcUniverso, setMcUniversoDatos, vistas = undefined, estado = null, valores = null }) {
   const faltan = estado?.universo?.sinPrecios?.length || 0
+  // valores (§442, solo «Comparar»): el desplegable único «Valores» de PanelValores, en lugar de «Universo».
   const d = mcUniversoDatos?.[mcUniverso], ops = vistas === undefined ? null : opcionesUniverso(vistas)
   return (
     <div style={{padding:'5px 8px',borderBottom:'1px solid var(--border)',flexShrink:0,display:'flex',flexDirection:'column',gap:4}}>
       {ops&&(
         <div style={{display:'flex',alignItems:'center',gap:6,fontFamily:MONO,fontSize:11,color:'#7aabc8'}}>
-          Universo
-          <DesplegableBuscador opciones={ops} elegida={mcUniverso} onElige={setMcUniverso} etiqueta={ops.find(o=>o.valor===mcUniverso)?.texto||'Vista del screener'} title="De dónde salen los valores" data="universo" ancho={250}/>
-          <BuilderAyuda texto={AYUDA_UNIVERSO}/>
+          {valores?'Valores':'Universo'}
+          <DesplegableBuscador opciones={valores?.opciones||ops} elegida={valores?valores.elegida:mcUniverso} onElige={valores?.onElige||setMcUniverso} etiqueta={valores?.etiqueta||ops.find(o=>o.valor===mcUniverso)?.texto||'Vista del screener'} title="De dónde salen los valores" data="universo" ancho={250}/>
+          <BuilderAyuda texto={valores?.ayuda||AYUDA_UNIVERSO}/>
         </div>
       )}
       {!ops&&<label style={{display:'flex',alignItems:'center',gap:6,fontFamily:MONO,fontSize:10,color:'#7aabc8'}}>

@@ -58,7 +58,7 @@ import { listasParaBuscar, reglasDeReparto, intervaloDe, DESDE as BUSCAR_DESDE, 
 import { esUniversoBt, cargaUniversoBt, estadoUniversoBt, esUniversoConLista } from '../lib/universoBacktesting'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1512'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1513'.replace('Trading Simulator ','')
 // memo: una vez montada, la pantalla 🎯 se queda montada (oculta) al cambiar de sección; así no se vuelve a pintar
 // con cada render de la página mientras sus props no cambien (todas son estables: estado, apiFetch y onProbarOptimiza).
 const OptimizacionPanelMemo = memo(OptimizacionPanel)
@@ -68,8 +68,7 @@ import { colorSigno, colorWinRate, colorFactor, COLOR_DRAWDOWN, COLOR_OPERACIONE
 import PanelAsignacion from '../components/backtesting/PanelAsignacion'
 import PanelEstrategias from '../components/backtesting/PanelEstrategias'
 import PanelPesos from '../components/backtesting/PanelPesos'
-import PanelUniverso from '../components/backtesting/PanelUniverso'
-import SelectorValores from '../components/backtesting/SelectorValores'
+import PanelValores from '../components/backtesting/PanelValores'
 import CarteraPorDentro from '../components/backtesting/CarteraPorDentro'
 import useCarteraPorDentro from '../components/backtesting/useCarteraPorDentro'
 import { cfgBaseMc, cuerpoMc, pesosNormalizadosMc } from '../lib/peticionMc'
@@ -5195,7 +5194,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
     const s=strategies.find(x=>x.id===p.estrategiaId)
     if(!s) return
     if(p.modo==='multi'){
-      setMcStratSelected([s.id]);setMcSelected([...p.activos])
+      setMcStratSelected([s.id]);setMcListFilter('');setMcSelected([...p.activos])
       setMcPeriodMode('range');setMcFromDate(p.desde);setMcToDate(p.hasta)
       setMcCapitalIni(p.capitalIni);setMcComisiones(p.comisiones);cambiarMcIntervalo(p.intervalo)
       setMcPrueba({...p,lanzar:Date.now()});setMcVista('comparar');setSidePanel('multi')
@@ -5209,7 +5208,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
     const antes=mcPrueba?.antes||{strats:mcStratSelected,universo:mcUniverso,sel:mcSelected,modo:mcMode,modos:selectedModos,max:mcMaxPosiciones,prio:mcPrioridad,mom:mcMomentumN,uso:mcCriterioUso,calc:mcCalculoPrioridad,per:mcPeriodMode,desde:mcFromDate,hasta:mcToDate,cap:mcCapitalIni,com:mcComisiones,int:mcIntervalo}
     const l=listasParaBuscar({vistas:mcVistasScr||[],wlLists,watchlist}).find(x=>x.id===f.listaId), s=strategies.find(x=>x.id===f.estrategiaId)
     if(!l||!s){setMcError('Esa lista o esa estrategia ya no existen');setMcVista('comparar');return}
-    setMcStratSelected([s.id]);setMcUniverso(l.universo);if(l.universo==='manual')setMcSelected([...l.simbolos])
+    setMcStratSelected([s.id]);setMcUniverso(l.universo);if(l.universo==='manual'){setMcListFilter('');setMcSelected([...l.simbolos])}
     setMcMode('concentrado');setSelectedModos(['concentrado'])
     const r=reglasDeReparto(f.ajustes.posiciones)
     setMcMaxPosiciones(r.maxPosiciones);setMcPrioridad(r.prioridad);setMcMomentumN(r.momentumN);setMcCriterioUso(r.criterioUso);setMcCalculoPrioridad(r.calculoPrioridad)
@@ -5219,7 +5218,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   }
   const vuelveAMisAjustes=()=>{
     const a=mcPrueba?.antes;setMcPrueba(null);if(!a)return
-    setMcStratSelected(a.strats);setMcUniverso(a.universo);setMcSelected(a.sel);setMcMode(a.modo);setSelectedModos(a.modos)
+    setMcStratSelected(a.strats);setMcUniverso(a.universo);setMcListFilter('');setMcSelected(a.sel);setMcMode(a.modo);setSelectedModos(a.modos)
     setMcMaxPosiciones(a.max);setMcPrioridad(a.prio);setMcMomentumN(a.mom);setMcCriterioUso(a.uso);setMcCalculoPrioridad(a.calc)
     setMcPeriodMode(a.per);setMcFromDate(a.desde);setMcToDate(a.hasta);setMcCapitalIni(a.cap);setMcComisiones(a.com);setMcIntervalo(a.int)
   }
@@ -5877,7 +5876,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1512</title>
+        <title>Trading Simulator V9.1513</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -5966,7 +5965,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1512
+            <span className="dot"/>Trading Simulator V9.1513
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}
@@ -6874,8 +6873,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
 
                 <PanelPesos {...{mcMode,mcSelected,mcWeights,setMcWeights}}/>
 
-                <PanelUniverso {...{mcUniverso,mcUniversoDatos,setMcUniverso,setMcUniversoDatos}} vistas={mcVistasScr||[]} estado={mcEstadoUniverso}/>
-                <SelectorValores {...{mcListFilter,mcOnlyFavs,mcSearch,mcSelected,mcUniverso,rankingData,setMcListFilter,setMcOnlyFavs,setMcSearch,setMcSelected,watchlist,wlLists}}/>
+                <PanelValores {...{mcListFilter,mcOnlyFavs,mcSearch,mcSelected,mcUniverso,mcUniversoDatos,rankingData,setMcListFilter,setMcOnlyFavs,setMcSearch,setMcSelected,setMcUniverso,setMcUniversoDatos,watchlist,wlLists}} vistas={mcVistasScr||[]} estado={mcEstadoUniverso}/>
               </div>
             )}
 
