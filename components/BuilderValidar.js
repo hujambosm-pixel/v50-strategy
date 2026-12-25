@@ -99,7 +99,7 @@ export default function BuilderValidar({ estrategias = [], estrategiaId = null, 
               <tbody>
                 {mias.map(f => { const r = resultadoDe(f), ant = antiguaDe(f), az = frenteAlAzar(f), fl = frenteALaLista(f, filas[claveMantener(f.listaId)]), v = f.r[2] - f.sp.r[2], on = f === elegida
                   return <tr key={f.clave} data-lista-validar={f.listaId} tabIndex={0} aria-selected={on} onClick={() => setSel(f.clave)} onKeyDown={e => { if (e.key === 'Enter') setSel(f.clave) }} style={{ cursor: 'pointer', background: on ? B.siguienteFondo : undefined }}>
-                    <td style={izq}>{f.lista}</td><td style={izq}><span style={S.chip(CHIP_LISTAS[r])}>{RESULTADOS[r].nombre}</span>{ant && <span data-antigua title={ant} style={{ color: C.amarillo, marginLeft: 6 }}>⚠</span>}</td>
+                    <td style={izq}>{f.lista}{listas.find(l => l.id === f.listaId)?.sinPasado && <span data-lista-sin-pasado title={`Ojo: ${listas.find(l => l.id === f.listaId).sinPasado}.`} style={{ color: C.amarillo, marginLeft: 5 }}>⚠</span>}</td><td style={izq}><span style={S.chip(CHIP_LISTAS[r])}>{RESULTADOS[r].nombre}</span>{ant && <span data-antigua title={ant} style={{ color: C.amarillo, marginLeft: 6 }}>⚠</span>}</td>
                     <td style={{ ...td, fontWeight: 700 }}>{nu(f.r[2])} %</td><td style={{ ...td, color: v > 0 ? C.verde : C.rojo }}>{sg(v)}</td><td data-frente-lista title={fl == null ? 'Falta calcular «Buy&Hold de la lista» en esta lista' : undefined} style={{ ...td, color: fl == null ? B.apagado : fl > 0 ? C.verde : C.rojo }}>{fl == null ? '—' : sg(fl)}</td>
                     <td data-azar-validar title={az == null ? (f.tipo === 'hoy' ? 'Con una lista hecha hoy no se calcula' : 'No se calcula, porque no gana al índice') : undefined} style={{ ...td, color: az == null ? B.apagado : az > 0 ? C.verde : C.rojo }}>{az == null ? '—' : sg(az)}</td>
                     <td style={{ ...td, color: C.rojo }}>−{nu(f.d[2])} %</td><td style={{ ...td, color: B.secundario }}>{dia(f.cuando)}</td></tr> })}
@@ -111,7 +111,7 @@ export default function BuilderValidar({ estrategias = [], estrategiaId = null, 
               {onCombinaciones && <button type="button" data-ir-combinaciones style={{ ...S.enlace, fontSize: 13 }} onClick={onCombinaciones}>Comparar con otras estrategias en «Mejores combinaciones» ›</button>}
             </div>
           </div>
-          {elegida && <div style={{ flex: '2 1 360px', minWidth: 0, background: '#0d1520', color: '#e2eaf5', border: `1px solid ${B.borde}`, borderRadius: B.radioTarjeta, padding: 14 }}><Detalle f={elegida} estrategia={est} antigua={antiguaDe(elegida)} mantener={filas[claveMantener(elegida.listaId)] || null}/></div>}
+          {elegida && <div style={{ flex: '2 1 360px', minWidth: 0, background: '#0d1520', color: '#e2eaf5', border: `1px solid ${B.borde}`, borderRadius: B.radioTarjeta, padding: 14 }}><Detalle f={elegida} estrategia={est} antigua={antiguaDe(elegida)} mantener={filas[claveMantener(elegida.listaId)] || null} sinPasado={listas.find(l => l.id === elegida.listaId)?.sinPasado}/></div>}
         </div>
       </>}
     </div>

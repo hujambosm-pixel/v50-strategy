@@ -129,6 +129,9 @@ const txt = JSON.stringify, cerca = (a, b, e = 0.005) => Math.abs(a - b) < e
   // Una vista: cambiar un filtro avisa y se vuelve a pedir; cambiar sus columnas, no.
   const V = require(R + '/lib/screener/vista.js'), v1 = V.vistaNueva({ on: ['roce'] }), v2 = V.vistaNueva({ on: ['roce'], valores: { roce: 40 } })
   ok(B.reglaDeVista(v1) !== B.reglaDeVista(v2) && B.reglaDeVista(v1) === B.reglaDeVista({ ...v1, columnas: ['per'], pegRazonable: 3 }), 'la regla de una vista: sus filtros, no sus columnas')
+  // §439: filtros que no se conocen en todo el pasado
+  const EF = require(R + '/lib/screener/enFecha.js'), FL = require(R + '/lib/screener/filtros.js').FILTROS_ACTIVOS.map(f => f.id), avisados = FL.filter(id => B.avisoDePasado(V.vistaNueva({ on: [id] })))
+  ok(txt(avisados.sort()) === txt(FL.filter(id => id === 'pegEsp' || !EF.CAMPOS_FOTO.includes(id)).sort()) && /17\/06\/2024/.test(B.avisoDePasado(V.vistaNueva({ on: ['pegEsp', 'roce'] }))) && B.avisoDePasado(v1) === null, 'avisa de los filtros que las fotos del pasado no tienen: ' + avisados.join(', '))
   BD['e1|vista:7'] = { clave: 'e1|vista:7', en_hoy: true, fila: { ...BD['e1|ndx_todo'].fila, clave: 'e1|vista:7', listaId: 'vista:7', lista: 'Vista «W»', tipo: 'casi', reglaLista: B.reglaDeVista(v1) } }
   const monta = async (p) => { const c = document.createElement('div'); document.body.appendChild(c); createRoot(c).render(React.createElement(Pan.default, { ...props, ...p })); await espera(() => c.conAtributo('data-fila', 'e1|vista:7')[0]); return c }
   const con = (v) => [{ id: 7, nombre: 'W', vista: v }], a1 = await monta({ vistas: con(v1) }), a2 = await monta({ vistas: con(v2) }), a3 = await monta({ vistas: [] }), a4 = await monta({ vistas: null })

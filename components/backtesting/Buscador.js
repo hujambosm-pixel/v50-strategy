@@ -10,7 +10,7 @@ import { Papelera } from '../VentanaPregunta'
 import { leerCombinaciones, guardarCombinaciones, encenderCombinacion, borrarCombinacion } from '../../lib/combinaciones'
 import { sinTildes } from '../../lib/builder/buscar'
 import { calculaCombinaciones } from '../../lib/calculaCombinaciones'
-import { DESDE, HASTA, PERIODOS, COPIAS, LISTON_AZAR, RESULTADOS, resultadoDe, ordenaFilas, listasParaBuscar, esDeTarjetas, intervaloDe, porQueAntigua, MANTENER, esMantener, paraListas, claveMantener, leeBuscador, guardaBuscador } from '../../lib/buscador'
+import { DESDE, HASTA, PERIODOS, COPIAS, LISTON_AZAR, RESULTADOS, resultadoDe, ordenaFilas, listasParaBuscar, esDeTarjetas, intervaloDe, porQueAntigua, DESDE_PEG, MANTENER, esMantener, paraListas, claveMantener, leeBuscador, guardaBuscador } from '../../lib/buscador'
 
 const LETRA = "system-ui,-apple-system,'Segoe UI',sans-serif"
 const T = 'var(--text)', G = '#a8bfd4', BORDE = 'var(--border)', F = 'var(--bg2)', AZ = '#00d4ff', VE = '#2fd08d', RO = '#ff6078', AM = '#ffcf5c'
@@ -37,6 +37,8 @@ FRENTE A LA LISTA: lo que gana de más, en puntos al año, que ese Buy&Hold. Eje
 
 ¿QUIÉN ENTRA ANTES? Solo importa el día en que hay más señales que huecos. Ejemplo: te queda un hueco y dan señal dos valores; uno ha subido un 20 % en 6 meses y el otro, un 12 %: entra el del 20 %.
 ¿Y por qué no se puede elegir «fuerza relativa»? Porque entraría el mismo. La fuerza relativa resta a cada valor lo que ha subido el S&P 500. Si subió un 5 %, quedan en 15 y 7: el primero sigue siendo el primero. También se probaron otros criterios (diciembre de 2026) y ninguno daba una ventaja clara.
+
+LAS VISTAS DEL SCREENER: cada lunes se mira qué empresas pasaban la vista con lo que se sabía ese día, no con la lista de hoy. Dos límites: solo están las empresas que siguen existiendo, y algún filtro no se conoce en el pasado (por ejemplo, el PEG esperado, solo desde el ${DESDE_PEG}). La lista lo avisa con ⚠.
 
 Los resultados son una foto del día en que los calculas y se quedan guardados. Si cambias una estrategia, una vista o tu lista, la fila lo avisa con ⚠: pulsa «Calcular» y se rehace solo lo que ha cambiado.`
 
@@ -113,12 +115,13 @@ function Pregunta({ ok, titulo, children }) {
 
 export const frenteALaLista = (f, bh) => bh?.r?.[2] != null && !esMantener({ id: f.estrategiaId }) ? f.r[2] - bh.r[2] : null
 
-export function Detalle({ f, estrategia, onAbrir = null, antigua, mantener = null }) {
+export function Detalle({ f, estrategia, onAbrir = null, antigua, mantener = null, sinPasado = null }) {
   const r = resultadoDe(f), man = r === 'ref', dos = f.r[0] > f.sp.r[0] && f.r[1] > f.sp.r[1], az = f.azar
   return <div data-detalle-buscador style={{ fontSize: 13, lineHeight: 1.45 }}>
     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 4 }}><b style={{ fontSize: 15 }}>{f.estrategia}</b><Etiqueta r={r}/></div>
     <div style={{ color: G, marginBottom: 8 }}>{f.lista} · {f.valores} valores · {man ? 'toda la lista, a partes iguales' : <>{f.ajustes.posiciones} posiciones · {estrategia && intervaloDe(estrategia) === 'semanal' ? 'velas semanales' : 'velas diarias'}</>} · calculada el {dia(f.cuando)}</div>
     {antigua && <div style={{ color: AM, marginBottom: 8 }}>⚠ {antigua}</div>}
+    {sinPasado && <div data-sin-pasado style={{ color: AM, marginBottom: 8 }}>⚠ Ojo: {sinPasado}.</div>}
     {onAbrir && !man && <button type="button" data-abrir-comparar title="Pone en «Comparar» los ajustes de esta combinación. Allí tienes un botón para volver a los tuyos." disabled={!estrategia} onClick={() => onAbrir(f)} style={{ ...boton, borderColor: AZ, color: AZ, fontWeight: 600, marginBottom: 12 }}>Abrir en «Comparar» ›</button>}
     <Grafico f={f}/>
     <div style={{ marginTop: 12 }}>
@@ -128,7 +131,7 @@ export function Detalle({ f, estrategia, onAbrir = null, antigua, mantener = nul
       {man && f.mayor && <Pregunta ok={f.mayor.sin > f.sp.r[2]} titulo={`¿Gana también sin ${f.mayor.s}?`}><span data-mayor>{f.mayor.s} es el valor que más pesa: el {nu(f.mayor.peso, 0)} % del dinero del final. Sin él, la lista habría dado un {nu(f.mayor.sin)} % al año (el S&P 500, {nu(f.sp.r[2])} %).</span></Pregunta>}
       {man ? <Pregunta titulo="¿Qué mide?">Solo la elección de los valores: el primer día se compran todos a partes iguales y se mantienen. {f.tipo === 'hoy' ? '' : 'Si la lista cambia, se vende lo que sale y se compra lo que entra.'}</Pregunta> : az ? <Pregunta ok={az.pct[0] >= LISTON_AZAR && az.pct[1] >= LISTON_AZAR} titulo="¿Es mérito y no suerte?">Gana al {nu(az.pct[0], 0)} % de {az.n} copias al azar en {PERIODOS[0]} y al {nu(az.pct[1], 0)} % en {PERIODOS[1]}. Hace falta el {LISTON_AZAR} % en los dos. La copia típica gana un {nu(az.mediana[2])} % al año.</Pregunta>
         : <Pregunta titulo="¿Es mérito o suerte?">{f.tipo === 'hoy' ? 'Con una lista hecha hoy no se calcula.' : 'No se calcula, porque no gana al índice.'}</Pregunta>}
-      <Pregunta ok={f.tipo === 'limpia'} titulo="¿La lista es limpia?">{f.tipo === 'limpia' ? `Sí: los valores que tenía en cada momento.${f.sinPrecios ? ` Faltan los precios de ${f.sinPrecios} empresas, casi todas desaparecidas.` : ''}` : f.tipo === 'casi' ? 'Casi: usa los datos de cada semana, pero solo entre empresas que siguen existiendo hoy.' : 'No: está hecha hoy, sabiendo qué valores subieron.'}</Pregunta>
+      <Pregunta ok={f.tipo === 'limpia'} titulo="¿La lista es limpia?">{f.tipo === 'limpia' ? `Sí: los valores que tenía en cada momento.${f.sinPrecios ? ` Faltan los precios de ${f.sinPrecios} empresas, casi todas desaparecidas.` : ''}` : f.tipo === 'casi' ? 'Casi: usa los datos de cada semana, pero solo entre empresas que siguen existiendo hoy.' + (sinPasado ? ` Y ${sinPasado}.` : '') : 'No: está hecha hoy, sabiendo qué valores subieron.'}</Pregunta>
       <Pregunta ok={null} titulo="Caídas y movimiento">Peor caída, −{nu(f.d[2])} % (índice, −{nu(f.sp.d[2])} %). {f.ops.toLocaleString('es-ES')} {man ? 'compras' : 'operaciones'}, con el {nu(f.invertido, 0)} % del dinero invertido de media.{f.orden ? ` Si cambia el orden de compra, entre ${nu(f.orden[0])} % y ${nu(f.orden[1])} % al año.` : ''}</Pregunta>
     </div>
   </div>
@@ -221,14 +224,14 @@ export default function Buscador({ estrategias = [], vistas: vistasLeidas = null
               {visibles.map(f => { const on = f === elegida, ant = antiguaDe(f), az = frenteAlAzar(f), man = esMantener({ id: f.estrategiaId }), fl = frenteALaLista(f, filasBd[claveMantener(f.listaId)]), e = ests.find(x => x.id === f.estrategiaId); return <tr key={f.clave} data-fila={f.clave} tabIndex={0} aria-selected={on} onClick={() => setSel(f.clave)} onKeyDown={e => { if (e.key === 'Enter') setSel(f.clave) }} style={{ cursor: 'pointer', background: on ? 'rgba(0,212,255,.12)' : 'transparent', opacity: ant ? 0.6 : 1 }}>
                 <td style={{ ...td, textAlign: 'left' }}>{!man && <Interruptor si={f.enHoy} nombre={`${f.estrategia} en ${f.lista}`} onCambia={si => enBase(f.clave, p => ({ ...p, [f.clave]: { ...p[f.clave], enHoy: si } }), c => encenderCombinacion(c, f.clave, si))}/>}</td>
                 <td style={{ ...td, textAlign: 'left' }}><Etiqueta r={resultadoDe(f)}/>{ant && <span data-antigua title={ant} style={{ color: AM, marginLeft: 5 }}>⚠</span>}</td>
-                <td style={{ ...td, textAlign: 'left', whiteSpace: 'normal' }}>{f.estrategia} {!man && <PastillaVelas porDefecto={intervaloDe(e)} title="Las velas con las que se ha calculado"/>}</td><td style={{ ...td, textAlign: 'left', whiteSpace: 'normal', color: G }}>{f.lista}</td>
+                <td style={{ ...td, textAlign: 'left', whiteSpace: 'normal' }}>{f.estrategia} {!man && <PastillaVelas porDefecto={intervaloDe(e)} title="Las velas con las que se ha calculado"/>}</td><td style={{ ...td, textAlign: 'left', whiteSpace: 'normal', color: G }}>{f.lista}{listas.find(l => l.id === f.listaId)?.sinPasado && <span data-lista-sin-pasado title={`Ojo: ${listas.find(l => l.id === f.listaId).sinPasado}.`} style={{ color: AM, marginLeft: 5 }}>⚠</span>}</td>
                 <td style={{ ...td, fontWeight: 700 }}>{nu(f.r[2])} %</td><td style={{ ...td, color: color(f.r[2] - f.sp.r[2]) }}>{sg(f.r[2] - f.sp.r[2])}</td><td data-frente-lista title={man ? 'Es la referencia' : fl == null ? 'Falta calcular «Buy&Hold de la lista» en esta lista' : `Mantener la lista entera da un ${nu(f.r[2] - fl)} % al año`} style={{ ...td, color: fl == null ? G : color(fl) }}>{fl == null ? '—' : sg(fl)}</td><td data-frente-azar title={az == null ? (f.tipo === 'hoy' ? 'Con una lista hecha hoy no se calcula' : 'No se calcula, porque no gana al índice') : `La copia típica gana un ${nu(f.azar.mediana[2])} % al año. Gana al ${nu(f.azar.pct[2], 0)} % de las copias.`} style={{ ...td, color: az == null ? G : color(az) }}>{sg(az)}</td><td style={td}>−{nu(f.d[2], 0)} %</td>
                 <td title={`Calculada el ${dia(f.cuando)}, con precios de 2016 a 2025`} style={{ ...td, color: G }}>{dia(f.cuando).slice(0, 5)}</td>
                 <td style={td}><button type="button" data-borrar-fila={f.clave} aria-label={`Borrar ${f.estrategia} en ${f.lista}`} title="Borrar este resultado (se puede volver a calcular). La estrategia y la lista no se tocan." onClick={x => { x.stopPropagation(); enBase(f.clave, p => { const { [f.clave]: _, ...r } = p; return r }, c => borrarCombinacion(c, f.clave)) }} style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: 2 }}><Papelera/></button></td></tr> })}
               {!visibles.length && <tr><td colSpan={11} style={{ ...td, textAlign: 'left', color: G }}>Ninguna combinación con ese filtro.</td></tr>}
             </tbody></table></div>
         </div>
-        {elegida && <div style={{ flex: '2 1 340px', minWidth: 0, maxHeight: '100%', overflow: 'auto', borderLeft: `1px solid ${BORDE}`, padding: 14 }}><Detalle f={elegida} estrategia={ests.find(e => e.id === elegida.estrategiaId)} antigua={antiguaDe(elegida)} onAbrir={onAbrir} mantener={filasBd[claveMantener(elegida.listaId)] || null}/></div>}
+        {elegida && <div style={{ flex: '2 1 340px', minWidth: 0, maxHeight: '100%', overflow: 'auto', borderLeft: `1px solid ${BORDE}`, padding: 14 }}><Detalle f={elegida} estrategia={ests.find(e => e.id === elegida.estrategiaId)} antigua={antiguaDe(elegida)} onAbrir={onAbrir} mantener={filasBd[claveMantener(elegida.listaId)] || null} sinPasado={listas.find(l => l.id === elegida.listaId)?.sinPasado}/></div>}
       </div>}
   </div>
 }

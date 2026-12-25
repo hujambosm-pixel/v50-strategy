@@ -5022,3 +5022,9 @@ Pedido por Sergi (25/12), para sustituir a «0 No Strategy».
 - **En los planes**, el filtro va en la señal: solo decide cuándo se compra. Para salir, una regla de la cartera.
 - **«Mejores combinaciones», «Validar» y el resumen de Estrategias** la miden como «Buy&Hold de la lista» (§437): la lista entera, no unas posiciones (`paraListas`).
 - Comprobación: `comprar-mantener.js` (con filtro de mercado, del activo y los dos, frente a una cuenta aparte).
+
+## §439 — Aviso: vistas con filtros que no se conocen en el pasado
+
+Al preguntar Sergi cómo se calcula una vista (25/12) se vio que «Mejores combinaciones» y «Validar» no decían algo que los planes y el Replay sí dicen: el PEG esperado solo se conoce desde el 17/06/2024. «Crecer a buen precio» y «Alerta de precio caro» se aplican SIN ese filtro en 2016–2024: son otra lista, más amplia. «Aguanta la corrección» no se conoce nunca (por eso esa vista da lo mismo que «Sin filtros»).
+
+- `avisoDePasado` (lib/buscador.js): ⚠ junto a la lista, y en el detalle. Ninguna cifra cambia. La comprobación exige que avise de TODO filtro que falte en las fotos.
