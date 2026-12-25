@@ -5066,3 +5066,11 @@ Para pasar a tarjetas la última estrategia de código (25/12, OK de Sergi). Con
 - Dibujo en su propio panel: en «Señales en el gráfico», línea y señal; en el Replay, el Backtesting y los planes, barras y señal.
 - Ninguna cifra cambia. Prueba con cuentas a mano: `impulse.js`.
 - De paso: en «Señales en el gráfico», la casilla de un stop que sube con otra condición decía «bajo su media ( )» con un número vacío; ahora solo lleva sus velas (`camposDePrueba`).
+
+## §444 — El gráfico grande dibuja solo los indicadores de la estrategia
+
+Visto por Sergi (26/12): al elegir una estrategia de MACD en el gráfico (Watchlist, Risk Mgmt, Backtest de un valor) no salía el MACD. El motor solo declara las medias y los niveles; los osciladores solo se dibujaban en el creador, el Replay y el Backtesting. Ahora `/api/datos` completa el `grafico` con `completaGrafico` (lib/indicadoresGrafico.js), la misma pieza que usan los demás:
+
+- RSI, MACD, Impulse MACD, cambio en %, ATR (cada uno en su panel, con su nivel), Bollinger, máximo y mínimo de N velas, la media de un stop y la línea de tendencia bajista. Estas dos últimas, nuevas también en el Replay, el Backtesting y los planes.
+- Se calculan con las velas de antes del periodo, así que valen desde la primera vela. Nada se dibuja dos veces y los indicadores añadidos a mano no se tocan.
+- Solo dibujo: ninguna cifra cambia. Prueba: `indicadores-estrategia.js`.

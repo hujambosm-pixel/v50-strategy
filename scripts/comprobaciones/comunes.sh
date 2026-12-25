@@ -44,6 +44,8 @@ paso valores-unico node "$DIR/valores-unico.js" < /dev/null
 tail -1 "$SAL/valores-unico.txt"
 paso impulse node "$DIR/impulse.js" < /dev/null
 tail -1 "$SAL/impulse.txt"
+paso indicadores-estrategia node "$DIR/indicadores-estrategia.js" < /dev/null
+tail -1 "$SAL/indicadores-estrategia.txt"
 paso espera-compra node "$DIR/espera-compra.js" < /dev/null
 tail -1 "$SAL/espera-compra.txt"
 paso borrar node "$DIR/borrar.js" < /dev/null

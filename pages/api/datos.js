@@ -1,5 +1,7 @@
 // pages/api/datos.js — Motor V50 v3.0 (V9.260)
 
+import { completaGrafico } from '../../lib/indicadoresGrafico'   // §444
+import { valoresDe } from '../../lib/editor/definicion'
 import { exigeAuth } from '../../lib/verificaJwt'
 import { semanalesDesdeDiarias } from '../../lib/velasSemanales'
 import { marcaDiariaEnCurso, semanaEnCurso } from '../../lib/sesion'
@@ -257,7 +259,9 @@ async function handlerDatos(req, res) {
     const rawFilterZones = _result.filterZones  ?? []
     const slopeChanges   = _result.slopeChanges   ?? []
     const customMarkers  = _result.customMarkers  ?? []
-    const grafico        = _nucleo.grafico
+    // §444: y los indicadores que usa la estrategia y el motor no declara (RSI, MACD, Bollinger…): salen solos en el gráfico.
+    const _guard = typeof stratParams === 'string' ? (() => { try { return JSON.parse(stratParams) } catch (_) { return {} } })() : stratParams
+    const grafico        = completaGrafico(_nucleo.grafico, codeJs?.definicion, _corte.conCalentamiento, codeJs?.definicion ? valoresDe(codeJs.definicion, { ...(_guard || {}), ...(params || {}) }) : null, _corte.iDesde, data.length)
     const trades         = _nucleo.trades
     const _heredadas     = _nucleo.heredadas
     const _nAjustados    = _nucleo.nAjustados
