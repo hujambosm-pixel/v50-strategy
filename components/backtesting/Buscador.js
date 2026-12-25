@@ -35,6 +35,9 @@ FRENTE AL AZAR: lo que gana de más, en puntos al año, que la copia típica. Si
 BUY&HOLD DE LA LISTA: comprar el primer día todos los valores de la lista a partes iguales y mantenerlos hasta el final, sin estrategia. Si la lista cambia, vende lo que sale y compra lo que entra. Así ves lo que vale la lista por sí sola.
 FRENTE A LA LISTA: lo que gana de más, en puntos al año, que ese Buy&Hold. Ejemplo: la estrategia da un 14 % y mantener la lista, un 17 %: −3. Con menos caída puede compensarte; si no, mejor comprar la lista y esperar.
 
+¿QUIÉN ENTRA ANTES? Solo importa el día en que hay más señales que huecos. Ejemplo: te queda un hueco y dan señal dos valores; uno ha subido un 20 % en 6 meses y el otro, un 12 %: entra el del 20 %.
+¿Y por qué no se puede elegir «fuerza relativa»? Porque entraría el mismo. La fuerza relativa resta a cada valor lo que ha subido el S&P 500. Si subió un 5 %, quedan en 15 y 7: el primero sigue siendo el primero. También se probaron otros criterios (diciembre de 2026) y ninguno daba una ventaja clara.
+
 Los resultados son una foto del día en que los calculas y se quedan guardados. Si cambias una estrategia, una vista o tu lista, la fila lo avisa con ⚠: pulsa «Calcular» y se rehace solo lo que ha cambiado.`
 
 const SIN_VISTAS = []
