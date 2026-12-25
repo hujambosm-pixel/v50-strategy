@@ -25,5 +25,8 @@ let fallos = 0; const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`
   ok(/Impulse MACD \(34, 9\)/.test(Df.fraseCond(gira, {})), Df.fraseCond(gira, {}))
   const osc = S.indicadoresDe(def, {}).osciladores, g = G.seriesOsciladores(osc, velas)
   ok(osc.length === 1 && osc[0].tipo === 'impulse' && g.length === 2 && g[0].tipo === 'histograma' && g[1].panel === g[0].panel, 'se dibuja en su propio panel: barras y señal')
+  // La casilla de prueba de un stop que sube con otra condición: solo sus velas, sin «su media» vacía.
+  const cas = (si) => require(R + '/lib/builder/ensayo.js').camposDePrueba({ entrada: { orden: { tipo: 'apertura' }, senal: { c: 'impulse', p: { n: 34, senal: 9, estado: 'sube' } } }, stops: [{ id: 's', tipo: 'trailing', si, nivel: { campo: 'low', velas: 2 }, motivo: 'stop' }], salidas: [] }).find(x => x.bloque === 'Stop').partes.map(p => typeof p === 'object' ? '▯' : p).join(' ')
+  ok(cas(gira) === 'al cumplirse su condición, sube al mínimo de ▯ velas' && cas({ c: 'precioVsMedia', p: { lado: 'debajo', tipo: 'EMA', periodo: 10 } }) === 'bajo su media ( ▯ ), sube al mínimo de ▯ velas', `la casilla del stop: «${cas(gira)}»`)
   console.log(fallos ? `impulse: ${fallos} FALLOS` : 'impulse: todo bien'); process.exit(fallos ? 1 : 0)
 })().catch(e => { console.error(e); process.exit(1) })

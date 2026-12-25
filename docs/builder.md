@@ -5065,3 +5065,4 @@ Para pasar a tarjetas la última estrategia de código (25/12, OK de Sergi). Con
 - Estados: sube · baja · por encima de 0 · por debajo de 0 · en 0 · por encima o por debajo de su señal. «Sube» y «baja» miran su último cambio: si repite valor (varias velas en 0), siguen igual.
 - Dibujo en su propio panel: en «Señales en el gráfico», línea y señal; en el Replay, el Backtesting y los planes, barras y señal.
 - Ninguna cifra cambia. Prueba con cuentas a mano: `impulse.js`.
+- De paso: en «Señales en el gráfico», la casilla de un stop que sube con otra condición decía «bajo su media ( )» con un número vacío; ahora solo lleva sus velas (`camposDePrueba`).
