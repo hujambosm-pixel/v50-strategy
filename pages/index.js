@@ -58,7 +58,7 @@ import { listasParaBuscar, reglasDeReparto, intervaloDe, DESDE as BUSCAR_DESDE, 
 import { esUniversoBt, cargaUniversoBt, estadoUniversoBt, esUniversoConLista } from '../lib/universoBacktesting'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1516'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1517'.replace('Trading Simulator ','')
 // memo: una vez montada, la pantalla 🎯 se queda montada (oculta) al cambiar de sección; así no se vuelve a pintar
 // con cada render de la página mientras sus props no cambien (todas son estables: estado, apiFetch y onProbarOptimiza).
 const OptimizacionPanelMemo = memo(OptimizacionPanel)
@@ -5876,7 +5876,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1516</title>
+        <title>Trading Simulator V9.1517</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -5965,7 +5965,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1516
+            <span className="dot"/>Trading Simulator V9.1517
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}
@@ -7629,7 +7629,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                         <FilaVelas valor={ivRep} enReplay={!!replay} porDefecto={velasBarra.porDefecto} nombre={velasBarra.nombre} onCambia={cambiaVelasBarra} soloVer={listaSoloVer}/>
                         {!replay&&<DesplegableBuscador tipo="est" data="estrategia-activa" opciones={opcionesEstrategiaActiva} elegida={currentStratId} etiqueta={_estrActiva?.name||stratName} vacio="Elige una estrategia"
                           title="Estrategia activa: la que se dibuja en el gráfico y ordena la Watchlist. Pulsa para cambiarla (puedes escribir para buscar)" placeholder="Escribe para buscar una estrategia…"
-                          onElige={id=>{ const s=(strategies||[]).find(x=>String(x.id)===String(id)); if(s) loadStrategy(s) }}/>}
+                          onElige={id=>{ if(String(id)===String(currentStratId)) return /* §444: ya está puesta; volver a cargarla vaciaba el gráfico */; const s=(strategies||[]).find(x=>String(x.id)===String(id)); if(s) loadStrategy(s) }}/>}
                         {/* 📈 Indicadores (§212): ventana con grupos y buscador para añadirlos al gráfico */}
                         <BotonBarra tipo="ind" onClick={()=>setVentanaInd(true)} data-boton-indicadores=""
                           title="Añadir indicadores al gráfico (medias, Bollinger, RSI, MACD, volumen)">Indicadores</BotonBarra>
@@ -7849,7 +7849,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                         <FilaVelas valor={ivRep} enReplay={!!replay} porDefecto={velasBarra.porDefecto} nombre={velasBarra.nombre} onCambia={cambiaVelasBarra} soloVer={listaSoloVer}/>
                         {!replay&&<DesplegableBuscador tipo="est" data="estrategia-activa" opciones={opcionesEstrategiaActiva} elegida={currentStratId} etiqueta={_estrActiva?.name||stratName} vacio="Elige una estrategia"
                           title="Estrategia activa: la que se dibuja en el gráfico y ordena la Watchlist. Pulsa para cambiarla (puedes escribir para buscar)" placeholder="Escribe para buscar una estrategia…"
-                          onElige={id=>{ const s=(strategies||[]).find(x=>String(x.id)===String(id)); if(s) loadStrategy(s) }}/>}
+                          onElige={id=>{ if(String(id)===String(currentStratId)) return /* §444: ya está puesta; volver a cargarla vaciaba el gráfico */; const s=(strategies||[]).find(x=>String(x.id)===String(id)); if(s) loadStrategy(s) }}/>}
                         {/* 📈 Indicadores (§212): ventana con grupos y buscador para añadirlos al gráfico */}
                         <BotonBarra tipo="ind" onClick={()=>setVentanaInd(true)} data-boton-indicadores=""
                           title="Añadir indicadores al gráfico (medias, Bollinger, RSI, MACD, volumen)">Indicadores</BotonBarra>

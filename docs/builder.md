@@ -5074,3 +5074,4 @@ Visto por Sergi (26/12): al elegir una estrategia de MACD en el gráfico (Watchl
 - RSI, MACD, Impulse MACD, cambio en %, ATR (cada uno en su panel, con su nivel), Bollinger, máximo y mínimo de N velas, la media de un stop y la línea de tendencia bajista. Estas dos últimas, nuevas también en el Replay, el Backtesting y los planes.
 - Se calculan con las velas de antes del periodo, así que valen desde la primera vela. Nada se dibuja dos veces y los indicadores añadidos a mano no se tocan.
 - Solo dibujo: ninguna cifra cambia. Prueba: `indicadores-estrategia.js`.
+- Y elegir en ese desplegable la estrategia que ya estaba puesta ya no deja el gráfico en «Cargando datos…» (fallo de antes): no hace nada.
