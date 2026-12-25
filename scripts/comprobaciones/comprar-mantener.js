@@ -31,6 +31,8 @@ const txt = JSON.stringify
   const ops = (j, q) => (j.allTrades || []).filter(t => t.symbol === q).map(t => [t.entryDate, +(t.entryPx ?? t.entryPrice).toFixed(6), t.exitDate, +(t.exitPx ?? t.exitPrice).toFixed(6)]).sort()
   const sin = await pide([])
   ok(['AAA', 'BBB'].every(q => ops(sin, q).length === 1 && ops(sin, q)[0][0] === ini && ops(sin, q)[0][2] === fin), `sin filtros: una compra el primer día (${ini}) y hasta el último (${fin}) ${sin.error || ''}`)
+  // §441: «B&H Diversif.» compra a la apertura del primer día, como la estrategia: sin comisiones acaban igual
+  ok(Math.abs(sin.compoundCurve.at(-1).value - sin.bhCurve.at(-1).value) < 0.01, `«Buy&Hold» y «B&H Diversif.»: ${sin.compoundCurve.at(-1).value.toFixed(2)} y ${sin.bhCurve.at(-1).value.toFixed(2)} €`)
   // §440: el dinero invertido, a su valor de cada día: comprar y mantener es estar invertido al 100 %. A mano, 100 € en algo que va 10 → 20 → 40 y 100 €
   //   parados: 100/200, 200/300 y 400/500 → media 65,56 % (a lo que costó saldría 50, 33 y 20 → 34,4 %).
   const nD = dias.length - 200   // todos los días menos el último, que vende al cierre

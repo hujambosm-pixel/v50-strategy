@@ -324,7 +324,7 @@ function buildSlotsCurves(assetResults, capitalIni, comisiones = COMISIONES_CERO
   const assetEquities = assetResults.map(ar => {
     const { trades, data } = ar
     const filtData = data ? data.filter(d => d.date >= startDate) : []
-    const p0 = filtData.length ? filtData[0].close : null
+    const p0 = filtData.length ? precioDeCompraBH(filtData[0]) : null
     const byDate = {}
     filteredDates.forEach(date => {
       const exitsBefore = trades.filter(t => t.exitDate <= date)
@@ -937,8 +937,10 @@ function buildPositionSizingCurves(assetResults, capitalIni, sizeRules, comision
 // ── Helpers ──────────────────────────────────────────────────
 // §424: el B&H a partes iguales en las fechas del dibujo. La misma cuenta y en el mismo orden que antes (mismos bits); solo que las
 // velas de cada activo se recortan UNA vez y la de cada fecha se busca por mitades, no recorriéndolas enteras en cada fecha.
+// §441: comprar y mantener compra a la APERTURA del primer día, como la estrategia «Buy&Hold» (antes contaba desde ese cierre).
+const precioDeCompraBH = (vela) => vela?.open > 0 ? vela.open : vela?.close ?? null
 function _curvaBHPartesIguales(assetResults, fechas, startDate, slotBH) {
-  const series = assetResults.map(ar => { const f = ar.data ? ar.data.filter(d => d.date >= startDate) : []; return { f, p0: f.length ? f[0].close : null } })
+  const series = assetResults.map(ar => { const f = ar.data ? ar.data.filter(d => d.date >= startDate) : []; return { f, p0: f.length ? precioDeCompraBH(f[0]) : null } })
   return fechas.map(date => {
     let total = 0
     for (const { f, p0 } of series) {
@@ -1545,7 +1547,7 @@ function _assetStatsUnificado({ assetResults, ejecucionesPorActivo, metricasActi
       const ganComp = esPool ? ganSimple : (ar.capitalReinv ?? slotCapital) - slotCapital
       // B&H del activo: intacto, es la fila de comparación, no la de la estrategia.
       const filtData = ar.data?.filter(d => d.date >= startDate) ?? []
-      const p0 = filtData[0]?.close
+      const p0 = precioDeCompraBH(filtData[0])
       const pN = filtData[filtData.length - 1]?.close
       const ganBH = (p0 && pN && p0 > 0) ? slotCapital * (pN / p0 - 1) : 0
       const { pct: priceMaxDD, factor: priceMaxDDFactor } = _calcPriceMaxDD(ar.data || [], startDate)
@@ -1661,13 +1663,13 @@ function _extremosCaida(curva) {
 // Las fechas de dibujo más el pico y el valle de la caída máxima de la referencia (en orden, sin repetir).
 const _fechasConExtremos = (fechas, ext) => ext ? [...new Set([...fechas, ext.pico, ext.valle])].sort() : fechas
 // B&H Diversificado sobre el eje completo de los activos (_commonDates, la misma cuenta que en los cuatro modos: capital
-// inicial / nº de activos por activo, desde su primer cierre >= startDate). Sustituye bhCurve por la de siempre más el pico
+// inicial / nº de activos por activo, desde su primera apertura >= startDate). Sustituye bhCurve por la de siempre más el pico
 // y el valle de su caída y recalcula maxDDBH, maxDDBHDate y maxDDBHEur. Los puntos que ya estaban se conservan tal cual.
 function _bhDiversifEjeCompleto(curves, assetResults, capitalIni) {
   if (!curves?.bhCurve?.length || !assetResults?.length) return
   const { startDate, filteredDates } = _commonDates(assetResults)
   const slotBH = capitalIni / assetResults.length
-  const series = assetResults.map(ar => { const f = ar.data ? ar.data.filter(d => d.date >= startDate) : []; return { f, p0: f.length ? f[0].close : null, j: -1 } })
+  const series = assetResults.map(ar => { const f = ar.data ? ar.data.filter(d => d.date >= startDate) : []; return { f, p0: f.length ? precioDeCompraBH(f[0]) : null, j: -1 } })
   const valorEn = (date) => {   // las fechas llegan en orden: un cursor por activo
     let total = 0
     for (const s of series) {
@@ -1702,10 +1704,11 @@ function _curvaBHSobre(serie, fechas, startD, capitalIni) {
   if (!serie?.length || !fechas.length) return []
   const v0 = serie.find(d => d.date >= startD)
   if (!v0) return []
+  const p0 = precioDeCompraBH(v0)
   let j = -1
   return fechas.map(date => {
     while (j + 1 < serie.length && serie[j + 1].date <= date) j++
-    return j >= 0 ? { date, value: capitalIni * (serie[j].close / v0.close) } : null
+    return j >= 0 ? { date, value: capitalIni * (serie[j].close / p0) } : null
   }).filter(Boolean)
 }
 // Las referencias y recuentos del universo para la respuesta: B&H de QQQ, B&H del universo (lib/universoDinamico.js: reparto
@@ -2097,7 +2100,7 @@ async function handlePortfolioMode(req, res) {
           for (let i = sp500Data.length - 1; i >= 0; i--) {
             if (sp500Data[i].date <= date) { bar = sp500Data[i]; break }
           }
-          return bar ? { date, value: cfg.capitalIni * (bar.close / sp0.close) } : null
+          return bar ? { date, value: cfg.capitalIni * (bar.close / precioDeCompraBH(sp0)) } : null
         }).filter(Boolean)
       }
     }
@@ -2572,7 +2575,7 @@ async function handlerMultibacktest(req, res) {
       const filteredDates = curves.simpleCurve.map(p => p.date)
       const sp0 = sp500Data.find(d => d.date >= startD)
       if (sp0) {
-        const sp0Close = sp0.close
+        const sp0Close = precioDeCompraBH(sp0)
         sp500BHCurve = _fechasSp500(sp500Data, filteredDates, startD).map(date => {
           let spBar = null
           for (let i = sp500Data.length - 1; i >= 0; i--) {

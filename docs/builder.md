@@ -5037,3 +5037,11 @@ Visto por Sergi (25/12): «Buy&Hold» salía invertido al 31,1 % y «B&H Diversi
 - Degiro, compartido, 27/12/2016–24/12/2026: Buy&Hold 31,1 → 100 % · 23.2 51,0 → 77,8 · 23 57,1 → 62,7 · RSI cruces 48,5 → 50,2.
 - `MOTOR` = 3: las filas de «Mejores combinaciones» avisan y se rehacen.
 - La otra diferencia entre las dos (28,74 y 28,47 % al año) es buena: una compra a la apertura del primer día y la otra cuenta desde su cierre.
+
+## §441 — «B&H Diversif.» compra a la apertura del primer día
+
+Pedido por Sergi (25/12): «Buy&Hold» y «B&H Diversif.» tienen que comprar en el mismo momento. En el Backtesting (Comparar), B&H Diversif., sus filas por valor, B&H SP500 y B&H QQQ contaban desde el CIERRE del primer día; ahora desde su APERTURA (`precioDeCompraBH`; sin apertura, el cierre).
+
+- Degiro, 27/12/2016–24/12/2026: B&H Diversif. 122.142 → 124.835,22 €, igual que «Buy&Hold» sin comisiones, en compartido y en slots. Con 0,36 € por compra, «Buy&Hold» se queda en 124.781,29 €: los B&H siguen sin pagar comisión.
+- No cambian las estrategias, ni «Mejores combinaciones», ni los planes. «B&H universo» (Nasdaq-100 por años) y «Backtest de un valor» siguen contando desde el cierre.
+- Comprobado aparte, con una cuenta escrita desde cero, el backtest de Sergi con «Buy&Hold» y «Activo > EMA 10»: 2.744 operaciones, 12,05 %, caída 24,3 %, invertido 60,0 %, final 31.166 € frente a 31.169 €.
