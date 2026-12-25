@@ -5008,4 +5008,5 @@ Pedido por Sergi (25/12): ver lo que vale la elección de cada lista por sí sol
 - **Dónde:** se elige con las estrategias (`MANTENER`, id «buyhold», no está en la tabla strategies). Sus filas salen arriba como «Referencia», sin interruptor de «Para hoy», y no cuentan en «N prometedoras de M». No depende de las posiciones.
 - **Columna «Frente a la lista»** (también en «Validar», que calcula el Buy&Hold que falte): puntos al año de la estrategia menos ese Buy&Hold. El detalle pregunta «¿Mejora a mantener la lista?» y enseña las dos caídas.
 - **OJO:** en las vistas, la lista de cada lunes sale solo de empresas que existen hoy: el Buy&Hold también se beneficia de eso.
+- **«¿Gana también sin X?»** (detalle): el valor que más pesa al final y lo que habría dado la lista sin él. En el Nasdaq-100, NVDA es el 42 % del final: 22,0 % al año con ella y 15,7 % sin ella (comprobado con una cuenta aparte).
 - Las filas de antes no cambian. Comprobaciones: `buscador.js` (a mano: 1.650 €, 1.645,50 € con comisión, 1.560 € si un valor deja de cotizar) y `validar.js`.
