@@ -4995,3 +4995,7 @@ Pedido por Sergi (24/12). El botón ☀/☾ cambia ya todas las pantallas, con l
 - **Fuera:** «Mantenimiento Watchlist» y el de estrategias ya eran claros en los dos tonos (`@jsxImportSource react`). En Tesis, los colores de letra guardados en el texto se cambian solo al verlos (`CSS_TEXTO_CLARO`).
 - **OJO:** la caché de compilación de Next no se entera si cambia `jsxImportSource` o la carpeta a la que apunta: si algún color sale sin pasar, apartar `.next/cache/webpack` y compilar.
 - Revisado en la app midiendo el contraste de todos los textos de cada pantalla. Comprobación: `tono.js`.
+
+## §436 — «Cruza» también se puede retrasar
+
+Hacía falta para pasar a tarjetas «23.3 EMA20 y MACD» (25/12), cuyo stop sube cuando el histograma del MACD lleva dos velas bajando. «Retrasar la señal N velas» sale ya en las filas con «cruza»: se cumple una sola vez, N velas después del cruce, si la condición ha seguido cumpliéndose. Se guarda como `{ c: 'cruza', de: { c: 'seguidas', n, de } }`; el motor ya lo calculaba. Lo guardado no cambia. Comprobación: `velas-seguidas.js`.

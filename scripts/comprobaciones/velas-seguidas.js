@@ -42,7 +42,11 @@ const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   ok(igual(T.envuelve(f2), { c: 'seguidas', n: 2, de: fila }) && igual(T.filaDe(T.envuelve(f2)), f2), 'con 2: se guarda { c: seguidas, n: 2 } y se vuelve a leer igual')
   const fNo = T.conSeguidas(T.conVuelta(T.filaDe(fila)), 3)
   ok(igual(T.envuelve(fNo), { c: 'seguidas', n: 3, de: { c: 'NO', de: fila } }) && igual(T.filaDe(T.envuelve(fNo)), fNo), 'también con «NO»')
-  ok(!T.puedeSeguidas(T.filaDe({ c: 'cruza', de: fila })) && T.envuelve({ ...T.filaDe({ c: 'cruza', de: fila }), seguidas: 2 }).c === 'cruza', 'con «cruza» (una sola vela) no se puede: se ignora')
+  // §436: con «cruza», una vela después del cruce si sigue cumpliéndose (y solo una vez por cruce)
+  const cr = T.conSeguidas(T.filaDe({ c: 'cruza', de: fila }), 2), nodo = { c: 'cruza', de: { c: 'seguidas', n: 2, de: fila } }
+  ok(igual(T.envuelve(cr), nodo) && igual(T.envuelve(T.filaDe(nodo)), nodo) && !Df.validaCond(nodo, {}).length, 'con «cruza» y un retraso: se guarda y se vuelve a leer igual')
+  ok(igual(I.serieCond(nodo, velas, {}).map((v, k) => v === true ? k : null).filter(k => k != null), [4, 9]), 'cruza en las velas 3 y 8 → con retraso 1, solo la 4 y la 9')
+  ok(/^pasa a cumplirse que .*1 vela más: señal retrasada/.test(T.fraseFila(cr, {})) && T.fraseFila(T.filaDe({ c: 'cruza', de: fila }), {}).startsWith('pasa a cumplirse que ') && /justo la vela en que pasa.*retrasada 1 vela/.test(T.notaFila(cr, {})), 'la frase y la nota dicen las dos cosas')
   ok(!('seguidas' in T.conSeguidas(f2, null)), 'quitarlo deja la fila como era')
   ok(/1 vela más: señal retrasada/.test(T.fraseFila(f2, {})) && /señal retrasada 1 vela/.test(T.notaFila(f2, {})) && /Retrasar la señal/.test(T.ayudaFila(f2)), 'frase, nota y «?» lo dicen («señal retrasada 1 vela»)')
   // §374: en pantalla se escribe el RETRASO (n − 1); borrar el número para escribir otro no quita la opción

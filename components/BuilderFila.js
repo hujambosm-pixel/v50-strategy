@@ -4,7 +4,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { B, C, S } from '../lib/builder/estilo'
 import { CONDICIONES_EDITOR } from '../lib/editor/definicion'
-import { conSeguidas, puedeSeguidas, AYUDA_SEGUIDAS, retrasoDe, seguidasDeRetraso } from '../lib/builder/tarjetas'   // §373
+import { conSeguidas, AYUDA_SEGUIDAS, retrasoDe, seguidasDeRetraso } from '../lib/builder/tarjetas'   // §373
 import { soloDelValor, avisoSoloValor, ayudaFila, AYUDA_NO, AYUDA_CRUZA, nombreCond, nombreQuien, AYUDA_QUIEN, opcionesQuien, plantillaFila, opcionesOp, opDe, opDesactivada, conOp, conVuelta, conCruce, puedeVuelta, puedeCruce, conNumero, tieneLado, notaFila,
   aTexto, deTexto, GRUPOS_FUERZA, avisoFila } from '../lib/builder/tarjetas'
 import Ayuda from './BuilderAyuda'
@@ -53,8 +53,7 @@ export function Menu({ f, onCambia, abiertoInicial = false, onSubir = null, onBa
           {!puedeVuelta(f) && <span style={{ ...S.apagado, fontSize: 12, whiteSpace: 'normal', maxWidth: 260 }}>Una fila que se cumple solo la vela del cruce no se puede dar la vuelta: elige el cruce contrario en el símbolo.</span>}
           {!tieneLado(f.cond.c) && <button style={{ ...S.enlace, ...(puedeCruce(f) ? {} : { color: B.apagado, cursor: 'default' }) }} disabled={!puedeCruce(f)} onClick={() => { onCambia(conCruce(f)); setAbierto(false) }}>{f.env === 'cruza' ? 'Cada vela que se cumpla' : 'Solo la vela en que empieza a cumplirse (cruza)'}</button>}
           {!tieneLado(f.cond.c) && !puedeCruce(f) && <span style={{ ...S.apagado, fontSize: 12, whiteSpace: 'normal', maxWidth: 260 }}>Quítale primero la vuelta (NO) para elegir «solo la vela en que empieza».</span>}
-          <button data-menu-seguidas style={{ ...S.enlace, ...(puedeSeguidas(f) ? {} : { color: B.apagado, cursor: 'default' }) }} disabled={!puedeSeguidas(f)} title={AYUDA_SEGUIDAS} onClick={() => { onCambia(conSeguidas(f, f.seguidas != null ? null : 2)); setAbierto(false) }}>{f.seguidas != null ? 'Quitar el retraso de la señal' : 'Retrasar la señal unas velas'}</button>
-          {!puedeSeguidas(f) && <span style={{ ...S.apagado, fontSize: 12, whiteSpace: 'normal', maxWidth: 260 }}>Una fila de «solo la vela en que empieza» dura una vela: no se puede retrasar (para eso, quítale «cruza»).</span>}
+          <button data-menu-seguidas style={S.enlace} title={AYUDA_SEGUIDAS} onClick={() => { onCambia(conSeguidas(f, f.seguidas != null ? null : 2)); setAbierto(false) }}>{f.seguidas != null ? 'Quitar el retraso de la señal' : 'Retrasar la señal unas velas'}</button>
           {(onSubir || onBajar) && <span style={{ borderTop: `1px solid ${B.borde}`, margin: '2px 0' }}/>}
           {(onSubir || onBajar) && <button style={{ ...S.enlace, ...(onSubir ? {} : { color: B.apagado, cursor: 'default' }) }} disabled={!onSubir} onClick={() => { onSubir?.(); setAbierto(false) }}>Subir</button>}
           {(onSubir || onBajar) && <button style={{ ...S.enlace, ...(onBajar ? {} : { color: B.apagado, cursor: 'default' }) }} disabled={!onBajar} onClick={() => { onBajar?.(); setAbierto(false) }}>Bajar</button>}
