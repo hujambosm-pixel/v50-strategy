@@ -8,8 +8,8 @@ import { CabeceraPasos } from './BuilderPanel'
 import Ayuda from './BuilderAyuda'
 import { SelectorEstrategia } from './ListaEstrategias'
 import { PastillaVelas } from './BarraGrafico'
-import { Detalle, frenteAlAzar, nu, sg, dia } from './backtesting/Buscador'
-import { RESULTADOS, LISTON_AZAR, COPIAS, resultadoDe, ordenaFilas, resumenDe, porQueAntigua, listasParaBuscar, esDeTarjetas, intervaloDe, leeBuscador, claveDe } from '../lib/buscador'
+import { Detalle, frenteAlAzar, frenteALaLista, nu, sg, dia } from './backtesting/Buscador'
+import { RESULTADOS, LISTON_AZAR, COPIAS, resultadoDe, ordenaFilas, resumenDe, porQueAntigua, listasParaBuscar, esDeTarjetas, intervaloDe, leeBuscador, claveDe, MANTENER, claveMantener } from '../lib/buscador'
 import { calculaCombinaciones } from '../lib/calculaCombinaciones'
 import { leerCombinaciones, guardarCombinaciones } from '../lib/combinaciones'
 import { listarVistas } from '../lib/screener/vistasBase'
@@ -21,6 +21,8 @@ const AYUDA = `La app usa tu estrategia en cada lista como una sola cartera, de 
 DEMOSTRADA: gana al S&P 500 en 2016–2020 y en 2021–2025, gana al ${LISTON_AZAR} % de ${COPIAS} copias al azar en los dos periodos, y la lista tiene los valores que había en cada momento.
 PROMETEDORA: gana al S&P 500 en los 10 años, pero falla en algo de lo anterior.
 NO GANA AL ÍNDICE: en los 10 años gana lo mismo o menos.
+
+FRENTE A LA LISTA: lo que gana de más o de menos que comprar el primer día la lista entera, a partes iguales, y mantenerla.
 
 FRENTE AL AZAR: lo que gana de más, en puntos al año, que comprar esos mismos valores en días al azar. Ejemplo: tu estrategia gana un 14 % al año y la copia típica, un 11 %: +3. En rojo, la estrategia resta: lo bueno es la lista.`
 const td = { padding: '8px 10px', borderBottom: `1px solid ${B.borde}`, textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }
@@ -65,7 +67,9 @@ export default function BuilderValidar({ estrategias = [], estrategiaId = null, 
 
   const calcula = async (cuales) => {
     para.current = false; setAvisos([]); setFallo(null)
-    await calculaCombinaciones({ pares: cuales.map(lista => ({ estrategia: est, lista })), vistas: vistas || [], ajustes, base: ctx, apiFetch, universos: universos.current, para: () => para.current, filas: () => ref.current,
+    // §437: con cada lista, también su Buy&Hold si falta o es viejo (unos segundos): es la referencia de «Frente a la lista».
+    const sinRef = cuales.filter(l => { const f = ref.current[claveMantener(l.id)]; return !f || porQueAntigua({ fila: f, estrategia: MANTENER, lista: l, ajustes }) })
+    await calculaCombinaciones({ pares: [...sinRef.map(lista => ({ estrategia: MANTENER, lista })), ...cuales.map(lista => ({ estrategia: est, lista }))], vistas: vistas || [], ajustes, base: ctx, apiFetch, universos: universos.current, para: () => para.current, filas: () => ref.current,
       guarda: async (f) => { pon(p => ({ ...p, [f.clave]: { ...f, enHoy: !!p[f.clave]?.enHoy } })); await guardarCombinaciones(ctx(), [f]) },
       onMarcha: siVivo(setMarcha), onAviso: siVivo(t => setAvisos(p => [...p, t])), onBase: siVivo(setFallo) })
     siVivo(setMarcha)(null)
@@ -91,23 +95,23 @@ export default function BuilderValidar({ estrategias = [], estrategiaId = null, 
         <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'flex-start' }}>
           <div style={{ ...S.tarjeta, flex: '3 1 520px', minWidth: 0 }}>
             <div style={{ overflowX: 'auto' }}><table data-tabla="validar" style={{ borderCollapse: 'collapse', width: '100%', fontSize: 13 }}>
-              <thead><tr>{cab('Lista', 'left')}{cab('Resultado', 'left')}{cab('Al año', 'right', 'Lo que gana al año, de media, de 2016 a 2025')}{cab('Frente al S&P 500', 'right', 'Puntos al año de más o de menos que comprar y mantener el S&P 500')}{cab('Frente al azar', 'right', 'Puntos al año de más que comprar esos mismos valores en días al azar. En rojo, la estrategia resta.')}{cab('Peor caída')}{cab('Calculada')}</tr></thead>
+              <thead><tr>{cab('Lista', 'left')}{cab('Resultado', 'left')}{cab('Al año', 'right', 'Lo que gana al año, de media, de 2016 a 2025')}{cab('Frente al S&P 500', 'right', 'Puntos al año de más o de menos que comprar y mantener el S&P 500')}{cab('Frente a la lista', 'right', 'Puntos al año de más o de menos que comprar la lista entera el primer día y mantenerla')}{cab('Frente al azar', 'right', 'Puntos al año de más que comprar esos mismos valores en días al azar. En rojo, la estrategia resta.')}{cab('Peor caída')}{cab('Calculada')}</tr></thead>
               <tbody>
-                {mias.map(f => { const r = resultadoDe(f), ant = antiguaDe(f), az = frenteAlAzar(f), v = f.r[2] - f.sp.r[2], on = f === elegida
+                {mias.map(f => { const r = resultadoDe(f), ant = antiguaDe(f), az = frenteAlAzar(f), fl = frenteALaLista(f, filas[claveMantener(f.listaId)]), v = f.r[2] - f.sp.r[2], on = f === elegida
                   return <tr key={f.clave} data-lista-validar={f.listaId} tabIndex={0} aria-selected={on} onClick={() => setSel(f.clave)} onKeyDown={e => { if (e.key === 'Enter') setSel(f.clave) }} style={{ cursor: 'pointer', background: on ? B.siguienteFondo : undefined }}>
                     <td style={izq}>{f.lista}</td><td style={izq}><span style={S.chip(CHIP_LISTAS[r])}>{RESULTADOS[r].nombre}</span>{ant && <span data-antigua title={ant} style={{ color: C.amarillo, marginLeft: 6 }}>⚠</span>}</td>
-                    <td style={{ ...td, fontWeight: 700 }}>{nu(f.r[2])} %</td><td style={{ ...td, color: v > 0 ? C.verde : C.rojo }}>{sg(v)}</td>
+                    <td style={{ ...td, fontWeight: 700 }}>{nu(f.r[2])} %</td><td style={{ ...td, color: v > 0 ? C.verde : C.rojo }}>{sg(v)}</td><td data-frente-lista title={fl == null ? 'Falta calcular «Buy&Hold de la lista» en esta lista' : undefined} style={{ ...td, color: fl == null ? B.apagado : fl > 0 ? C.verde : C.rojo }}>{fl == null ? '—' : sg(fl)}</td>
                     <td data-azar-validar title={az == null ? (f.tipo === 'hoy' ? 'Con una lista hecha hoy no se calcula' : 'No se calcula, porque no gana al índice') : undefined} style={{ ...td, color: az == null ? B.apagado : az > 0 ? C.verde : C.rojo }}>{az == null ? '—' : sg(az)}</td>
                     <td style={{ ...td, color: C.rojo }}>−{nu(f.d[2])} %</td><td style={{ ...td, color: B.secundario }}>{dia(f.cuando)}</td></tr> })}
-                {listo && sinCalcular.map(l => <tr key={l.id} data-sin-calcular={l.id} style={{ color: B.apagado }}><td style={izq}>{l.nombre}</td><td style={izq} colSpan={5}>Sin calcular</td><td style={td}>{!marcha && <button type="button" data-calcular-una={l.id} disabled={!ctx} title={`Calcular solo en ${l.nombre}`} style={{ ...S.enlace, fontSize: 13 }} onClick={() => calcula([l])}>Calcular</button>}</td></tr>)}
-                {!mias.length && !listo && <tr><td style={{ ...izq, color: B.secundario }} colSpan={7}>{fallo ? '—' : 'Leyendo lo guardado…'}</td></tr>}
+                {listo && sinCalcular.map(l => <tr key={l.id} data-sin-calcular={l.id} style={{ color: B.apagado }}><td style={izq}>{l.nombre}</td><td style={izq} colSpan={6}>Sin calcular</td><td style={td}>{!marcha && <button type="button" data-calcular-una={l.id} disabled={!ctx} title={`Calcular solo en ${l.nombre}`} style={{ ...S.enlace, fontSize: 13 }} onClick={() => calcula([l])}>Calcular</button>}</td></tr>)}
+                {!mias.length && !listo && <tr><td style={{ ...izq, color: B.secundario }} colSpan={8}>{fallo ? '—' : 'Leyendo lo guardado…'}</td></tr>}
               </tbody></table></div>
             <div style={{ ...S.apagado, padding: '10px 12px', display: 'flex', gap: 14, flexWrap: 'wrap' }}>
               <span>{posiciones} posiciones · {ajustes.capital.toLocaleString('es-ES')} € · {nu(ajustes.comisiones.compra, 2)} € por compra</span>
               {onCombinaciones && <button type="button" data-ir-combinaciones style={{ ...S.enlace, fontSize: 13 }} onClick={onCombinaciones}>Comparar con otras estrategias en «Mejores combinaciones» ›</button>}
             </div>
           </div>
-          {elegida && <div style={{ flex: '2 1 360px', minWidth: 0, background: '#0d1520', color: '#e2eaf5', border: `1px solid ${B.borde}`, borderRadius: B.radioTarjeta, padding: 14 }}><Detalle f={elegida} estrategia={est} antigua={antiguaDe(elegida)}/></div>}
+          {elegida && <div style={{ flex: '2 1 360px', minWidth: 0, background: '#0d1520', color: '#e2eaf5', border: `1px solid ${B.borde}`, borderRadius: B.radioTarjeta, padding: 14 }}><Detalle f={elegida} estrategia={est} antigua={antiguaDe(elegida)} mantener={filas[claveMantener(elegida.listaId)] || null}/></div>}
         </div>
       </>}
     </div>

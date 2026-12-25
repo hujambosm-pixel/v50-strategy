@@ -28,7 +28,7 @@ import { proveedorFuerzaRelativa } from '../../lib/fuerzaRelativaServidor'
 import { fuenteDeFila, esFuenteEditor, runDeEditor, tickersReferencia } from '../../lib/editor/fuente'
 import { conHistoriaFuente } from '../../lib/editor/historia'
 import { preparaGuardado } from '../../lib/editor/guardar'
-import { filaDelBuscador } from '../../lib/buscadorServidor'
+import { filaDelBuscador, filaDeMantener } from '../../lib/buscadorServidor'
 
 const SUPA_URL = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL
 const SUPA_KEY = process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
@@ -2494,6 +2494,10 @@ async function handlerMultibacktest(req, res) {
     if (req.body?.buscador) {
       if (modoAsig !== 'concentrado') return res.status(400).json({ error: 'El buscador solo admite capital concentrado.' })
       const q = req.body.buscador, tope = (x, m) => Math.max(0, Math.min(m, Math.trunc(Number(x) || 0)))
+      if (q.mantener === true) {   // §437: comprar y mantener la lista, sin estrategia
+        const f = filaDeMantener({ assetResults, fechas: _commonDates(assetResults).filteredDates, desde: per.desde, hasta: per.hasta, capitalIni: cfg.capitalIni, comisiones: _com, mascara: _univ?.universo.mascara || null, sp500Data, qqqData })
+        return res.status(f.error ? 400 : 200).json(f)
+      }
       const fila = await filaDelBuscador({ assetResults, executedTrades: curves.executedTrades || [], fechas: _commonDates(assetResults).filteredDates, desde: per.desde, hasta: per.hasta,
         capitalIni: cfg.capitalIni, comisiones: _com, sizeRules, calculoPrioridad: calculoPrioridadDe(sizeRules), sp500Data, sp500DataTf, qqqData,
         definicion: esFuenteEditor(codeJs) ? codeJs.definicion : null, params: effectiveCfg, referencias: _refsFm,

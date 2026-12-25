@@ -4999,3 +4999,13 @@ Pedido por Sergi (24/12). El botón ☀/☾ cambia ya todas las pantallas, con l
 ## §436 — «Cruza» también se puede retrasar
 
 Hacía falta para pasar a tarjetas «23.3 EMA20 y MACD» (25/12), cuyo stop sube cuando el histograma del MACD lleva dos velas bajando. «Retrasar la señal N velas» sale ya en las filas con «cruza»: se cumple una sola vez, N velas después del cruce, si la condición ha seguido cumpliéndose. Se guarda como `{ c: 'cruza', de: { c: 'seguidas', n, de } }`; el motor ya lo calculaba. Lo guardado no cambia. Comprobación: `velas-seguidas.js`.
+
+## §437 — «Buy&Hold de la lista» en «Mejores combinaciones»
+
+Pedido por Sergi (25/12): ver lo que vale la elección de cada lista por sí sola, para no atribuir a la estrategia lo que pone la lista.
+
+- **Qué hace** (`lib/mantenerLista.js`): el primer día compra todos los valores de la lista a partes iguales y los mantiene hasta el último. Si la lista cambia, a la apertura vende lo que sale y ese dinero va solo a lo que entra (la regla del Buy&Hold de una vista en los planes, §277). Sin máscara (tus listas de hoy), quien aún no cotiza tiene su parte guardada. Con las comisiones de «Comparar»; sin impuestos ni dividendos, como el resto.
+- **Dónde:** se elige con las estrategias (`MANTENER`, id «buyhold», no está en la tabla strategies). Sus filas salen arriba como «Referencia», sin interruptor de «Para hoy», y no cuentan en «N prometedoras de M». No depende de las posiciones.
+- **Columna «Frente a la lista»** (también en «Validar», que calcula el Buy&Hold que falte): puntos al año de la estrategia menos ese Buy&Hold. El detalle pregunta «¿Mejora a mantener la lista?» y enseña las dos caídas.
+- **OJO:** en las vistas, la lista de cada lunes sale solo de empresas que existen hoy: el Buy&Hold también se beneficia de eso.
+- Las filas de antes no cambian. Comprobaciones: `buscador.js` (a mano: 1.650 €, 1.645,50 € con comisión, 1.560 € si un valor deja de cotizar) y `validar.js`.

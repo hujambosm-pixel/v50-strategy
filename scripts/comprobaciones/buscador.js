@@ -75,6 +75,21 @@ const txt = JSON.stringify, cerca = (a, b, e = 0.005) => Math.abs(a - b) < e
   const punt = P.creaPuntuador({ ...real.opciones, dataMap: dm, dateIdxMap: di }), cands = real.activos.flatMap(a => a.candidatos.map(x => { const y = { ...x }; delete y._ps; y._ps = punt(y); return y }))
   ok(A.asignaCartera(cands, real.opciones).ejecutadas.length === fila.ops, 'el reparto de las copias, con las operaciones reales, hace las mismas compras')
 
+  // §437: Buy&Hold de la lista. A mano, 1.000 €: el día 1, 500 € en A (a 10) y 500 € en B (a 20); el día 3 sale A (a 15 = 750 €) y entra C (a 50 = 15 acciones).
+  //   El último día, C a 60 (900 €) y B a 30 (750 €): 1.650 €. Con 1 € por compra: 49,9 × 15 = 748,50 → 14,95 de C → 897 + 24,95 × 30 = 748,50 → 1.645,50 €.
+  //   Si B deja de cotizar el día 2 (cierre, 22): 550 € más para C → 1.300 ÷ 50 × 60 = 1.560 €.
+  const ML = require(R + '/lib/mantenerLista.js').mantieneLista, F = ['2020-01-01', '2020-01-02', '2020-01-03', '2020-01-06'], ve = (l, i0 = 0) => l.map(([open, close], k) => ({ date: F[k + i0], open, close }))
+  const vA = ve([[10, 11], [12, 14], [15, 1], [1, 1]]), vB = ve([[20, 21], [21, 22], [23, 28], [29, 30]]), vC = ve([[40, 41], [42, 45], [50, 55], [56, 60]]), masc = { A: [[F[0], F[2]]], B: [[F[0], '9999-12-31']], C: [[F[2], '9999-12-31']] }
+  const man = (x) => ML({ activos: [{ symbol: 'A', data: vA }, { symbol: 'B', data: vB }, { symbol: 'C', data: vC }], fechas: F, mascara: masc, capitalIni: 1000, ...x }), fm = (x) => man(x).curva.at(-1).value
+  ok(cerca(fm({}), 1650, 1e-9) && cerca(man({}).curva[0].value, 1075, 1e-9) && man({}).ops === 3 && cerca(fm({ comisiones: { compra: 1 } }), 1645.5, 1e-9), `Buy&Hold de la lista, a mano: ${fm({})} € y, con 1 € por compra, ${fm({ comisiones: { compra: 1 } })} €`)
+  ok(cerca(fm({ activos: [{ symbol: 'A', data: vA }, { symbol: 'B', data: vB.slice(0, 2) }, { symbol: 'C', data: vC }] }), 1560, 1e-9), 'un valor que deja de cotizar se vende a su último cierre')
+  // Sin máscara: A y B el día 1 y C, que empieza a cotizar el día 3, con su parte guardada: 100 × 1 + (1.000 ÷ 3) × (0,1 + 1,5 + 1,2) = 933,33 €
+  ok(cerca(fm({ mascara: null, activos: [{ symbol: 'A', data: vA }, { symbol: 'B', data: vB }, { symbol: 'C', data: vC.slice(2) }] }), 1000 / 3 * 2.8, 1e-9), 'una lista de hoy: quien aún no cotiza tiene su parte guardada')
+  const cm = B.cuerpoDe({ estrategia: B.MANTENER, simbolos: sims, peticion: { regla: 'indice', n: null, nombre: 'X', conReferencias: true, mascara, elegidos: {} }, ajustes: B.ajustesPara(B.MANTENER, aj) }); cm.cfg.fromDate = dias[150]; cm.cfg.toDate = dias.at(-1)
+  const rm = await E.llama(H, { ...cm, buscador: { mantener: true } }), jm = JSON.parse(rm.cuerpo)
+  const libre = ML({ activos: sims.map(s => ({ symbol: s, data: dias.map((date, k) => ({ date, open: E.estado.foto[s].quote.open[k], close: E.estado.foto[s].quote.close[k] })).slice(150) })), fechas: dias.slice(150), mascara, capitalIni: 10000, comisiones: aj.comisiones }).curva.at(-1).value
+  ok(rm.status === 200 && cerca(jm.final, libre, 1e-6) && jm.azar === null && jm.sp && B.resultadoDe({ ...jm, estrategiaId: 'buyhold' }) === 'ref', `y por el servidor, sin estrategia: ${jm.final?.toFixed(2)} €${jm.error || ''}`)
+
   // 5 · La pantalla
   const React = require('react'), { createRoot } = require('react-dom/client'), Pan = require(R + '/components/backtesting/Buscador.js'), espera = async (g) => { for (let k = 0; k < 400; k++) { const x = g(); if (x) return x; await new Promise(r => setTimeout(r, 50)) } return null }
   const caja = document.createElement('div'); document.body.appendChild(caja)
@@ -93,19 +108,22 @@ const txt = JSON.stringify, cerca = (a, b, e = 0.005) => Math.abs(a - b) < e
     apiFetch: api, base: () => ({ url: 'u', headers: {}, fetch: async (u, o = {}) => /backtesting_combinaciones/.test(u) ? bd(u, o) : ({ ok: true, json: async () => /miembros/.test(u) ? [{ simbolo: 'AAA', simbolo_yahoo: 'AAA', nombre: 'A', desde: '2010-01-01', hasta: null, excluido_motivo: null }] : [{ simbolo: 'AAA' }] }) }), vista: 'buscar', onVista: () => {}, onAbrir: (x) => abiertas.push(x), almacen: alm }
   createRoot(caja).render(React.createElement(Pan.default, props))
   await espera(() => caja.conAtributo('data-buscar')[0] && !/Leyendo/.test(caja.textContent))
-  ok(/Calcular 2 combinaciones/.test(caja.textContent) && /¿Qué combinación gana al S&P 500\?/.test(caja.textContent), 'al empezar: dos estrategias de tarjetas (la de código, no) en el Nasdaq-100')
-  D.pulsa(caja.conAtributo('data-buscar')[0]); await espera(() => caja.conAtributo('data-fila').length === 2 && caja.conAtributo('data-buscar')[0])
+  ok(/Calcular 3 combinaciones/.test(caja.textContent) && /¿Qué combinación gana al S&P 500\?/.test(caja.textContent), 'al empezar: dos estrategias de tarjetas (la de código, no) y el Buy&Hold, en el Nasdaq-100')
+  D.pulsa(caja.conAtributo('data-buscar')[0]); await espera(() => caja.conAtributo('data-fila').length === 3 && caja.conAtributo('data-buscar')[0])
+  const ref0 = pedidas.shift()
+  ok(ref0.buscador.mantener === true && ref0.strategyId === null && ref0.isNoStrategy === true && caja.conAtributo('data-fila')[0].getAttribute('data-fila') === 'buyhold|ndx_todo' && caja.conAtributo('data-en-hoy').length === 2, 'el Buy&Hold de la lista, arriba, sin estrategia ni interruptor')
+  ok(caja.conAtributo('data-frente-lista').map(x => x.textContent).join() === '—,0,0,−' + (base.r[2] + 50).toFixed(1).replace('.', ','), 'frente a la lista: ' + caja.conAtributo('data-frente-lista').map(x => x.textContent).join(' '))
   ok(pedidas.length === 2 && pedidas[0].buscador.copias === B.COPIAS && pedidas[0].filtros.length === 0 && pedidas[0].cfg.fromDate === B.DESDE && pedidas[0].universo.regla === 'indice' && pedidas[0].comisiones.compra === 0.36, 'pide cada combinación con el cuerpo de «Comparar», sin filtros')
-  ok(caja.conAtributo('data-fila')[0].getAttribute('data-fila') === 'e1|ndx_todo' && caja.conAtributo('data-resultado', 'no').length === 1 && /comprar y mantener/.test(caja.textContent), 'la tabla: primero la que gana; la otra, «No gana al índice»')
-  ok(Object.keys(BD).length === 2 && !JSON.parse(guardado[B.CLAVE_BUSCADOR] || '{"filas":{}}').filas['e1|ndx_todo'], 'lo calculado se guarda en la base, no en el navegador')
+  ok(caja.conAtributo('data-fila')[1].getAttribute('data-fila') === 'e1|ndx_todo' && caja.conAtributo('data-resultado', 'no').length === 1 && /comprar y mantener/.test(caja.textContent), 'la tabla: primero la que gana; la otra, «No gana al índice»')
+  ok(Object.keys(BD).length === 3 && !JSON.parse(guardado[B.CLAVE_BUSCADOR] || '{"filas":{}}').filas['e1|ndx_todo'], 'lo calculado se guarda en la base, no en el navegador')
   D.pulsa(caja.conAtributo('data-buscar')[0]); await new Promise(r => setTimeout(r, 300)); await espera(() => caja.conAtributo('data-buscar')[0])
   ok(pedidas.length === 2, 'otra vez «Calcular»: lo ya calculado no se repite (está guardado)')
-  D.pulsa(caja.conAtributo('data-fila')[1]); await espera(() => /Q/.test(caja.conAtributo('data-detalle-buscador')[0].textContent.slice(0, 3)))
+  D.pulsa(caja.conAtributo('data-fila')[2]); await espera(() => /Q/.test(caja.conAtributo('data-detalle-buscador')[0].textContent.slice(0, 3)))
   ok(/No se calcula, porque no gana al índice/.test(caja.conAtributo('data-detalle-buscador')[0].textContent), 'pulsar una fila enseña su detalle')
   D.pulsa(caja.conAtributo('data-abrir-comparar')[0]); ok(abiertas[0]?.clave === 'e2|ndx_todo' && abiertas[0].ajustes.posiciones === 10, '«Abrir en Comparar» manda la fila')
   D.pulsa(caja.conAtributo('data-en-hoy')[0]); await espera(() => BD['e1|ndx_todo'].en_hoy && caja.conAtributo('data-en-hoy', 'si').length)
   ok(BD['e1|ndx_todo'].en_hoy === true && BD['e2|ndx_todo'].en_hoy === false && caja.conAtributo('data-en-hoy', 'si').length === 1, 'el interruptor de «Para hoy» se guarda')
-  ok(/-?\d|—/.test(caja.conAtributo('data-frente-azar')[0].textContent) && caja.conAtributo('data-frente-azar')[1].textContent === '—' && caja.conAtributo('data-pastilla-velas').length === 2, 'cada fila: frente al azar (la que no gana, —), sus velas y su fecha')
+  ok(/-?\d|—/.test(caja.conAtributo('data-frente-azar')[1].textContent) && caja.conAtributo('data-frente-azar')[2].textContent === '—' && caja.conAtributo('data-pastilla-velas').length === 2, 'cada fila: frente al azar (la que no gana, —), sus velas y su fecha')
   bd.falla = true; D.pulsa(caja.conAtributo('data-en-hoy')[0]); await espera(() => caja.conAtributo('data-aviso-base')[0]); bd.falla = false
   ok(caja.conAtributo('data-en-hoy', 'si').length === 1 && /caída/.test(caja.conAtributo('data-aviso-base')[0].textContent), 'si la base falla, lo dice y deja el interruptor como estaba')
   // Una vista: cambiar un filtro avisa y se vuelve a pedir; cambiar sus columnas, no.
@@ -117,14 +135,14 @@ const txt = JSON.stringify, cerca = (a, b, e = 0.005) => Math.abs(a - b) < e
   const avisa = (x) => x.conAtributo('data-fila', 'e1|vista:7')[0].conAtributo('data-antigua').map(y => y.getAttribute('title')).join()
   ok(avisa(a1) === '' && /Los filtros de esa vista han cambiado/.test(avisa(a2)) && /Esa vista del screener ya no existe/.test(avisa(a3)) && avisa(a4) === '', 'cambiar un filtro de la vista, o borrarla, lo avisa; mientras se leen, no')
   D.pulsa(a1.conAtributo('data-borrar-fila', 'e1|vista:7')[0]); await espera(() => !BD['e1|vista:7'])
-  ok(!BD['e1|vista:7'] && Object.keys(BD).length === 2, 'la papelera borra solo esa fila')
+  ok(!BD['e1|vista:7'] && Object.keys(BD).length === 3, 'la papelera borra solo esa fila')
   // Lo de antes, guardado en el navegador: se sube una vez.
   const viejo = { [B.CLAVE_BUSCADOR]: txt({ v: 1, filas: { 'e2|lista:a': { ...BD['e2|ndx_todo'].fila, clave: 'e2|lista:a', listaId: 'lista:a', lista: 'Tu lista «L»', tipo: 'hoy' } } }) }
   const c3 = document.createElement('div'); document.body.appendChild(c3); createRoot(c3).render(React.createElement(Pan.default, { ...props, almacen: { getItem: k => viejo[k] ?? null, setItem: (k, v) => { viejo[k] = v } } })); await espera(() => BD['e2|lista:a'] && !/e2\|lista/.test(viejo[B.CLAVE_BUSCADOR]))
   ok(BD['e2|lista:a'] && BD['e1|ndx_todo'].en_hoy === true && !/e2\|lista/.test(viejo[B.CLAVE_BUSCADOR]), 'lo que había en el navegador pasa a la base sin pisar lo que ya estaba')
   delete BD['e2|lista:a']
-  const c2 = document.createElement('div'); document.body.appendChild(c2); createRoot(c2).render(React.createElement(Pan.default, { ...props, estrategias: [{ ...est, definition: { ...DEF, stops: [] } }] })); await espera(() => c2.conAtributo('data-fila').length === 1)
-  ok(c2.conAtributo('data-fila').length === 1 && /La estrategia ha cambiado/.test(c2.textContent), 'si la estrategia cambia, la fila lo avisa; la de una borrada no sale')
+  const c2 = document.createElement('div'); document.body.appendChild(c2); createRoot(c2).render(React.createElement(Pan.default, { ...props, estrategias: [{ ...est, definition: { ...DEF, stops: [] } }] })); await espera(() => c2.conAtributo('data-fila').length === 2)
+  ok(c2.conAtributo('data-fila').length === 2 && /La estrategia ha cambiado/.test(c2.textContent), 'si la estrategia cambia, la fila lo avisa; la de una borrada no sale')
   console.log(fallos ? `buscador: ${fallos} FALLOS` : 'buscador: todo bien')
   process.exit(fallos ? 1 : 0)
 })().catch(e => { console.error('FALLO', e); process.exit(1) })
