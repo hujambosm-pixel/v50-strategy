@@ -1208,9 +1208,10 @@ function _metricasEjeCompleto(fechas, posiciones, capitalIni, ejeDibujo) {
         if (Number.isFinite(alto) && (p._max == null || alto > p._max)) { p._max = alto; p._maxFecha = barra.date }
       }
       const flot = (px != null && p.entryPx > 0) ? ((px - p.entryPx) / p.entryPx) * p.coste : 0
-      costeDia += p.coste
+      // §440: lo invertido, a su valor de HOY (lo que costó + lo que ha subido): con el coste, una posición que se dobla parecía media.
+      costeDia += p.coste + flot
       noRealDia += flot
-      costeAct.set(p.clave, (costeAct.get(p.clave) || 0) + p.coste)
+      costeAct.set(p.clave, (costeAct.get(p.clave) || 0) + p.coste + flot)
       flotAct.set(p.clave, (flotAct.get(p.clave) || 0) + flot)
       valorAct.set(p.clave, (valorAct.get(p.clave) || 0) + p.coste + flot)
     }
@@ -1516,7 +1517,7 @@ function _calcPriceMaxDD(data, startDate) {
 //             estrategia (_metricasEjeCompleto). Con un único activo esa curva ES la de la estrategia,
 //             así que el Max DD sale idéntico por construcción, no por casualidad.
 //   T.inv     días del eje COMPLETO con posición abierta en ese activo.
-//   Cap.inv%  media diaria de (coste de lo abierto en el activo / patrimonio flotante de la ESTRATEGIA):
+//   Cap.inv%  media diaria de (valor de mercado de lo abierto en el activo, §440 / patrimonio flotante de la ESTRATEGIA):
 //             mismo denominador para todos, así que los porcentajes por activo suman el de la estrategia.
 //   Cap.inv€  el mismo capital medio invertido, en euros. Sustituye a capInvertidoTotal, que sumaba el
 //             capital de entrada de todas las operaciones: rotación acumulada, el mismo euro contado

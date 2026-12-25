@@ -31,6 +31,12 @@ const txt = JSON.stringify
   const ops = (j, q) => (j.allTrades || []).filter(t => t.symbol === q).map(t => [t.entryDate, +(t.entryPx ?? t.entryPrice).toFixed(6), t.exitDate, +(t.exitPx ?? t.exitPrice).toFixed(6)]).sort()
   const sin = await pide([])
   ok(['AAA', 'BBB'].every(q => ops(sin, q).length === 1 && ops(sin, q)[0][0] === ini && ops(sin, q)[0][2] === fin), `sin filtros: una compra el primer día (${ini}) y hasta el último (${fin}) ${sin.error || ''}`)
+  // §440: el dinero invertido, a su valor de cada día: comprar y mantener es estar invertido al 100 %. A mano, 100 € en algo que va 10 → 20 → 40 y 100 €
+  //   parados: 100/200, 200/300 y 400/500 → media 65,56 % (a lo que costó saldría 50, 33 y 20 → 34,4 %).
+  const nD = dias.length - 200   // todos los días menos el último, que vende al cierre
+  ok(Math.abs(sin.avgCapOccupancy - 100 * (nD - 1) / nD) < 1e-6, `sin filtros, invertido al ${sin.avgCapOccupancy?.toFixed(2)} %`)
+  const dd = ['2020-01-01', '2020-01-02', '2020-01-03'], mc = require(R + '/lib/asignaCartera.js').metricasCartera([{ symbol: 'Z', entryDate: dd[0], exitDate: null, entryPrice: 10, _capitalAtEntry: 100, pnlSimple: 0 }], { Z: [10, 20, 40].map((close, k) => ({ date: dd[k], close })) }, dd, 200)
+  ok(Math.abs(mc.capInvPct - (50 + 200 / 3 + 80) / 3) < 1e-9, `a mano: ${mc.capInvPct.toFixed(2)} %`)
   // Lo que tiene que salir, calculado aquí: el filtro del día t (cierre sobre su EMA de 20) decide la apertura de t + 1.
   const cierra = (q) => E.estado.foto[q].quote.close, abre = (q) => E.estado.foto[q].quote.open, sobre = (q) => { const c = cierra(q), e = BT.calcEMA(c, 20); return (k) => e[k] == null || c[k] > e[k] }
   const esperadas = (q, libre) => { const out = []; let e = null; for (let k = 200; k < dias.length; k++) { if (e) { if (!libre(k)) { const j = Math.min(k + 1, dias.length - 1), fuera = k + 1 < dias.length ? abre(q)[j] : cierra(q)[k]; out.push([...e, dias[j], +fuera.toFixed(6)]); e = null } } else if (libre(k) && k + 1 < dias.length) e = [dias[k + 1], +abre(q)[k + 1].toFixed(6)] } if (e) out.push([...e, dias.at(-1), +cierra(q).at(-1).toFixed(6)]); return out.sort() }

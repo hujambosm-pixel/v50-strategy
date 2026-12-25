@@ -23,7 +23,10 @@ const CAMBIOS = [
   { de: '<div className="equity-bars">\n                {(()=>{\n                  const allT=mcSoloActivoSel(', a: '<div className="equity-bars" style={{gap:huecoBarras(mcSoloActivoSel(mcResult.allTrades||[]).length)}}>\n                {(()=>{\n                  const allT=mcSoloActivoSel(' },
 ]
 //   §423 · el nombre del universo «de cada momento» y, con una vista, sin el botón «B&H universo».
+//   §440 · el texto de ayuda de «Cap.inv€» y «Cap.inv%»: lo que valen las posiciones, no lo que costaron.
 const CAMBIOS_423 = [
+  { de: 'del coste de las posiciones abiertas.', a: 'de lo que valían ese día las posiciones abiertas.' },
+  { de: '100% = todo el capital invertido todos los días. En una fila', a: '100% = todo el capital invertido todos los días. Ejemplo: si compraste por 10.000 € y hoy vale 100.000 €, cuenta 100.000 €. En una fila' },
   { de: '{nombreUniverso(mcResult.universo.n,mcResult.universo.regla)}', a: '{nombreUniverso(mcResult.universo.n,mcResult.universo.regla,mcResult.universo.nombre)}' },
   { de: "                {key:'bhu',label:'B&H universo',color:'#ff7eb6',state:mcShowBHUniv,set:setMcShowBHUniv},\n", a: "                ...(mcResult.universo.regla==='vista'?[]:[{key:'bhu',label:'B&H universo',color:'#ff7eb6',state:mcShowBHUniv,set:setMcShowBHUniv}]),\n" },
 ]

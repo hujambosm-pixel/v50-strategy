@@ -5028,3 +5028,12 @@ Pedido por Sergi (25/12), para sustituir a «0 No Strategy».
 Al preguntar Sergi cómo se calcula una vista (25/12) se vio que «Mejores combinaciones» y «Validar» no decían algo que los planes y el Replay sí dicen: el PEG esperado solo se conoce desde el 17/06/2024. «Crecer a buen precio» y «Alerta de precio caro» se aplican SIN ese filtro en 2016–2024: son otra lista, más amplia. «Aguanta la corrección» no se conoce nunca (por eso esa vista da lo mismo que «Sin filtros»).
 
 - `avisoDePasado` (lib/buscador.js): ⚠ junto a la lista, y en el detalle. Ninguna cifra cambia. La comprobación exige que avise de TODO filtro que falte en las fotos.
+
+## §440 — «Capital invertido», a lo que vale y no a lo que costó
+
+Visto por Sergi (25/12): «Buy&Hold» salía invertido al 31,1 % y «B&H Diversif.» al 100 %. Cap.inv € y % medían el COSTE de las posiciones abiertas, partido por un patrimonio que sí crecía. Ahora cuentan su valor de cada día (coste + lo que han subido o bajado), en la cartera y por activo (`_metricasEjeCompleto` y su gemela `metricasCartera`).
+
+- **Cambia solo esa medida** (y lo que sale de ella: «Dinero invertido» en «Mejores combinaciones», «CAGR / capital invertido» en la prueba A). Ganancias, caídas y operaciones, iguales.
+- Degiro, compartido, 27/12/2016–24/12/2026: Buy&Hold 31,1 → 100 % · 23.2 51,0 → 77,8 · 23 57,1 → 62,7 · RSI cruces 48,5 → 50,2.
+- `MOTOR` = 3: las filas de «Mejores combinaciones» avisan y se rehacen.
+- La otra diferencia entre las dos (28,74 y 28,47 % al año) es buena: una compra a la apertura del primer día y la otra cuenta desde su cierre.
