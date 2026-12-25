@@ -42,6 +42,8 @@ paso comprar-mantener node "$DIR/comprar-mantener.js" < /dev/null
 tail -1 "$SAL/comprar-mantener.txt"
 paso valores-unico node "$DIR/valores-unico.js" < /dev/null
 tail -1 "$SAL/valores-unico.txt"
+paso impulse node "$DIR/impulse.js" < /dev/null
+tail -1 "$SAL/impulse.txt"
 paso espera-compra node "$DIR/espera-compra.js" < /dev/null
 tail -1 "$SAL/espera-compra.txt"
 paso borrar node "$DIR/borrar.js" < /dev/null
