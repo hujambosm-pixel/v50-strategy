@@ -7,7 +7,7 @@ import { normalizaFiltrosEntrada, hayFiltrosActivos, clavesAuxiliares, construir
 import { fetchAV, fetchAVDetalle, llamadasYahoo } from './datos'
 import { exigeAuth } from '../../lib/verificaJwt'
 import { conCachePrecios } from '../../lib/cachePreciosServidor'
-import { operacionesPorFiltro, esNoStrategyPorNombre } from '../../lib/operacionesPorFiltro'
+import { operacionesPorFiltro, esNoStrategyPorNombre, esCompraYMantiene } from '../../lib/operacionesPorFiltro'
 import { ajustaPreciosAVela, cuentaAjustados } from '../../lib/precioEnVela'
 import { ddPctDeOperacion, indicePorFecha } from '../../lib/ddOperacion'
 import { filtraPorEntrada } from '../../lib/filtroEntrada'
@@ -1920,6 +1920,7 @@ async function handlePortfolioMode(req, res) {
           // estrategia que entra al cierre decide CON ese cierre, asi que ahi el estado de su
           // propia vela si esta disponible. Ver lib/filtroEntrada.js.
           _entradaAlCierre: s.effectiveCfg?.entradaAlCierre === true,
+          _mantiene: esCompraYMantiene(s.codeJs?.definicion),   // §438
           _stratId:    s.id,
           _stratName:  s.name,
           _stratOrder: s.stratOrder,
@@ -1995,6 +1996,14 @@ async function handlePortfolioMode(req, res) {
           resolveSemanalActivo: (sym) => semanalPorSimbolo[sym] ?? null,
         })
 
+        // §438: «Buy&Hold» dentro de la multicartera: dentro mientras el filtro deja.
+        if (ar._mantiene) {
+          const meta = { _stratId: ar._stratId, _stratName: ar._stratName, _stratOrder: ar._stratOrder, _realSymbol: ar._realSymbol }
+          ar.trades = buildTrades(operacionesPorFiltro(ar.data, (f) => filtroActivoMap[f] !== false, { desde: ar.startDate }), slotCapital, 100, ar.data, _com).map(t => ({ ...t, ...meta }))
+          ar.capitalReinv = ar.trades.length ? ar.trades[ar.trades.length - 1].capitalTras : slotCapital
+          ar.gananciaSimple = ar.trades.reduce((s, t) => s + t.pnlSimple, 0)
+          continue
+        }
         const filtered = filtraPorEntrada(ar.trades, filtroActivoMap, assetDates,
           { entradaAlCierre: ar._entradaAlCierre === true })
         if (filtered.length !== ar.trades.length) {
@@ -2430,8 +2439,11 @@ async function handlerMultibacktest(req, res) {
         if (isNoStrategy !== _esNS) {
           console.warn(`[multibacktest] isNoStrategy del cliente (${isNoStrategy}) no coincide con el nombre de la fila ("${_stratNameMb}"): manda el servidor (${_esNS})`)
         }
-        if (_esNS && ar.trades.length === 0) {
-          const genRaw = operacionesPorFiltro(ar.data, (f) => filtroActivoMap[f] !== false, { desde: ar.startDate })
+        // §438: «Buy&Hold» (por su regla) hace lo mismo: su compra única se cambia por las que deja el filtro.
+        const _mantiene = esCompraYMantiene(codeJs?.definicion)
+        if (_mantiene || (_esNS && ar.trades.length === 0)) {
+          const genRaw = operacionesPorFiltro(ar.data, (f) => filtroActivoMap[f] !== false, { desde: ar.startDate, puedeEntrar: _enSenal ? (d) => admiteEntrada(_univ.universo.mascara, ar.symbol, d) : null })
+          if (_mantiene && !genRaw.length) { ar.trades = []; ar.capitalReinv = slotCapital; ar.gananciaSimple = 0 }
           if (genRaw.length) {
             ar.trades = buildTrades(genRaw, slotCapital, 100, ar.data, _com)
             ar.capitalReinv = ar.trades[ar.trades.length-1].capitalTras

@@ -5010,3 +5010,15 @@ Pedido por Sergi (25/12): ver lo que vale la elección de cada lista por sí sol
 - **OJO:** en las vistas, la lista de cada lunes sale solo de empresas que existen hoy: el Buy&Hold también se beneficia de eso.
 - **«¿Gana también sin X?»** (detalle): el valor que más pesa al final y lo que habría dado la lista sin él. En el Nasdaq-100, NVDA es el 42 % del final: 22,0 % al año con ella y 15,7 % sin ella (comprobado con una cuenta aparte).
 - Las filas de antes no cambian. Comprobaciones: `buscador.js` (a mano: 1.650 €, 1.645,50 € con comisión, 1.560 € si un valor deja de cotizar) y `validar.js`.
+
+## §438 — «Buy&Hold» como estrategia de tarjetas, que respeta los filtros
+
+Pedido por Sergi (25/12), para sustituir a «0 No Strategy».
+
+- **Condición «Siempre (comprar y mantener)»** (`siempre`, grupo «Calendario»). Con ella se puede guardar una estrategia sin venta ni stop; sin ella, sigue haciendo falta alguno.
+- **La regla** `esCompraYMantiene` (lib/operacionesPorFiltro.js): compra «Siempre», a la apertura, sin stops, ventas ni filtros propios. Se reconoce por la regla, no por el nombre.
+- **Backtesting › Comparar, multicartera y «Backtest de un valor»:** sin filtros, una compra el primer día hasta el final. Con filtros (de mercado, del activo o varios), las mismas operaciones que «0 No Strategy»: dentro mientras el filtro deja, fuera cuando bloquea; se decide al cierre y se actúa a la apertura siguiente. Con un universo que cambia, solo compra lo que está en la lista ese día.
+- **Las demás estrategias, como siempre:** el filtro solo decide si se compra (borra las entradas en días bloqueados), no vende.
+- **En los planes**, el filtro va en la señal: solo decide cuándo se compra. Para salir, una regla de la cartera.
+- **«Mejores combinaciones», «Validar» y el resumen de Estrategias** la miden como «Buy&Hold de la lista» (§437): la lista entera, no unas posiciones (`paraListas`).
+- Comprobación: `comprar-mantener.js` (con filtro de mercado, del activo y los dos, frente a una cuenta aparte).

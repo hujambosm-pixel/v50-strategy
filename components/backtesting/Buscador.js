@@ -10,7 +10,7 @@ import { Papelera } from '../VentanaPregunta'
 import { leerCombinaciones, guardarCombinaciones, encenderCombinacion, borrarCombinacion } from '../../lib/combinaciones'
 import { sinTildes } from '../../lib/builder/buscar'
 import { calculaCombinaciones } from '../../lib/calculaCombinaciones'
-import { DESDE, HASTA, PERIODOS, COPIAS, LISTON_AZAR, RESULTADOS, resultadoDe, ordenaFilas, listasParaBuscar, esDeTarjetas, intervaloDe, porQueAntigua, MANTENER, esMantener, claveMantener, leeBuscador, guardaBuscador } from '../../lib/buscador'
+import { DESDE, HASTA, PERIODOS, COPIAS, LISTON_AZAR, RESULTADOS, resultadoDe, ordenaFilas, listasParaBuscar, esDeTarjetas, intervaloDe, porQueAntigua, MANTENER, esMantener, paraListas, claveMantener, leeBuscador, guardaBuscador } from '../../lib/buscador'
 
 const LETRA = "system-ui,-apple-system,'Segoe UI',sans-serif"
 const T = 'var(--text)', G = '#a8bfd4', BORDE = 'var(--border)', F = 'var(--bg2)', AZ = '#00d4ff', VE = '#2fd08d', RO = '#ff6078', AM = '#ffcf5c'
@@ -162,7 +162,7 @@ export default function Buscador({ estrategias = [], vistas: vistasLeidas = null
   // Un cambio que va a la base: si falla, se deshace en pantalla y se dice.
   const enBase = async (clave, cambio, fn) => { const antes = filasRef.current[clave]; ponFilas(cambio); try { await fn(base()); setAvisoBase(null) } catch (e) { ponFilas(p => ({ ...p, [clave]: antes })); setAvisoBase(e.message) } }
   const guarda = (x) => { setG(p => { const n = typeof x === 'function' ? x(p) : { ...p, ...x }; if (alm) guardaBuscador(alm, n); return n }) }
-  const ests = useMemo(() => { const t = estrategias.filter(esDeTarjetas).map(s => ({ ...s, nombre: s.name })).sort((a, b) => a.name.localeCompare(b.name, 'es')); return t.length ? [{ ...MANTENER, nombre: MANTENER.name }, ...t] : t }, [estrategias])
+  const ests = useMemo(() => { const t = estrategias.filter(s => esDeTarjetas(s) && !esMantener(paraListas(s))).map(s => ({ ...s, nombre: s.name })).sort((a, b) => a.name.localeCompare(b.name, 'es')); return t.length ? [{ ...MANTENER, nombre: MANTENER.name }, ...t] : t }, [estrategias])
   const listas = useMemo(() => listasParaBuscar({ vistas, wlLists, watchlist }), [vistas, wlLists, watchlist])
   const eIds = (g.estrategias || ests.map(e => e.id)).filter(id => ests.some(e => e.id === id))
   const lIds = (g.listas || listas.filter(l => l.tipo !== 'hoy').slice(0, 3).map(l => l.id)).filter(id => listas.some(l => l.id === id))
