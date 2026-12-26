@@ -11,6 +11,7 @@ import { conTecnico, empresasDeFilas, leerFilasEmpresas, leerReferencias } from 
 import { cifrasTecnicas, MERCADO } from '../lib/screener/tecnico'
 import { accionesPara, juntaParaHoy, valoresDeLista } from '../lib/paraHoy'
 import { esDeTarjetas, intervaloDe, resultadoDe, RESULTADOS, claveDe } from '../lib/buscador'
+import { esCompraYMantiene } from '../lib/operacionesPorFiltro'
 import Ayuda from './BuilderAyuda'
 
 const LETRA = "system-ui,-apple-system,'Segoe UI',sans-serif"
@@ -133,16 +134,51 @@ export function lineasDePlan(plan) {
 const Par = ({ n, children, title }) => <div title={title} style={{ display: 'flex', gap: 10, padding: '3px 0' }}><span style={{ color: G }}>{n}</span><span style={{ marginLeft: 'auto', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{children}</span></div>
 const H3 = ({ children }) => <h3 style={{ fontSize: 13, fontWeight: 700, margin: '14px 0 4px', color: T }}>{children}</h3>
 
-export function FichaValor({ simbolo, nombre = '', estado: h, estrategias = [], arriesgo = null, capital = null, onAlerta, pide = pideDeVerdad }) {
+const CLAVE_HISTORIA = 'ficha.historia.abierta'
+const AYUDA_HISTORIA = `Lo que habría hecho cada estrategia en este valor, con todo el dinero en él, empezando sin nada comprado, sin comisiones ni impuestos, con las velas de cada una y sin los filtros que tengas puestos en el ⚙ del gráfico.
+
+CAGR: lo que ganó al año. Peor caída: lo máximo que llegó a bajar desde su punto más alto.
+
+NO DICE CUÁL IRÁ MEJOR. Medido con unos 680 valores entre 2016 y 2025: la que mejor había ido en un valor volvió a ser la mejor al año siguiente solo el 8 % de las veces (al azar, el 5 %). Con un solo valor hay pocas operaciones y pesa mucho la suerte.
+
+«Ver» la pone en el gráfico, con sus velas, y pasa a ser la estrategia activa.`
+// §455: la tabla «Cómo fue cada estrategia»: 3, 5 o 10 años, de mayor a menor CAGR, con comprar y mantener en su sitio.
+function HistoriaEstrategias({ simbolo, periodos, estrategias, activa, onUsar }) {
+  const [anios, setAnios] = useState(5), P = periodos.find(p => p.anios === anios) || periodos[0]
+  const filas = [{ id: '', n: 'Comprar y mantener', r: P.mantener, bh: true }, ...estrategias.filter(s => !esCompraYMantiene(s.definition)).map(s => ({ id: s.id, n: s.name, s, r: P.estrategias[s.id] }))].filter(o => o.r && !o.r.error).sort((x, y) => (y.r.cagr ?? -999) - (x.r.cagr ?? -999))
+  const th = { fontWeight: 400, color: G, fontSize: 12, padding: '4px 4px', textAlign: 'right' }, td = { padding: '5px 4px', textAlign: 'right', whiteSpace: 'nowrap', borderTop: `1px solid ${BORDE}`, fontVariantNumeric: 'tabular-nums' }
+  const corto = (Date.now() - Date.parse(P.desde)) / (365.25 * 864e5) < anios - 0.2
+  return <div data-historia={simbolo}>
+    <div style={{ display: 'flex', gap: 6, alignItems: 'center', margin: '8px 0 4px' }}>
+      {periodos.map(p => <button key={p.anios} type="button" data-anios={p.anios} aria-pressed={p.anios === P.anios} onClick={() => setAnios(p.anios)} style={{ ...boton, padding: '3px 9px', ...(p.anios === P.anios ? { border: `1px solid ${AZ}`, color: AZ } : {}) }}>{p.anios} años</button>)}
+      <Ayuda titulo="Cómo fue cada estrategia" texto={AYUDA_HISTORIA}/>
+    </div>
+    <p style={{ color: corto ? AM : G, margin: '2px 0 4px' }}>{corto ? 'Solo hay precios desde' : 'Desde'} el {P.desde.split('-').reverse().join('/')}. Es el pasado: no dice cuál irá mejor.</p>
+    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+      <thead><tr><th style={{ ...th, textAlign: 'left' }}>Estrategia</th><th style={th}>CAGR</th><th style={th}>Peor caída</th><th style={th}/></tr></thead>
+      <tbody>{filas.map(({ id, n, s, r, bh }) => { const on = !bh && String(id) === String(activa)
+        return <tr key={id || 'bh'} data-historia-fila={id || 'mantener'} style={bh ? { background: 'rgba(0,212,255,0.08)' } : undefined}>
+          <td style={{ ...td, textAlign: 'left', whiteSpace: 'normal', fontWeight: bh || on ? 700 : 400 }}>{n}{!bh && <div style={{ color: G, fontSize: 12, fontWeight: 400 }}>{intervaloDe(s) === 'semanal' ? 'semanal' : 'diaria'} · {r.ops === 1 ? '1 operación' : `${r.ops} operaciones`}</div>}</td>
+          <td style={{ ...td, color: r.ops === 0 ? G : color(r.cagr) }}>{r.ops === 0 ? '—' : `${sg(r.cagr)} %`}</td><td style={{ ...td, color: G }}>{r.ops === 0 ? '—' : `−${nu(r.caida, 0)} %`}</td>
+          <td style={td}>{bh || !onUsar ? null : on ? <span data-en-grafico style={{ color: VE, fontSize: 12 }}>activa</span> : <button type="button" data-usar-estrategia={id} title={`Pone «${n}» en el gráfico de ${simbolo}`} onClick={() => onUsar(s)} style={{ ...boton, padding: '2px 8px', fontSize: 12 }}>Ver</button>}</td>
+        </tr> })}</tbody>
+    </table>
+  </div>
+}
+// activa / onUsar(estrategia): la estrategia puesta en el gráfico y cómo ponerla (§455).
+export function FichaValor({ simbolo, nombre = '', estado: h, estrategias = [], arriesgo = null, capital = null, onAlerta, activa = null, onUsar = null, pide = pideDeVerdad }) {
   const x = h.filas.find(f => f.simbolo === simbolo), e = h.empresas.find(c => c.simbolo === simbolo), [k, setK] = useState(0), [hist, setHist] = useState(null)
+  const [abierta, setAbierta] = useState(false)
+  useEffect(() => { try { setAbierta(localStorage.getItem(CLAVE_HISTORIA) === '1') } catch (_) {} }, [])
   useEffect(() => { setK(0); setHist(null) }, [simbolo])
   const m = x?.motivos[Math.min(k, (x?.motivos.length || 1) - 1)], p = m?.plan, dinero = arriesgo > 0 ? arriesgo : 100, ac = p && accionesPara(p, dinero)
   const deTarjetas = estrategias.filter(esDeTarjetas), ult = h.resultados?.[simbolo], va = p && ult?.cierre ? (ult.cierre / p.entrada - 1) * 100 : null
   const verHistoria = async () => {
     if (hist) return
     const s = simbolo; setHist({ s, cargando: true })
-    try { const r = (await pide({ estrategias: deTarjetas.map(paraApi), simbolos: [s], historia: true }))[s]; if (r?.error) throw new Error(r.error); setHist(v => v?.s === s ? { s, ...r.historia } : v) } catch (er) { setHist(v => v?.s === s ? { s, error: er.message } : v) }
+    try { const r = (await pide({ estrategias: deTarjetas.map(paraApi), simbolos: [s], historia: true }))[s]; if (r?.error) throw new Error(r.error); setHist(v => v?.s === s ? { s, periodos: r.historia } : v) } catch (er) { setHist(v => v?.s === s ? { s, error: er.message } : v) }
   }
+  useEffect(() => { if (abierta && !hist && deTarjetas.length) verHistoria() }, [abierta, hist, simbolo, deTarjetas.length])
   return <div data-ficha-valor={simbolo} style={{ fontFamily: LETRA, fontSize: 13, lineHeight: 1.45, color: T, padding: '10px 12px' }}>
     <div style={{ display: 'flex', gap: 8, alignItems: 'baseline' }}><b style={{ fontSize: 16 }}>{simbolo}</b><span style={{ color: G }}>{e?.nombre || nombre}</span></div>
     {h.mercado != null && h.mercado < 0 && <div data-aviso-mercado style={{ color: AM, border: `1px solid ${AM}55`, background: `${AM}12`, borderRadius: 6, padding: '6px 9px', marginTop: 8 }}>⚠ El S&P 500 está por debajo de su media de 200 sesiones ({nu(h.mercado)} %).</div>}
@@ -174,13 +210,9 @@ export function FichaValor({ simbolo, nombre = '', estado: h, estrategias = [], 
       <Par n="PER" title="Años de beneficio que cuesta la empresa">{e.m?.per == null ? '—' : nu(e.m.per, 0)}</Par>
       <Par n="Más fuerte que el" title="Subida de los 12 últimos meses frente a las empresas del screener">{e.t?.frPct == null ? '—' : `${nu(e.t.frPct, 0)} % del screener`}</Par>
     </>}
-    {deTarjetas.length > 0 && <details style={{ marginTop: 14 }} onToggle={ev => { if (ev.currentTarget.open) verHistoria() }}>
-      <summary data-ver-historia style={{ cursor: 'pointer', color: AZ }}>Cómo fue cada estrategia en {simbolo}</summary>
-      {!hist || hist.cargando ? <p style={{ color: G }}>Calculando…</p> : hist.error ? <p style={{ color: AM }}>⚠ {hist.error}</p> : <>
-        <p style={{ color: G, margin: '6px 0' }}>Desde el {hist.desde.split('-').reverse().join('/')}, sin comisiones. Es el pasado: no dice cuál irá mejor.</p>
-        <Par n="Comprar y mantener"><span style={{ color: color(hist.mantener) }}>{sg(hist.mantener, 0)} %</span></Par>
-        {deTarjetas.map(s => ({ s, r: hist.estrategias[s.id] })).filter(o => o.r && !o.r.error).sort((a, b) => b.r.r - a.r.r).map(({ s, r }) => <Par key={s.id} n={<>{s.name} <span style={{ opacity: 0.75 }}>· {intervaloDe(s) === 'semanal' ? 'semanal' : 'diaria'} · {r.ops} op.</span></>}><span style={{ color: color(r.r) }}>{sg(r.r, 0)} %</span></Par>)}
-      </>}
-    </details>}
+    {deTarjetas.length > 0 && <div style={{ marginTop: 14 }}>
+      <button type="button" data-ver-historia aria-expanded={abierta} onClick={() => { const v = !abierta; setAbierta(v); try { localStorage.setItem(CLAVE_HISTORIA, v ? '1' : '0') } catch (_) {} }} style={{ ...boton, width: '100%', textAlign: 'left', color: AZ }}>{abierta ? '▾' : '▸'} Cómo fue cada estrategia en {simbolo}</button>
+      {abierta && (!hist || hist.cargando ? <p style={{ color: G }}>Calculando…</p> : hist.error ? <p style={{ color: AM }}>⚠ {hist.error}</p> : <HistoriaEstrategias simbolo={simbolo} periodos={hist.periodos} estrategias={deTarjetas} activa={activa} onUsar={onUsar}/>)}
+    </div>}
   </div>
 }

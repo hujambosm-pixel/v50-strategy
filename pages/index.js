@@ -58,7 +58,7 @@ import { listasParaBuscar, reglasDeReparto, intervaloDe, DESDE as BUSCAR_DESDE, 
 import { esUniversoBt, cargaUniversoBt, estadoUniversoBt, esUniversoConLista } from '../lib/universoBacktesting'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1527'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1528'.replace('Trading Simulator ','')
 import { curvasVelaAVela, caidaMaxima } from '../lib/ddVelaAVela'
 import { colorSigno, colorWinRate, colorFactor, COLOR_DRAWDOWN, COLOR_OPERACIONES, COLOR_TIEMPO, AYUDA_MAX_DD, STRAT_COMPARE_COLORS } from '../lib/coloresCifras'
 import PanelAsignacion from '../components/backtesting/PanelAsignacion'
@@ -5640,7 +5640,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1527</title>
+        <title>Trading Simulator V9.1528</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -5729,7 +5729,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1527
+            <span className="dot"/>Trading Simulator V9.1528
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}
@@ -7774,7 +7774,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                       form={formReplay} onForm={setFormReplay} cfg={cfgReplay} onCfg={setCfgReplay} auto={autoPanelReplay}
                       nombre={replayGuardado.nombre||nombreReplayDe(replay)} onNombre={nombraReplay} guardado={replayGuardado.estado} onMisReplays={abreMisReplays}/>}
                     {pesDer==='alertas'&&<PanelAlertas simbolo={simbolo} ahora={ultimoPrecio} estado={alertasN} onNueva={()=>abreNuevaAlerta(null)} onEditar={a=>setVentanaAlerta({inicial:a})} elegida={alertaElegida} estiloLineas={estiloLineas} onEstiloLineas={setEstiloLineas} onElegir={eligeAlertaLista} onElegirSalto={eligeSalto}/>}
-                    {pesDer==='ficha'&&<FichaValor simbolo={simMay} nombre={watchlist.find(w=>(w.symbol||'').toUpperCase()===simMay)?.name||''} estado={paraHoy} estrategias={strategies} arriesgo={arriesgoValor()} capital={capitalValor()} onAlerta={p=>abreNuevaAlerta(p)}/>}
+                    {pesDer==='ficha'&&<FichaValor simbolo={simMay} nombre={watchlist.find(w=>(w.symbol||'').toUpperCase()===simMay)?.name||''} estado={paraHoy} estrategias={strategies} arriesgo={arriesgoValor()} capital={capitalValor()} onAlerta={p=>abreNuevaAlerta(p)} activa={currentStratId} onUsar={s=>loadStrategy(s)}/>}
                     {pesDer==='resumen'&&<>
                     {/* Aviso de cobertura del backtest individual (ver avisoHistoricoIndiv): mismo chip ámbar */}
                     {avisoHistoricoIndiv&&<div title={`Se pidió desde ${fmtDate(avisoHistoricoIndiv.solicitadoDesde)}, pero ${result?.meta?.simbolo||simbolo} solo tiene datos desde el ${fmtDate(avisoHistoricoIndiv.realDesde)}: el backtest cubre menos años de los pedidos.\n\nCausas posibles: el activo empezó a cotizar más tarde, o la fuente de datos no tiene más histórico de ese activo. Con los datos disponibles no se puede distinguir cuál de las dos.\nLas métricas ya se calculan sobre el periodo realmente simulado.`}

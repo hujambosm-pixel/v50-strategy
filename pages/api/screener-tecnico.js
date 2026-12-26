@@ -35,12 +35,12 @@ async function guarda(simbolo, tecnico, jwt) {
 }
 
 // Las velas DIARIAS CERRADAS de los últimos ANIOS_TECNICO años de un símbolo (pasos 1 y 2 de arriba). También las usa
-// pages/api/screener-senales.js. Devuelve [] si no hay velas.
-export async function velasCerradasDe(simbolo, jwt) {
-  const urlRango = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(simbolo)}?interval=1d&range=${ANIOS_TECNICO}y`
+// pages/api/screener-senales.js. Devuelve [] si no hay velas. anios (§455): más historia, la que haya en la caché (la ficha, hasta 10 años).
+export async function velasCerradasDe(simbolo, jwt, anios = ANIOS_TECNICO) {
+  const urlRango = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(simbolo)}?interval=1d&range=${anios}y`
   let r = null
   try {
-    r = await diariasConCache(simbolo, ANIOS_TECNICO, { jwt, descarga: descargaYahoo, urlRango, tramoAnterior: false })
+    r = await diariasConCache(simbolo, anios, { jwt, descarga: descargaYahoo, urlRango, tramoAnterior: false })
   } catch (e) {
     console.log(`[screener-tecnico] ${simbolo}: ${e.message}; se sigue con la descarga de Yahoo`)
     r = null

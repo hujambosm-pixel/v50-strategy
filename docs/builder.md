@@ -5183,3 +5183,12 @@ dinero, compra solo lo que entra. Antes compraba solo hasta «máx. N» posicion
 - Al abrir la app ya no se recalculan las notas del ranking antiguo (ni su ajuste en Configuración › Ranking). A mano se siguen calculando en el mantenimiento
   de la Watchlist; `ranking_results` no se toca. Quedan usándolas: ese mantenimiento y el orden de los valores en el selector de Backtesting y planes.
 - Ninguna cifra cambia con los demás criterios.
+
+## §455 — La ficha del valor: cómo fue cada estrategia, a 3, 5 y 10 años
+
+- «Cómo fue cada estrategia en X» (ficha de la Watchlist): botones 3 / 5 / 10 años, CAGR y peor caída (con los cierres de cada día) de cada estrategia de tarjetas y de
+  comprar y mantener, de mayor a menor CAGR; «Ver» la pone como estrategia activa en el gráfico. Si se deja abierta, se abre sola en el siguiente valor.
+- `historiaDe` / `medidasDe` (lib/paraHoy.js): empieza sin nada, cada operación con todo el dinero, sin comisiones; con semanales, cada operación en su día (`enSuDia`).
+  /api/para-hoy con historia pide 15 años de velas (los que haya en la caché).
+- Sustituye a la idea del ranking («la mejor estrategia de cada valor»). Medido (26/12, 680 valores, 2016–2025): la mejor de los 5 años anteriores repite el 8 % de las veces
+  (azar, 5 %) y da casi lo mismo que la mejor de otro valor; por eso el aviso.
