@@ -5105,3 +5105,15 @@ Pedido por Sergi al ver la §446 (quedaba abajo del todo, no se veía dónde se 
 - Se elige mirando el pasado, sin apartar años para comprobarlo: la pantalla dice siempre «no está demostrada».
 - «Guardar como estrategia nueva» sustituye a «Abrir una copia con estos números»: solo sale si la casilla no es la tuya (o son otras velas), propone nombre, no deja repetirlo y la guarda sin salir de «Validar» (`guardaNueva`, components/BuilderPanel.js). La original no cambia.
 - Ninguna cifra cambia: el cálculo de cada casilla es el de la §446. Pruebas: `optimizacion.js` y `validar.js`.
+
+En la §447, además: el detalle enseña la peor caída del S&P 500 y el mapa dice qué día se calculó, con «Volver a calcular». Lo calculado no caduca: el periodo es fijo (2016–2025) y la clave cambia con la regla, la lista, las velas, el dinero, la comisión o la versión del cálculo.
+
+## §448 — Retirada «Backtest de un valor»
+
+Con el sí de Sergi (26/12), después de que su contenido tuviera otro sitio:
+
+- El gráfico, el resumen y las operaciones ya estaban en la Watchlist y en Risk Mgmt. Capital, periodo, comisiones, filtros y «Sin estrategia», en las barras del gráfico (§445).
+- Color y marcadores: 🎨 en cada fila de «Estrategias» (`components/AspectoEstrategia.js`). Guarda solo lo que se cambia; «El de siempre» quita los marcadores guardados. Si es la estrategia del gráfico, se vuelve a pedir.
+- No se llevan: el % por operación (el gráfico calcula siempre con el 100 %), el capital y los años de cada fila (mandan los del botón ⚙) y la tabla ⊞ de todas las estrategias, con las notas del ranking antiguo y el interruptor para desactivarlas (la sustituye la portada de «Estrategias»; ninguna estaba desactivada).
+- «Probar» de la Optimización antigua y del Editor abren el gráfico de la Watchlist. Borrados StrategyEditorPanel, StrategyManager y StrategiesManager (este último no se usaba).
+- Ninguna cifra cambia. Prueba: `aspecto.js`.

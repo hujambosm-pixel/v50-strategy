@@ -35,6 +35,7 @@ import { velasPorDefecto } from '../lib/condicionesSimulacion'
 import { IconoDuplicar } from './BuilderPestanas'
 import { Papelera } from './VentanaPregunta'
 import { VentanaBorrarEstrategia } from './BorrarEstrategia'
+import AspectoEstrategia from './AspectoEstrategia'
 
 export const PASOS_ESTRATEGIA = ['Crear la estrategia', 'Validarla en tus listas'], PASOS_ESTRATEGIA_CORTOS = ['Crear', 'Validar']
 // §140: los «?» de la portada de Planes (ejemplos con nombres inventados).
@@ -179,8 +180,8 @@ export const filaCopia = (s) => esDeCodigo(s) ? filaCopiaCodigo(s) : ({ id: null
 // para las pruebas): el editor ({ editor: fila }), «Validar» ({ azar: { estrategiaId } }) o el plan
 // de §48 ({ plan: { estrategiaId } }, components/BuilderPlan.js: desde «Validar» y la lista).
 // Las estrategias se abren aquí, en el paso 1: las de tarjetas en el editor por tarjetas y las de código (V9.1048) en el apartado
-// «Código de la estrategia». onAbrirEstrategia(s, 'editor') las abre en el Editor clásico (la pestaña «Editor»). onBacktestValor:
-// el enlace «Backtest de un valor» (la pestaña donde se ejecutan y se ven en el gráfico). abrir ({ fila, n }): la página pide
+// «Código de la estrategia». onAbrirEstrategia(s, 'editor') las abre en el Editor clásico (la pestaña «Editor»). onAspecto(estrategia, cambio):
+// §448, guarda su color y sus marcadores del gráfico. abrir ({ fila, n }): la página pide
 // abrir una estrategia (al pulsar su nombre en «Backtest de un valor»); cada n nuevo la abre. §55: { planId, n }, un plan en el paso 3. V9.1058: buscarInicial (para las pruebas de montaje): lo escrito en el buscador de «Mi trabajo».
 // §176: las pantallas del Builder dentro de un contenedor que pone las variables de color de su tono (display: contents: no cambia
 // la colocación). §184: el claro, ENCENDIDO (todas las pantallas del Builder listas); en claro, además, CSS_CLARO_BUILDER.
@@ -190,7 +191,7 @@ export default function BuilderPanel(props) {
   const t = TEMA_BUILDER_LISTO && props.tema === 'claro' ? 'claro' : 'oscuro'
   return <div data-tema-builder={t} style={{ display: 'contents', ...varsBuilder(t) }}>{t === 'claro' && <style>{CSS_CLARO_BUILDER}</style>}<PanelDelBuilder {...props}/></div>
 }
-function PanelDelBuilder({ ajustesCombi = null, onCombinaciones = null, estrategias = [], salida = null, onAbrirEstrategia, onAbrirTesis = null, onBacktestValor, onGuardada, datosIniciales = null, listasIniciales = null, visible, apiFetch, version, vistaInicial = null, abrir = null, comisiones = null, buscarInicial = '', datosLista = null, onIrAValor = null, tema = 'oscuro', zonaInicial = 'estrategias', ir = null, onZona = null }) {
+function PanelDelBuilder({ ajustesCombi = null, onCombinaciones = null, estrategias = [], salida = null, onAbrirEstrategia, onAbrirTesis = null, onAspecto = null, onGuardada, datosIniciales = null, listasIniciales = null, visible, apiFetch, version, vistaInicial = null, abrir = null, comisiones = null, buscarInicial = '', datosLista = null, onIrAValor = null, tema = 'oscuro', zonaInicial = 'estrategias', ir = null, onZona = null }) {
   // §58: planes y pruebasAzar (null: no se han podido leer; entonces la fila dice «—»).
   const [datos, setDatos] = useState(() => datosIniciales || { planes: [], combis: undefined, tesis: [], cargando: !datosIniciales, error: null })
   const [filasE, setFilasE] = useState(listasIniciales?.estrategias || null)
@@ -199,6 +200,7 @@ function PanelDelBuilder({ ajustesCombi = null, onCombinaciones = null, estrateg
   const [borrandoYa, setBorrandoYa] = useState(false)
   const [falloBorrar, setFalloBorrar] = useState(null)
   const [borradas, setBorradas] = useState([])   // lo recién borrado, hasta que la página recargue sus estrategias
+  const [aspecto, setAspecto] = useState(null)   // §448: 🎨 «Cómo se ve en el gráfico», de esa estrategia
   const [azar, setAzar] = useState(vistaInicial?.azar ? { ...vistaInicial.azar, n: 0 } : null)   // §429: «Validar», si está abierta
   const [plan, setPlan] = useState(vistaInicial?.plan ? { ...vistaInicial.plan, n: 0 } : null)   // §48: «Convertirla en plan» (paso 3), si está abierta
   const [editor, setEditor] = useState(vistaInicial?.editor ? { fila: vistaInicial.editor, n: 0 } : null)   // el paso 1 (editor por tarjetas), si está abierto
@@ -438,7 +440,6 @@ function PanelDelBuilder({ ajustesCombi = null, onCombinaciones = null, estrateg
           <span style={{ ...S.secundario, fontSize: 13 }}>Nueva estrategia:</span>
           <button data-boton="en-blanco" style={{ ...S.botonVerde, ...botonPeque }} onClick={() => abreEditor({ id: null, name: '', definition: VACIA(), params: {} })}>En blanco</button>
           <MenuPlantillas plantillas={disponibles} onElige={p => abreEditor({ id: null, name: p.definicion().nombre, definition: p.definicion(), params: { ...p.valores } })}/>
-          <button style={{ ...S.enlace, color: B.apagado, fontSize: 13, marginLeft: 8 }} onClick={() => onBacktestValor?.()} title="Donde las estrategias se ejecutan sobre un valor y se ven en el gráfico">Backtest de un valor</button>
         </span>
       </div>
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
@@ -466,7 +467,8 @@ function PanelDelBuilder({ ajustesCombi = null, onCombinaciones = null, estrateg
                     <td style={fila}><CeldaPlanes planes={f.planes || []} onAbrir={id => setPlan({ planId: id, n: Date.now() })}/></td>
                     <td data-celda-tesis style={{ ...fila, maxWidth: 200 }}><TesisEnlace lista={tesisDe(datos.tesis, 'estrategia', f.estrategia.id)} onAbrir={onAbrirTesis} corto/></td>
                     <td style={fila}>{f.toca?.accion ? <button data-toca style={{ ...S.enlace, fontSize: 13, fontWeight: 700 }} title={f.toca.nota} onClick={() => accion(f)}>{f.toca.texto}</button> : <span title={f.toca?.nota} style={{ color: B.apagado }}>{f.toca?.texto || '—'}</span>}</td>
-                    <td style={{ ...fila, width: 56 }}>
+                    <td style={{ ...fila, width: 80 }}>
+                      {onAspecto && <button data-aspecto-estrategia={f.estrategia.id} aria-label={`Cómo se ve ${f.nombre} en el gráfico`} title="Cómo se ve en el gráfico: color, flechas, líneas y etiquetas" style={{ ...iconoFila, fontSize: 13 }} onClick={() => setAspecto(f.estrategia)}>🎨</button>}
                       <button data-duplicar-estrategia={f.estrategia.id} aria-label={`Duplicar ${f.nombre}`} title="Duplicar: se abre una copia nueva, la original no cambia" style={iconoFila} onClick={() => abreEditor(filaCopia(f.estrategia))}><IconoDuplicar/></button>
                       <button data-borrar-estrategia={f.estrategia.id} aria-label={`Borrar ${f.nombre}`} title="Borrar esta estrategia" style={iconoFila} onClick={() => { setFalloBorrar(null); setBorrando(f) }}><Papelera tamano={15}/></button>
                     </td>
@@ -480,6 +482,7 @@ function PanelDelBuilder({ ajustesCombi = null, onCombinaciones = null, estrateg
           {hayDeCodigo && <div data-nota-codigo style={{ ...S.apagado, padding: '10px 12px' }}>Las estrategias de código no se pueden validar aquí. Para hacerlo, rehazla en tarjetas.</div>}
       </div>
       </>}
+      {aspecto && <AspectoEstrategia estrategia={aspecto} onCerrar={() => setAspecto(null)} onGuardar={async (cambio) => { const g = await onAspecto(aspecto, cambio); setGuardadas(p => p.map(x => String(x.id) === String(aspecto.id) ? { ...x, ...cambio, ...(g || {}) } : x)) }}/>}
       {borrando && <VentanaBorrarEstrategia nombre={borrando.estrategia.name} resultados={Object.values(datos.combis || {}).filter(f => String(f.estrategiaId) === String(borrando.estrategia.id)).length} planes={borrando.planes || []} ocupado={borrandoYa} fallo={falloBorrar}
         onCancelar={() => setBorrando(null)} onBorrar={borraEstrategia} onAbrirPlan={id => { setBorrando(null); setPlan({ planId: id, n: Date.now() }) }}/>}
     </div>

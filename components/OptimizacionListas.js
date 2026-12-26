@@ -1,6 +1,7 @@
 // components/OptimizacionListas.js — «Optimización», la segunda pestaña de «Validar» (docs/builder.md §446 y §447): el mapa de los números cercanos a
 // los de tu estrategia, en una de tus listas enteras; si la app recomienda otros; y si los tuyos son sólidos. El cálculo, en lib/optimizaListas.js.
 //   estrategia; lista (de listasParaBuscar); vistas; ajustes; ctx(): sesión; apiFetch; universos: memoria de listas compartida con «Validar».
+//   caidaSp: la peor caída del S&P 500 en los 10 años (de las filas de «Validar»), para lo calculado antes de guardarla.
 //   selectorLista: el desplegable de la lista (lo pone «Validar»). ocupado: true mientras «Validar» calcula. onMarcha(bool).
 //   nombres: los de tus estrategias (para no repetir). onGuardaNueva(definicion, nombre, intervalo): promesa de la estrategia creada { id, name }.
 //   onValidar(id): enseña esa estrategia en «¿Funciona en tus listas?».
@@ -10,7 +11,7 @@ import Ayuda from './BuilderAyuda'
 import { FilaVelas } from './BarraGrafico'
 import { DESDE, HASTA, intervaloDe } from '../lib/buscador'
 import { cargaUniversoBt, estadoUniversoBt } from '../lib/universoBacktesting'
-import { numerosDe, conNumeros, mapaDe, recomienda, veredicto, NIVELES, claveDeMapa, leeOptimiza, guardaCelda, calculaCelda, texto, MEJORA_MINIMA } from '../lib/optimizaListas'
+import { numerosDe, conNumeros, mapaDe, recomienda, veredicto, NIVELES, claveDeMapa, leeOptimiza, guardaCelda, borraMapa, calculaCelda, texto, MEJORA_MINIMA } from '../lib/optimizaListas'
 
 const AYUDA_SOLIDA = `Mira qué habría pasado con números casi iguales a los tuyos.
 
@@ -35,7 +36,7 @@ const nu = (x, d = 1) => Number.isFinite(x) ? x.toLocaleString('es-ES', { minimu
 // Del rojo (8 puntos por debajo del S&P 500) al verde (8 por encima), pasando por crema. Con texto oscuro en los dos tonos.
 export const colorCasilla = (v, sp) => { const t = Math.max(-1, Math.min(1, (v - sp) / 8)); return t < 0 ? `rgb(240,${Math.round(225 + 85 * t)},${Math.round(190 + 40 * t)})` : `rgb(${Math.round(232 - 132 * t)},${Math.round(228 - 8 * t)},${Math.round(190 - 40 * t)})` }
 
-export default function OptimizacionListas({ estrategia, lista, vistas = [], ajustes, ctx, apiFetch, universos, selectorLista = null, ocupado = false, onMarcha = () => {}, nombres = [], onGuardaNueva = null, onValidar = null, almacen = null }) {
+export default function OptimizacionListas({ estrategia, lista, vistas = [], ajustes, ctx, apiFetch, universos, selectorLista = null, caidaSp = null, ocupado = false, onMarcha = () => {}, nombres = [], onGuardaNueva = null, onValidar = null, almacen = null }) {
   const def = estrategia.definition, numeros = useMemo(() => numerosDe(def), [def])
   const [ida, setIda] = useState(null), [idb, setIdb] = useState(''), [iv, setIv] = useState(intervaloDe(estrategia)), [sel, setSel] = useState(null), [marcha, setMarcha] = useState(null), [fallo, setFallo] = useState(null), [n, setN] = useState(0)
   const [nueva, setNueva] = useState(null)   // { nombre, guardando?, fallo?, hecha? }: «Guardar como estrategia nueva»
@@ -56,10 +57,12 @@ export default function OptimizacionListas({ estrategia, lista, vistas = [], aju
   const nombreNuevo = `${estrategia.name} · ${[[a, elegida.x], [b, elegida.y]].filter(([k, x]) => k && x !== k.valor).map(([k, x]) => `${k.corto} ${texto(x)}`).join(', ') || (iv === 'semanal' ? 'semanales' : 'diarias')}`
   const mira = (c) => { setSel(c); setNueva(null) }
 
-  const calcula = async () => {
+  const cuando = mapa?.cuando ? new Date(mapa.cuando) : null, spd = Number.isFinite(re?.spd?.[2]) ? re.spd[2] : caidaSp
+  const calcula = async (deCero = false) => {
     para.current = false; setFallo(null); setSel(null); setNueva(null); onMarcha(true)
     try {
       let hechas = 0; setMarcha({ hechas, total: faltan.length })
+      if (deCero) { borraMapa(guardado(), clave); setN(x => x + 1) }
       let simbolos = lista.simbolos, peticion = null
       if (lista.universo !== 'manual') {
         const cu = `${lista.id}|${lista.regla}`
@@ -69,7 +72,7 @@ export default function OptimizacionListas({ estrategia, lista, vistas = [], aju
         simbolos = u.universo.simbolos; peticion = u.peticion
       }
       // Lo ya guardado y lo que se va calculando: al acabar una vuelta, el mapa puede pedir más números por un borde (§447).
-      const ya = { ...(mapa?.celdas || {}) }
+      const ya = deCero ? {} : { ...(mapa?.celdas || {}) }
       for (;;) {
         // Primero la tuya y las parecidas: así el resultado sale antes.
         const orden = mapaDe(a, b, c => ya[c.clave] || null).celdas.filter(c => !ya[c.clave]).sort((p, q) => (q.tuya ? 2 : q.vecina ? 1 : 0) - (p.tuya ? 2 : p.vecina ? 1 : 0))
@@ -117,7 +120,7 @@ export default function OptimizacionListas({ estrategia, lista, vistas = [], aju
         <span style={{ ...S.secundario, marginLeft: 8 }}>Velas</span>
         <span style={{ display: 'inline-flex', pointerEvents: quieto ? 'none' : undefined, opacity: quieto ? 0.6 : 1 }}><FilaVelas valor={iv} porDefecto={intervaloDe(estrategia)} nombre={estrategia.name} solo={['diario', 'semanal']} data="velas-opt" onCambia={k => { if (!quieto) { setIv(k); mira(null) } }}/></span>
         {marcha ? <><button type="button" data-parar-opt style={S.boton} onClick={() => { para.current = true }}>■ Parar</button><span data-marcha-opt style={S.secundario}>{avance}</span></>
-          : faltan.length > 0 && <button type="button" data-calcular-opt disabled={ocupado || !ctx} style={ocupado || !ctx ? S.botonDesactivado : S.botonVerde} onClick={calcula}>▶ Calcular {faltan.length} {faltan.length === 1 ? 'casilla' : 'casillas'}</button>}
+          : faltan.length > 0 && <button type="button" data-calcular-opt disabled={ocupado || !ctx} style={ocupado || !ctx ? S.botonDesactivado : S.botonVerde} onClick={() => calcula()}>▶ Calcular {faltan.length} {faltan.length === 1 ? 'casilla' : 'casillas'}</button>}
       </div>
       {fallo && <div role="status" data-fallo-opt style={{ color: C.amarillo, marginBottom: 10 }}>⚠ No se ha podido calcular. {fallo}</div>}
       <div style={{ display: 'flex', gap: 26, flexWrap: 'wrap', alignItems: 'flex-start' }}>
@@ -136,6 +139,7 @@ export default function OptimizacionListas({ estrategia, lista, vistas = [], aju
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ color: oro, fontSize: 18, lineHeight: 1, textShadow: '0 0 2px #000, 0 0 1px #000' }}>★</span>Tu estrategia</span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><span style={{ width: 20, height: 16, borderRadius: 4, background: '#cfe0b0', outline: `3px solid ${C.azul}` }}/>La que estás mirando</span></div>
           <div style={{ ...S.apagado, marginTop: 8 }}>Lo que gana al año, en %, de 2016 a 2025.{Number.isFinite(sp) ? ` El S&P 500, un ${nu(sp)} %.` : ''}{hayNuevas ? ' «Añadida»: lo mejor quedaba en un borde, y la app calcula más números por ese lado para comprobarlo.' : ''}</div>
+          {cuando && !marcha && <div data-cuando-opt style={{ ...S.apagado, marginTop: 6 }}>Calculado el {cuando.toLocaleDateString('es-ES')} y guardado en este navegador. No caduca: si cambias la regla de la estrategia, los filtros de la vista, el dinero o la comisión, la app te pide calcularlo de nuevo. <button type="button" data-rehacer-opt disabled={quieto || !ctx} style={{ ...S.enlace, fontSize: 13 }} title="Borra este mapa y lo calcula entero otra vez, con los datos de hoy" onClick={() => calcula(true)}>Volver a calcular</button></div>}
         </div>
         <div style={{ flex: '2 1 340px', minWidth: 0 }}>
           {reco && <div data-recomendacion={reco.celda ? 'otra' : 'tuya'} style={{ border: `1px solid ${reco.celda ? C.verde : C.amarillo}`, borderRadius: 9, padding: '10px 14px', marginBottom: 14 }}>
@@ -151,8 +155,8 @@ export default function OptimizacionListas({ estrategia, lista, vistas = [], aju
             <table style={{ width: '100%', borderCollapse: 'collapse', margin: '4px 0 8px' }}><tbody>
               <tr>{['', 'Esta', '★ La tuya', 'S&P 500'].map(x => <th key={x} style={{ ...celda, color: B.secundario, fontWeight: 600, fontSize: 12 }}>{x}</th>)}</tr>
               {['2016–2020', '2021–2025', 'Los 10 años'].map((x, k) => { const y = T?.r?.[k]; return <tr key={x}><td style={{ ...celda, textAlign: 'left' }}>{x}</td><td style={{ ...celda, fontWeight: 700, color: elegida.tuya || !Number.isFinite(y) ? undefined : re.r[k] > y ? C.verde : C.rojo }}>{pct(re.r[k])}</td><td style={celda}>{pct(y)}</td><td style={{ ...celda, color: B.secundario }}>{pct(re.sp?.[k])}</td></tr> })}
-              <tr><td style={{ ...celda, textAlign: 'left' }}>Peor caída</td><td style={celda}>−{pct(re.d[2])}</td><td style={celda}>{T?.d ? `−${pct(T.d[2])}` : '—'}</td><td style={{ ...celda, color: B.secundario }}>{re.spd ? `−${pct(re.spd[2])}` : ''}</td></tr>
-              <tr><td style={{ ...celda, textAlign: 'left' }}>Operaciones</td><td style={celda}>{re.ops}</td><td style={celda}>{T?.ops ?? '—'}</td><td style={celda}/></tr></tbody></table>
+              <tr><td style={{ ...celda, textAlign: 'left' }}>Peor caída</td><td style={celda}>−{pct(re.d[2])}</td><td style={celda}>{T?.d ? `−${pct(T.d[2])}` : '—'}</td><td style={{ ...celda, color: B.secundario }}>{Number.isFinite(spd) ? `−${pct(spd)}` : '—'}</td></tr>
+              <tr><td style={{ ...celda, textAlign: 'left' }}>Operaciones</td><td style={celda}>{re.ops}</td><td style={celda}>{T?.ops ?? '—'}</td><td title="Se compra el primer día y se mantiene" style={{ ...celda, color: B.secundario }}>1</td></tr></tbody></table>
             {otra && onGuardaNueva && (nueva?.hecha ? <div data-guardada-opt role="status" style={{ color: C.verde }}>✓ Guardada como «{nueva.hecha.name}». La original no cambia.{onValidar && <> <button type="button" data-validar-nueva style={{ ...S.enlace, fontSize: 13 }} onClick={() => onValidar(nueva.hecha.id)}>Validarla en tus listas ›</button></>}</div>
               : nueva ? <div data-form-nueva><label style={{ display: 'block', color: B.secundario }}>Nombre de la estrategia nueva
                   <input data-nombre-nueva autoFocus disabled={nueva.guardando} value={nueva.nombre} onChange={e => setNueva(p => ({ ...p, nombre: e.target.value, fallo: null }))} onKeyDown={e => { if (e.key === 'Enter') guarda(); if (e.key === 'Escape') { e.stopPropagation(); setNueva(null) } }}

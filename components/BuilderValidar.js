@@ -136,7 +136,7 @@ export default function BuilderValidar({ estrategias = [], estrategiaId = null, 
           {listaOpt ? <OptimizacionListas key={`${est.id}|${listaOpt.id}`} estrategia={est} lista={listaOpt} vistas={vistas || []} ajustes={ajustes} ctx={ctx} apiFetch={apiFetch} universos={universos} ocupado={!!marcha} onMarcha={siVivo(setOptimizando)} almacen={deps?.almacen || null}
             selectorLista={<span style={{ pointerEvents: quieto ? 'none' : undefined, opacity: quieto ? 0.6 : 1 }}><DesplegableBuscador data="lista-opt" tipo="lista" ancho={360} etiqueta={listaOpt.nombre} elegida={listaOpt.id} placeholder="Buscar una lista…" title="La lista en la que se prueban los números" onElige={setListaOptId}
               opciones={listasOpt.map(l => { const f = mias.find(x => x.listaId === l.id); return { valor: l.id, texto: l.nombre, nota: f && !antiguaDe(f) ? `${nu(f.r[2])} % al año` : 'sin calcular' } })}/></span>}
-            nombres={estrategias.map(s => s.name)} onGuardaNueva={onGuardaNueva ? (def, nombre, iv) => onGuardaNueva(tuya, def, nombre, iv) : null} onValidar={(id) => { eligeEstrategia(id); setPestana('listas') }}/>
+            caidaSp={Object.values(filas).find(f => Number.isFinite(f.sp?.d?.[2]))?.sp.d[2] ?? null} nombres={estrategias.map(s => s.name)} onGuardaNueva={onGuardaNueva ? (def, nombre, iv) => onGuardaNueva(tuya, def, nombre, iv) : null} onValidar={(id) => { eligeEstrategia(id); setPestana('listas') }}/>
             : <div style={S.secundario}>{fallo ? `⚠ ${fallo}` : 'Leyendo tus listas…'}</div>}
         </div>}
       </>}

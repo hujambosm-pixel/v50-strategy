@@ -59,7 +59,7 @@ import { listasParaBuscar, reglasDeReparto, intervaloDe, DESDE as BUSCAR_DESDE, 
 import { esUniversoBt, cargaUniversoBt, estadoUniversoBt, esUniversoConLista } from '../lib/universoBacktesting'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1520'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1521'.replace('Trading Simulator ','')
 // memo: una vez montada, la pantalla 🎯 se queda montada (oculta) al cambiar de sección; así no se vuelve a pintar
 // con cada render de la página mientras sus props no cambien (todas son estables: estado, apiFetch y onProbarOptimiza).
 const OptimizacionPanelMemo = memo(OptimizacionPanel)
@@ -94,17 +94,13 @@ import { lineasDeAlertas, reglaArrastrada, alertaNueva, velaDeSalto, precioDeAle
 import { esHoras } from '../lib/alertas/motor'
 import { velasAlerta } from '../lib/alertas/horas'
 import { alertaDeDibujo, esAlertaDibujo } from '../lib/alertas/dibujo'   // §388: la 🔔 de la barrita de una línea
-import StrategiesManager from '../components/StrategiesManager'
-import StrategyEditorPanel from '../components/StrategyEditorPanel'
 import EditorPanel from '../components/EditorPanel'
 import BuilderPanel from '../components/BuilderPanel'
 import TesisPanel from '../components/TesisPanel'
 import ScreenerPanel from '../components/ScreenerPanel'
 import { esDefinicionEditor } from '../lib/editor/fuente'
-import { preparaGuardado } from '../lib/editor/guardar'
 import { useSenalesWatchlist, PastillasSenales, VentanaSenal as VentanaSenalWl, VentanaListaSenales, comoCondiciones, comoEstado } from '../components/SenalesWatchlist'   // §368: los puntos de colores salen de las señales
 import WatchlistManager from '../components/WatchlistManager'
-import StrategyManager from '../components/StrategyManager'
 import ConLimpiar, { BotonLimpiar } from '../components/LimpiarBusqueda'
 import ProteccionPanel from '../components/ProteccionPanel'
 import Buscador, { PestanasBacktesting } from '../components/backtesting/Buscador'
@@ -565,10 +561,6 @@ async function upsertStrategy(item) {
   if(!res.ok){const t=await res.text();throw new Error(`Error guardando estrategia: ${t}`)}
   return (await res.json())[0]
 }
-async function deleteStrategy(id) {
-  const res=await fetch(`${getSupaUrl()}/rest/v1/strategies?id=eq.${id}`,{method:'DELETE',headers:getSupaH()})
-  if(!res.ok) throw new Error('Error eliminando estrategia')
-}
 
 
 
@@ -864,8 +856,6 @@ export default function Home() {
   useEffect(()=>{ guardarFiltros(filtros) },[filtros])
   // Se auto-despliega solo el ámbito que traiga filtros activos de otra sesión: así no pasan
   // desapercibidos bajo una cabecera plegada. Con los defaults de fábrica siguen colapsados.
-  const [filtrosOpen,setFiltrosOpen]=useState(()=>filtrosBoot.restaurado&&hayFiltroActivo(filtrosBoot.filtros,'mercado'))
-  const [filtrosActivoOpen,setFiltrosActivoOpen]=useState(()=>filtrosBoot.restaurado&&hayFiltroActivo(filtrosBoot.filtros,'activo'))
   const [result,setResult]=useState(null),[loading,setLoading]=useState(false),[error,setError]=useState(null)
   // Símbolos que operaron SIN los filtros de ámbito activo porque su serie semanal no se pudo
   // descargar. El backend lo manda en avisosFiltros y OMITE el campo cuando no hay nada que avisar,
@@ -954,9 +944,6 @@ export default function Home() {
   const strategiesRef=useRef([])
   useEffect(()=>{strategiesRef.current=strategies},[strategies])
   const [strLoading,setStrLoading]=useState(true)
-  const [editingStr,setEditingStr]=useState(null)
-  const [strForm,setStrForm]=useState({})
-  const [strSaving,setStrSaving]=useState(false)
   // ── Strategy Builder ──
   const [stratName, setStratName]     = useState('')
   const [stratDesc, setStratDesc]     = useState('')
@@ -1080,8 +1067,7 @@ export default function Home() {
   const [stratDropOpen,setStratDropOpen]=useState(false)
   // Panel de gestión de Watchlist (reemplaza el área de gráfico)
   const [showWlManager,setShowWlManager]=useState(false)
-  const [showStratManager,setShowStratManager]=useState(false)
-  const [stratManagerReturn,setStratManagerReturn]=useState(false) // volver al StrategyManager al cerrar editor
+  const [aspectoN,setAspectoN]=useState(0)   // §448: al cambiar cómo se ve la estrategia del gráfico, se vuelve a pedir
   // Tooltip flotante del Watchlist — {x, y, symbol} | null
   // Escala del score (suelos/techos por percentil del universo completo + pesos), retenida por
   // refreshWlData para poder desglosar el score en el tooltip sin recalcular nada por fila.
@@ -3164,7 +3150,7 @@ export default function Home() {
             if(defId){
               const match=data.find(s=>String(s.id)===String(defId))
               if(match){
-                loadStrategyLegacy(match,{navigateToConfig:false})
+                loadStrategyLegacy(match,{irAlGrafico:false})
               } else {
                 try{const _s=JSON.parse(localStorage.getItem('v50_settings')||'{}');delete _s.defaultStrategyId;localStorage.setItem('v50_settings',JSON.stringify(_s))}catch(_){}
                 stopStrategy({skipDebounce:false})
@@ -3250,134 +3236,6 @@ export default function Home() {
     const sym=simbolo||''
     const nm=sym?lookupName(sym)||'':''
     openEditItem({id:null,symbol:sym,name:nm,group_name:'Acciones',list_ids:[],favorite:false,observations:''})
-  }
-
-  // Abrir editor estrategia
-  const openEditStr=(s)=>{
-    setEditingStr(s)
-    // Ocultar meta-params (intervalo) del textarea — se gestionan por badge D/S
-    let paramsDisplay=s.params||''
-    try{
-      const p=typeof s.params==='string'?JSON.parse(s.params||'{}'):(s.params||{})
-      const {intervalo:_iv,...rest}=p
-      paramsDisplay=Object.keys(rest).length?JSON.stringify(rest,null,2):''
-    }catch(_){}
-    setStrForm({
-      name:s.name||'',
-      years:s.years||5,
-      capital_ini:s.capital_ini||(()=>{try{return JSON.parse(localStorage.getItem('v50_settings')||'{}')?.defaultCapital||10000}catch(_){return 10000}})(),
-      allocation_pct:s.allocation_pct||100,
-      color:s.color||'#00d4ff',
-      observations:s.observations||'',
-      description:s.description||'',
-      params:paramsDisplay,
-      code_js:s.code_js||'',
-      code_pine:s.code_pine||'',
-      summary:s.summary||'',
-      visuals:s.visuals||'',
-      // _intervalo: meta-param extraído de params.intervalo — se gestiona con el badge D/S del editor
-      _intervalo:(()=>{try{const p=typeof s.params==='string'?JSON.parse(s.params||'{}'):(s.params||{});return p.intervalo||'diario'}catch(_){return 'diario'}})(),
-    })
-  }
-  const closeEditStr=()=>{
-    if(stratManagerReturn){setShowStratManager(true);setStratManagerReturn(false)}
-    setEditingStr(null);setStrForm({})
-  }
-  // codeLimpio llega del editor cuando ha quitado una valla de Markdown del código (ver
-  // lib/validaCodeJs.js). Viene por argumento y no por strForm porque setStrForm no ha surtido
-  // efecto todavía en este tick. Si no llega, se guarda strForm tal cual, como siempre.
-  // Una estrategia del editor visual (docs/editor-visual.md, E5) se guarda sin code_js, con su definición (la copia la
-  // necesita) y en params los valores validados contra ella (lib/editor/guardar.js), más el intervalo de siempre.
-  const paraEditor=(payload)=>{
-    if(!esDefinicionEditor(editingStr?.definition)) return
-    let p={}; try{p=payload.params?JSON.parse(payload.params):{}}catch(_){}
-    const {intervalo,...valores}=p
-    const g=preparaGuardado(editingStr.definition,valores)
-    if(!g.ok) throw new Error(g.errores.join(' '))
-    payload.code_js=null
-    payload.definition=editingStr.definition
-    payload.params=JSON.stringify(intervalo?{...g.params,intervalo}:g.params)
-  }
-  const saveEditStr=async(codeLimpio)=>{
-    setStrSaving(true)
-    try{
-      // Restaurar meta-params (intervalo) desde editingStr antes de guardar
-      let mergedParams=strForm.params||''
-      try{
-        const newP=strForm.params?.trim()?JSON.parse(strForm.params):{}
-        const oldP=typeof editingStr?.params==='string'?JSON.parse(editingStr.params||'{}'):(editingStr?.params||{})
-        const iv=strForm._intervalo||oldP.intervalo
-        if(iv) newP.intervalo=iv
-        mergedParams=JSON.stringify(newP)
-      }catch(_){}
-      const payload={
-        ...strForm,
-        ...(codeLimpio!=null?{code_js:codeLimpio}:{}),
-        params:mergedParams,
-        id:editingStr?.id||undefined,
-        years:Number(strForm.years||5),
-        capital_ini:Number(strForm.capital_ini||(()=>{try{return JSON.parse(localStorage.getItem('v50_settings')||'{}')?.defaultCapital||1000}catch(_){return 1000}})()),
-        allocation_pct:Number(strForm.allocation_pct||100),
-      }
-      paraEditor(payload)
-      const saved=await upsertStrategy(payload)
-      reloadStrategies(); closeEditStr()
-      if(saved?.id) run(simbolo,{strategyId:saved.id,capital_ini:Number(payload.capital_ini),years:Number(payload.years),allocation_pct:Number(payload.allocation_pct||100),filtros:filtrosBackend})
-    }catch(e){alert('Error: '+e.message)}
-    finally{setStrSaving(false)}
-  }
-  // V9.1048: el panel de «Backtest de un valor» solo cambia lo de ejecución. Se mandan SOLO esos campos, y params solo si cambia
-  // la temporalidad (el mismo objeto con intervalo cambiado): el código, los parámetros y la descripción no se tocan.
-  const saveEjecucionStr=async()=>{
-    if(!editingStr?.id){closeEditStr();return}
-    setStrSaving(true)
-    try{
-      const payload={id:editingStr.id}
-      const num=(x)=>Number(x)
-      if((strForm.color||'')!==(editingStr.color||'')) payload.color=strForm.color
-      if(num(strForm.capital_ini)!==num(editingStr.capital_ini)) payload.capital_ini=num(strForm.capital_ini||10000)
-      if(num(strForm.allocation_pct)!==num(editingStr.allocation_pct||100)) payload.allocation_pct=num(strForm.allocation_pct||100)
-      if(num(strForm.years)!==num(editingStr.years||5)) payload.years=num(strForm.years||5)
-      if((strForm.visuals||'')!==(editingStr.visuals||'')) payload.visuals=strForm.visuals
-      let oldP=null; try{oldP=typeof editingStr.params==='string'?JSON.parse(editingStr.params||'{}'):(editingStr.params||{})}catch(_){}
-      const ivAntes=oldP?.intervalo==='semanal'?'semanal':'diario'
-      if(oldP&&strForm._intervalo&&strForm._intervalo!==ivAntes) payload.params=JSON.stringify({...oldP,intervalo:strForm._intervalo})
-      if(Object.keys(payload).length>1) await upsertStrategy(payload)
-      reloadStrategies(); closeEditStr()
-      if(Object.keys(payload).length>1) run(simbolo,{strategyId:editingStr.id,capital_ini:Number(strForm.capital_ini||10000),years:Number(strForm.years||5),allocation_pct:Number(strForm.allocation_pct||100),filtros:filtrosBackend})
-    }catch(e){alert('Error: '+e.message)}
-    finally{setStrSaving(false)}
-  }
-  const cloneEditStr=async(codeLimpio)=>{
-    setStrSaving(true)
-    try{
-      let mergedParams=strForm.params||''
-      try{
-        const newP=strForm.params?.trim()?JSON.parse(strForm.params):{}
-        const oldP=typeof editingStr?.params==='string'?JSON.parse(editingStr.params||'{}'):(editingStr?.params||{})
-        const iv=strForm._intervalo||oldP.intervalo
-        if(iv) newP.intervalo=iv
-        mergedParams=JSON.stringify(newP)
-      }catch(_){}
-      const payload={
-        ...strForm,
-        ...(codeLimpio!=null?{code_js:codeLimpio}:{}),
-        params:mergedParams,
-        id:undefined,
-        name:'Copia de '+(strForm.name||'estrategia'),
-        years:Number(strForm.years||5),
-        capital_ini:Number(strForm.capital_ini||10000),
-        allocation_pct:Number(strForm.allocation_pct||100),
-      }
-      paraEditor(payload)
-      await upsertStrategy(payload)
-      reloadStrategies(); closeEditStr()
-    }catch(e){alert('Error clonando: '+e.message)}
-    finally{setStrSaving(false)}
-  }
-  const deleteStr=async(id)=>{
-    if(!confirm('¿Eliminar esta estrategia?')) return
-    await deleteStrategy(id); reloadStrategies()
   }
 
   // Carga todos los rankings de Supabase y calcula la mejor estrategia por símbolo
@@ -3547,7 +3405,7 @@ export default function Home() {
       .catch(() => {})
   }
 
-  const loadStrategyLegacy=(s,{navigateToConfig=true}={})=>{
+  const loadStrategyLegacy=(s,{irAlGrafico=true}={})=>{
     // Load strategy params from definition into the cfg panel state
     const def  = s.definition || {}
     const entry = def.entry || {}
@@ -3568,12 +3426,11 @@ export default function Home() {
     setTipoFiltro(filt.condition || 'none')
     setSp500EmaR(filt.ma_fast || 10)
     setSp500EmaL(filt.ma_slow || 11)
-    setStrForm(f=>({...f,_loadedName:s.name}))
     setStratName(s.name||'')
     setCurrentStratId(s.id||null)
     refreshWlData()
     { const _v=velasPorDefecto(s); if(_v) setEstrategiaIntervalo(_v) }   // §397: sin velas por defecto, el gráfico se queda con las suyas
-    if(navigateToConfig) setSidePanel('config')
+    if(irAlGrafico) setSidePanel('watchlist')   // §448: el gráfico grande está en la Watchlist (antes, «Backtest de un valor»)
     setRankingData({});setRankingStratId(null);setRankingStratName('')
     if(s.id){
       loadRankingRemote(s.id).then(rd=>{
@@ -3588,44 +3445,6 @@ export default function Home() {
       }
     }catch(_){}
   }
-  const newStrategy=()=>openEditStr({id:null})
-  const duplicateStr=(s)=>openEditStr({...s,id:null,name:s.name+' (copia)'})
-  const toggleStrategyEnabled=useCallback(async(stratId, enabled)=>{
-    // Optimistic update
-    setStrategies(prev=>prev.map(s=>s.id===stratId?{...s,enabled}:s))
-    try {
-      const res=await apiFetch('/api/strategies',{method:'PUT',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({id:stratId,enabled})})
-      if(!res.ok){
-        const txt=await res.text().catch(()=>'')
-        // Si la columna enabled no existe, loguear SQL para crearla
-        if(txt.includes('enabled')||txt.includes('column')){
-          console.warn('[toggleStrategyEnabled] Columna enabled ausente. SQL:\nALTER TABLE strategies ADD COLUMN IF NOT EXISTS enabled boolean DEFAULT true;')
-        }
-        throw new Error(txt||`HTTP ${res.status}`)
-      }
-    } catch(e) {
-      console.warn('[toggleStrategyEnabled]',e.message)
-      // Revert on error
-      setStrategies(prev=>prev.map(s=>s.id===stratId?{...s,enabled:!enabled}:s))
-    }
-  },[setStrategies])
-
-  // ── Actualización masiva de estrategias (desde StrategyManager) ──
-  const bulkUpdateStrategies=useCallback(async(updates)=>{
-    // Actualización optimista inmediata
-    setStrategies(prev=>prev.map(s=>{
-      const u=updates.find(x=>x.id===s.id)
-      if(!u) return s
-      const {id:_,...fields}=u
-      return {...s,...fields}
-    }))
-    // Persistir cada cambio en Supabase
-    for(const u of updates){
-      try{ await upsertStrategy(u) }
-      catch(e){ console.warn('[bulkUpdateStrategies]',u.id,e.message) }
-    }
-  },[setStrategies])
 
   // ── Panel scale (Ctrl+Scroll por panel) ──
   const handlePanelScaleWheel=useCallback((panel,e)=>{
@@ -4300,14 +4119,6 @@ export default function Home() {
     })()
   }
 
-  // ── Eliminar estrategia ──
-  const deleteStrategy=useCallback(async(id)=>{
-    if(!confirm('¿Eliminar esta estrategia?')) return
-    await apiFetch(`/api/strategies?id=${id}`,{method:'DELETE'})
-    setStrategies(prev=>prev.filter(s=>s.id!==id))
-    if(currentStratId===id){setCurrentStratId(null);refreshWlData();setStratMsg({type:'ok',text:'Estrategia eliminada'})}
-  },[currentStratId])
-
   // ── Debounce: lanza backtest automáticamente al cambiar parámetros ──
   useEffect(()=>{
     if(skipNextRunRef.current){skipNextRunRef.current=false;return}
@@ -4326,7 +4137,7 @@ export default function Home() {
     return()=>clearTimeout(debounceRef.current)
   },[simbolo,emaR,emaL,years,capitalIni,tipoStop,atrP,atrM,sinPerdidas,reentry,tipoFiltro,
      sp500EmaR,sp500EmaL,sidePanel,currentStratId,filtrosBackend,estrategiaIntervalo,
-     indPeriodMode,indDesde,indHasta,indComisiones,run,pruebaParams])
+     indPeriodMode,indDesde,indHasta,indComisiones,run,pruebaParams,aspectoN])
 
   // ── TradeLog helpers ────────────────────────────────────────
   // ── TradeLog: storage mode (local vs supabase) ──────────────
@@ -5891,7 +5702,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1520</title>
+        <title>Trading Simulator V9.1521</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -5980,7 +5791,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1520
+            <span className="dot"/>Trading Simulator V9.1521
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}
@@ -6108,7 +5919,6 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               {id:'multi',      icon:'📊',label:'Backtesting'},
               {id:'optimiza',   icon:'🎯',label:'Optimización'},
               {id:'editor',     icon:'✏️', label:'Editor'},
-              {id:'config',     icon:'📈', label:'Backtest de un valor'},
             ].map(it=>({...it,on:it.grupo?false:it.zona?(sidePanel==='builder'&&builderZona===it.zona):sidePanel===it.id})).map(item=>item.grupo?(<div key={'g-'+item.grupo} data-menu-grupo={item.grupo} style={{padding:navExpanded?'9px 8px 2px':0,margin:navExpanded?0:'5px 7px',height:navExpanded?'auto':1,background:navExpanded?'transparent':'var(--border)',fontFamily:MONO,fontSize:9,letterSpacing:'0.12em',textTransform:'uppercase',color:'var(--text3)',opacity:0.75,whiteSpace:'nowrap',overflow:'hidden',flexShrink:0}}>{navExpanded?item.grupo:''}</div>):(
               <button key={item.id} data-menu-item={item.id}
                 onClick={()=>{ if(item.ventana){ abreMisReplays(); return } if(item.zona){ salirDeTesis(()=>{ setBuilderIr({zona:item.zona,n:Date.now()}); setSidePanel('builder') }); return } if(item.id===sidePanel) setSidePanel(item.id); else salirDeTesis(()=>setSidePanel(item.id)) }}
@@ -6142,152 +5952,6 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               onMouseOut={e=>e.currentTarget.style.background='transparent'}/>
             {/* Zoom wrapper — escala el contenido del panel activo con Ctrl+Scroll */}
             <div style={{zoom:panelScale[sidePanel]||1,display:'flex',flexDirection:'column',flex:1,overflow:'hidden',height:'100%'}}>
-
-            {sidePanel==='config'&&(
-              <div style={{display:'flex',flexDirection:'column',flex:1,overflow:'hidden'}}>
-                {/* ── Header: título + búsqueda + botón nueva ── */}
-                <div style={{padding:'8px 10px',borderBottom:'1px solid var(--border)',flexShrink:0}}>
-                  <div style={{display:'flex',alignItems:'center',gap:6,marginBottom:6}}>
-                    {/* V9.1048: «Backtest de un valor» (antes «Estrategias»): cómo se ejecuta cada estrategia y cómo se ve en el gráfico.
-                        Qué es cada estrategia (reglas o código, parámetros, descripción) se ve y se cambia en el Builder; allí se crean las
-                        nuevas (siempre de tarjetas: ya no se crean estrategias de código). docs/builder.md, §14. */}
-                    <span className="sidebar-title" style={{margin:0,flex:1}}>Backtest de un valor</span>
-                    <button onClick={()=>setShowStratManager(true)} title="Todas las estrategias en una tabla: métricas, activar o desactivar para el ranking y cambios a la vez"
-                      style={{background:'rgba(0,212,255,0.06)',border:'1px solid var(--border)',color:'#8aadcc',fontFamily:MONO,fontSize:10,padding:'2px 6px',borderRadius:3,cursor:'pointer',lineHeight:1.4}}>⊞</button>
-                  </div>
-                  <div style={{position:'relative'}}>
-                    <input
-                      type="text"
-                      placeholder="🔍 Buscar…"
-                      value={strForm._search||''}
-                      onChange={e=>setStrForm(p=>({...p,_search:e.target.value}))}
-                      style={{width:'100%',background:'var(--bg3)',border:'1px solid var(--border)',color:'var(--text)',fontFamily:MONO,fontSize:11,padding:'4px 26px 4px 7px',borderRadius:4,boxSizing:'border-box'}}
-                    />
-                    <BotonLimpiar visible={!!strForm._search} onLimpia={()=>setStrForm(p=>({...p,_search:''}))}/>{/* V9.1065: la «×» común */}
-                  </div>
-                </div>
-
-                {/* ── Condiciones de la simulacion del backtest individual ── */}
-                {/* La temporalidad de aqui es LOCAL: explora sin tocar la estrategia. El distintivo
-                    D/W de la cabecera sigue persistiendo en `params`, y eso se unifica en el
-                    commit siguiente; de momento conviven a proposito. */}
-                <CondicionesSimulacion variant="panel"
-                  modo={indPeriodMode} setModo={v=>{indCondTocadaRef.current=true;setIndPeriodMode(v)}}
-                  years={years} setYears={v=>{indCondTocadaRef.current=true;setYears(v)}}
-                  desde={indDesde} setDesde={v=>{indCondTocadaRef.current=true;setIndDesde(v)}}
-                  hasta={indHasta} setHasta={v=>{indCondTocadaRef.current=true;setIndHasta(v)}}
-                  capitalIni={capitalIni} setCapitalIni={v=>{indCondTocadaRef.current=true;setCapitalIni(v)}}
-                  temporalidad={estrategiaIntervalo} setTemporalidad={pideIntervalo}
-                  temporalidadEstrategia={temporalidadEstrategia}
-                  comisiones={indComisiones} setComisiones={setComisionesUsuario}
-                  claveLs="v50_cond_abierto_ind"/>
-
-                {/* ── Filtros: mercado (serie externa) y activo (serie del propio símbolo) ── */}
-                {/* V9.1048: solo el título y el «?»; cómo funcionan no cambia (docs/builder.md, §14). */}
-                <div data-filtros-backtest style={{padding:'6px 10px 2px',fontFamily:MONO,fontSize:11,color:'#c8dff5',display:'flex',alignItems:'center',gap:4,flexShrink:0}}>
-                  Filtros solo para este backtest (no forman parte de la estrategia)<Tip id="filtrosBacktest"/>
-                </div>
-                <FiltrosPanel ambito="mercado" titulo="FILTROS DE MERCADO"
-                  filtros={filtrosSafe} setFiltros={setFiltros}
-                  forzarSemanal={estrategiaIntervalo==='semanal'}
-                  open={filtrosOpen} setOpen={setFiltrosOpen} variant="panel"/>
-                <FiltrosPanel ambito="activo" titulo="FILTROS DEL ACTIVO"
-                  filtros={filtrosSafe} setFiltros={setFiltros} aviso={avisoFiltrosIndiv}
-                  forzarSemanal={estrategiaIntervalo==='semanal'}
-                  open={filtrosActivoOpen} setOpen={setFiltrosActivoOpen} variant="panel"/>
-
-                {/* ── Lista ── */}
-                <div style={{overflowY:'auto',flex:1}}>
-                  {strLoading&&<div style={{padding:'10px 12px',fontFamily:MONO,fontSize:12,color:'#a8ccdf'}}>⟳ Cargando…</div>}
-                  {!strLoading&&strategies.length===0&&(
-                    <div style={{padding:'14px 12px',fontFamily:MONO,fontSize:11,color:'var(--text3)',lineHeight:1.8}}>
-                      Sin estrategias guardadas.
-                      <br/>
-                      <button onClick={()=>setSidePanel('builder')}
-                        style={{marginTop:8,background:'rgba(0,212,255,0.08)',border:'1px solid var(--accent)',color:'var(--accent)',fontFamily:MONO,fontSize:11,padding:'4px 10px',borderRadius:4,cursor:'pointer'}}>
-                        Crear una estrategia en el Builder
-                      </button>
-                    </div>
-                  )}
-                  {!strLoading&&(()=>{
-                    const q=(strForm._search||'').toLowerCase()
-                    const list=(q?strategies.filter(s=>(s.name||'').toLowerCase().includes(q)||(s.description||'').toLowerCase().includes(q)):strategies).filter(s=>s.enabled!==false)
-                    if(!list.length&&q) return <div style={{padding:'10px 12px',fontFamily:MONO,fontSize:11,color:'var(--text3)'}}>Sin resultados.</div>
-                    return list.map(s=>{
-                      const isActive=currentStratId===s.id
-                      const col=s.color||'#00d4ff'
-                      const sIv=temporalidadDeEstrategia(s)
-                      const sIsSemanal=sIv==='semanal'
-                      const isDisabled = s.enabled === false
-                      return (
-                        <div key={s.id}
-                          onClick={()=>abrirEnBuilder(s)}
-                          title="Abrir en el Builder (sus reglas o su código, sus parámetros y su descripción)"
-                          style={{padding:'7px 10px',display:'flex',alignItems:'center',gap:6,
-                            borderBottom:'1px solid var(--border)',
-                            background:isActive?'rgba(0,212,255,0.07)':'transparent',
-                            borderLeft:`2px solid ${isActive?col:'transparent'}`,
-                            transition:'background 0.1s',
-                            opacity: isDisabled ? 0.45 : 1,
-                            cursor:'pointer',
-                          }}
-                          onMouseOver={e=>{if(!isActive)e.currentTarget.style.background=T('rgba(255,255,255,0.03)')}}
-                          onMouseOut={e=>{if(!isActive)e.currentTarget.style.background='transparent'}}>
-                          {/* Color dot */}
-                          <span style={{width:8,height:8,borderRadius:'50%',background:col,
-                            flexShrink:0,display:'inline-block',boxShadow:isActive?`0 0 5px ${col}88`:'none'}}/>
-                          {/* Name + meta */}
-                          <div style={{flex:1,minWidth:0}}>
-                            <div style={{fontFamily:MONO,fontSize:11,color:isActive?'var(--accent)':'#d0e8fa',
-                              fontWeight:isActive?700:500,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap',display:'flex',alignItems:'center',gap:4}}>
-                              <span style={{overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{s.name}</span>
-                              {esDefinicionEditor(s.definition)&&<span title="Estrategia del editor visual: el motor ejecuta su definición (no tiene code_js)" style={{fontSize:8,color:'#a78bfa',background:'rgba(167,139,250,0.12)',border:'1px solid rgba(167,139,250,0.35)',padding:'0 3px',borderRadius:3,flexShrink:0}}>editor</span>}
-                              {isDisabled&&<span style={{fontSize:8,color:'#ff4d6d',background:'rgba(255,77,109,0.12)',border:'1px solid rgba(255,77,109,0.3)',padding:'0 3px',borderRadius:3,flexShrink:0}}>off</span>}
-                            </div>
-                            <div style={{fontFamily:MONO,fontSize:9,color:'#5a7a95',marginTop:1,display:'flex',alignItems:'center',gap:4}}>
-                              <span>{s.years||'?'}a{esDefinicionEditor(s.definition)?'':<> · {s.definition?.setup?.ma_fast||s.ema_r||'?'}/{s.definition?.setup?.ma_slow||s.ema_l||'?'}</>}</span>
-                              {/* La temporalidad DE LA ESTRATEGIA. Antes este distintivo la
-                                  cambiaba y la escribia en Supabase, para cualquier estrategia de
-                                  la lista y con un clic. Ahora solo la ensena: se cambia en el
-                                  editor, que es lo que abre el clic en la fila. */}
-                              <span
-                                title={(sIsSemanal?'Semanal':'Diario')+' — temporalidad de la estrategia. Se cambia en su editor.'}
-                                style={{fontFamily:MONO,fontSize:9,padding:'0 4px',borderRadius:3,
-                                  border:`1px solid ${sIsSemanal?'#a07820':'#2d6e4e'}`,
-                                  background:sIsSemanal?'rgba(240,192,64,0.12)':'rgba(76,175,130,0.12)',
-                                  color:sIsSemanal?'#f0c040':'#4caf82',
-                                  lineHeight:'14px',flexShrink:0,userSelect:'none',cursor:'help'}}>
-                                {sIsSemanal?'S':'D'}
-                              </span>
-                            </div>
-                          </div>
-                          {/* Ajustes de cómo se ejecuta y se ve en el gráfico (V9.1048) */}
-                          <button onClick={e=>{e.stopPropagation();openEditStr(s)}} aria-label={`Color, capital y marcadores del gráfico: ${s.name}`}
-                            title="Color, capital, % por operación, años, temporalidad y marcadores del gráfico"
-                            style={{background:'transparent',border:'1px solid var(--border)',color:'#8aadcc',fontFamily:MONO,fontSize:11,padding:'2px 6px',borderRadius:3,cursor:'pointer',flexShrink:0}}>⚙</button>
-                          {/* Play/Stop button */}
-                          <button onClick={e=>{e.stopPropagation();isActive?stopStrategy():loadStrategyLegacy(s)}}
-                            title={isActive?`Detener: ${s.name}`:`Ejecutar: ${s.name}`}
-                            style={{background:isActive?'rgba(255,77,109,0.15)':'rgba(0,212,255,0.08)',
-                              border:`1px solid ${isActive?'#ff4d6d':'var(--accent)'}`,
-                              color:isActive?'#ff4d6d':'var(--accent)',
-                              fontFamily:MONO,fontSize:12,padding:'2px 7px',borderRadius:3,cursor:'pointer',
-                              flexShrink:0,transition:'all 0.1s'}}
-                            onMouseOver={e=>{e.currentTarget.style.background=T(isActive?'rgba(255,77,109,0.25)':`${col}33`)}}
-                            onMouseOut={e=>{e.currentTarget.style.background=T(isActive?'rgba(255,77,109,0.15)':'rgba(0,212,255,0.08)')}}>
-                            {isActive?'■':'▶'}
-                          </button>
-                        </div>
-                      )
-                    })
-                  })()}
-                </div>
-
-                {/* ── Footer: estado de carga ── */}
-                {loading&&<div style={{padding:'4px 10px',fontFamily:MONO,fontSize:11,color:'var(--accent)',borderTop:'1px solid var(--border)',flexShrink:0}}>⟳ Actualizando…</div>}
-                {error&&<div style={{padding:'4px 10px',fontFamily:MONO,fontSize:11,color:'#ff4d6d',borderTop:'1px solid var(--border)',flexShrink:0}}>⚠ {error}</div>}
-              </div>
-            )}
 
             {/* Misma lista de activos —con su buscador y sus filtros— en Watchlist, Risk Mgmt y
                 Fundamentals: pulsar una fila solo cambia `simbolo`, así que cada sección reacciona a su
@@ -7114,37 +6778,6 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
             </div>
             )}
 
-            {/* ══ STRATEGY MANAGER (overlay) ══ */}
-            {showStratManager&&(
-            <div style={{ position:'relative', height:'calc(100vh - 56px)', overflow:'hidden', zIndex:50 }}>
-              <StrategyManager
-                strategies={strategies}
-                onClose={()=>setShowStratManager(false)}
-                onEdit={s=>{setShowStratManager(false);abrirEnBuilder(s)}}
-                onDelete={id=>{deleteStr(id);setShowStratManager(false)}}
-                onToggleEnabled={toggleStrategyEnabled}
-                onNew={()=>{setShowStratManager(false);setSidePanel('builder')}}
-                onBulkUpdate={bulkUpdateStrategies}
-              />
-            </div>
-            )}
-
-            {/* ══ STRATEGY EDITOR PANEL ══ */}
-            {editingStr!==null&&sidePanel==='config'&&(
-              <StrategyEditorPanel
-                strForm={strForm}
-                setStrForm={setStrForm}
-                strategy={editingStr}
-                onSave={saveEjecucionStr}
-                onCancel={closeEditStr}
-                onDelete={editingStr?.id?()=>deleteStr(editingStr.id):null}
-                onClone={null}
-                saving={strSaving}
-                soloEjecucion
-                onAbrirBuilder={editingStr?.id?()=>{const s=editingStr;closeEditStr();abrirEnBuilder(s)}:null}
-              />
-            )}
-
             {/* ══ FUNDAMENTALS — ficha del símbolo activo, en lugar del gráfico ══ */}
             {sidePanel==='fundamentals'&&(
               <FundamentalsPanel ficha={fundFicha} cargando={fundCargando} error={fundError} symbol={simbolo}
@@ -7152,15 +6785,15 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
             )}
 
             {/* Single-asset view — oculto cuando multicartera activa o editando */}
-            {sidePanel!=='optimiza'&&sidePanel!=='editor'&&sidePanel!=='builder'&&sidePanel!=='tesis'&&sidePanel!=='screener'&&sidePanel!=='multi'&&sidePanel!=='tradelog'&&sidePanel!=='fundamentals'&&!(editingStr&&sidePanel==='config')&&pruebaParams&&pruebaParams.estrategiaId===currentStratId&&(
+            {sidePanel!=='optimiza'&&sidePanel!=='editor'&&sidePanel!=='builder'&&sidePanel!=='tesis'&&sidePanel!=='screener'&&sidePanel!=='multi'&&sidePanel!=='tradelog'&&sidePanel!=='fundamentals'&&pruebaParams&&pruebaParams.estrategiaId===currentStratId&&(
               <div style={{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap',margin:'8px 12px',padding:'7px 10px',borderRadius:6,border:'1px solid rgba(0,212,255,0.4)',background:'rgba(0,212,255,0.07)',fontFamily:MONO,fontSize:11,color:'var(--text)'}}>
                 <span>🎯 Probando <b>{pruebaParams.etiqueta}</b> de la Optimización: {pruebaParams.desde} → {pruebaParams.hasta}, {pruebaParams.intervalo}, capital {textoEs(pruebaParams.capitalIni,2)} €, sus comisiones, sin filtros{pruebaParams.calentamiento!=null?`, calentamiento ${pruebaParams.calentamiento} velas`:''}. La estrategia guardada no cambia.</span>
                 <button onClick={()=>setPruebaParams(null)} style={{background:'transparent',border:'1px solid var(--border)',borderRadius:4,color:'var(--text3)',fontFamily:MONO,fontSize:10,padding:'2px 8px',cursor:'pointer'}}>Quitar</button>
               </div>)}
-            {sidePanel!=='optimiza'&&sidePanel!=='editor'&&sidePanel!=='builder'&&sidePanel!=='tesis'&&sidePanel!=='screener'&&sidePanel!=='multi'&&sidePanel!=='tradelog'&&sidePanel!=='fundamentals'&&!(editingStr&&sidePanel==='config')&&!result&&!error&&currentStratId&&<div className="loading"><div className="spinner"/><div className="loading-text">CARGANDO DATOS...</div></div>}
-            {sidePanel!=='optimiza'&&sidePanel!=='editor'&&sidePanel!=='builder'&&sidePanel!=='tesis'&&sidePanel!=='screener'&&sidePanel!=='multi'&&sidePanel!=='tradelog'&&sidePanel!=='fundamentals'&&!(editingStr&&sidePanel==='config')&&error&&<div className="error-msg">⚠ {error}</div>}
+            {sidePanel!=='optimiza'&&sidePanel!=='editor'&&sidePanel!=='builder'&&sidePanel!=='tesis'&&sidePanel!=='screener'&&sidePanel!=='multi'&&sidePanel!=='tradelog'&&sidePanel!=='fundamentals'&&!result&&!error&&currentStratId&&<div className="loading"><div className="spinner"/><div className="loading-text">CARGANDO DATOS...</div></div>}
+            {sidePanel!=='optimiza'&&sidePanel!=='editor'&&sidePanel!=='builder'&&sidePanel!=='tesis'&&sidePanel!=='screener'&&sidePanel!=='multi'&&sidePanel!=='tradelog'&&sidePanel!=='fundamentals'&&error&&<div className="error-msg">⚠ {error}</div>}
 
-            {sidePanel!=='optimiza'&&sidePanel!=='editor'&&sidePanel!=='builder'&&sidePanel!=='tesis'&&sidePanel!=='screener'&&sidePanel!=='multi'&&sidePanel!=='tradelog'&&sidePanel!=='fundamentals'&&!(editingStr&&sidePanel==='config')&&result&&(
+            {sidePanel!=='optimiza'&&sidePanel!=='editor'&&sidePanel!=='builder'&&sidePanel!=='tesis'&&sidePanel!=='screener'&&sidePanel!=='multi'&&sidePanel!=='tradelog'&&sidePanel!=='fundamentals'&&result&&(
               <div style={{display:'flex',flex:1,minHeight:0,overflow:'hidden',height:'100%'}}>
                 {/* Columna principal */}
                 <div ref={contentRef} style={sidePanel==='risk'?{flex:1,display:'flex',flexDirection:'column',overflow:'hidden',height:'calc(100vh - 56px)'}:result.isBareChart?{flex:1,display:'flex',flexDirection:'column',overflow:'hidden',height:'100%'}:{flex:1,minHeight:0,overflowY:'auto'}}>
@@ -8289,7 +7922,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                   onIrAValor={(sym)=>salirDeTesis(()=>{setSimbolo(sym);setSidePanel('watchlist')})}
                   onGuardada={()=>reloadStrategies()}
                   onAbrirEstrategia={(s,como)=>{if(como==='editor'){setEditorFila({...s});setSidePanel('editor')}}}
-                  onBacktestValor={()=>setSidePanel('config')}/></ProteccionPanel>{/* V9.1066 */}
+                  onAspecto={async(s,cambio)=>{const g=await upsertStrategy({id:s.id,...cambio});reloadStrategies();if(s.id===currentStratId){if(cambio.color)setStratColor(cambio.color);setAspectoN(n=>n+1)}return g}}/></ProteccionPanel>{/* V9.1066 */}
               </div>
             )}
             {/* ══ TESIS (V9.1092, components/TesisPanel.js, docs/tesis.md): mis tesis de inversión en texto libre, a ancho completo.

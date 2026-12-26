@@ -50,6 +50,8 @@ paso boton-condiciones node "$DIR/boton-condiciones.js" < /dev/null
 tail -1 "$SAL/boton-condiciones.txt"
 paso optimizacion node "$DIR/optimizacion.js" < /dev/null
 tail -1 "$SAL/optimizacion.txt"
+paso aspecto node "$DIR/aspecto.js" < /dev/null
+tail -1 "$SAL/aspecto.txt"
 paso espera-compra node "$DIR/espera-compra.js" < /dev/null
 tail -1 "$SAL/espera-compra.txt"
 paso borrar node "$DIR/borrar.js" < /dev/null
