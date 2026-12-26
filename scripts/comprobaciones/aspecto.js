@@ -18,8 +18,10 @@ let fallos = 0; const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`
   ok(JSON.stringify(guardado) === JSON.stringify([{ visuals: '{"arrowsColor":"#ff0000","arrowsShape":"circle"}' }]), 'guarda solo lo que cambia: ni el color de la estrategia ni las demás marcas'); v.quita()
   const w = monta({ visuals: '{"lines":false}' }); await D.hasta(() => w.raiz.conAtributo('data-de-fabrica').length); cambia(w.raiz.conAtributo('data-color', 'estrategia')[0], '#445566'); await D.espera(40); D.pulsa(w.raiz.conAtributo('data-de-fabrica')[0]); await D.espera(40); D.pulsa(w.raiz.conAtributo('data-guardar-aspecto')[0]); await D.hasta(() => guardado.length === 2)
   ok(JSON.stringify(guardado[1]) === '{"color":"#445566","visuals":null}', '«El de siempre» quita los marcadores guardados; el color, aparte'); w.quita()
-  // La sección ya no está, y lo que la abría lleva a la Watchlist.
+  // Las secciones retiradas
   const ix = fs.readFileSync(R + '/pages/index.js', 'utf8')
-  ok(!/'config'/.test(ix) && !/StrategyManager|StrategyEditorPanel|StrategiesManager/.test(ix) && /if\(irAlGrafico\) setSidePanel\('watchlist'\)/.test(ix), 'sin restos de «Backtest de un valor» en la página: lo que la abría va al gráfico de la Watchlist')
+  ok(!/'config'/.test(ix) && !/StrategyManager|StrategyEditorPanel|StrategiesManager/.test(ix), 'sin restos de «Backtest de un valor» en la página')
+  ok(!/'optimiza'|id:'editor'|sidePanel==='editor'|OptimizacionPanel|EditorPanel|pruebaParams/.test(ix) && !['components/OptimizacionPanel.js', 'components/EditorPanel.js', 'pages/api/optimiza.js', 'lib/optimizacion.js'].some(f => fs.existsSync(R + '/' + f)), '§450: ni de la Optimización antigua ni del Editor')
+  ok(!/Editor clásico<|abreClasico/.test(fs.readFileSync(R + '/components/BuilderEditor.js', 'utf8')), '§450: el creador ya no enlaza al Editor clásico')
   console.log(fallos ? `aspecto: ${fallos} FALLOS` : 'aspecto: todo bien'); process.exit(fallos ? 1 : 0)
 })().catch(e => { console.error('FALLO', e); process.exit(1) })

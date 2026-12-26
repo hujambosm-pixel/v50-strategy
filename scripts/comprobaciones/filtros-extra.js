@@ -22,7 +22,7 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
 
 ;(async () => {
   await C0.prepara(); C0.registra(R)
-  const I = require(R + '/lib/editor/interprete.js'), Df = require(R + '/lib/editor/definicion.js'), H = require(R + '/lib/editor/historia.js'), F = require(R + '/lib/editor/fuente.js'), Az = require(R + '/lib/fotoEstrategia.js'), Ex = require(R + '/lib/editor/exporta.js')
+  const I = require(R + '/lib/editor/interprete.js'), Df = require(R + '/lib/editor/definicion.js'), H = require(R + '/lib/editor/historia.js'), F = require(R + '/lib/editor/fuente.js'), Az = require(R + '/lib/fotoEstrategia.js')
 
   const dias = []; for (let d = new Date('2020-03-02T00:00:00Z'); dias.length < 30; d = new Date(d.getTime() + 864e5)) { const w = d.getUTCDay(); if (w >= 1 && w <= 5) dias.push(d.toISOString().slice(0, 10)) }
   const serie = (cierres) => cierres.map((c, i) => { const o = i ? cierres[i - 1] : c; return { date: dias[i], open: o, high: Math.max(o, c), low: Math.min(o, c), close: c, volume: 1000 } })
@@ -71,7 +71,7 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
   ok(txt(corre(con(ESTADO, [{ quien: 'REFW', si: sobre(2) }]))) !== txt(rSem), 'la misma fila en diarias no es la semanal (otra cuenta)')
   ok(corre(con(MOMENTO, [fSem])).length === 0, 'semanal con señal de un momento: el cruce de d10 estaba bloqueado → ninguna')
 
-  // ── 6 · Validación, símbolos, calentamiento, frase y exportación ──
+  // ── 6 · Validación, símbolos, calentamiento, y frase ──
   ok(Df.validaDefinicion(con(ESTADO, [fREF, fVal, fSem])).length === 0, 'tres filas correctas: válida')
   ok(Df.validaDefinicion(con(ESTADO, [{ quien: 'ref', si: sobre(3) }])).length === 1 && Df.validaDefinicion(con(ESTADO, [{ quien: 'REF', si: sobre(3), velas: 'diario' }])).length === 1 && Df.validaDefinicion(con(ESTADO, [{ quien: 'REF' }])).length >= 1 && Df.validaDefinicion(con(ESTADO, 'x')).length === 1, 'un símbolo mal escrito, unas velas raras, una fila sin condición o algo que no es una lista: se dice')
   ok(txt(F.tickersDeDefinicion(con({ ...ESTADO, filtroMercado: { ticker: 'SPY', si: sobre(3) } }, [fREF, fVal, fREF2, fREF]))) === txt(['SPY', 'REF', 'REF2']) && txt(F.tickersDeDefinicion(ESTADO)) === '[]' && txt(F.tickersReferencia({ definicion: con(ESTADO, [fREF]) })) === txt(['REF']) && txt(F.tickersReferencia('codigo')) === '[]', 'los símbolos de referencia: el del filtro de mercado y los de las filas, sin repetir')
@@ -80,7 +80,6 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
   ok(nD >= 200 && nD > n0 && nS === (nD + 2) * 5, `el calentamiento: una fila diaria de 200 pide ${nD} velas; la misma en semanas, (${nD} + 2) × 5 = ${nS}`)
   const frase = Df.fraseDefinicion(con(ESTADO, [fREF, fSem]))
   ok(frase.includes('Solo se entra si en REF ') && frase.includes('Solo se entra si en REFW (velas semanales) '), 'la regla en castellano nombra cada fila')
-  ok(Ex.motivosNoExportable(con(ESTADO, [fREF])).some(x => x.includes('filtros añadidos')), 'con filas extra no se exporta a código')
   ok(Df.huellaDefinicion && (await Df.huellaDefinicion(ESTADO)) !== (await Df.huellaDefinicion(con(ESTADO, [fREF]))), 'la huella de la regla cambia con una fila extra')
 
   console.log(`filtros-extra: ${fallos ? `${fallos} fallos` : 'todo bien'}`)

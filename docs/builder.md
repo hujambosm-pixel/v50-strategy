@@ -5121,3 +5121,14 @@ Con el sí de Sergi (26/12), después de que su contenido tuviera otro sitio:
 ## §449 — «Faltan velas» conoce los festivos de Nueva York
 
 El 26/12 decía «Faltan velas: … hasta el 24/12/2026» porque el 25 la bolsa cerró. `lib/festivosNY.js` calcula los festivos por regla (sin lista que mantener). Contrastado con las velas de AAPL de 2006 a 2026: ningún festivo de más, y solo se escapan los 5 cierres extraordinarios (02/01/2007, 29 y 30/10/2012, 05/12/2018, 09/01/2025). Los de otras bolsas no se cuentan. Solo cambia el aviso. Prueba: `festivos.js`.
+
+## §450 — Retirados la Optimización antigua y el Editor clásico
+
+Con el sí de Sergi (26/12), después de ver la «Optimización» nueva (§447). Comprobado antes: las 22 estrategias se leen enteras en las tarjetas y ninguna usa parámetros «$» ni histéresis.
+
+- La Optimización antigua solo admitía estrategias de código, y ya no queda ninguna. Se van también sus tablas por año, el walk-forward y el azar valor a valor.
+- El Editor clásico: lo que hacía se hace en las tarjetas. Si una estrategia llevara algo que las tarjetas no enseñan, el creador lo dice; sigue contando y se conserva al guardar.
+- «Backtesting» pasa a «Crear», debajo de «Estrategias» (decidido el 23/12), y desaparece el grupo «Por trasladar».
+- Borrados: OptimizacionPanel, EditorPanel, DiagramaEditor, ConditionEditorPanel y ConditionsManager (estos dos no se usaban), /api/optimiza, lib/optimizacion, lib/conclusiones, lib/edge, lib/rejillaParametros y lib/editor/exporta. De lib/azar se queda lo que usan Backtesting y «Mejores combinaciones»; la mediana, la media y el percentil pasan a lib/estadistica.
+- Borrada la estrategia «R-V50 EMA10/11 (SP500 over EMA)», de formato antiguo (copia en backups/rv50_antigua_borrada_20261226.json).
+- Ninguna cifra cambia. Prueba: `aspecto.js`.

@@ -14,7 +14,6 @@
 // con la lista corta: lib/builder/barraCambios.js), «Volver a los guardados» (deshace las tarjetas Y las casillas) y «Guardar en la
 // estrategia» (guardaValores: las tarjetas con las casillas; se sigue en la misma pestaña).
 //   fila: la estrategia de partida ({ id?, name, description, definition, params, copiaDe? }).
-//   onEditorClasico(fila): abre lo que se está editando en el Editor clásico.
 //   Para las pruebas de montaje: estadoInicial (lo editado: { def, valores, nombre, descripcion }), enPruebaInicial (los nombres
 //   de las pruebas donde está; si no, se buscan por la huella) y buscarInicial.
 import { useState, useEffect, useMemo, useRef } from 'react'
@@ -75,7 +74,7 @@ const AYUDA_FILTRO = 'Cada fila dice de quién es: un índice (QQQ, SPY…) o «
 // §403: la orden en la entrada del patrón.
 export const AYUDA_ORDEN_PATRON = 'Compra el mismo día en que rompe el patrón que pusiste en «Compro cuando…», como una orden puesta de antemano en su nivel: el techo de la base ajustada, el asa de la taza, la línea de arriba de la bandera el máximo de la vela de la señal de «Rompe el retroceso» o la orden del triángulo, la cuña, el cambio de estructura, la base plana larga o el VCP (en el máximo de la vela que cerró sobre su línea de arriba, sobre el último máximo más bajo, sobre el techo de la base o sobre el pivote del VCP, y que baja con cada vela de máximo más bajo). Si ese día la vela abre ya por encima, compras a la apertura. Las demás condiciones de «Compro cuando…» (y los filtros) se miran al cierre del día anterior. El pivote episódico compra al cierre del día del hueco. Son los mismos días que «Han roto hoy» del screener. Ejemplo: base con techo en 108 € y suelo en 100 €, lista al cierre del lunes; el martes abre a 107,50 € y sube a 110 € → compras a 108 €; con el stop del patrón, en 100 € (arriesgas 8 ÷ 108 = 7,4 %). Si el martes abriera a 109 €, comprarías a 109 €. Con «a la apertura de la vela siguiente» comprarías el miércoles, más tarde y normalmente más caro.'
 export const AYUDA_ORDEN_ST = 'Con el SuperTrend bajista, su línea va POR ENCIMA del precio (la roja). Esta orden compra en cuanto el máximo de una vela toca esa línea, sin esperar al cierre: a ese precio, o a la apertura si la vela abre ya por encima. Con el SuperTrend alcista no hay orden (su línea va por debajo). Ejemplo: con SuperTrend (10, 3), la línea roja al cierre de ayer está en 105 €; hoy el precio sube a 105,30 € → compro a 105 €; si hoy abre a 106 €, compro a 106 €. Las filas de «Compro cuando…» pasan a ser opcionales.'
-export const lineaEjecucion = (def) => `La señal se mira al cierre de cada vela. ${leeOrden(def).modo === 'maximo' ? 'Se compra con la orden en el máximo de «Cómo compro»' : leeOrden(def).modo === 'ruptura' ? 'Se compra en cuanto el precio supera el nivel de ruptura de «Cómo compro» (sin esperar al cierre)' : leeOrden(def).modo === 'swing' ? 'Se compra en cuanto el precio supera el último máximo de swing confirmado de «Cómo compro» (sin esperar al cierre)' : leeOrden(def).modo === 'supertrend' ? 'Se compra en cuanto el precio toca la línea del SuperTrend de «Cómo compro» (sin esperar al cierre)' : leeOrden(def).modo === 'lineaBajista' ? 'Se compra en cuanto el precio supera la línea de tendencia bajista de «Cómo compro» (sin esperar al cierre)' : leeOrden(def).modo === 'patron' ? 'Se compra el día en que rompe el patrón de «Compro cuando…», a su nivel (sin esperar al cierre)' : 'Se compra a la apertura de la vela siguiente'} y se vende a la apertura de la vela siguiente a la señal de venta (los stops y el objetivo, en cuanto el precio llega). Los stops y las salidas se vigilan ${vigilaDesdeLaCompra(def) ? 'ya en la vela de la compra' : 'desde la vela siguiente a la compra'}. Opciones poco habituales (orden límite, compra al cierre, optimizador): `
+export const lineaEjecucion = (def) => `La señal se mira al cierre de cada vela. ${leeOrden(def).modo === 'maximo' ? 'Se compra con la orden en el máximo de «Cómo compro»' : leeOrden(def).modo === 'ruptura' ? 'Se compra en cuanto el precio supera el nivel de ruptura de «Cómo compro» (sin esperar al cierre)' : leeOrden(def).modo === 'swing' ? 'Se compra en cuanto el precio supera el último máximo de swing confirmado de «Cómo compro» (sin esperar al cierre)' : leeOrden(def).modo === 'supertrend' ? 'Se compra en cuanto el precio toca la línea del SuperTrend de «Cómo compro» (sin esperar al cierre)' : leeOrden(def).modo === 'lineaBajista' ? 'Se compra en cuanto el precio supera la línea de tendencia bajista de «Cómo compro» (sin esperar al cierre)' : leeOrden(def).modo === 'patron' ? 'Se compra el día en que rompe el patrón de «Compro cuando…», a su nivel (sin esperar al cierre)' : 'Se compra a la apertura de la vela siguiente'} y se vende a la apertura de la vela siguiente a la señal de venta (los stops y el objetivo, en cuanto el precio llega). Los stops y las salidas se vigilan ${vigilaDesdeLaCompra(def) ? 'ya en la vela de la compra' : 'desde la vela siguiente a la compra'}.`
 const AYUDA_VIGILANCIA = '«Ya en la vela de la compra»: si el mismo día de la compra el precio toca el stop o se cumple una salida, se vende ese día. «Desde la vela siguiente a la compra»: el día de la compra no se mira nada; los stops y las salidas cuentan a partir del día siguiente.'
 // V9.1129: los «?» de los desplegables de «Cómo compro» y de «Stop de pérdidas»: todas sus opciones, cada una con una línea y un ejemplo.
 const minuscula = (t) => t.charAt(0).toLowerCase() + t.slice(1)
@@ -103,7 +102,7 @@ function Tarjeta({ titulo, color, derecha, children, datos, soltar = null }) {
   )
 }
 
-export default function BuilderEditor({ fila, estrategias = [], apiFetch, enlaceTesis = null, salida = null, onVolver, onGuardada, onEditorClasico, onPaso2 = null, onPaso3 = null, estadoInicial = null, buscarInicial = '', menuInicial = null, abiertosInicial = null, ayudaInicial = null, anadiendoInicial = null, arrastreInicial = null, cargaSimbolos = null, cargaVelas = null, comisiones = null, pestanaInicial = 'tarjetas', panelInicial = null, senalesInicial = null, dibujoInicial = null, cambiosInicial = null, entradaBuilder = 0, sueltosInicial = null }) {
+export default function BuilderEditor({ fila, estrategias = [], apiFetch, enlaceTesis = null, salida = null, onVolver, onGuardada, onPaso2 = null, onPaso3 = null, estadoInicial = null, buscarInicial = '', menuInicial = null, abiertosInicial = null, ayudaInicial = null, anadiendoInicial = null, arrastreInicial = null, cargaSimbolos = null, cargaVelas = null, comisiones = null, pestanaInicial = 'tarjetas', panelInicial = null, senalesInicial = null, dibujoInicial = null, cambiosInicial = null, entradaBuilder = 0, sueltosInicial = null }) {
   const [est, setEst] = useState(() => estadoInicial || estadoDe(fila))
   const orig = useRef(null); if (!orig.current) orig.current = estadoDe(fila)
   const { def, valores } = est
@@ -195,7 +194,7 @@ export default function BuilderEditor({ fila, estrategias = [], apiFetch, enlace
   const nFiltro = n(errFiltro), nCompra = n(errCompra) + (sinCompra ? 1 : 0), nVenta = n(errVenta), nProt = cuentaErroresProteccion(errProt) + (sinSalida ? 1 : 0), nOrden = n([errCancelar]) + (errVelasOrden ? 1 : 0) + Object.values(errSwingOrden).filter(Boolean).length + (faltaPatronOrden(def) ? 1 : 0)
   // Lo que la validación de siempre ve y las tarjetas no explican (una opción del Editor clásico): cuenta como error de allí.
   const errClasico = nFiltro + nCompra + nVenta + nProt + nOrden ? [] : validacion
-  const zonas = [['«Solo opero cuando…»', nFiltro], ['«Compro cuando…»', nCompra], ['«Vendo cuando…»', nVenta], ['«Cómo compro»', nOrden], ['«Protección»', nProt], ['el Editor clásico', errClasico.length], ['el nombre', errNombre ? 1 : 0]].filter(([, k]) => k)
+  const zonas = [['«Solo opero cuando…»', nFiltro], ['«Compro cuando…»', nCompra], ['«Vendo cuando…»', nVenta], ['«Cómo compro»', nOrden], ['«Protección»', nProt], ['lo que las tarjetas no enseñan', errClasico.length], ['el nombre', errNombre ? 1 : 0]].filter(([, k]) => k)
   const nErrores = zonas.reduce((a, [, k]) => a + k, 0)
   const hayErrores = nErrores > 0 || validacion.length > 0
   const malos = (es) => es.map(e => Object.fromEntries(Object.keys(e).map(k => [k, true])))
@@ -308,7 +307,6 @@ export default function BuilderEditor({ fila, estrategias = [], apiFetch, enlace
     const r = await respondeSalida(que, { guardar: guardaValores, descartar: volverGuardados, seguir: d.seguir })
     setPreguntaTesis(r === 'fallo' ? { ...d, fallo: true } : null)
   }
-  const abreClasico = () => onEditorClasico?.({ id: fila?.id ?? null, name: est.nombre, description: est.descripcion, definition: def, params: { ...valores } })
 
 
 
@@ -419,9 +417,9 @@ export default function BuilderEditor({ fila, estrategias = [], apiFetch, enlace
       {pestana === 'tarjetas' && <>
       {clasico.length > 0 && (
         <div data-aviso="clasico" style={{ border: `1px solid ${AMARILLO}`, borderRadius: B.radioBoton, padding: 12, marginBottom: 14 }}>
-          <div style={{ color: AMARILLO, fontWeight: 600 }}>Esta estrategia usa opciones que solo se pueden ver y cambiar en el Editor clásico:</div>
+          <div style={{ color: AMARILLO, fontWeight: 600 }}>Esta estrategia usa opciones que las tarjetas no pueden enseñar ni cambiar:</div>
           <ul style={{ margin: '6px 0 0', paddingLeft: 18, color: B.texto }}>{clasico.map(t => <li key={t}>{t}</li>)}</ul>
-          <div style={{ ...S.secundario, marginTop: 6 }}>Al guardar aquí se conservan tal cual. <button style={S.enlace} onClick={abreClasico}>Abrir en el Editor clásico</button></div>
+          <div style={{ ...S.secundario, marginTop: 6 }}>Siguen contando en los cálculos y al guardar se conservan tal cual.</div>
         </div>
       )}
       <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'flex-start' }}>
@@ -648,7 +646,7 @@ export default function BuilderEditor({ fila, estrategias = [], apiFetch, enlace
             {sinSalida && errorTarjeta('La estrategia necesita una forma de salir: una condición de venta, un stop o una salida por tiempo.')}
           </Tarjeta>
 
-          <div data-ejecucion style={{ ...S.secundario, padding: '4px 4px 0' }}>{lineaEjecucion(def)}<button style={S.enlace} onClick={abreClasico}>Editor clásico</button>.</div>
+          <div data-ejecucion style={{ ...S.secundario, padding: '4px 4px 0' }}>{lineaEjecucion(def)}</div>
         </div>
 
         {/* ── Derecha: la regla, la comprobación y guardar ── */}

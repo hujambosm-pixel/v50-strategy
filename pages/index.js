@@ -49,7 +49,6 @@ import Tip from '../components/Tip'
 import Ayuda from '../components/BuilderAyuda'
 import { avisoFechaFinal } from '../lib/avisoFechaFinal'
 import SettingsModal from '../components/SettingsModal'
-import OptimizacionPanel from '../components/OptimizacionPanel'
 import AzarCarteraPanel, { anotaPeticionMc, peticionMcDe, pruebasCalculadas } from '../components/AzarCarteraPanel'
 import BotonCopiar, { leeTabla } from '../components/BotonCopiar'
 import { textoMulticartera, datosCabeceraMulticartera } from '../lib/exportaTexto'
@@ -59,11 +58,7 @@ import { listasParaBuscar, reglasDeReparto, intervaloDe, DESDE as BUSCAR_DESDE, 
 import { esUniversoBt, cargaUniversoBt, estadoUniversoBt, esUniversoConLista } from '../lib/universoBacktesting'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1522'.replace('Trading Simulator ','')
-// memo: una vez montada, la pantalla 🎯 se queda montada (oculta) al cambiar de sección; así no se vuelve a pintar
-// con cada render de la página mientras sus props no cambien (todas son estables: estado, apiFetch y onProbarOptimiza).
-const OptimizacionPanelMemo = memo(OptimizacionPanel)
-import { payloadPrueba } from '../lib/optimizacion'
+const VERSION_APP='Trading Simulator V9.1523'.replace('Trading Simulator ','')
 import { curvasVelaAVela, caidaMaxima } from '../lib/ddVelaAVela'
 import { colorSigno, colorWinRate, colorFactor, COLOR_DRAWDOWN, COLOR_OPERACIONES, COLOR_TIEMPO, AYUDA_MAX_DD, STRAT_COMPARE_COLORS } from '../lib/coloresCifras'
 import PanelAsignacion from '../components/backtesting/PanelAsignacion'
@@ -94,7 +89,6 @@ import { lineasDeAlertas, reglaArrastrada, alertaNueva, velaDeSalto, precioDeAle
 import { esHoras } from '../lib/alertas/motor'
 import { velasAlerta } from '../lib/alertas/horas'
 import { alertaDeDibujo, esAlertaDibujo } from '../lib/alertas/dibujo'   // §388: la 🔔 de la barrita de una línea
-import EditorPanel from '../components/EditorPanel'
 import BuilderPanel from '../components/BuilderPanel'
 import TesisPanel from '../components/TesisPanel'
 import ScreenerPanel from '../components/ScreenerPanel'
@@ -867,17 +861,7 @@ export default function Home() {
   const [settingsOpen,setSettingsOpen]=useState(false)
   const [settingsInitTab,setSettingsInitTab]=useState('integraciones')
   const [sidePanel,setSidePanel]=useState('watchlist')
-  // La sección 🎯 se monta en su PRIMERA visita y ya no se desmonta: al salir se oculta (display:none). Así sus
-  // resultados (estado de OptimizacionPanel, solo en memoria) sobreviven a cambiar de sección —también a «Probar en
-  // backtest»— y una ejecución en curso sigue avanzando. Antes de la primera visita no se monta nada.
-  const [optimizaVisitado,setOptimizaVisitado]=useState(false)
-  useEffect(()=>{ if(sidePanel==='optimiza') setOptimizaVisitado(true) },[sidePanel])
-  // Y la sección ✏️ (components/EditorPanel.js), el editor visual: lo que se está editando sobrevive a cambiar de sección.
-  // editorFila: la estrategia del editor que abre «Abrir en el Editor» (null: la pantalla sigue con lo que tenga).
-  const [editorVisitado,setEditorVisitado]=useState(false)
-  const [editorFila,setEditorFila]=useState(null)
-  useEffect(()=>{ if(sidePanel==='editor') setEditorVisitado(true) },[sidePanel])
-  // Y la sección Builder (components/BuilderPanel.js, docs/builder.md): montada desde la primera visita.
+  // La sección Builder (components/BuilderPanel.js, docs/builder.md): montada desde la primera visita; al salir se oculta, no se desmonta.
   const [builderVisitado,setBuilderVisitado]=useState(false)
   useEffect(()=>{ if(sidePanel==='builder') setBuilderVisitado(true) },[sidePanel])
   // Y el Screener (components/ScreenerPanel.js, docs/screener.md): montado desde la primera visita, para que al ir a una ficha o a un
@@ -949,11 +933,6 @@ export default function Home() {
   const [stratDesc, setStratDesc]     = useState('')
   const [stratColor, setStratColor]   = useState('#00d4ff')
   const [currentStratId, setCurrentStratId] = useState(null)
-  // «Probar en backtest» desde la Optimización: una combinación de params con las condiciones de la
-  // optimización (lib/optimizacion.js, payloadPrueba). Solo viaja en la petición; la estrategia guardada no
-  // cambia. Se aplica mientras la estrategia activa sea la suya.
-  const [pruebaParams,setPruebaParams]=useState(null)
-  useEffect(()=>{ if(pruebaParams&&pruebaParams.estrategiaId!==currentStratId) setPruebaParams(null) },[currentStratId])
   const currentStratIdRef=useRef(null)
   useEffect(()=>{currentStratIdRef.current=currentStratId},[currentStratId])
   const [estrategiaIntervalo, setEstrategiaIntervalo] = useState('diario') // 'diario'|'semanal' — intervalo del activo en backtest individual
@@ -1292,7 +1271,7 @@ export default function Home() {
   const [buscadorVisitado,setBuscadorVisitado]=useState(false)
   useEffect(()=>{if(sidePanel==='multi')setBuscadorVisitado(true)},[sidePanel])
   const mcBuscar=sidePanel==='multi'&&mcVista==='buscar'
-  const [mcPrueba,setMcPrueba]=useState(null)   // «Probar en backtest» desde la Optimización, en el multibacktest
+  const [mcPrueba,setMcPrueba]=useState(null)   // una fila de «Mejores combinaciones» abierta en «Comparar» (§424)
   const [mcStratSelected,setMcStratSelected]=useState([])   // strategy IDs selected for comparison
   const [mcMultiResults,setMcMultiResults]=useState([])     // [{id,name,color,result}]
   const [mcPortfolioIds,setMcPortfolioIds]=useState([])     // IDs marcados "Incluir en Multicartera"
@@ -3150,7 +3129,7 @@ export default function Home() {
             if(defId){
               const match=data.find(s=>String(s.id)===String(defId))
               if(match){
-                loadStrategyLegacy(match,{irAlGrafico:false})
+                loadStrategyLegacy(match)
               } else {
                 try{const _s=JSON.parse(localStorage.getItem('v50_settings')||'{}');delete _s.defaultStrategyId;localStorage.setItem('v50_settings',JSON.stringify(_s))}catch(_){}
                 stopStrategy({skipDebounce:false})
@@ -3405,7 +3384,7 @@ export default function Home() {
       .catch(() => {})
   }
 
-  const loadStrategyLegacy=(s,{irAlGrafico=true}={})=>{
+  const loadStrategyLegacy=(s)=>{
     // Load strategy params from definition into the cfg panel state
     const def  = s.definition || {}
     const entry = def.entry || {}
@@ -3430,7 +3409,6 @@ export default function Home() {
     setCurrentStratId(s.id||null)
     refreshWlData()
     { const _v=velasPorDefecto(s); if(_v) setEstrategiaIntervalo(_v) }   // §397: sin velas por defecto, el gráfico se queda con las suyas
-    if(irAlGrafico) setSidePanel('watchlist')   // §448: el gráfico grande está en la Watchlist (antes, «Backtest de un valor»)
     setRankingData({});setRankingStratId(null);setRankingStratName('')
     if(s.id){
       loadRankingRemote(s.id).then(rd=>{
@@ -4125,8 +4103,7 @@ export default function Home() {
     if(!currentStratId&&sidePanel!=='strats')return
     if(debounceRef.current)clearTimeout(debounceRef.current)
     const _iPer=rangoDePeriodo({modo:indPeriodMode,years:years,desde:indDesde,hasta:indHasta})
-    const payload = pruebaParams&&pruebaParams.estrategiaId===currentStratId ? payloadPrueba(pruebaParams)
-      : currentStratId
+    const payload = currentStratId
       ? { strategyId:currentStratId, capital_ini:Number(capitalIni), years:Number(years), allocation_pct:100, filtros:filtrosBackend, intervalo:estrategiaIntervalo,
           fromDate:_iPer.fromDate, toDate:_iPer.toDate, comisiones:indComisiones }
       : { fromDate:_iPer.fromDate, toDate:_iPer.toDate,
@@ -4137,7 +4114,7 @@ export default function Home() {
     return()=>clearTimeout(debounceRef.current)
   },[simbolo,emaR,emaL,years,capitalIni,tipoStop,atrP,atrM,sinPerdidas,reentry,tipoFiltro,
      sp500EmaR,sp500EmaL,sidePanel,currentStratId,filtrosBackend,estrategiaIntervalo,
-     indPeriodMode,indDesde,indHasta,indComisiones,run,pruebaParams,aspectoN])
+     indPeriodMode,indDesde,indHasta,indComisiones,run,aspectoN])
 
   // ── TradeLog helpers ────────────────────────────────────────
   // ── TradeLog: storage mode (local vs supabase) ──────────────
@@ -4868,7 +4845,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
       return
     }
     const _prueba=mcPrueba&&stratIds.length===1&&stratIds[0]===mcPrueba.estrategiaId
-      ?{filtros:[],params:mcPrueba.params,...(mcPrueba.calentamiento!=null?{calentamiento:mcPrueba.calentamiento}:{})}:{}
+      ?{filtros:[]}:{}
     // ── Universo dinámico: Nasdaq-100 · N más volátiles o N con más momentum ──
     // Una estrategia, capital concentrado. La máscara (qué símbolo puede recibir ENTRADAS y cuándo) se reconstruye aquí con
     // lib/universoDinamico.js a partir de public.universo_screener y public.universo_miembros; el servidor la aplica.
@@ -5013,21 +4990,6 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
     }
     setMcLoading(false);setMcProgress(null)
   },[mcSelected,mcMode,selectedModos,mcWeights,mcCapital,mcCapitalIni,mcYears,mcPeriodMode,mcFromDate,mcToDate,mcComisiones,emaR,emaL,years,capitalIni,tipoStop,atrP,atrM,sinPerdidas,reentry,tipoFiltro,sp500EmaR,sp500EmaL,rankingData,mcStratSelected,strategies,currentStratId,mcRiskPerTrade,mcMaxPortfolioPct,mcMaxAccumRisk,mcAssumedStopPct,mcMaxPosiciones,mcPrioridad,mcCriterioUso,mcMomentumN,mcRsWindow,mcRsGateThr,mcMomGateThr,mcProxGateThr,mcCalculoPrioridad,filtrosBackend,mcIntervalo,mcPrueba,mcUniverso,mcUniversoDatos])
-  // «Probar en backtest» (components/OptimizacionPanel.js): abre la combinación en el backtest individual
-  // (la estrategia, el activo y el payload de la prueba) o en el multibacktest (la estrategia, los activos y
-  // las condiciones de la optimización, y lo lanza). Nada se guarda en la estrategia.
-  const probarOptimizacion=(p)=>{
-    const s=strategies.find(x=>x.id===p.estrategiaId)
-    if(!s) return
-    if(p.modo==='multi'){
-      setMcStratSelected([s.id]);setMcListFilter('');setMcSelected([...p.activos])
-      setMcPeriodMode('range');setMcFromDate(p.desde);setMcToDate(p.hasta)
-      setMcCapitalIni(p.capitalIni);setMcComisiones(p.comisiones);cambiarMcIntervalo(p.intervalo)
-      setMcPrueba({...p,lanzar:Date.now()});setMcVista('comparar');setSidePanel('multi')
-    }else{
-      loadStrategyLegacy(s);setSimbolo(p.simbolo);setPruebaParams(p)
-    }
-  }
   // §424: una fila de «Mejores combinaciones», en «Comparar»: los mismos valores, estrategia, reparto, periodo, dinero y comisiones, y sin filtros.
   // §426: antes se guardan los tuyos, y el aviso de «Comparar» lleva un botón para volver a ponerlos.
   const abrirFilaBuscador=(f)=>{
@@ -5040,7 +5002,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
     setMcMaxPosiciones(r.maxPosiciones);setMcPrioridad(r.prioridad);setMcMomentumN(r.momentumN);setMcCriterioUso(r.criterioUso);setMcCalculoPrioridad(r.calculoPrioridad)
     setMcPeriodMode('range');setMcFromDate(BUSCAR_DESDE);setMcToDate(BUSCAR_HASTA);setMcCapitalIni(f.ajustes.capital);setMcComisiones({...f.ajustes.comisiones})
     setMcIntervalo(intervaloDe(s))
-    setMcPrueba({estrategiaId:s.id,nombre:f.lista,etiqueta:s.name,deBuscar:true,antes,lanzar:Date.now()});setMcVista('comparar')
+    setMcPrueba({estrategiaId:s.id,nombre:f.lista,etiqueta:s.name,antes,lanzar:Date.now()});setMcVista('comparar')
   }
   const vuelveAMisAjustes=()=>{
     const a=mcPrueba?.antes;setMcPrueba(null);if(!a)return
@@ -5049,10 +5011,6 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
     setMcPeriodMode(a.per);setMcFromDate(a.desde);setMcToDate(a.hasta);setMcCapitalIni(a.cap);setMcComisiones(a.com);setMcIntervalo(a.int)
   }
   useEffect(()=>{ if(mcPrueba?.lanzar) runBacktesting() },[mcPrueba?.lanzar])
-  // onProbar estable para la pantalla 🎯 (memo): siempre llama a la versión actual de probarOptimizacion.
-  const probarOptimizacionRef=useRef(null)
-  probarOptimizacionRef.current=probarOptimizacion
-  const onProbarOptimiza=useCallback((p)=>probarOptimizacionRef.current(p),[])
 
   // Auto-inicializar pesos iguales cuando cambian activos seleccionados (modo custom)
   useEffect(()=>{
@@ -5702,7 +5660,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1522</title>
+        <title>Trading Simulator V9.1523</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -5791,7 +5749,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1522
+            <span className="dot"/>Trading Simulator V9.1523
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}
@@ -5910,15 +5868,12 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               {id:'fundamentals',icon:'🏦',label:'Fundamentals'},
               {grupo:'Crear'},
               {id:'builder',    icon:'▦', label:'Estrategias', zona:'estrategias'},
+              {id:'multi',      icon:'📊',label:'Backtesting'},   // §450: su sitio, junto a Estrategias
               {id:'planes',     icon:'🧩',label:'Planes', zona:'planes'},
               {grupo:'Seguir'},
               {id:'tradelog',   icon:'📒',label:'TradeLog',  accent:'#9b72ff'},
               {id:'risk',       icon:'⚖️', label:'Risk Mgmt', accent:'#378add'},
               {id:'simulaciones',icon:'⏪', label:'Simulaciones', ventana:true},   // §232: abre «Mis replays» (no cambia la pantalla)
-              {grupo:'Por trasladar'},
-              {id:'multi',      icon:'📊',label:'Backtesting'},
-              {id:'optimiza',   icon:'🎯',label:'Optimización'},
-              {id:'editor',     icon:'✏️', label:'Editor'},
             ].map(it=>({...it,on:it.grupo?false:it.zona?(sidePanel==='builder'&&builderZona===it.zona):sidePanel===it.id})).map(item=>item.grupo?(<div key={'g-'+item.grupo} data-menu-grupo={item.grupo} style={{padding:navExpanded?'9px 8px 2px':0,margin:navExpanded?0:'5px 7px',height:navExpanded?'auto':1,background:navExpanded?'transparent':'var(--border)',fontFamily:MONO,fontSize:9,letterSpacing:'0.12em',textTransform:'uppercase',color:'var(--text3)',opacity:0.75,whiteSpace:'nowrap',overflow:'hidden',flexShrink:0}}>{navExpanded?item.grupo:''}</div>):(
               <button key={item.id} data-menu-item={item.id}
                 onClick={()=>{ if(item.ventana){ abreMisReplays(); return } if(item.zona){ salirDeTesis(()=>{ setBuilderIr({zona:item.zona,n:Date.now()}); setSidePanel('builder') }); return } if(item.id===sidePanel) setSidePanel(item.id); else salirDeTesis(()=>setSidePanel(item.id)) }}
@@ -5942,7 +5897,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
           </nav>
 
           {/* ── SIDEBAR ── */}
-          <aside className="sidebar" style={{padding:0,gap:0,position:'relative',width:(sidePanel==='tradelog'&&tlTab==='dashboard')||sidePanel==='optimiza'||sidePanel==='editor'||sidePanel==='builder'||sidePanel==='tesis'||sidePanel==='screener'||mcBuscar?0:sidebarW,overflow:'hidden',flexShrink:0,flexGrow:0,transition:'width 0.3s ease'}} onContextMenu={e=>openCtx(e,'sidebar')}
+          <aside className="sidebar" style={{padding:0,gap:0,position:'relative',width:(sidePanel==='tradelog'&&tlTab==='dashboard')||sidePanel==='builder'||sidePanel==='tesis'||sidePanel==='screener'||mcBuscar?0:sidebarW,overflow:'hidden',flexShrink:0,flexGrow:0,transition:'width 0.3s ease'}} onContextMenu={e=>openCtx(e,'sidebar')}
             onWheel={e=>{if(e.ctrlKey){e.preventDefault();handlePanelScaleWheel(sidePanel,e)}}}>
             {/* Resize handle — right edge */}
             <div onMouseDown={e=>{sidebarResizing.current=true;sidebarStartX.current=e.clientX;sidebarStartW.current=sidebarW;document.body.style.cursor='col-resize';document.body.style.userSelect='none'}}
@@ -6785,15 +6740,10 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
             )}
 
             {/* Single-asset view — oculto cuando multicartera activa o editando */}
-            {sidePanel!=='optimiza'&&sidePanel!=='editor'&&sidePanel!=='builder'&&sidePanel!=='tesis'&&sidePanel!=='screener'&&sidePanel!=='multi'&&sidePanel!=='tradelog'&&sidePanel!=='fundamentals'&&pruebaParams&&pruebaParams.estrategiaId===currentStratId&&(
-              <div style={{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap',margin:'8px 12px',padding:'7px 10px',borderRadius:6,border:'1px solid rgba(0,212,255,0.4)',background:'rgba(0,212,255,0.07)',fontFamily:MONO,fontSize:11,color:'var(--text)'}}>
-                <span>🎯 Probando <b>{pruebaParams.etiqueta}</b> de la Optimización: {pruebaParams.desde} → {pruebaParams.hasta}, {pruebaParams.intervalo}, capital {textoEs(pruebaParams.capitalIni,2)} €, sus comisiones, sin filtros{pruebaParams.calentamiento!=null?`, calentamiento ${pruebaParams.calentamiento} velas`:''}. La estrategia guardada no cambia.</span>
-                <button onClick={()=>setPruebaParams(null)} style={{background:'transparent',border:'1px solid var(--border)',borderRadius:4,color:'var(--text3)',fontFamily:MONO,fontSize:10,padding:'2px 8px',cursor:'pointer'}}>Quitar</button>
-              </div>)}
-            {sidePanel!=='optimiza'&&sidePanel!=='editor'&&sidePanel!=='builder'&&sidePanel!=='tesis'&&sidePanel!=='screener'&&sidePanel!=='multi'&&sidePanel!=='tradelog'&&sidePanel!=='fundamentals'&&!result&&!error&&currentStratId&&<div className="loading"><div className="spinner"/><div className="loading-text">CARGANDO DATOS...</div></div>}
-            {sidePanel!=='optimiza'&&sidePanel!=='editor'&&sidePanel!=='builder'&&sidePanel!=='tesis'&&sidePanel!=='screener'&&sidePanel!=='multi'&&sidePanel!=='tradelog'&&sidePanel!=='fundamentals'&&error&&<div className="error-msg">⚠ {error}</div>}
+            {sidePanel!=='builder'&&sidePanel!=='tesis'&&sidePanel!=='screener'&&sidePanel!=='multi'&&sidePanel!=='tradelog'&&sidePanel!=='fundamentals'&&!result&&!error&&currentStratId&&<div className="loading"><div className="spinner"/><div className="loading-text">CARGANDO DATOS...</div></div>}
+            {sidePanel!=='builder'&&sidePanel!=='tesis'&&sidePanel!=='screener'&&sidePanel!=='multi'&&sidePanel!=='tradelog'&&sidePanel!=='fundamentals'&&error&&<div className="error-msg">⚠ {error}</div>}
 
-            {sidePanel!=='optimiza'&&sidePanel!=='editor'&&sidePanel!=='builder'&&sidePanel!=='tesis'&&sidePanel!=='screener'&&sidePanel!=='multi'&&sidePanel!=='tradelog'&&sidePanel!=='fundamentals'&&result&&(
+            {sidePanel!=='builder'&&sidePanel!=='tesis'&&sidePanel!=='screener'&&sidePanel!=='multi'&&sidePanel!=='tradelog'&&sidePanel!=='fundamentals'&&result&&(
               <div style={{display:'flex',flex:1,minHeight:0,overflow:'hidden',height:'100%'}}>
                 {/* Columna principal */}
                 <div ref={contentRef} style={sidePanel==='risk'?{flex:1,display:'flex',flexDirection:'column',overflow:'hidden',height:'calc(100vh - 56px)'}:result.isBareChart?{flex:1,display:'flex',flexDirection:'column',overflow:'hidden',height:'100%'}:{flex:1,minHeight:0,overflowY:'auto'}}>
@@ -7224,7 +7174,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                   <div className="chart-wrap" ref={chartWrapRef} onContextMenu={e=>openCtx(e,'chart')} style={{padding:0,borderBottom:'1px solid var(--border)',...((result.isBareChart||sidePanel==='risk')?{flex:1,minHeight:0,display:'flex',flexDirection:'column',overflow:'hidden'}:{height:'100%',minHeight:0,display:'flex',flexDirection:'column',overflow:'hidden'})}}>
                     {/* V9.1071: el aviso ámbar de la fecha final (lib/avisoFechaFinal.js): «Fechas» con el final antes de la última
                         sesión, o velas que no llegan a ella. Solo avisa. Con «Probar en backtest» (fechas de la optimización), no. */}
-                    {!result.isBareChart&&!(pruebaParams&&pruebaParams.estrategiaId===currentStratId)&&!(result._intervalo&&result._intervalo!==estrategiaIntervalo)&&(()=>{
+                    {!result.isBareChart&&!(result._intervalo&&result._intervalo!==estrategiaIntervalo)&&(()=>{
                       const _cd=result.chartData||[]
                       const _a=avisoFechaFinal({simbolo,modo:indPeriodMode==='range'?'fechas':'hoy',hasta:indHasta,intervalo:result._intervalo||estrategiaIntervalo,
                         ultima:_cd.length?_cd[_cd.length-1].date:null})
@@ -7892,27 +7842,6 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
               </div>
             )}
 
-            {/* ══ OPTIMIZACIÓN (components/OptimizacionPanel.js): a ancho completo, sin panel lateral ══ */}
-            {/* Montada desde la primera visita; oculta (display:none) fuera de la sección. Visible, display:contents: el
-                contenedor no genera caja, así que la maquetación (flex, alturas, scroll) es la de siempre. */}
-            {(optimizaVisitado||sidePanel==='optimiza')&&(
-              <div style={{display:sidePanel==='optimiza'?'contents':'none'}}>
-                <OptimizacionPanelMemo strategies={strategies} watchlist={watchlist} wlLists={wlLists} apiFetch={apiFetch} version={VERSION_APP}
-                  capitalInicial={Number(capitalIni)||10000} comisionesIniciales={indComisiones} onProbar={onProbarOptimiza}/>
-              </div>
-            )}
-
-            {/* ══ EDITOR VISUAL (components/EditorPanel.js): a ancho completo, montado desde la primera visita. Guardar recarga la
-                lista; «Probar en backtest» y «Exportar a code_js» la abren en «Backtest de un valor» como estrategia activa (backtest del
-                activo de siempre). ══ */}
-            {(editorVisitado||sidePanel==='editor')&&(
-              <div style={{display:sidePanel==='editor'?'contents':'none'}}>
-                <EditorPanel apiFetch={apiFetch} filaInicial={editorFila} version={VERSION_APP}
-                  onGuardada={()=>reloadStrategies()}
-                  onProbar={(f)=>{reloadStrategies();loadStrategyLegacy(f)}}
-                  onExportar={async(f)=>{const saved=await upsertStrategy({...f,params:JSON.stringify(f.params),years:5,capital_ini:10000,color:'#00d4ff'});reloadStrategies();if(saved){loadStrategyLegacy(saved)}}}/>
-              </div>
-            )}
             {/* ══ BUILDER (components/BuilderPanel.js, docs/builder.md): a ancho completo, montado desde la primera visita. Tiene su
                 propio editor por tarjetas (el paso 1), el apartado de las estrategias de código (V9.1048) y su paso 2. Al guardar, la
                 página recarga sus estrategias. ══ */}
@@ -7921,7 +7850,6 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                 <ProteccionPanel nombre="Builder"><BuilderPanel ajustesCombi={ajustesCombi} onCombinaciones={()=>{setMcVista('buscar');setSidePanel('multi')}} tema={temaApp} estrategias={strategies} salida={builderSalida} visible={sidePanel==='builder'} apiFetch={apiFetch} version={VERSION_APP} abrir={builderAbrir} ir={builderIr} onZona={setBuilderZona} comisiones={indComisiones} onAbrirTesis={abrirTesis} datosLista={datosListaPlan}
                   onIrAValor={(sym)=>salirDeTesis(()=>{setSimbolo(sym);setSidePanel('watchlist')})}
                   onGuardada={()=>reloadStrategies()}
-                  onAbrirEstrategia={(s,como)=>{if(como==='editor'){setEditorFila({...s});setSidePanel('editor')}}}
                   onAspecto={async(s,cambio)=>{const g=await upsertStrategy({id:s.id,...cambio});reloadStrategies();if(s.id===currentStratId){if(cambio.color)setStratColor(cambio.color);setAspectoN(n=>n+1)}return g}}/></ProteccionPanel>{/* V9.1066 */}
               </div>
             )}
@@ -7940,7 +7868,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
 
             {sidePanel==='multi'&&!mcBuscar&&mcPrueba&&(
               <div style={{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap',margin:'8px 12px',padding:'7px 10px',borderRadius:6,border:'1px solid rgba(0,212,255,0.4)',background:'rgba(0,212,255,0.07)',fontFamily:MONO,fontSize:11,color:'var(--text)'}}>
-                {mcPrueba.deBuscar?<span>🏆 De «Mejores combinaciones»: <b>{mcPrueba.etiqueta}</b> en {mcPrueba.nombre}. Se han puesto sus ajustes y, con esa estrategia sola, no se aplican tus filtros.</span>:<span>🎯 Probando <b>{mcPrueba.etiqueta}</b> de la Optimización en {mcPrueba.nombre}: con esa estrategia sola, se mandan sus params, sin filtros{mcPrueba.calentamiento!=null?` y calentamiento ${mcPrueba.calentamiento} velas`:''}. La estrategia guardada no cambia.</span>}
+                <span>🏆 De «Mejores combinaciones»: <b>{mcPrueba.etiqueta}</b> en {mcPrueba.nombre}. Se han puesto sus ajustes y, con esa estrategia sola, no se aplican tus filtros.</span>
                 <button data-mis-ajustes={mcPrueba.antes?'1':undefined} title={mcPrueba.antes?'Pone otra vez los valores, el reparto, el periodo y el dinero que tenías':undefined} onClick={mcPrueba.antes?vuelveAMisAjustes:()=>setMcPrueba(null)} style={{background:'transparent',border:'1px solid var(--border)',borderRadius:4,color:mcPrueba.antes?'var(--text)':'var(--text3)',fontFamily:MONO,fontSize:mcPrueba.antes?12:10,padding:'2px 8px',cursor:'pointer'}}>{mcPrueba.antes?'↩ Volver a mis ajustes':'Quitar'}</button>
               </div>)}
             {/* ══ MULTICARTERA RESULTS ══ */}

@@ -180,7 +180,7 @@ export const filaCopia = (s) => esDeCodigo(s) ? filaCopiaCodigo(s) : ({ id: null
 // para las pruebas): el editor ({ editor: fila }), «Validar» ({ azar: { estrategiaId } }) o el plan
 // de §48 ({ plan: { estrategiaId } }, components/BuilderPlan.js: desde «Validar» y la lista).
 // Las estrategias se abren aquí, en el paso 1: las de tarjetas en el editor por tarjetas y las de código (V9.1048) en el apartado
-// «Código de la estrategia». onAbrirEstrategia(s, 'editor') las abre en el Editor clásico (la pestaña «Editor»). onAspecto(estrategia, cambio):
+// «Código de la estrategia». onAspecto(estrategia, cambio):
 // §448, guarda su color y sus marcadores del gráfico. abrir ({ fila, n }): la página pide
 // abrir una estrategia (al pulsar su nombre en «Backtest de un valor»); cada n nuevo la abre. §55: { planId, n }, un plan en el paso 3. V9.1058: buscarInicial (para las pruebas de montaje): lo escrito en el buscador de «Mi trabajo».
 // §176: las pantallas del Builder dentro de un contenedor que pone las variables de color de su tono (display: contents: no cambia
@@ -191,7 +191,7 @@ export default function BuilderPanel(props) {
   const t = TEMA_BUILDER_LISTO && props.tema === 'claro' ? 'claro' : 'oscuro'
   return <div data-tema-builder={t} style={{ display: 'contents', ...varsBuilder(t) }}>{t === 'claro' && <style>{CSS_CLARO_BUILDER}</style>}<PanelDelBuilder {...props}/></div>
 }
-function PanelDelBuilder({ ajustesCombi = null, onCombinaciones = null, estrategias = [], salida = null, onAbrirEstrategia, onAbrirTesis = null, onAspecto = null, onGuardada, datosIniciales = null, listasIniciales = null, visible, apiFetch, version, vistaInicial = null, abrir = null, comisiones = null, buscarInicial = '', datosLista = null, onIrAValor = null, tema = 'oscuro', zonaInicial = 'estrategias', ir = null, onZona = null }) {
+function PanelDelBuilder({ ajustesCombi = null, onCombinaciones = null, estrategias = [], salida = null, onAbrirTesis = null, onAspecto = null, onGuardada, datosIniciales = null, listasIniciales = null, visible, apiFetch, version, vistaInicial = null, abrir = null, comisiones = null, buscarInicial = '', datosLista = null, onIrAValor = null, tema = 'oscuro', zonaInicial = 'estrategias', ir = null, onZona = null }) {
   // §58: planes y pruebasAzar (null: no se han podido leer; entonces la fila dice «—»).
   const [datos, setDatos] = useState(() => datosIniciales || { planes: [], combis: undefined, tesis: [], cargando: !datosIniciales, error: null })
   const [filasE, setFilasE] = useState(listasIniciales?.estrategias || null)
@@ -361,7 +361,7 @@ function PanelDelBuilder({ ajustesCombi = null, onCombinaciones = null, estrateg
   if (editor && esDeCodigo(editor.fila)) return <ProteccionPanel nombre="Estrategia de código"><BuilderCodigo key={editor.n} fila={editor.fila} estrategias={estrategiasEf} apiFetch={apiFetch}
     onVolver={() => { setEditor(null); recarga() }} onGuardada={alGuardarCodigo}/></ProteccionPanel>
   if (editor) return <PlanesUsarCtx.Provider value={planesUsar}><ProteccionPanel nombre="Editor por tarjetas"><BuilderEditor key={editor.n} fila={editor.fila} estrategias={estrategiasEf} apiFetch={apiFetch}
-    salida={salida} onVolver={alVolver(() => setEditor(null), 'estrategias')} onGuardada={alGuardar} onEditorClasico={f => onAbrirEstrategia?.(f, 'editor')} onPaso2={f => { setEditor(null); abreAzar(f.id) }} onPaso3={(f, destino) => { setEditor(null); abrePlan(f.id, destino) }} cargaSimbolos={cargaSimbolos} cargaVelas={cargaVelas} comisiones={comisiones} pestanaInicial={editor.pestana || 'tarjetas'} entradaBuilder={entrada} enlaceTesis={enlaceTesis}/></ProteccionPanel></PlanesUsarCtx.Provider>
+    salida={salida} onVolver={alVolver(() => setEditor(null), 'estrategias')} onGuardada={alGuardar} onPaso2={f => { setEditor(null); abreAzar(f.id) }} onPaso3={(f, destino) => { setEditor(null); abrePlan(f.id, destino) }} cargaSimbolos={cargaSimbolos} cargaVelas={cargaVelas} comisiones={comisiones} pestanaInicial={editor.pestana || 'tarjetas'} entradaBuilder={entrada} enlaceTesis={enlaceTesis}/></ProteccionPanel></PlanesUsarCtx.Provider>
   if (azar) return <PlanesUsarCtx.Provider value={planesUsar}><ProteccionPanel nombre="Validar"><BuilderValidar key={azar.n} estrategias={estrategiasEf} estrategiaId={azar.estrategiaId} datosLista={datosLista} ajustesCombi={ajustesCombi} apiFetch={apiFetch}
     onVolver={alVolver(() => setAzar(null), 'estrategias')} onPaso1={f => { setAzar(null); if (f) abreEditor(f); else recarga() }} onPaso3={(id, destino) => { setAzar(null); abrePlan(id, destino) }} onCombinaciones={onCombinaciones}
     onGuardaNueva={guardaNueva} enlaceTesis={enlaceTesis}/></ProteccionPanel></PlanesUsarCtx.Provider>
