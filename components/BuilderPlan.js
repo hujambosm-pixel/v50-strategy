@@ -62,6 +62,7 @@ import MenuCompararEstrategias from './MenuCompararEstrategias'
 import { cargaUniversoMc, nDeUniverso, reglaDeUniverso } from '../lib/universoMc'
 import { listarVistas as listarVistasScreener } from '../lib/screener/vistasBase'
 import { MAX_VALORES_PLAN_VISTA, esUniversoVista, idDeVista } from '../lib/planes/vistaUniverso'
+import { mergeLista } from '../lib/planes/lista'
 import { AYUDA_BH_VISTA, AYUDA_REVES, DESDE_FOTOS, cuentaVista, filtrosParaReves, nombreReves, textoCuenta } from '../lib/builder/vistaPlan'
 import { filtrosPropios, respetaPropios, usoDeLaEstrategia } from '../lib/builder/filtrosPlan'
 import { sinTildes } from '../lib/builder/buscar'
@@ -357,7 +358,7 @@ function Cifra({ id, titulo, ayuda, valor, sub, color, peq = false }) {
   )
 }
 
-export default function BuilderPlan({ estrategias = [], estrategiaId = null, planId = null, apiFetch, version = null, cargaSimbolos = null, onVolver, onPaso1, onPaso2, salida = null, enlaceTesis = null, deps = null, inicial = null, datosLista = null, onIrAValor = null, tema = 'oscuro', nuevaCon = false, anadirParte = false, nuevo = false, comparar = false }) {
+export default function BuilderPlan({ estrategias = [], estrategiaId = null, planId = null, apiFetch, version = null, cargaSimbolos = null, onVolver, onPaso1, onPaso2, salida = null, enlaceTesis = null, deps = null, inicial = null, datosLista = null, onIrAValor = null, tema = 'oscuro', nuevaCon = false, listaInicial = null, anadirParte = false, nuevo = false, comparar = false }) {
   const tarjetas = useMemo(() => estrategias.filter(esDeTarjetas).sort((a, b) => String(a.name).localeCompare(String(b.name), 'es')), [estrategias])
   // §145: el plan admite estrategias de velas diarias y semanales (antes, solo las diarias: de ahí el nombre).
   const diarias = tarjetas
@@ -380,7 +381,7 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
   const borrador = () => {
     if (inicial?.ajustes) return { a: aCartera(inicial.ajustes, (diarias.find(s => String(s.id) === String(estrategiaId)) || diarias[0])?.id), estId: '', version: 'actual' }
     const est = !nuevo ? diarias.find(s => String(s.id) === String(estrategiaId)) : null
-    return { a: { ...AJUSTES_PLAN, cartera: est ? { ...carteraVacia(), piezas: [piezaEstrategiaNueva('e1', 100, String(est.id))] } : carteraVacia() }, estId: '', version: 'actual' }
+    return { a: { ...AJUSTES_PLAN, cartera: est ? { ...carteraVacia(), piezas: [{ ...piezaEstrategiaNueva('e1', 100, String(est.id)), ...(listaInicial ? { donde: 'lista', lista: mergeLista({ universo: listaInicial, modo: 'concentrado' }) } : {}) }] } : carteraVacia() }, estId: '', version: 'actual' }
   }
   // §335: «Añadir como parte a «X»»: la estrategia como pieza nueva de su cartera (null si ya la tiene: solo se abre).
   const conPieza = (d, id) => { const cc = d.a.cartera || carteraVacia(); return cc.piezas.some(p => p.tipo === 'estrategia' && String(p.estId) === String(id)) ? null : { ...d, a: { ...d.a, cartera: anadePieza(cc, 'estrategia', { estId: String(id) }) } } }

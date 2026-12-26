@@ -48,8 +48,8 @@ const txt = (x) => JSON.stringify(x)
   ok(e({ datos: undefined }).motivo === 'Leyendo la vista del screener «Poca deuda»…' && e({ datos: { error: 'Sin sesión' } }).motivo === 'Sin sesión', 'leyendo y error')
   ok(e({ desde: '2019-01-01' }).motivo === 'las fotos del screener empiezan el lunes 02/03/2020: empieza el plan ese día o después.', `antes de la primera foto: lo dice (${e({ desde: '2019-01-01' }).motivo})`)
   ok(e({ datos: { semanas: [['2020-03-02', []]] } }).motivo === 'ningún valor pasa la vista «Poca deuda» en ese periodo.', 'sin valores')
-  const muchas = [['2020-03-02', Array.from({ length: 151 }, (_, i) => `S${i}`)]]
-  ok(e({ datos: { semanas: muchas } }).motivo.startsWith('en ese periodo pasan la vista 151 valores distintos; como mucho, 150'), 'más de 150 valores distintos: lo dice')
+  const muchas = [['2020-03-02', Array.from({ length: 601 }, (_, i) => `S${i}`)]]
+  ok(e({ datos: { semanas: muchas } }).motivo.startsWith('en ese periodo pasan la vista 601 valores distintos; como mucho, 600'), 'más de 600 valores distintos: lo dice')
   ok(e({ conEstrategia: false }).activo === false && e({}).activo === true && txt(e({}).universo.simbolos) === '["A","B"]', 'con todo: activo, con sus valores')
 
   // ── 2 · La lista en la señal ──
@@ -133,13 +133,13 @@ const txt = (x) => JSON.stringify(x)
 
   // ── 5b · Un filtro de la vista AL REVÉS (§278) ──
   //   Precios planos y sin operaciones: tu plan y «al revés» acaban igual; lo que se comprueba es que se pide la lista al revés, que se
-  //   calcula con sus valores (3, otra petición) y que la fila sale con su nombre y su cuenta. Con más de 150 valores, lo dice.
+  //   calcula con sus valores (3, otra petición) y que la fila sale con su nombre y su cuenta. Con más de 600 valores, lo dice.
   {
     const vistaR2 = Sv.vistaNueva({ on: ['roce', 'per'] }), vistas2 = [{ id: 5, nombre: 'Poca deuda', vista: vistaR2 }]
     const op = VP.filtrosParaReves(vistaR2, { noSeAplican: [] })
     ok(op.length === 2 && op[0].id === 'roce' && op[0].texto.startsWith('ROCE ≥ 25') && VP.nombreReves(op[0].texto) === `Tu plan con «${op[0].texto}» al revés`, `§278: los filtros que se pueden poner al revés (${op.map(o => o.texto).join(' · ')})`)
     ok(VP.filtrosParaReves(vistaR2, { noSeAplican: ['per'] }).length === 1 && VP.filtrosParaReves(vistaR2, { noSeAplican: ['per'], seAplicaDesde: { per: '2024-06-17' } }).length === 2, '§278: uno que no se aplica nunca no se ofrece; uno que se aplica desde una fecha, sí')
-    const sem3 = semanas.map(([l]) => [l, ['R1', 'R2', 'R3']]), sem200 = semanas.map(([l], k) => [l, [`Z${k % 200}`]])
+    const sem3 = semanas.map(([l]) => [l, ['R1', 'R2', 'R3']]), sem200 = semanas.map(([l], k) => [l, Array.from({ length: 70 }, (_, j) => `Z${(k * 70 + j) % 700}`)])
     const datosRev = { semanas: sem3, noSeAplican: [], primera: semanas[0][0], ultima: semanas[semanas.length - 1][0] }
     const datosNorm = { ...datosSem, noSeAplican: [] }
     const Ev = require(R + '/lib/planes/evalua.js')
@@ -167,7 +167,7 @@ const txt = (x) => JSON.stringify(x)
     D.escribe(selR(), 'per')
     const estR = () => m3.raiz.busca(n => n.hasAttribute && n.hasAttribute('data-estado-reves'))
     await hasta(() => estR() && estR().textContent.includes('como mucho'))
-    ok(!!estR() && estR().textContent.includes('No se calcula: con ese filtro al revés pasan 200 valores distintos en el periodo y como mucho caben 150.') && cuerpos2.length === 2, `§278: con más de 150 valores, la fila lo dice y no calcula (${estR() && estR().textContent})`)
+    ok(!!estR() && estR().textContent.includes('No se calcula: con ese filtro al revés pasan 700 valores distintos en el periodo y como mucho caben 600.') && cuerpos2.length === 2, `§278: con más de 600 valores, la fila lo dice y no calcula (${estR() && estR().textContent})`)
     m3.quita(); await D.espera(5)
   }
 
@@ -195,6 +195,25 @@ const txt = (x) => JSON.stringify(x)
     ok(Math.abs(eS.valorNeto - 1400) < 1e-9, `sigue la lista: vende lo que sale, compra solo lo que entra, lo demás no se toca → 1.400 € (${eS.valorNeto})`)
     ok(Math.abs(eP.valorNeto - 1500) < 1e-9, `la lista del primer día, sin tocarla → 1.500 € (${eP.valorNeto})`)
     ok(eS.costes.ordenes === 2 + 1 + 2 + 1 + 2, `órdenes de «sigue»: 2 compras, vende B, compra C y D, vende D y la venta final de A y C = 8 (${eS.costes.ordenes})`)
+    // §452: la estrategia «Buy&Hold» en la vista ES «sigue la lista»: 1.400 €, y con aportaciones, comisiones e impuestos, idéntica día a día.
+    {
+      const BH = { id: 'bh', name: 'Buy&Hold', definition: { tipo: 'editor', motor: 1, formato: 1, nombre: 'Buy&Hold', entrada: { orden: { tipo: 'apertura' }, senal: { c: 'siempre', p: {} } }, stops: [], salidas: [] }, params: {} }
+      const pM = (o = {}, m = {}) => ({ ...planV, ...o, piezas: [{ ...planV.piezas[0], ocioso: 'SPY', estrategia: BH, ...m }] })
+      const Es = require(R + '/lib/planes/estrategia.js'), m1 = Pl.ejecutaPlan(pM(), datosV, { libro: true }), ops = m1.estrategias.e.operaciones
+      ok(Es.mantieneLista(pM().piezas[0]) && !Es.mantieneLista(planV.piezas[0]) && !Es.mantieneLista({ ...pM().piezas[0], filtros: { filas: [{}] } }) && !Es.mantieneLista({ ...pM().piezas[0], lista: { universo: 'ndx_vol_10' } }), 'mantiene la lista: por su regla, con una vista o una lista a mano y sin filtros')
+      ok(Math.abs(m1.valorNeto - 1400) < 1e-9 && m1.costes.ordenes === 8, `«Buy&Hold» en la vista → 1.400 € y 8 órdenes (${m1.valorNeto}, ${m1.costes.ordenes})`)
+      ok(ops.map(o => o.symbol + (o.exitDate || '')).join() === 'A,B2020-01-13,C,D2020-01-27' && ops[1].exitPrice === 30 && Math.abs(ops[2].capital - 375) < 1e-9 && m1.estrategias.e.ocioso === 'LIQUIDEZ' && m1.libro.operaciones.length === 4, 'sus operaciones: A y C siguen; B se vende el 13/01 a 30 y D, el 27/01')
+      const caro = { dinero: { capitalInicial: 1000, aportaciones: { frecuencia: 'ninguna' }, extraordinarias: [{ fecha: F[3], importe: 200 }, { fecha: F[5], importe: 100 }] }, impuestos: { regimen: 'ES-ahorro', reglaDosMeses: true }, costes: { comisionPct: 0.1, comisionMinEur: 0.2, horquillaPct: { QQQ: 0, ETF: 0, SPY: 0 } } }
+      const igual = (dat, l) => { const p = pM(caro, l ? { lista: l } : {}), q = { ...planV, ...caro, piezas: [{ ...planV.piezas[0], ...(l ? { lista: l } : {}) }] }, a = Pl.ejecutaPlan(p, dat), b = Pl.ejecutaPlan(Ev.referenciasDe(q).find(x => x.id === 'ACTIVO').plan, dat); return Math.abs(a.valorNeto - b.valorNeto) < 1e-9 && a.costes.ordenes === b.costes.ordenes && a.serie.every((x, k) => Math.abs(x.patrimonio - b.serie[k].patrimonio) < 1e-9) }
+      ok(igual(datosV) && igual({ ...datosV, lista: { opciones: {}, activos } }, Li.mergeLista({ universo: 'manual', simbolos: ['A', 'B', 'C', 'D'], modo: 'compartido' })), 'con aportaciones, comisiones e impuestos: la misma cartera que su referencia, día a día (vista y lista a mano)')
+      ok(txt(Es.simbolosDe({ ...pM().piezas[0], activo: '', ocioso: 'LIQUIDEZ' })) === '[]' && txt(Es.simbolosDe({ ...pM().piezas[0], activo: '' })) === '["SPY"]', 'con una lista (sin valor suelto) no pide precios de un símbolo vacío')
+      const rM = Ev.referenciasDe(pM()).map(x => x.id).join(); ok(rM === 'QQQ,SPY,LIQUIDEZ,VISTA_PRIMER', `sin las filas que serían el mismo plan (${rM})`)
+      // Los impuestos de julio, dos años: la lista entera paga vendiendo a prorrata, igual que la referencia.
+      const F2 = ['2020-01-06', '2020-01-13', '2020-06-30', '2021-06-30', '2021-07-01', '2021-07-02'], ac2 = [['A', [10, 20, 20, 20, 20, 20]], ['B', [10, 30, 30, 30, 30, 30]], ['C', [5, 5, 6, 7, 8, 9]]].map(([symbol, px]) => ({ symbol, fechas: F2, abre: px, cierra: px, candidatos: [] }))
+      const d2 = { fechas: F2, qqq: F2.map(() => null), etf: F2.map(() => null), spy: F2.map(() => null), lista: { opciones: {}, activos: ac2, mascara: { A: [[F2[0], '2030-01-01']], B: [[F2[0], F2[1]]], C: [[F2[1], '2030-01-01']] } } }
+      const per = { ...caro, dinero: planV.dinero, periodo: { desde: F2[0], hasta: F2[5] } }, x1 = Pl.ejecutaPlan({ ...pM(per) }, d2), x2 = Pl.ejecutaPlan(Ev.referenciasDe({ ...planV, ...per }).find(x => x.id === 'ACTIVO').plan, d2)
+      ok(x1.impuestos.pagados > 0 && Math.abs(x1.valorNeto - x2.valorNeto) < 1e-9 && Math.abs(x1.impuestos.pagados - x2.impuestos.pagados) < 1e-9, `el impuesto de julio, igual que la referencia (${x1.impuestos.pagados.toFixed(2)} €)`)
+    }
     let falla = null; try { Pl.ejecutaPlan(rS.plan, { ...datosV, lista: { opciones: {}, activos } }) } catch (e) { falla = e.message }
     ok(falla === 'Faltan las listas de cada lunes de la vista (la máscara).', 'sin la máscara: lo dice')
   }

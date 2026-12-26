@@ -5151,3 +5151,17 @@ sustituye en toda la app a «Demostrada / Prometedora / No gana al índice». La
 
 `conReferencias` (`lib/calculaCombinaciones.js`) añade delante las referencias que falten o ya no valgan. Encima de las cifras, «CAGR» y «Peor
 caída»; la barra más larga es el CAGR más alto del panel y las demás van en proporción (pedido por Sergi). Ninguna cifra cambia. Sin cambios en la base.
+
+## §452 — Mantener una lista entera en un plan
+
+En un plan, una estrategia que solo compra y mantiene (`esCompraYMantiene`: tu «Buy&Hold») aplicada a una vista del screener o a una lista a mano,
+sin filtros, COMPRA LA LISTA ENTERA a partes iguales y la sigue (`mantieneLista`, lib/planes/estrategia.js): cada lunes vende lo que sale y, con ese
+dinero, compra solo lo que entra. Antes compraba solo hasta «máx. N» posiciones. Es la MISMA regla de la referencia «Buy&Hold de la vista (sigue la lista)» (§277):
+`plan-vista.js` comprueba que da lo mismo día a día, con aportaciones, comisiones, el 1 % y los impuestos de julio. Con el Nasdaq-100 o con filtros, como antes.
+
+- En la pieza no salen velas, reparto ni «dónde espera el dinero»: siempre está comprada (lo que sobra, en liquidez). En la tabla de alternativas no salen
+  las dos filas que serían el mismo plan.
+- «Mantener esta lista en un plan ›» en el detalle de una combinación (referencia o «Mejor mantén la lista»): plan nuevo, sin guardar.
+- Una vista en un plan admite hasta 600 valores distintos (eran 150), como el Backtesting. /api/plan pasa también la máscara de las vistas con varias piezas.
+- Ningún plan guardado cambia: ninguno usa «Buy&Hold» con una lista.
+- Arreglado: desde §335, un plan nuevo con una lista o una vista no se calculaba («Faltan velas en la caché: .»): pedía las velas de un símbolo vacío.

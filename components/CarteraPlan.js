@@ -28,6 +28,7 @@ import PanelUniverso from './backtesting/PanelUniverso'
 import SelectorValores from './backtesting/SelectorValores'
 import { COLORES_BLOQUE } from './PlanDetalle'
 import { RESULTADOS } from '../lib/buscador'
+import { mantieneLista } from '../lib/planes/estrategia'
 import { AYUDA_PLAN, OCIOSOS_FIJOS, esSemanal, sinVelasDe, velasDeEstrategia, velasDelPlan, estrategiaBloque, euros } from '../lib/builder/planPantalla'
 import { ETIQUETA_BORRADA } from '../lib/builder/planesGuardados'
 import { esUniversoVista, universoDeVista } from '../lib/planes/vistaUniverso'
@@ -97,6 +98,7 @@ export default function CarteraPlan({ c, onCambia, capital = 0, conAportaciones 
   const piezaEstrategia = (p, k) => {
     const est = estDe(p), abierta = abiertas.has(p.id), nombre = nombreEstrategiaPieza(p, estrategias)
     const Lp = p.donde === 'lista' ? (p.lista || {}) : listaDeAccion(p), uni = !!Lp.universo && Lp.universo !== 'manual', marc = Lp.simbolos || [], varios = p.donde === 'lista' && (uni || marc.length >= 2)
+    const mant = varios && mantieneLista({ ...p, estrategia: est ? { definition: est.definition } : null })   // §452: compra la lista entera y la mantiene
     const abiertoV = valoresAb.has(p.id) || (!uni && !marc.length), vEst = velasDeEstrategia(est), vPlan = velasDelPlan(p, est)
     const ponValores = (key) => (v) => pon(p.id, x => {
       const l0 = x.donde === 'lista' ? x.lista : listaDeAccion(x), l = { ...l0, [key]: typeof v === 'function' ? v(l0[key]) : v }
@@ -121,7 +123,7 @@ export default function CarteraPlan({ c, onCambia, capital = 0, conAportaciones 
           <span aria-hidden="true">⚙</span>
           <span style={{ minWidth: 0 }}>
             <span data-nombre-pieza style={{ display: 'block', fontWeight: 600, color: nombre ? B.titulo : AMARILLO, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nombre || 'Elige la estrategia'}</span>
-            <span data-resumen-pieza style={{ display: 'block', ...S.apagado, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>en {dondePieza(p, nombreVista)} · velas {vPlan} · sin señal, {espera}</span>
+            <span data-resumen-pieza style={{ display: 'block', ...S.apagado, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{mant ? <>compra {uni ? dondePieza(p, nombreVista) : `los ${marc.length} valores`} y mantiene</> : <>en {dondePieza(p, nombreVista)} · velas {vPlan} · sin señal, {espera}</>}</span>
           </span>
           <span aria-hidden="true" style={{ color: B.secundario, flex: 'none' }}>{abierta ? '▾' : '▸'}</span>
         </button>)}
@@ -131,16 +133,16 @@ export default function CarteraPlan({ c, onCambia, capital = 0, conAportaciones 
             <SelectorEstrategia valor={p.estId} onElige={id => pon(p.id, { estId: String(id), foto: null })} estiloBoton={{ ...campo, maxWidth: '100%' }}
               extra={p.foto && String(p.foto.id) === String(p.estId) && !estrategias.some(s => String(s.id) === String(p.estId)) ? { id: p.estId, name: p.foto.name, etiqueta: ETIQUETA_BORRADA, colorEtiqueta: AMARILLO } : null}
               estrategias={estrategias.map(s => { const res = resumenes[s.id], xs = [res && RESULTADOS[res.clave].nombre, esSemanal(s) ? 'semanal' : null].filter(Boolean)
-                return { id: s.id, name: s.name, etiqueta: xs.join(' · ') || null, colorEtiqueta: res?.clave === 'dem' ? VERDE : res?.clave === 'pro' ? AMARILLO : res?.clave === 'no' ? ROJO : undefined } })} pie={pieEstrategias}/>
+                return { id: s.id, name: s.name, etiqueta: xs.join(' · ') || null, colorEtiqueta: { usa: VERDE, duda: AMARILLO, desc: ROJO }[res?.clave] } })} pie={pieEstrategias}/>
             {onAbrirEstrategia && est && estrategias.some(s => String(s.id) === String(p.estId)) && <div style={{ marginTop: 6 }}><button data-boton="abrir-estrategia" type="button" style={{ ...S.enlace, fontSize: 13 }} onClick={() => onAbrirEstrategia(p)}
               title="Abre esta estrategia para verla o cambiarla; si el plan tiene cambios sin guardar, pregunta antes">Abrir la estrategia ›</button></div>}
             {(() => { const es = est ? entraSale(est) : null; return es && <div data-entra-sale title={es.larga} style={{ ...S.secundario, fontSize: 12.5, marginTop: 6 }}>🔁 {es.corta}</div> })()}
           </div>
-          <div data-velas-pieza={vPlan}>
+          {!mant && <div data-velas-pieza={vPlan}>
             <Etiqueta texto="Velas" ayuda={AYUDA_PLAN.velas}/>
             <Segmentos etiquetaGrupo={`Velas de la pieza ${k + 1}`} valor={vPlan} onCambia={v => pon(p.id, { velas: v === vEst ? null : v })}
               opciones={[['diarias', vEst === 'diarias' && !sinVelasDe(est) ? 'Diarias · las de la estrategia' : 'Diarias'], ['semanales', vEst === 'semanales' ? 'Semanales · las de la estrategia' : 'Semanales']]}/>
-          </div>
+          </div>}
           <div>
             <Etiqueta texto="Valores · dónde se aplica" ayuda={AYUDA_PLAN.dondeSeAplica}/>
             <div data-resumen-valores data-abierto={abiertoV ? 'si' : 'no'} style={{ display: 'flex', alignItems: 'center', gap: 10, border: `1px solid ${B.borde}`, borderRadius: B.radioBoton, padding: '6px 10px' }}>
@@ -173,7 +175,8 @@ export default function CarteraPlan({ c, onCambia, capital = 0, conAportaciones 
               </>}
             </div>}
           </div>
-          {varios && <div>
+          {mant && <div data-mantiene-lista style={S.secundario}>Compra el primer día todos los valores, a partes iguales, y los mantiene.{esVista ? ' Cada lunes vende lo que sale de la lista y, con ese dinero, compra lo que entra; lo demás no se toca.' : ''}</div>}
+          {varios && !mant && <div>
             <Etiqueta texto="Reparto entre sus valores" ayuda={AYUDA_PLAN.reparto}/>
             <div data-lista="reparto" className="bp-mc">
               <PanelAsignacion unSoloModo mcStratSelected={[p.estId]} mcUniverso={Lp.universo} selectedModos={[Lp.modo]} setSelectedModos={() => {}} mcMode={Lp.modo} setMcMode={ponLista('modo')} mcSectionOpen={vistaLista.seccion} setMcSectionOpen={ponVista('seccion')}
@@ -185,7 +188,7 @@ export default function CarteraPlan({ c, onCambia, capital = 0, conAportaciones 
             </div>
           </div>}
           {est && <FiltrosDelPlan estrategia={est} filtros={p.filtros} onCambia={v => pon(p.id, { filtros: v })} velasPlan={vPlan} valores={valores} inicial={null}/>}
-          <div data-espera-pieza={ocioso}>
+          {!mant && <div data-espera-pieza={ocioso}>
             <Etiqueta texto="Sin señal, su dinero espera en" ayuda={AYUDA_CARTERA.espera}/>
             <Segmentos etiquetaGrupo={`Dónde espera el dinero de la pieza ${k + 1}`} valor={otro ? 'OTRO' : ocioso}
               onCambia={v => { if (v === 'OTRO') setOtroEspera(s => new Set([...s, p.id])); else { setOtroEspera(s => { const x = new Set(s); x.delete(p.id); return x }); pon(p.id, x => ({ ...x, ocioso: v, ...(v === LIQUIDEZ ? { ociosoRegla: null } : {}) })) } }}
@@ -197,7 +200,7 @@ export default function CarteraPlan({ c, onCambia, capital = 0, conAportaciones 
                 opciones={[['siempre', 'Siempre'], ['regla', 'Solo cuando lo diga una regla']]}/>
               {p.ociosoRegla && <OciosoRegla regla={p.ociosoRegla} ocioso={ocioso} onCambia={r => pon(p.id, { ociosoRegla: r })} valores={valores} estrategia={nombre} Segmentos={Segmentos}/>}
             </div>}
-          </div>
+          </div>}
           {conAportaciones && p.donde !== 'lista' && <div>
             <Etiqueta texto="Si llega una aportación con la operación abierta" ayuda={AYUDA_PLAN.dentro}/>
             <Segmentos etiquetaGrupo={`Si llega una aportación con la operación abierta (pieza ${k + 1})`} valor={p.aportacionDentro || 'espera'} onCambia={v => pon(p.id, { aportacionDentro: v })}

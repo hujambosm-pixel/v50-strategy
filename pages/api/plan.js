@@ -110,6 +110,7 @@ export default async function handler(req, res) {
         const r = await pideMultibacktest(req, { ...req.body.cuerposLista[p.id], conCandidatos: true })
         if (r.status !== 200 || !r.json?.candidatosAzar) return res.status(r.status === 401 ? 401 : 500).json({ error: `Bloque ${p.id}: ${r.json?.error || `la lista no se pudo calcular (HTTP ${r.status}).`}` })
         let L = r.json.candidatosAzar
+        if (req.body.cuerposLista[p.id].universo?.regla === 'vista') L = { ...L, mascara: req.body.cuerposLista[p.id].universo.mascara }   // §452
         if (p.velas === 'semanales') {
           const dd = await cargaDiarias(L.activos.map(ac => ac.symbol), { desde: plan.periodo.desde, hasta: plan.periodo.hasta, supaUrl: SUPA_URL, headers })
           if (dd.error) return res.status(500).json({ error: dd.error })

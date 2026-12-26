@@ -205,7 +205,7 @@ export default function ComparaPlanes({ planes = [], elegidos = [], refs = [], r
               <td style={{ ...celda, textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', color: B.texto }}>{pct(b.twr)} <span data-puntos={rf.id} style={{ fontSize: 12, color: gana ? v('verde') : v('rojo') }}>({puntosFrente(cc.c.valores.twr, b.twr)})</span></td></tr> })}
         </tbody></table>}
         <div style={{ flex: 1 }}/>
-        {pr && <div data-en-listas={pr.clave} style={{ padding: '6px 12px', fontSize: 12, color: pr.clave === 'dem' ? v('verde') : pr.clave === 'no' ? v('rojo') : B.apagado }}>Estrategia: {pr.texto}</div>}
+        {pr && <div data-en-listas={pr.clave} style={{ padding: '6px 12px', fontSize: 12, color: pr.clave === 'usa' ? v('verde') : pr.clave === 'desc' ? v('rojo') : B.apagado }}>Estrategia: {pr.texto}</div>}
       </div>
     )
   }

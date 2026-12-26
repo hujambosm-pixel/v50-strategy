@@ -1,9 +1,11 @@
 // components/backtesting/DetalleSistema.js — el detalle de una combinación de estrategia y lista (docs/builder.md §451): qué hacer con el SISTEMA entero y por qué,
 // en tres preguntas: ¿aporta la lista?, ¿aporta la estrategia?, ¿aporta el filtro de mercado? Lo enseñan «Validar» y «Mejores combinaciones».
 //   f: la fila. filas: { clave: fila } (de ahí salen las referencias). lista: de listasParaBuscar (null si ya no existe). antigua: texto o null.
+//   onUsarLista(estrategiaId, listaId): abre un plan nuevo que compra esa lista y la mantiene (§452), con tu estrategia «Buy&Hold» (estrategias).
 //   onGuarda(fila): promesa; guarda la fila con su `filtro`. vistas, base, apiFetch, universos: para calcular el filtro (lib/calculaCombinaciones.js).
 import { useState, useRef, useEffect } from 'react'
 import { DESDE, HASTA, PERIODOS, LISTON_AZAR, RESULTADOS, TODO, juicioDe, intervaloDe } from '../../lib/buscador'
+import { esCompraYMantiene } from '../../lib/operacionesPorFiltro'
 import { calculaFiltro } from '../../lib/calculaCombinaciones'
 import { nu, dia, Etiqueta, TITULO_CAGR, TITULO_CAIDA } from './Buscador'
 
@@ -42,7 +44,7 @@ function Pregunta({ n, titulo, k, children, data }) {
 }
 const porPeriodos = (a, b) => `${PERIODOS[0]}: ${nu(a.r[0])} % frente a ${nu(b.r[0])} %. ${PERIODOS[1]}: ${nu(a.r[1])} % frente a ${nu(b.r[1])} %.`
 
-export function DetalleSistema({ f, filas = {}, estrategia, lista = null, antigua = null, onAbrir = null, vistas = [], base = null, apiFetch, universos = null, ocupado = false, onGuarda = null, onMarcha = null }) {
+export function DetalleSistema({ f, filas = {}, estrategia, lista = null, antigua = null, onAbrir = null, vistas = [], base = null, apiFetch, universos = null, ocupado = false, onGuarda = null, onMarcha = null, onUsarLista = null, estrategias = [] }) {
   const J = juicioDe(f, filas), R = RESULTADOS[J.clave], man = J.clave === 'ref', bh = man ? null : J.refLista, todo = J.refTodo, x = f.filtro, az = f.azar, limpia = f.tipo === 'limpia'
   const [calc, setCalc] = useState(false), [fallo, setFallo] = useState(null), vivo = useRef(true)
   useEffect(() => { vivo.current = true; return () => { vivo.current = false } }, [])
@@ -54,6 +56,7 @@ export function DetalleSistema({ f, filas = {}, estrategia, lista = null, antigu
     try { const filtro = await calculaFiltro({ fila: f, estrategia, lista, vistas, base, apiFetch, universos: universos?.current || {} }); const { enHoy, ...fila } = f; await onGuarda({ ...fila, filtro }) } catch (e) { if (vivo.current) setFallo(e.message) }
     onMarcha?.(false); if (vivo.current) setCalc(false)
   }
+  const mantener = (man || J.clave === 'mant') && !esTodo && onUsarLista ? estrategias.find(e => esCompraYMantiene(e.definition)) || null : undefined   // undefined: no toca el botón
   const cuesta = x ? f.r[2] - x.r[2] : 0, evita = x ? f.d[2] - x.d[2] : 0
   return <div data-detalle-buscador style={{ fontSize: 13, lineHeight: 1.45 }}>
     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 2 }}><b style={{ fontSize: 15 }}>{f.estrategia}</b>{man && <Etiqueta r="ref"/>}</div>
@@ -62,6 +65,9 @@ export function DetalleSistema({ f, filas = {}, estrategia, lista = null, antigu
     {sinPasado && <div data-sin-pasado style={{ color: AM, marginBottom: 8 }}>⚠ Ojo: {sinPasado}.</div>}
     {!man && <div data-conclusion={J.clave} style={{ border: `1px solid ${R.color}`, background: `${R.color}18`, borderRadius: 9, padding: '10px 14px', margin: '0 0 10px' }}><b style={{ fontSize: 17, display: 'block', color: R.color }}>{R.nombre}</b>
       {J.clave === 'duda' ? (J.estrategia === 1 ? 'Gana más que mantener la lista, pero falla en alguno de los dos periodos o frente a comprar al azar. No la des por buena.' : 'La estrategia no mejora a mantener la lista, y la lista solo destaca en el conjunto de los 10 años, no en los dos periodos.') : R.frase}{J.filtro === 2 && J.clave !== 'desc' ? ' Si la usas, con el filtro de mercado cae menos.' : ''}</div>}
+    {mantener !== undefined && (limpia ? <div data-sin-plan style={{ color: G, marginBottom: 10 }}>En un plan todavía no se puede mantener el Nasdaq-100 entero.</div>
+      : f.tipo !== 'casi' ? null : mantener ? <button type="button" data-usar-lista title="Abre un plan nuevo que compra toda la lista y la sigue cada semana. No se guarda hasta que tú lo digas." onClick={() => onUsarLista(mantener.id, f.listaId)} style={{ ...boton, borderColor: LISTA, color: LISTA, fontWeight: 600, margin: '0 8px 10px 0' }}>Mantener esta lista en un plan ›</button>
+      : <div style={{ color: G, marginBottom: 10 }}>Para usar esta lista en un plan te hace falta una estrategia «Buy&Hold» (compra «Siempre», sin ventas).</div>)}
     {onAbrir && !man && <button type="button" data-abrir-comparar title="Pone en «Comparar» los ajustes de esta combinación. Allí tienes un botón para volver a los tuyos." disabled={!estrategia} onClick={() => onAbrir(f)} style={{ ...boton, borderColor: AZ, color: AZ, fontWeight: 600, marginBottom: 10 }}>Abrir en «Comparar» ›</button>}
 
     {!esTodo && <Pregunta n={1} titulo="¿Aporta la lista?" k={J.lista} data="lista">

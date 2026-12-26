@@ -268,6 +268,7 @@ function PanelDelBuilder({ ajustesCombi = null, onCombinaciones = null, estrateg
   const cargaVelas = useCallback(async (sym) => { const r = await apiFetch(`/api/velas?simbolo=${encodeURIComponent(sym)}`); if (!r.ok) throw new Error(`HTTP ${r.status}`); return await r.json() }, [apiFetch])
   useEffect(() => {
     if (abrir?.fila) { setAzar(null); setPlan(null); setEditor({ fila: abrir.fila, n: abrir.n }) }
+    else if (abrir?.usar) { setAzar(null); setEditor(null); abrePlan(abrir.usar.estrategiaId, { nuevo: true, lista: abrir.usar.lista }) }   // §452: desde «Mejores combinaciones»
     else if (abrir?.planId != null) { setAzar(null); setEditor(null); setPlan({ planId: abrir.planId, n: abrir.n }) }   // §55: desde una tesis
   }, [abrir?.n])
   useEffect(() => { if (ir?.n) { setEditor(null); setAzar(null); setPlan(null); setZona(ir.zona === 'planes' ? 'planes' : 'estrategias'); recarga() } }, [ir?.n])
@@ -310,7 +311,7 @@ function PanelDelBuilder({ ajustesCombi = null, onCombinaciones = null, estrateg
   const alVolver = (cierra, z) => (donde) => { cierra(); setZona(z); recarga(); if (donde === 'miTrabajo') setIrMiTrabajo(Date.now()) }
   const abreAzar = (estrategiaId) => setAzar({ estrategiaId, n: Date.now() })   // §429: «Validar»
   // §285: destino de «Usar en un plan ▾»: { nuevo: true } (plan nuevo con ella) o { planId } (añadirla como parte a ese plan).
-  const abrePlan = (estrategiaId, destino = null) => setPlan({ estrategiaId, n: Date.now(), ...(destino?.planId != null ? { planId: destino.planId, anadirParte: true } : destino?.nuevo ? { nuevaCon: true } : {}) })
+  const abrePlan = (estrategiaId, destino = null) => setPlan({ estrategiaId, n: Date.now(), ...(destino?.planId != null ? { planId: destino.planId, anadirParte: true } : destino?.nuevo ? { nuevaCon: true, lista: destino.lista || null } : {}) })   // §452: lista: 'vista:<id>'
   const planesUsar = useMemo(() => (datos.planes || []).map(p => ({ id: p.id, nombre: p.nombre })), [datos.planes])
   // «💡 …» de una estrategia o un plan (docs/tesis.md): solo enlaces directos, leídos de las tesis del usuario.
   // guardia (opcional): quien lo pinta pregunta antes si tiene cambios sin guardar; guardia(seguir).
@@ -365,7 +366,7 @@ function PanelDelBuilder({ ajustesCombi = null, onCombinaciones = null, estrateg
   if (azar) return <PlanesUsarCtx.Provider value={planesUsar}><ProteccionPanel nombre="Validar"><BuilderValidar key={azar.n} estrategias={estrategiasEf} estrategiaId={azar.estrategiaId} datosLista={datosLista} ajustesCombi={ajustesCombi} apiFetch={apiFetch}
     onVolver={alVolver(() => setAzar(null), 'estrategias')} onPaso1={f => { setAzar(null); if (f) abreEditor(f); else recarga() }} onPaso3={(id, destino) => { setAzar(null); abrePlan(id, destino) }} onCombinaciones={onCombinaciones}
     onGuardaNueva={guardaNueva} enlaceTesis={enlaceTesis}/></ProteccionPanel></PlanesUsarCtx.Provider>
-  if (plan) return <ProteccionPanel nombre="Convertirla en plan"><BuilderPlan key={plan.n} estrategias={estrategiasEf} estrategiaId={plan.estrategiaId} planId={plan.planId ?? null} nuevo={!!plan.nuevo} nuevaCon={!!plan.nuevaCon} anadirParte={!!plan.anadirParte} comparar={!!plan.comparar} salida={salida} apiFetch={apiFetch} version={version}
+  if (plan) return <ProteccionPanel nombre="Convertirla en plan"><BuilderPlan key={plan.n} estrategias={estrategiasEf} estrategiaId={plan.estrategiaId} planId={plan.planId ?? null} nuevo={!!plan.nuevo} nuevaCon={!!plan.nuevaCon} listaInicial={plan.lista || null} anadirParte={!!plan.anadirParte} comparar={!!plan.comparar} salida={salida} apiFetch={apiFetch} version={version}
     cargaSimbolos={cargaSimbolosCache} datosLista={datosLista} onIrAValor={onIrAValor} tema={tema} onVolver={alVolver(() => setPlan(null), 'planes')} onPaso1={f => { setPlan(null); if (f) abreEditor(f); else recarga() }} onPaso2={id => { setPlan(null); abreAzar(id) }} enlaceTesis={enlaceTesis}/></ProteccionPanel>
   // §140: la portada de PLANES: los planes guardados, con su cartera y su dinero. Las cifras se ven al abrirlo o en «Comparar planes» (se calculan allí).
   // §190: con varios bloques, «2 bloques · «Cruce de medias 50/200» (60 %) + «Sigue la tendencia» (40 %)».

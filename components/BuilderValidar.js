@@ -133,7 +133,7 @@ export default function BuilderValidar({ estrategias = [], estrategiaId = null, 
               {onCombinaciones && <button type="button" data-ir-combinaciones style={{ ...S.enlace, fontSize: 13 }} onClick={onCombinaciones}>Comparar con otras estrategias en «Mejores combinaciones» ›</button>}
             </div>
           </div>
-          {elegida && <div style={{ flex: '3 1 440px', minWidth: 0, background: '#0d1520', color: '#e2eaf5', border: `1px solid ${B.borde}`, borderRadius: B.radioTarjeta, padding: 14 }}><DetalleSistema key={elegida.clave} f={elegida} filas={filas} estrategia={est} antigua={listo ? antiguaDe(elegida) : null} lista={buscaLista(listas, elegida.listaId)} vistas={vistas || []} base={ctx} apiFetch={apiFetch} universos={universos} ocupado={quieto} onGuarda={guardaFila}/></div>}
+          {elegida && <div style={{ flex: '3 1 440px', minWidth: 0, background: '#0d1520', color: '#e2eaf5', border: `1px solid ${B.borde}`, borderRadius: B.radioTarjeta, padding: 14 }}><DetalleSistema key={elegida.clave} f={elegida} filas={filas} estrategia={est} antigua={listo ? antiguaDe(elegida) : null} lista={buscaLista(listas, elegida.listaId)} vistas={vistas || []} base={ctx} apiFetch={apiFetch} universos={universos} ocupado={quieto} onGuarda={guardaFila} estrategias={estrategias} onUsarLista={onPaso3 ? (id, lista) => onPaso3(id, { nuevo: true, lista }) : null}/></div>}
         </div>
         </div>
         {vista && !esMantener(est) && <div data-panel-validar="opt" style={{ display: enOpt ? undefined : 'none' }}>

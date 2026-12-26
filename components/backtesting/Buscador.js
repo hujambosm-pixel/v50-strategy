@@ -104,7 +104,7 @@ export const Etiqueta = ({ r }) => <span data-resultado={r} style={{ display: 'i
 
 export const frenteALaLista = (f, bh) => bh?.r?.[2] != null && !esMantener({ id: f.estrategiaId }) ? f.r[2] - bh.r[2] : null
 
-export default function Buscador({ estrategias = [], vistas: vistasLeidas = null, wlLists = [], watchlist = [], capital, comisiones, apiFetch, base, vista, onVista, onAbrir, almacen = null, inicial = null }) {
+export default function Buscador({ estrategias = [], vistas: vistasLeidas = null, wlLists = [], watchlist = [], capital, comisiones, apiFetch, base, vista, onVista, onAbrir, onUsarLista = null, almacen = null, inicial = null }) {
   const vistas = vistasLeidas || SIN_VISTAS   // null = aún se están leyendo
   const alm = almacen || (typeof window !== 'undefined' ? window.localStorage : null)
   const [g, setG] = useState(() => inicial || { v: 1, filas: {}, estrategias: null, listas: null, ajustes: null })
@@ -199,7 +199,7 @@ export default function Buscador({ estrategias = [], vistas: vistasLeidas = null
               {!visibles.length && <tr><td colSpan={11} style={{ ...td, textAlign: 'left', color: G }}>Ninguna combinación con ese filtro.</td></tr>}
             </tbody></table></div>
         </div>
-        {elegida && <div style={{ flex: '3 1 400px', minWidth: 0, maxHeight: '100%', overflow: 'auto', borderLeft: `1px solid ${BORDE}`, padding: 14 }}><DetalleSistema key={elegida.clave} f={elegida} filas={filasBd} estrategia={ests.find(e => e.id === elegida.estrategiaId)} antigua={antiguaDe(elegida)} onAbrir={onAbrir} lista={buscaLista(listas, elegida.listaId)} vistas={vistas} base={base} apiFetch={apiFetch} universos={universos} ocupado={!!marcha} onGuarda={guardaFila}/></div>}
+        {elegida && <div style={{ flex: '3 1 400px', minWidth: 0, maxHeight: '100%', overflow: 'auto', borderLeft: `1px solid ${BORDE}`, padding: 14 }}><DetalleSistema key={elegida.clave} f={elegida} filas={filasBd} estrategia={ests.find(e => e.id === elegida.estrategiaId)} antigua={antiguaDe(elegida)} onAbrir={onAbrir} lista={buscaLista(listas, elegida.listaId)} vistas={vistas} base={base} apiFetch={apiFetch} universos={universos} ocupado={!!marcha} onGuarda={guardaFila} onUsarLista={onUsarLista} estrategias={estrategias}/></div>}
       </div>}
   </div>
 }
