@@ -31,6 +31,8 @@ import { RESULTADOS } from '../lib/buscador'
 import { mantieneLista } from '../lib/planes/estrategia'
 import { AYUDA_PLAN, OCIOSOS_FIJOS, esSemanal, sinVelasDe, velasDeEstrategia, velasDelPlan, estrategiaBloque, euros } from '../lib/builder/planPantalla'
 import { ETIQUETA_BORRADA } from '../lib/builder/planesGuardados'
+import { UNIVERSO_NDX, NOMBRE_NDX, esUniversoConLista, universoNdx } from '../lib/universoBacktesting'
+import { DesplegableBuscador } from './BarraGrafico'
 import { esUniversoVista, universoDeVista } from '../lib/planes/vistaUniverso'
 import { AYUDA_VISTA, avisoVista, cuentaVista, lineaFiltros, textoCuenta } from '../lib/builder/vistaPlan'
 import { reglaOciosoNueva, AYUDA_OCIOSO_REGLA } from '../lib/builder/ociosoReglaPantalla'
@@ -109,6 +111,8 @@ export default function CarteraPlan({ c, onCambia, capital = 0, conAportaciones 
     // §275: una vista del screener como valores (solo con «Capital concentrado», como el Nasdaq-100); «Ninguna» vuelve a los marcados. En un solo cambio.
     const esVista = esUniversoVista(Lp.universo), datosVista = esVista ? vistaLista.universoDatos?.[Lp.universo] : null
     const cuentaV = datosVista && !datosVista.error ? cuentaVista(datosVista.semanas, periodo?.desde || '', periodo?.hasta || '9999-12-31') : null, pegVista = avisoVista(datosVista)
+    const conLista = esUniversoConLista(Lp.universo), esNdx = Lp.universo === UNIVERSO_NDX, datosNdx = esNdx ? vistaLista.universoDatos?.[UNIVERSO_NDX] : null   // §453: el Nasdaq-100 entero
+    const ndx = datosNdx && !datosNdx.error && periodo?.desde ? universoNdx(datosNdx.miembros, new Set(datosNdx.conPrecios), periodo.desde, periodo.hasta || '9999-12-31') : null
     const eligeVista = (u) => pon(p.id, x => {
       const l0 = x.donde === 'lista' ? x.lista : listaDeAccion(x), l = { ...l0, universo: u || 'manual', ...(u ? { modo: 'concentrado' } : {}) }
       const uno = l.universo === 'manual' && (l.simbolos || []).length === 1
@@ -157,16 +161,15 @@ export default function CarteraPlan({ c, onCambia, capital = 0, conAportaciones 
                 {pegVista && <div data-aviso-vista style={{ color: AMARILLO }}>{pegVista}</div>}
               </>}
             </div>}
+            {esNdx && <div data-info-ndx style={{ marginTop: 6, fontSize: 13, ...S.secundario }}>{!datosNdx ? 'Leyendo el Nasdaq-100…' : datosNdx.error ? <span style={{ color: AMARILLO }}>{datosNdx.error}</span> : <>Cada empresa cuenta solo mientras está en el índice. Desde 2016.{ndx ? ` ${ndx.simbolos.length} empresas distintas en el periodo.` : ''}
+              {ndx?.sinPrecios.length ? <div style={{ color: AMARILLO }}>Faltan los precios de {ndx.sinPrecios.length} de {ndx.total}, casi todas desaparecidas: el resultado puede salir mejor de lo real.</div> : null}</>}</div>}
             {abiertoV && <div data-lista="valores" className="bp-mc" style={{ marginTop: 6 }}>
               {vistas && <div data-vista-plan style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 8px', borderBottom: `1px solid ${B.borde}` }}>
-                <span style={{ ...S.secundario, fontSize: 13, flex: 'none' }}>Vista del screener</span>
-                <select data-elige-vista aria-label="Vista del screener" value={esVista ? Lp.universo : ''} onChange={e => eligeVista(e.target.value)} style={{ ...campo, flex: '1 1 auto', minWidth: 0, padding: '4px 6px' }}>
-                  <option value="">Ninguna · los valores o el Nasdaq-100 de abajo</option>
-                  {vistas.map(v => <option key={v.id} value={universoDeVista(v.id)}>{v.nombre}</option>)}
-                  {esVista && !vistas.some(v => universoDeVista(v.id) === Lp.universo) && <option value={Lp.universo}>{nombreVista ? nombreVista(Lp.universo) : Lp.universo}</option>}
-                </select>
+                <span style={{ ...S.secundario, fontSize: 13, flex: 'none' }}>Lista</span>
+                <DesplegableBuscador data="vista-plan" tipo="lista" ancho={360} elegida={conLista ? Lp.universo : ''} etiqueta={esNdx ? NOMBRE_NDX : esVista ? `Vista «${nombreVista ? nombreVista(Lp.universo) : Lp.universo}»` : 'La que marques abajo'} title="De dónde salen los valores" onElige={eligeVista}
+                  opciones={[{ valor: '', texto: 'La que marques abajo' }, { valor: UNIVERSO_NDX, texto: NOMBRE_NDX, grupo: 'Los valores de cada momento' }, ...vistas.map(v => ({ valor: universoDeVista(v.id), texto: `Vista «${v.nombre}»`, grupo: 'Los valores de cada momento' }))]}/>
               </div>}
-              {!esVista && <>
+              {!conLista && <>
               <PanelUniverso mcUniverso={Lp.universo} mcUniversoDatos={vistaLista.universoDatos} setMcUniverso={ponValores('universo')} setMcUniversoDatos={ponVista('universoDatos')}/>
               <div style={{ display: 'flex', flexDirection: 'column', maxHeight: 330 }}>
                 <SelectorValores mcListFilter={vistaLista.lista} mcOnlyFavs={vistaLista.favs} mcSearch={vistaLista.busca} mcSelected={marc} mcUniverso={Lp.universo} rankingData={datosLista?.rankingData || {}}
@@ -175,7 +178,7 @@ export default function CarteraPlan({ c, onCambia, capital = 0, conAportaciones 
               </>}
             </div>}
           </div>
-          {mant && <div data-mantiene-lista style={S.secundario}>Compra el primer día todos los valores, a partes iguales, y los mantiene.{esVista ? ' Cada lunes vende lo que sale de la lista y, con ese dinero, compra lo que entra; lo demás no se toca.' : ''}</div>}
+          {mant && <div data-mantiene-lista style={S.secundario}>Compra el primer día todos los valores, a partes iguales, y los mantiene.{esVista ? ' Cada lunes vende lo que sale de la lista y, con ese dinero, compra lo que entra; lo demás no se toca.' : esNdx ? ' Cuando cambia el índice, vende lo que sale y, con ese dinero, compra lo que entra; lo demás no se toca.' : ''}</div>}
           {varios && !mant && <div>
             <Etiqueta texto="Reparto entre sus valores" ayuda={AYUDA_PLAN.reparto}/>
             <div data-lista="reparto" className="bp-mc">

@@ -71,7 +71,7 @@ const txt = (x) => JSON.stringify(x)
 
   // ── 3 · La lista guardada en el plan ──
   ok(Li.mergeLista({ universo: 'vista:7' }).universo === 'vista:7' && Li.mergeLista({ universo: 'vista:x' }).universo === 'manual', 'mergeLista guarda «vista:7» y descarta lo que no vale')
-  ok(txt(Li.validaLista(Li.mergeLista({ universo: 'vista:7', modo: 'concentrado' }))) === '[]' && Li.validaLista(Li.mergeLista({ universo: 'vista:7', modo: 'compartido' })).some(x => x.includes('con una vista del screener, el reparto tiene que ser «Capital concentrado»')),
+  ok(txt(Li.validaLista(Li.mergeLista({ universo: 'vista:7', modo: 'concentrado' }))) === '[]' && Li.validaLista(Li.mergeLista({ universo: 'vista:7', modo: 'compartido' })).some(x => x.includes('con una vista del screener o el Nasdaq-100 entero, el reparto tiene que ser «Capital concentrado»')),
     'con una vista: solo «Capital concentrado» (los demás, más adelante)')
   ok(Li.validaLista(Li.mergeLista({ universo: 'ndx_vol_10', modo: 'compartido' })).includes('con el Nasdaq-100, el reparto tiene que ser «Capital concentrado».'), 'el Nasdaq-100 dice lo de siempre')
 
@@ -109,7 +109,7 @@ const txt = (x) => JSON.stringify(x)
     deps: { ctx: null, calcula: async (p, cuerpoLista) => { cuerpos.push(cuerpoLista); throw new Error('no calcula') }, semanasVista: async (v) => { pedidas.push(v); return datosSem } },
     inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL'], cartera: { abiertas: ['e'], valores: ['e'] }, ajustes: aV, vistasScreener: vistas, ...ini } })
   const h = renderToString(React.createElement(BP, props())).split('<!-- -->').join('')
-  ok(h.includes('la vista «Poca deuda»') && h.includes('data-elige-vista') && h.includes('>Poca deuda</option>') && h.includes('>Crecer barato</option>') && h.includes('Leyendo la vista del screener…') && !h.includes('seleccionados'),
+  ok(h.includes('la vista «Poca deuda»') && h.includes('data-boton-desplegable="vista-plan"') && h.includes('Leyendo la vista del screener…') && !h.includes('seleccionados'),
     'con una vista: el resumen la nombra, el desplegable lista tus vistas, se está leyendo y no sale el selector de valores')
   const m = D.monta(React.createElement(BP, props()), RDC)
   const tx = () => m.raiz.textContent
@@ -120,10 +120,11 @@ const txt = (x) => JSON.stringify(x)
   const cu = cuerpos[cuerpos.length - 1]
   ok(!!cu && cu.universo?.regla === 'vista' && cu.universo.n === 5 && cu.modoAsig === 'concentrado' && cu.symbols.length === 6, `y calcula con la petición de la vista (${cu && JSON.stringify(cu.universo && { regla: cu.universo.regla, n: cu.universo.n })}, ${cu && cu.symbols.length} valores)`)
   ok(m.raiz.textContent.includes('La estrategia, tal como la usa este plan') ? tx().includes('en la vista «Poca deuda»') : true, 'la línea de arriba dice «en la vista «Poca deuda»»')
-  const sel = () => m.raiz.busca(n => n.hasAttribute && n.hasAttribute('data-elige-vista'))
-  D.escribe(sel(), ''); await hasta(() => !tx().includes('la vista «'))
+  const elige = async (v) => { D.pulsa(m.raiz.conAtributo('data-boton-desplegable', 'vista-plan')[0]); await hasta(() => document.body.conAtributo('data-opcion').length); const o = document.body.conAtributo('data-opcion'), t = o.map(x => x.textContent).join('|'); D.pulsa(o.find(x => x.getAttribute('data-opcion') === v)); return t }
+  const opsLista = await elige(''); await hasta(() => !tx().includes('la vista «'))
   ok(!tx().includes('la vista «') && !m.raiz.busca(n => n.hasAttribute && n.hasAttribute('data-info-vista')), '«Ninguna»: vuelve a los valores de siempre')
-  D.escribe(sel(), 'vista:6'); await hasta(() => tx().includes('la vista «Crecer barato»') && pedidas.length === 2)
+  ok(/Nasdaq-100 entero/.test(opsLista) && /Vista «Poca deuda»/.test(opsLista) && /Vista «Crecer barato»/.test(opsLista), '§453: el desplegable: el Nasdaq-100 entero y tus vistas')
+  await elige('vista:6'); await hasta(() => tx().includes('la vista «Crecer barato»') && pedidas.length === 2)
   ok(tx().includes('la vista «Crecer barato»') && pedidas.length === 2 && JSON.stringify(pedidas[1]) === JSON.stringify(vistas[1].vista), 'elegir otra vista: la nombra y pide su lista')
   m.quita(); await D.espera(5)
   const m2 = D.monta(React.createElement(BP, props({ ajustes: { ...aV, lista: Li.mergeLista({ universo: 'vista:99', modo: 'concentrado' }) } })), RDC)
@@ -207,6 +208,17 @@ const txt = (x) => JSON.stringify(x)
       const igual = (dat, l) => { const p = pM(caro, l ? { lista: l } : {}), q = { ...planV, ...caro, piezas: [{ ...planV.piezas[0], ...(l ? { lista: l } : {}) }] }, a = Pl.ejecutaPlan(p, dat), b = Pl.ejecutaPlan(Ev.referenciasDe(q).find(x => x.id === 'ACTIVO').plan, dat); return Math.abs(a.valorNeto - b.valorNeto) < 1e-9 && a.costes.ordenes === b.costes.ordenes && a.serie.every((x, k) => Math.abs(x.patrimonio - b.serie[k].patrimonio) < 1e-9) }
       ok(igual(datosV) && igual({ ...datosV, lista: { opciones: {}, activos } }, Li.mergeLista({ universo: 'manual', simbolos: ['A', 'B', 'C', 'D'], modo: 'compartido' })), 'con aportaciones, comisiones e impuestos: la misma cartera que su referencia, día a día (vista y lista a mano)')
       ok(txt(Es.simbolosDe({ ...pM().piezas[0], activo: '', ocioso: 'LIQUIDEZ' })) === '[]' && txt(Es.simbolosDe({ ...pM().piezas[0], activo: '' })) === '["SPY"]', 'con una lista (sin valor suelto) no pide precios de un símbolo vacío')
+      // §453: el Nasdaq-100 entero se sigue igual que una vista, con su propia petición.
+      const pN = pM({}, { lista: Li.mergeLista({ universo: 'ndx_todo', modo: 'concentrado' }) }), rN = Ev.referenciasDe({ ...pN, piezas: [{ ...pN.piezas[0], estrategia: planV.piezas[0].estrategia }] })
+      ok(Li.mergeLista({ universo: 'ndx_todo' }).universo === 'ndx_todo' && Es.mantieneLista(pN.piezas[0]) && Math.abs(Pl.ejecutaPlan(pN, datosV).valorNeto - 1400) < 1e-9 && rN.find(x => x.id === 'ACTIVO').nombre === 'Buy&Hold del Nasdaq-100 (lo sigue)', 'el Nasdaq-100 entero: compra lo que hay, vende lo que sale del índice → 1.400 €')
+      const aN = { ...Pa.AJUSTES_PLAN, donde: 'lista', lista: pN.piezas[0].lista, ocioso: 'LIQUIDEZ', activo: '' }, udN = { ndx_todo: { conPrecios: ['AAA', 'BBB'], miembros: [['AAA', '2010-01-01', null], ['BBB', '2018-01-01', '2020-01-01'], ['ZZZ', '2010-01-01', null]].map(([s, desde, hasta]) => ({ simbolo: s, simbolo_yahoo: s, nombre: s, desde, hasta, excluido_motivo: null })) } }
+      const cN = PD.peticionPorDentro({ a: aN, estrategia: BH, universoDatos: udN })
+      ok(cN?.universo.regla === 'indice' && txt(cN.symbols) === '["AAA","BBB"]' && txt(cN.universo.mascara.BBB) === '[["2018-01-01","2020-01-01"]]' && /Leyendo el Nasdaq-100/.test(PD.motivoSinPeticion({ a: aN, estrategia: BH })), 'la petición: cada empresa, solo mientras está en el índice; mientras se lee, lo dice')
+      const plN = { dinero: { capitalInicial: cN.cfg.capitalIni }, periodo: { desde: cN.cfg.fromDate, hasta: cN.cfg.toDate }, costes: Pa.costesDe(aN) }, piN = { ...pN.piezas[0], peso: 1, velas: 'diarias' }
+      ok(Api.errorCuerpoLista(plN, piN, cN) === null && Api.errorCuerpoLista(plN, piN, { ...cN, universo: { ...cN.universo, regla: 'vista', n: 3 } }) !== null, 'y /api/plan la acepta solo si es la del Nasdaq-100')
+      // La empresa que más pesa. 5 valores; X vale 60 de 100 € el segundo día y 30 de 100 el último.
+      const Dp = require(R + '/lib/builder/detallePlan.js'), se = ['2020-01-01', '2020-01-02', '2020-01-03'].map(date => ({ date, patrimonio: 100 })), eV = { X: [20, 60, 30], B: [20, 10, 20], C: [20, 10, 20], D: [20, 10, 15], E: [20, 10, 15] }, p5 = Dp.empresaQueMasPesa(eV, se, ['X', 'B', 'C', 'D', 'E'])
+      ok(p5.simbolo === 'X' && p5.pct === 0.6 && p5.final === 0.3 && Dp.textoPeso(p5) === 'X llegó a ser el 60 % de tu dinero (02/01/2020) y al final era el 30 %. El resultado depende mucho de esa empresa.' && Dp.empresaQueMasPesa({ ...eV, X: [20, 24, 20] }, se, ['X', 'B', 'C', 'D', 'E']) === null && Dp.empresaQueMasPesa(eV, se, ['X', 'B', 'C', 'D', 'E'], 2) === null && Dp.empresaQueMasPesa(eV, se, ['X', 'B']) === null, 'avisa de la empresa que pesa mucho; no si es lo normal con esas posiciones o con esos pocos valores')
       const rM = Ev.referenciasDe(pM()).map(x => x.id).join(); ok(rM === 'QQQ,SPY,LIQUIDEZ,VISTA_PRIMER', `sin las filas que serían el mismo plan (${rM})`)
       // Los impuestos de julio, dos años: la lista entera paga vendiendo a prorrata, igual que la referencia.
       const F2 = ['2020-01-06', '2020-01-13', '2020-06-30', '2021-06-30', '2021-07-01', '2021-07-02'], ac2 = [['A', [10, 20, 20, 20, 20, 20]], ['B', [10, 30, 30, 30, 30, 30]], ['C', [5, 5, 6, 7, 8, 9]]].map(([symbol, px]) => ({ symbol, fechas: F2, abre: px, cierra: px, candidatos: [] }))

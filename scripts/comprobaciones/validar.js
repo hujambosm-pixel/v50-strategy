@@ -60,7 +60,7 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
   // §452: «Mejor mantén la lista» → un plan nuevo con «Buy&Hold» y esa vista
   { const bh = { id: 'bh', name: 'Buy&Hold', params: {}, definition: { tipo: 'editor', motor: 1, formato: 1, nombre: 'B', entrada: { orden: { tipo: 'apertura' }, senal: { c: 'siempre', p: {} } }, stops: [], salidas: [] } }, us = []; BD['e2|vista:7'] = fila(e2, 'vista:7', 'casi', [5, 5, 5], null, { reglaLista: B.reglaDeVista(vista) })
     BD['buyhold|vista:0'] = { ...BD['buyhold|vista:0'], r: [9, 9, 9] }
-    const c6 = await monta({ estrategias: [e1, e2, bh], estrategiaId: 'e2', onPaso3: (...x) => us.push(x) }); await espera(() => c6.conAtributo('data-lista-validar', 'vista:7').length); D.pulsa(c6.conAtributo('data-lista-validar', 'vista:7')[0]); await espera(() => c6.conAtributo('data-usar-lista').length)
+    const c6 = await monta({ estrategias: [e1, e2, bh], estrategiaId: 'e2', onPaso3: (...x) => us.push(x) }); await espera(() => c6.conAtributo('data-lista-validar', 'vista:7').length); D.pulsa(c6.conAtributo('data-lista-validar', 'vista:7')[0]); await espera(() => /vista:7 ·/.test(c6.conAtributo('data-detalle-buscador')[0].textContent) && c6.conAtributo('data-usar-lista').length)
     ok(c6.conAtributo('data-conclusion')[0].getAttribute('data-conclusion') === 'mant', 'la conclusión: mejor mantén la lista'); D.pulsa(c6.conAtributo('data-usar-lista')[0]); ok(JSON.stringify(us) === '[["bh",{"nuevo":true,"lista":"vista:7"}]]', '«Mantener esta lista en un plan»: plan nuevo con «Buy&Hold» y esa vista') }
   falla = true; const c3 = await monta(); await espera(() => c3.conAtributo('data-fallo').length)
   ok(/caída/.test(c3.conAtributo('data-fallo')[0].textContent), 'si la base falla, lo dice')

@@ -24,6 +24,7 @@ import { ejecutaPlan } from '../../lib/planes/plan'
 import { cargaDatosPlan, cargaDiarias } from '../../lib/planes/datosServidor'
 import { listaEnSuDia, cambiaFiltros, definicionEfectiva } from '../../lib/planes/estrategia'
 import { esUniversoVista, universoDeVista } from '../../lib/planes/vistaUniverso'
+import { UNIVERSO_NDX } from '../../lib/universoBacktesting'
 import { planParaMotor } from '../../lib/planes/cartera'   // §326
 
 export const config = { maxDuration: 60 }
@@ -40,7 +41,7 @@ export function errorCuerpoLista(plan, pieza, c) {
   if (!c || typeof c !== 'object' || !c.cfg) return 'Falta la petición de la lista (cuerpoLista).'
   const univ = pieza.lista?.universo && pieza.lista.universo !== 'manual' ? pieza.lista.universo : null
   const valores = univ
-    ? !!c.universo?.mascara && typeof c.universo.mascara === 'object' && (esUniversoVista(univ) ? c.universo.regla === 'vista' && universoDeVista(c.universo.n) === univ : `ndx_${c.universo.regla === 'momentum' ? 'mom' : 'vol'}_${c.universo.n}` === univ) && Array.isArray(c.symbols) && JSON.stringify(c.symbols) === JSON.stringify(Object.keys(c.universo.mascara).sort())
+    ? !!c.universo?.mascara && typeof c.universo.mascara === 'object' && (univ === UNIVERSO_NDX ? c.universo.regla === 'indice' : esUniversoVista(univ) ? c.universo.regla === 'vista' && universoDeVista(c.universo.n) === univ : `ndx_${c.universo.regla === 'momentum' ? 'mom' : 'vol'}_${c.universo.n}` === univ) && Array.isArray(c.symbols) && JSON.stringify(c.symbols) === JSON.stringify(Object.keys(c.universo.mascara).sort())
     : c.universo == null && JSON.stringify(c.symbols) === JSON.stringify(pieza.lista?.simbolos)
   // §150: con filtros del plan, la petición lleva la estrategia efectiva (sin strategyId); sin ellos, el id de siempre.
   const pEst = (() => { try { const p = pieza.estrategia?.params; return typeof p === 'string' ? JSON.parse(p || '{}') : (p || {}) } catch (_) { return {} } })()
@@ -95,7 +96,7 @@ export default async function handler(req, res) {
       const r = await pideMultibacktest(req, { ...req.body.cuerpoLista, conCandidatos: true })
       if (r.status !== 200 || !r.json?.candidatosAzar) return res.status(r.status === 401 ? 401 : 500).json({ error: r.json?.error || `La lista no se pudo calcular (HTTP ${r.status}).` })
       c.datos.lista = r.json.candidatosAzar
-      if (req.body.cuerpoLista.universo?.regla === 'vista') c.datos.lista = { ...c.datos.lista, mascara: req.body.cuerpoLista.universo.mascara }   // §277
+      if (req.body.cuerpoLista.universo && ['vista', 'indice'].includes(req.body.cuerpoLista.universo.regla)) c.datos.lista = { ...c.datos.lista, mascara: req.body.cuerpoLista.universo.mascara }   // §277
       if (pLista.velas === 'semanales') {   // §146
         const dd = await cargaDiarias(c.datos.lista.activos.map(ac => ac.symbol), { desde: plan.periodo.desde, hasta: plan.periodo.hasta, supaUrl: SUPA_URL, headers })
         if (dd.error) return res.status(500).json({ error: dd.error })
@@ -110,7 +111,7 @@ export default async function handler(req, res) {
         const r = await pideMultibacktest(req, { ...req.body.cuerposLista[p.id], conCandidatos: true })
         if (r.status !== 200 || !r.json?.candidatosAzar) return res.status(r.status === 401 ? 401 : 500).json({ error: `Bloque ${p.id}: ${r.json?.error || `la lista no se pudo calcular (HTTP ${r.status}).`}` })
         let L = r.json.candidatosAzar
-        if (req.body.cuerposLista[p.id].universo?.regla === 'vista') L = { ...L, mascara: req.body.cuerposLista[p.id].universo.mascara }   // §452
+        if (req.body.cuerposLista[p.id].universo && ['vista', 'indice'].includes(req.body.cuerposLista[p.id].universo.regla)) L = { ...L, mascara: req.body.cuerposLista[p.id].universo.mascara }   // §452
         if (p.velas === 'semanales') {
           const dd = await cargaDiarias(L.activos.map(ac => ac.symbol), { desde: plan.periodo.desde, hasta: plan.periodo.hasta, supaUrl: SUPA_URL, headers })
           if (dd.error) return res.status(500).json({ error: dd.error })

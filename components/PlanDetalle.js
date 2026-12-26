@@ -12,7 +12,7 @@ import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useSta
 import { B, C, S } from '../lib/builder/estilo'
 import Ayuda from './BuilderAyuda'
 import { separaEtiquetas } from '../lib/builder/escalaGrafico'
-import { AYUDA_DETALLE, textoSenales, filtraMovimientos, historial, nombreOcioso, focoDeOperacion, senalesGrafico, textoDetalle, tradesBacktesting, filasReglasDe } from '../lib/builder/detallePlan'
+import { AYUDA_DETALLE, textoSenales, textoPeso, filtraMovimientos, historial, nombreOcioso, focoDeOperacion, senalesGrafico, textoDetalle, tradesBacktesting, filasReglasDe } from '../lib/builder/detallePlan'
 import { defDeFilas } from '../lib/indicadoresGrafico'   // §345
 import ConLimpiar from './LimpiarBusqueda'
 import BotonCopiar from './BotonCopiar'
@@ -689,6 +689,7 @@ function PlanDetalleDentro({ detalle, grafico = null, leyenda = null, extraCifra
             <Ayuda etiqueta="La suma del plan" texto={`${bloques ? AYUDA_DETALLE.sumaBloques : AYUDA_DETALLE.suma} ${AYUDA_PAGINA.costes} En este plan, al céntimo: ${euros(s.aportado, 2)} ${bloques ? bloques.map(b => `${b.aporto < 0 ? '−' : '+'} ${euros(Math.abs(b.aporto), 2)} (parte ${b.n})`).join(' ') : `${s.valores < 0 ? '−' : '+'} ${euros(Math.abs(s.valores), 2)}`} ${sinOcioso ? '' : `${s.ocioso < 0 ? '−' : '+'} ${euros(Math.abs(s.ocioso), 2)} `}− ${euros(s.costes, 2)} − ${euros(s.impuestos, 2)} = ${euros(s.final, 2)}.`}/>
           </div>
           {detalle.espera && <div data-espera={detalle.espera.dias} style={{ color: AMARILLO, fontSize: 13, marginTop: 8 }}>{textoEspera(detalle.espera, detalle.espera.con === 'ACTIVO' ? `comprar y mantener ${detalle.simbolo}` : 'comprar y mantener el S&P 500')}</div>}
+          {detalle.peso && <div data-pesa-mucho={detalle.peso.simbolo} title="Es la empresa que más llegó a pesar. El plan no recorta: deja correr lo que sube." style={{ color: AMARILLO, fontSize: 13, marginTop: 8 }}>⚠ {textoPeso(detalle.peso)}</div>}
           {/* §162: la fila de cifras (las de la tabla del Backtesting que más se miran) + §343: la TIR y «En el ocioso» de «Tu dinero» */}
           {detalle.cifras && <FilaCifras c={detalle.cifras} extra={extraCifras} fechaCaida={fechaCaida}/>}
           <div data-detalle-cabecera style={{ ...S.secundario, fontSize: 12, display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', marginTop: 8 }}>

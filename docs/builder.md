@@ -5165,3 +5165,13 @@ dinero, compra solo lo que entra. Antes compraba solo hasta «máx. N» posicion
 - Una vista en un plan admite hasta 600 valores distintos (eran 150), como el Backtesting. /api/plan pasa también la máscara de las vistas con varias piezas.
 - Ningún plan guardado cambia: ninguno usa «Buy&Hold» con una lista.
 - Arreglado: desde §335, un plan nuevo con una lista o una vista no se calculaba («Faltan velas en la caché: .»): pedía las velas de un símbolo vacío.
+
+## §453 — El Nasdaq-100 entero en los planes y aviso de la empresa que pesa demasiado
+
+- «Valores · dónde se aplica» de un plan: un solo desplegable «Lista» con buscador (la que marques abajo, el Nasdaq-100 entero, tus vistas). El Nasdaq-100
+  entero (universo `ndx_todo`) es el del Backtesting: cada empresa solo mientras está en el índice, desde 2016, con cuántas empresas faltan. Vale para cualquier
+  estrategia; con «Buy&Hold» se compra entero y se siguen sus cambios (§452). Referencia «Buy&Hold del Nasdaq-100 (lo sigue)».
+- Aviso ⚠ en el «Resumen» del plan (`empresaQueMasPesa`) si una empresa pasa del 25 % del dinero (y de vez y media lo que le tocaría con «máx. N posiciones»), y en
+  «Validar» si pesa ≥ 25 % al final de «Mantener la lista», con lo que habría dado sin ella. Solo avisa: por decisión de Sergi (26/12) la app no recorta ni
+  rebalancea dentro de una lista, salvo que algún día lo diga el plan (opción aparte, sin hacer).
+- Ninguna cifra cambia.
