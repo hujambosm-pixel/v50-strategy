@@ -2,7 +2,7 @@ import { T, ponTono } from '../lib/tono'   // §435: el tono claro
 import { useState, useRef, useEffect, useCallback, useMemo, Fragment, memo } from 'react'
 import Head from 'next/head'
 import { ListFilter, Briefcase, Star, Bell, X as LucideX } from 'lucide-react'
-import { calcMetrics, metricasSinOperaciones, MONO, fmt, fmtDate, f2, tvSym, pesosScoreHistorico, umbralesDe, scoreHistoricoDe, textoEs, huecoBarras } from '../lib/utils'
+import { calcMetrics, metricasSinOperaciones, MONO, fmt, fmtDate, f2, tvSym, textoEs, huecoBarras } from '../lib/utils'
 import { WATCHLIST_DEFAULT } from '../lib/constants'
 import { getSupaUrl, getSupaKey, getSupaH, setCurrentJwt, getCurrentJwt, fetchConSesion, setOnSesionCaducada, hayConfigSupabase, ctxConSesion } from '../lib/supabase'
 import { loadSettings, saveSettings, saveSettingsRemote, loadSettingsRemote } from '../lib/settings'
@@ -13,10 +13,9 @@ import { capitalDeOperacion } from '../lib/capitalOperacion'
 import FiltrosPanel from '../components/FiltrosPanel'
 import { rangoDePeriodo, periodoInicial } from '../components/SelectorPeriodo'
 import CondicionesSimulacion from '../components/CondicionesSimulacion'
-import { COMISIONES_DEFECTO, comisionesDeAjustes, comisionesDelRanking } from '../lib/comisiones'
-import { condicionesDelRanking, condicionesGuardadas, conCondiciones, conComisiones } from '../lib/condicionesSimulacion'
+import { COMISIONES_DEFECTO, comisionesDeAjustes } from '../lib/comisiones'
+import { condicionesGuardadas, conCondiciones, conComisiones } from '../lib/condicionesSimulacion'
 import { temporalidadDeEstrategia, notaTemporalidad, velasPorDefecto } from '../lib/condicionesSimulacion'
-import { filtrosDelRanking, tandaDelRanking, diasToleranciaDelRanking, activosPendientes, enTandas } from '../lib/rankingRecalculo'
 import { supabase } from '../lib/supabaseClient'
 import { fetchConditions, lsGetConds, lsSaveConds, COND_LS_KEY } from '../lib/conditions'
 import CandleChart from '../components/CandleChart'
@@ -58,7 +57,7 @@ import { listasParaBuscar, reglasDeReparto, intervaloDe, DESDE as BUSCAR_DESDE, 
 import { esUniversoBt, cargaUniversoBt, estadoUniversoBt, esUniversoConLista } from '../lib/universoBacktesting'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1528'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1529'.replace('Trading Simulator ','')
 import { curvasVelaAVela, caidaMaxima } from '../lib/ddVelaAVela'
 import { colorSigno, colorWinRate, colorFactor, COLOR_DRAWDOWN, COLOR_OPERACIONES, COLOR_TIEMPO, AYUDA_MAX_DD, STRAT_COMPARE_COLORS } from '../lib/coloresCifras'
 import PanelAsignacion from '../components/backtesting/PanelAsignacion'
@@ -357,187 +356,6 @@ async function deleteWatchlistList(listId) {
   if(!res.ok){const t=await res.text();throw new Error('Error eliminando lista: '+t)}
 }
 
-// ── Ranking results API ───────────────────────────────────────
-async function loadRankingRemote(stratId) {
-  const base = stratId
-    ? `${getSupaUrl()}/rest/v1/ranking_results?strategy_id=eq.${stratId}&order=rank_position.asc`
-    : `${getSupaUrl()}/rest/v1/ranking_results?order=rank_position.asc`
-  // Intentar con score_completo y updated_at; fallback si no existen
-  let res = await fetch(base + '&select=*', { headers: getSupaH() })
-  if (!res.ok) res = await fetch(base, { headers: getSupaH() })
-  if (!res.ok) return null
-  const rows = await res.json()
-  if (!rows?.length) return null
-  const out = {}
-  rows.forEach(r => {
-    out[(r.symbol||'').toUpperCase()] = {
-      score:          r.score,
-      scoreHistorico: r.score_historico ?? null,
-      scoreCompleto:  r.score_completo  ?? null,
-      updatedAt:      r.updated_at      ?? null,
-      rank:           r.rank_position,
-      metrics: { winRate: r.win_rate, cagr: r.cagr_simple, maxDD: r.max_drawdown, trades: r.total_trades, profit: r.profit_simple ?? null }
-    }
-  })
-  return out
-}
-
-async function loadAllRankingsRemote() {
-  // Carga TODOS los resultados de ranking (todas las estrategias) para computar
-  // la mejor estrategia por símbolo. Incluye métricas para filtrar candidatos con datos completos.
-  let url = `${getSupaUrl()}/rest/v1/ranking_results?select=symbol,strategy_id,score,score_historico,score_completo,updated_at,cagr_simple,win_rate,max_drawdown&order=score_historico.desc.nullslast&limit=5000`
-  let res = await fetch(url, { headers: getSupaH() })
-  if (!res.ok) {
-    url = `${getSupaUrl()}/rest/v1/ranking_results?select=symbol,strategy_id,score,score_historico,cagr_simple,win_rate,max_drawdown&order=score_historico.desc.nullslast&limit=5000`
-    res = await fetch(url, { headers: getSupaH() })
-  }
-  if (!res.ok) {
-    url = `${getSupaUrl()}/rest/v1/ranking_results?select=symbol,strategy_id,score,score_historico&order=score_historico.desc.nullslast&limit=5000`
-    res = await fetch(url, { headers: getSupaH() })
-  }
-  if (!res.ok) {
-    url = `${getSupaUrl()}/rest/v1/ranking_results?select=symbol,strategy_id,score&limit=5000`
-    res = await fetch(url, { headers: getSupaH() })
-    if (!res.ok) return null
-  }
-  const rows = await res.json()
-  if (!rows?.length) return null
-  return rows
-}
-
-// Limpia filas corruptas: tienen score_historico pero NINGUNA métrica.
-// OJO: cagr_simple puede ser NULL legítimamente (centinela -99 → "no calculable", ver _sinCentinela),
-// así que ya no basta con esa condición: se exige también win_rate IS NULL para no borrar filas válidas.
-async function cleanCorruptRankingRows() {
-  if (!getSupaUrl()) return
-  try {
-    await fetch(`${getSupaUrl()}/rest/v1/ranking_results?cagr_simple=is.null&win_rate=is.null&score_historico=not.is.null`, {
-      method: 'DELETE', headers: { ...getSupaH(), 'Prefer': 'return=minimal' }
-    })
-  } catch(_) {}
-}
-
-// Nullifica scores (score_historico, score_completo, score) para una lista de símbolos
-async function nullifyScoresRemote(symbols) {
-  if (!getSupaUrl() || !symbols?.length) return
-  const filter = `symbol=in.(${symbols.join(',')})`
-  await fetch(`${getSupaUrl()}/rest/v1/ranking_results?${filter}`, {
-    method: 'PATCH',
-    headers: { ...getSupaH(), 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
-    body: JSON.stringify({ score_historico: null, score_completo: null, score: null })
-  }).catch(() => {})
-}
-
-// Borra TODAS las filas de ranking_results para una lista de símbolos (todas las estrategias)
-async function deleteMetricsRemote(symbols) {
-  if (!getSupaUrl() || !symbols?.length) return
-  const filter = `symbol=in.(${symbols.join(',')})`
-  await fetch(`${getSupaUrl()}/rest/v1/ranking_results?${filter}`, {
-    method: 'DELETE', headers: getSupaH()
-  }).catch(() => {})
-}
-
-// Upsert parcial: actualiza SOLO score_historico (sin tocar métricas ni score_completo)
-async function upsertScoreHistoricoRemote(scoreMap, stratId) {
-  if (!getSupaUrl()) return
-  const rows = Object.entries(scoreMap).map(([symbol, sh]) => ({
-    symbol, strategy_id: stratId||null, score_historico: sh,
-    ...(getUidFromJwt() ? { user_id: getUidFromJwt() } : {})
-  }))
-  for (let i=0; i<rows.length; i+=20) {
-    const res = await fetch(`${getSupaUrl()}/rest/v1/ranking_results?on_conflict=symbol,strategy_id`, {
-      method: 'POST',
-      headers: { ...getSupaH(), 'Prefer': 'resolution=merge-duplicates,return=minimal', 'Content-Type': 'application/json' },
-      body: JSON.stringify(rows.slice(i, i+20))
-    }).catch(()=>null)
-    if (res && !res.ok) { const text = await res.text(); console.error('[UPSERT-SCORE ERROR]', res.status, text) }
-  }
-}
-
-// Upsert parcial: actualiza SOLO score_completo (sin tocar métricas ni score_historico)
-async function upsertScoreCompletoRemote(scoreMap, stratId) {
-  if (!getSupaUrl()) return
-  const rows = Object.entries(scoreMap).map(([symbol, sc]) => ({
-    symbol, strategy_id: stratId||null, score_completo: sc,
-    ...(getUidFromJwt() ? { user_id: getUidFromJwt() } : {})
-  }))
-  for (let i=0; i<rows.length; i+=20) {
-    const res = await fetch(`${getSupaUrl()}/rest/v1/ranking_results?on_conflict=symbol,strategy_id`, {
-      method: 'POST',
-      headers: { ...getSupaH(), 'Prefer': 'resolution=merge-duplicates,return=minimal', 'Content-Type': 'application/json' },
-      body: JSON.stringify(rows.slice(i, i+20))
-    }).catch(()=>null)
-    if (res && !res.ok) { const text = await res.text(); console.error('[UPSERT-COMPLETO ERROR]', res.status, text) }
-  }
-}
-
-// Columna robustez_pct (sql/add_robustez_pct.sql): puede no existir todavía en la BD del usuario.
-// Se detecta al primer fallo y se recuerda, para no reintentar en cada lectura/escritura.
-// (La antigua cagr_robusto se conserva como histórico pero ya NO se escribe ni se lee.)
-let _robustezOk = true
-const _sinRobustez = (b)=>b.map(r=>{const o={...r}; delete o.robustez_pct; return o})
-// Igual que _robustezOk, para las cinco columnas de las condiciones: si la base de datos todavia no
-// las tiene, el upsert las quita y lo recuerda. Asi la app funciona antes y despues del ALTER.
-let _condOk = true
-const _COND_COLS = ['intervalo','periodo_desde','periodo_hasta','capital_ini','comisiones','filtros']
-const _sinCond = (b)=>b.map(r=>{const o={...r}; for(const k of _COND_COLS) delete o[k]; return o})
-
-// -99 es el CENTINELA de "CAGR no calculable" (capital final ≤ 0), no una rentabilidad real.
-// Se persiste como NULL para que no entre en los percentiles y destroce la escala del score.
-// (Solo aplica a cagr_simple: la robustez, por construcción, no tiene centinelas.)
-const _sinCentinela = (v)=>(v==null||v<=-99)?null:v
-
-// Upsert parcial: actualiza SOLO métricas (sin tocar score_historico ni score_completo)
-// `cond` son las condiciones con las que se midieron esas metricas: temporalidad, periodo, capital
-// y comisiones. Se guardan EN LA FILA porque sin ellas una fila de ranking_results no significa
-// nada: no se puede saber si es comparable con la de al lado. Las 5.791 filas que ya existian se
-// quedan con esas columnas a null, que es la verdad — no se sabe con que se calcularon.
-async function upsertMetricsRemote(metricsMap, stratId, cond) {
-  if (!getSupaUrl()) return
-  const rows = Object.entries(metricsMap).map(([symbol, m]) => ({
-    symbol, strategy_id: stratId||null,
-    win_rate: m.winRate??null, cagr_simple: _sinCentinela(m.cagr),
-    robustez_pct: m.robustez??null,
-    max_drawdown: m.maxDD??null, total_trades: m.trades??null,
-    profit_simple: m.profit??null, updated_at: new Date().toISOString(),
-    ...(cond ? { intervalo: cond.intervalo??null, periodo_desde: cond.desde??null,
-                 periodo_hasta: cond.hasta??null, capital_ini: cond.capitalIni??null,
-                 comisiones: cond.comisiones??null,
-                 // Lista, no null: `null` significa «no se sabe» —las 5.792 filas de antes— y
-                 // la lista vacia significa «sin filtros», que es lo que mide el ranking por
-                 // defecto. Son cosas distintas y la deteccion de pendientes las distingue.
-                 filtros: cond.filtros??[] } : {}),
-    ...(getUidFromJwt() ? { user_id: getUidFromJwt() } : {})
-  }))
-  const post = (batch) => fetch(`${getSupaUrl()}/rest/v1/ranking_results?on_conflict=symbol,strategy_id`, {
-    method: 'POST',
-    headers: { ...getSupaH(), 'Prefer': 'resolution=merge-duplicates,return=minimal', 'Content-Type': 'application/json' },
-    body: JSON.stringify(batch)
-  }).catch(()=>null)
-  for (let i=0; i<rows.length; i+=20) {
-    const batch = rows.slice(i, i+20)
-    const _prep = (b) => { const x = _robustezOk ? b : _sinRobustez(b); return _condOk ? x : _sinCond(x) }
-    let res = await post(_prep(batch))
-    if (res && !res.ok) {
-      const text = await res.text()
-      // Mismo apaño que con robustez_pct: si las columnas de las condiciones todavia no existen en
-      // la base de datos, se reintenta sin ellas. Asi la app funciona antes y despues del ALTER.
-      if (_condOk && /intervalo|periodo_desde|periodo_hasta|capital_ini|comisiones|filtros/.test(text)) {
-        _condOk = false
-        res = await post(_sinCond(_robustezOk ? batch : _sinRobustez(batch)))
-        if (res && !res.ok) console.error('[UPSERT-METRICS ERROR]', res.status, await res.text())
-      } else if (_robustezOk && text.includes('robustez_pct')) {
-        // La columna aún no existe → reintentar sin ella y recordarlo (no rompe nada)
-        _robustezOk = false
-        res = await post(_sinRobustez(batch))
-        if (res && !res.ok) console.error('[UPSERT-METRICS ERROR]', res.status, await res.text())
-      } else {
-        console.error('[UPSERT-METRICS ERROR]', res.status, text)
-      }
-    }
-  }
-}
-
 // ── Strategies API ────────────────────────────────────────────
 async function fetchStrategies() {
   const res=await fetch(`${getSupaUrl()}/rest/v1/strategies?active=eq.true&order=name.asc`,{headers:getSupaH()})
@@ -637,31 +455,6 @@ const ANCHO_VARIACION=42
 
 
 
-
-// ── Fuerza relativa (RS) del ranking del watchlist — fuente única compartida ──
-// Réplica EXACTA de la lógica que estaba triplicada (calcRanking / calcRankingAllStrategies /
-// calcScoreMetSen): RS = retorno del activo − retorno del SP500 sobre `window` velas (default 63,
-// índice -(window+1) = -64). Mismo guard, mismos fallbacks y mismo short-circuit por frPct que el
-// código original. Devuelve 0 si no hay SP500 suficiente o frPct<=0. NO cambia comportamiento.
-function calcRankingRS(priceArr, sp500Closes, window = 63, frPct = 1) {
-  if (!(sp500Closes?.length >= window + 1) || !(frPct > 0)) return 0
-  const lastP  = priceArr[priceArr.length - 1]
-  const spLast = sp500Closes[sp500Closes.length - 1]
-  const spN    = sp500Closes[sp500Closes.length - 1 - window]
-  const spRet  = spN > 0 ? (spLast / spN - 1) * 100 : 0
-  const assetN = priceArr.length >= window + 1 ? priceArr[priceArr.length - 1 - window] : priceArr[0]
-  const assetRet = assetN > 0 ? (lastP / assetN - 1) * 100 : 0
-  return assetRet - spRet
-}
-
-// Intervalo Yahoo del ranking a partir del intervalo de la app ('diario'/'semanal').
-function rankingYfIv(intervalo) { return intervalo === 'semanal' ? '1wk' : '1d' }
-// Días de calendario a pedir a closes.js para cubrir ~(window + margen) velas en el intervalo dado.
-// En diario con la ventana por defecto (63) devuelve 300 → idéntico al comportamiento actual.
-function rankingRsDays(window, yfInterval) {
-  const velas = Math.max(300, (Number(window) || 63) + 20)
-  return velas * (yfInterval === '1wk' ? 7 : 1)
-}
 
 // ── Build equity curve with daily float P&L ──────────────────────────────────
 // allTrades: all trades (open+closed); historicalCloses: {sym:[{date,close}]}
@@ -1016,28 +809,10 @@ export default function Home() {
   const [ajustesSenales,setAjustesSenales]=useState(false)  // §372: la ventana del ⚙ de «Señales»
   const [condFilterActive,setCondFilterActive]=useState(false) // filtro: solo activos con alertas disparadas
   const [onlyOpen,setOnlyOpen]=useState(false) // filtro solo posiciones abiertas
-  // ── Ranking ─────────────────────────────────────────────────
-  const [rankingData,setRankingData]=useState({})      // { SYMBOL: { score, rank, metrics } } — keys uppercase
-  const [rankingStratId,setRankingStratId]=useState(null)    // strategy id the ranking was calculated with
-  const [rankingStratName,setRankingStratName]=useState('')  // display name
-  const [rankingRunning,setRankingRunning]=useState(false)
-  const [rankingProgress,setRankingProgress]=useState({done:0,total:0})
-  const [rankingError,setRankingError]=useState(null)
-  const [topStratRunning,setTopStratRunning]=useState(false)
-  const [topStratProgress,setTopStratProgress]=useState({current:0,total:0})
-  const [calcPhase]=useState(0)  // siempre 0: quedó tras eliminar calcRankingFull (código muerto); WatchlistManager lo lee como prop
-  // Mejor estrategia por símbolo entre TODAS las estrategias calculadas en Supabase
-  // { SYMBOL: { stratName, stratId, score, intervalo, stratCount } }
-  const [bestStratBySymbol,setBestStratBySymbol]=useState({})
-  const [wlData, setWlData] = useState({})
   // §80 y §84: lo que el bloque «Una lista» del paso 3 necesita de la Watchlist: el selector de valores (components/backtesting/
   // SelectorValores.js).
-  const datosListaPlan=useMemo(()=>({watchlist,wlLists,rankingData,wlData}),[watchlist,wlLists,rankingData,wlData])
-  // wlData[SYM] = {
-  //   active: { scoreMetricas, scoreMetSeñ, cagr, profit, winRate, maxDD, ops, stratName, stratId, intervalo, updatedAt },
-  //   top:    { scoreMetricas, scoreMetSeñ, cagr, profit, winRate, maxDD, ops, stratName, stratId, intervalo, updatedAt }
-  // }
-  // Orden del sidebar Watchlist: 'scoreHistorico'|'scoreCompleto'|'alfabetico'
+  const datosListaPlan=useMemo(()=>({watchlist,wlLists}),[watchlist,wlLists])
+  // Orden del sidebar Watchlist: 'alfabetico'
   // §427: y 'variacion' (cambio de hoy) | 'fuerza' (fuerza relativa del screener), sin la nota ni la estrategia; se recuerdan en el navegador.
   const [wlSortMode,setWlSortModeE]=useState('fuerza')   // §428
   const setWlSortMode=v=>{setWlSortModeE(v);try{localStorage.setItem('watchlist.orden',v)}catch(_){}}
@@ -1047,9 +822,6 @@ export default function Home() {
   // Panel de gestión de Watchlist (reemplaza el área de gráfico)
   const [showWlManager,setShowWlManager]=useState(false)
   const [aspectoN,setAspectoN]=useState(0)   // §448: al cambiar cómo se ve la estrategia del gráfico, se vuelve a pedir
-  // Tooltip flotante del Watchlist — {x, y, symbol} | null
-  // Escala del score (suelos/techos por percentil del universo completo + pesos), retenida por
-  // refreshWlData para poder desglosar el score en el tooltip sin recalcular nada por fila.
   // Búsqueda async de nombre
   const symSearchRef=useRef(null)
   const [tradeHistMode,setTradeHistMode]=useState('compound')   // 'compound'|'simple' for trade history capital column
@@ -1122,7 +894,6 @@ export default function Home() {
       if(session?.access_token){
         setCurrentJwt(session.access_token)
         reloadWatchlist()
-        refreshWlData()
       }
     })
     // El enlace del correo puede llegar ROTO: Supabase devuelve el motivo en el fragmento de la URL
@@ -1140,7 +911,7 @@ export default function Home() {
       // así que sin esto el usuario entraría en la aplicación y no vería dónde poner la contraseña nueva,
       // que es justo a lo que venía.
       if(evento==='PASSWORD_RECOVERY'){ setModoRecuperacion(true); setPwError(''); setPwOk(false) }
-      if(session?.access_token){ setSesionCaducada(false); reloadWatchlist(); refreshWlData() }
+      if(session?.access_token){ setSesionCaducada(false); reloadWatchlist() }
     })
     // Lo que hace la interfaz cuando una llamada se queda sin sesion (ver fetchConSesion): soltar el
     // token y volver a la pantalla de login, diciendo por que. Sin esto, un 401 se veria como una lista
@@ -3217,118 +2988,6 @@ export default function Home() {
     openEditItem({id:null,symbol:sym,name:nm,group_name:'Acciones',list_ids:[],favorite:false,observations:''})
   }
 
-  // Carga todos los rankings de Supabase y calcula la mejor estrategia por símbolo
-  const refreshBestStratPerSymbol=useCallback(async()=>{
-    if(!getSupaUrl()) return
-    try{
-      const rows=await loadAllRankingsRemote()
-      if(!rows?.length) return
-      // Agrupar por símbolo
-      const grouped={}
-      rows.forEach(r=>{
-        const sym=(r.symbol||'').toUpperCase()
-        if(!grouped[sym]) grouped[sym]=[]
-        grouped[sym].push(r)
-      })
-      const bySymbol={}
-      Object.entries(grouped).forEach(([sym,symRows])=>{
-        const stratIds=new Set(symRows.map(r=>r.strategy_id).filter(Boolean))
-        // Preferir candidatos con métricas completas; si no hay, usar los que tengan score_historico
-        const complete=symRows.filter(r=>r.cagr_simple!=null&&r.win_rate!=null&&r.max_drawdown!=null)
-        const candidates=complete.length>0?complete:symRows.filter(r=>r.score_historico!=null)
-        if(!candidates.length) return // sin candidatos válidos
-        const best=candidates.reduce((acc,r)=>(r.score_historico??0)>(acc?.score_historico??0)?r:acc,null)
-        if(!best) return
-        const strat=strategies.find(s=>s.id===best.strategy_id)
-        let stratIntervalo='diario'
-        try{const p=typeof strat?.params==='string'?JSON.parse(strat.params||'{}'):(strat?.params||{});stratIntervalo=p.intervalo||'diario'}catch(_){}
-        bySymbol[sym]={stratName:strat?.name||'',stratId:best.strategy_id,score:best.score,scoreHistorico:best.score_historico??null,scoreCompleto:best.score_completo??null,updatedAt:best.updated_at??null,intervalo:stratIntervalo,stratCount:stratIds.size}
-      })
-      setBestStratBySymbol(bySymbol)
-      return bySymbol
-    }catch(e){console.warn('[refreshBestStrat]',e.message);return null}
-  },[strategies])
-
-  // Carga todos los datos desde Supabase y rellena wlData para ambas vistas
-  const refreshWlData = useCallback(async () => {
-    if(!getSupaUrl()) return
-    try {
-      const PAGE_SIZE=1000
-      let allRows=[],from=0,hasMore=true
-      const BASE_COLS='symbol,strategy_id,score_historico,score_completo,updated_at,cagr_simple,win_rate,max_drawdown,total_trades,profit_simple'
-      const BASE_SELECT=()=>_robustezOk?BASE_COLS+',robustez_pct':BASE_COLS
-      while(hasMore){
-        let res=await fetch(`${getSupaUrl()}/rest/v1/ranking_results?select=${BASE_SELECT()}&offset=${from}&limit=${PAGE_SIZE}`,{headers:getSupaH()})
-        if(!res.ok&&_robustezOk){   // columna robustez_pct aún inexistente → reintentar sin ella
-          _robustezOk=false
-          res=await fetch(`${getSupaUrl()}/rest/v1/ranking_results?select=${BASE_SELECT()}&offset=${from}&limit=${PAGE_SIZE}`,{headers:getSupaH()})
-        }
-        if(!res.ok) break
-        const page=await res.json()
-        if(!Array.isArray(page)||page.length===0){hasMore=false}
-        else{allRows=allRows.concat(page);if(page.length<PAGE_SIZE)hasMore=false;else from+=PAGE_SIZE}
-      }
-      if(!allRows.length) return
-      const rows=allRows
-      const bySym={}
-      rows.forEach(r=>{const sym=(r.symbol||'').toUpperCase();if(!bySym[sym])bySym[sym]=[];bySym[sym].push(r)})
-      const toEntry=(row)=>{
-        if(!row) return undefined
-        const strat=strategiesRef.current.find(s=>s.id===row.strategy_id)
-        let intervalo='diario'
-        try{const p=typeof strat?.params==='string'?JSON.parse(strat.params||'{}'):(strat?.params||{});intervalo=p.intervalo||'diario'}catch(_){}
-        return{scoreMetricas:row.score_historico??null,scoreMetSeñ:row.score_completo??null,
-          cagr:row.cagr_simple??null,robustez:row.robustez_pct??null,
-          profit:row.profit_simple??null,winRate:row.win_rate??null,
-          maxDD:row.max_drawdown??null,ops:row.total_trades??null,
-          stratName:strat?.name||'',stratId:row.strategy_id,intervalo,updatedAt:row.updated_at??null}
-      }
-      // ── Criterio de TOP al recargar: RESPETAR la elección ya persistida, no re-elegir.
-      //    calcMetricas elige la top con el score ponderado (con las métricas frescas de la corrida) y
-      //    calcScoreMetricas guarda ese score en la fila de ESA estrategia. Re-elegir aquí con una escala
-      //    propia hacía que se mostrara otra estrategia, que no tiene score_historico → la columna SCORE
-      //    MÉTRICAS salía vacía. Basta con quedarse con la fila de mayor score_historico.
-      //    El recálculo por percentiles queda SOLO como último recurso, para símbolos cuyas filas no
-      //    tienen ningún score guardado (la robustez saldrá null si aún no se ha recalculado). ──
-      const _settWl=(()=>{try{return JSON.parse(localStorage.getItem('v50_settings')||'{}')}catch(_){return {}}})()
-      const _pesosWl=pesosScoreHistorico(_settWl)
-      // robustez_pct persistida (null mientras la columna no exista o la fila no se haya recalculado)
-      const _mDe=(r)=>({winRate:r.win_rate,cagr:r.cagr_simple,robustez:r.robustez_pct??null,maxDD:r.max_drawdown})
-      const _floorsWl=umbralesDe(_settWl)   // umbrales absolutos: ya no dependen del universo
-      const newWlData={}
-      Object.entries(bySym).forEach(([sym,symRows])=>{
-        const activeRow=currentStratIdRef.current?symRows.find(r=>r.strategy_id===currentStratIdRef.current):null
-        // Top: entre las filas con métricas completas...
-        const complete=symRows.filter(r=>r.cagr_simple!=null&&r.win_rate!=null&&r.max_drawdown!=null)
-        // 1) preferente — la de mayor score_historico PERSISTIDO (empate → mayor CAGR)
-        const conScore=complete.filter(r=>r.score_historico!=null)
-        const topRow=conScore.length>0
-          ?conScore.reduce((a,b)=>(
-             b.score_historico>a.score_historico||
-             (b.score_historico===a.score_historico&&(b.cagr_simple??-Infinity)>(a.cagr_simple??-Infinity))
-           )?b:a)
-          // 2) último recurso — ninguna fila tiene score guardado: recalcular por percentiles
-          :(complete.length>0
-            ?complete
-              .map(r=>({r,sc:scoreHistoricoDe(_mDe(r),_floorsWl,_pesosWl)??-Infinity}))
-              .reduce((a,b)=>(b.sc>a.sc||(b.sc===a.sc&&(b.r.cagr_simple??-Infinity)>(a.r.cagr_simple??-Infinity)))?b:a).r
-            :null)
-        // Si no hay activeRow pero solo hay una estrategia con datos, usarla como activa también
-        const fallbackActive = !activeRow && symRows.length===1 ? symRows[0] : activeRow
-        newWlData[sym]={active:toEntry(fallbackActive),top:toEntry(topRow)}
-      })
-      setWlData(newWlData)
-    }catch(e){console.warn('[refreshWlData]',e.message)}
-  },[]) // currentStratId y strategies leídos via ref — función estable, no se recrea
-
-  // useEffect aquí, DESPUÉS de la declaración de refreshBestStratPerSymbol para evitar TDZ
-  useEffect(()=>{ if(!session?.user?.id) return; refreshBestStratPerSymbol() },[refreshBestStratPerSymbol,session?.user?.id])
-  useEffect(()=>{ if(!session?.user?.id) return; refreshWlData() },[session?.user?.id]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Limpieza única al inicio: eliminar filas corruptas (score sin métricas)
-  // Sin sesión NO se lanza: es un DELETE, y con la clave anónima borraría de verdad.
-  useEffect(()=>{ if(!session?.user?.id) return; cleanCorruptRankingRows() },[session?.user?.id]) // eslint-disable-line
-
   const velasSolasRef=useRef(null)
   // §445: «Sin estrategia» en el desplegable del gráfico: se recuerda (si no, al recargar volvía la de antes).
   const sinEstrategia=()=>{ stopStrategy(); guardaEstrategiaActiva(null) }
@@ -3339,7 +2998,6 @@ export default function Home() {
     setResult(null)
     setError(null)
     setCurrentStratId(null)
-    refreshWlData()
     setEstrategiaIntervalo('diario')
     setStratName('')
     try {
@@ -3390,14 +3048,7 @@ export default function Home() {
     setSp500EmaL(filt.ma_slow || 11)
     setStratName(s.name||'')
     setCurrentStratId(s.id||null)
-    refreshWlData()
     { const _v=velasPorDefecto(s); if(_v) setEstrategiaIntervalo(_v) }   // §397: sin velas por defecto, el gráfico se queda con las suyas
-    setRankingData({});setRankingStratId(null);setRankingStratName('')
-    if(s.id){
-      loadRankingRemote(s.id).then(rd=>{
-        if(rd){setRankingData(rd);setRankingStratId(s.id);setRankingStratName(s.name||'')}
-      }).catch(()=>{})
-    }
     try{
       if(s?.id){
         const _s=JSON.parse(localStorage.getItem('v50_settings')||'{}')
@@ -3455,513 +3106,8 @@ export default function Home() {
   // §368: ya no se calculan aquí los círculos (las señales se calculan solas en useSenalesWatchlist).
 
 
-  // ── SCORE MÉTRICAS ↻ (Paso 2) — Calcula scoreHistorico desde wlData, sin backtest ──
-  // Requiere: ↻ Métricas ejecutado previamente (cagr/winRate/maxDD en wlData[sym].active)
-  const calcScoreMetricas = useCallback(async (rankSymbols=null, topMetricsOverride=null, activeMetricsOverride=null) => {
-    try {
-    const items = rankSymbols || watchlist
-    const syms = items.map(w=>w.symbol)
-    // Universo completo para normalización percentil — siempre watchlist entero
-    const allSyms = watchlist.map(w=>w.symbol)
-
-    setRankingRunning(true); setRankingError(null)
-    setRankingProgress({done:0, total:syms.length})
-    const sett=(()=>{try{return JSON.parse(localStorage.getItem('v50_settings')||'{}')}catch(_){return {}}})()
-    // Pesos y umbrales vía helper compartido (mismo criterio que calcMetricas y refreshWlData)
-    const pesos=pesosScoreHistorico(sett)
-
-    // Usar overrides si disponibles (evita stale closure tras calcMetricas)
-    const getTop=(s)=>topMetricsOverride?.[s.toUpperCase()]??wlData[s.toUpperCase()]?.top
-    const getAct=(s)=>activeMetricsOverride?.[s.toUpperCase()]??wlData[s.toUpperCase()]?.active
-    // Umbrales ABSOLUTOS: los mismos para activa y top (antes eran dos distribuciones distintas)
-    const fAct=umbralesDe(sett), fTop=fAct
-
-    // ── Calcular scoreHistorico desde wlData (sin backtest) ──
-    const activeScoreMap={}, topScoreMap={}
-    syms.forEach((sym,idx)=>{
-      const symUp=sym.toUpperCase()
-      const ad=activeMetricsOverride?.[symUp]??wlData[symUp]?.active
-      // Para top: usar override si disponible (evita stale closure tras calcMetricas)
-      const td=topMetricsOverride?.[symUp]??wlData[symUp]?.top
-      if(ad?.cagr!=null&&ad?.winRate!=null&&ad?.maxDD!=null){
-        activeScoreMap[symUp]=scoreHistoricoDe(ad,fAct,pesos)
-      }
-      if(td?.cagr!=null&&td?.winRate!=null&&td?.maxDD!=null){
-        topScoreMap[symUp]=scoreHistoricoDe(td,fTop,pesos)
-      }
-      setRankingProgress({done:idx+1,total:syms.length})
-    })
-
-    // ── Guardar en Supabase ──
-    await upsertScoreHistoricoRemote(activeScoreMap, currentStratId||null)
-    // Top scores: agrupar por stratId y guardar
-    const topByStrat={}
-    Object.entries(topScoreMap).forEach(([sym,sh])=>{
-      const sid=topMetricsOverride?.[sym]?.stratId??wlData[sym]?.top?.stratId; if(sid){if(!topByStrat[sid])topByStrat[sid]={};topByStrat[sid][sym]=sh}
-    })
-    for(const [sid,m] of Object.entries(topByStrat)) await upsertScoreHistoricoRemote(m,sid)
-
-    // ── Actualizar rankingData y wlData ──
-    setRankingData(prev=>{const next={...prev};Object.entries(activeScoreMap).forEach(([sym,sh])=>{next[sym]={...(next[sym]||{}),scoreHistorico:sh}});return next})
-    setRankingStratId(currentStratId); setRankingStratName(stratName||'')
-    setWlData(prev=>{
-      const next={...prev}
-      Object.keys(activeScoreMap).forEach(sym=>{
-        next[sym]={...(next[sym]||{}),
-          active:{...(next[sym]?.active||{}),scoreMetricas:activeScoreMap[sym],stratName:stratName||'',stratId:currentStratId,intervalo:estrategiaIntervalo},
-          top:topScoreMap[sym]!=null?{...(next[sym]?.top||{}),scoreMetricas:topScoreMap[sym]}:(next[sym]?.top||{}),
-        }
-      })
-      return next
-    })
-    setRankingRunning(false); setRankingProgress({done:0,total:0})
-    return { ok: true, activeScoreMap, topScoreMap }
-    } catch(e) {
-      console.error('[calcScoreMetricas] error:', e)
-      return { ok: false, error: e.message }
-    }
-  },[watchlist,wlData,currentStratId,stratName,estrategiaIntervalo])
-
-  // ── SCORE MÉT.+SEÑ. ↻ (Paso 3) — Añade señales de mercado al scoreMetricas existente ──
-  // Requiere: ↻ Score métricas ejecutado previamente (scoreMetricas en wlData[sym].active)
-  // ── Captura de ERRORES REALES de la corrida (fallos de descarga / excepciones / fallo del WIPE).
-  //    Acumulador en REF (no estado): evita el problema de estado obsoleto dentro de los bucles
-  //    async (Promise.allSettled) — cada push ve siempre el array vivo. Se resetea al inicio de
-  //    calcMetricas y se lee desde el modal al terminar la cadena. Nunca rompe la corrida (try). ──
-  const updateErrorsRef = useRef([])
-  const logUpdateError = useCallback((symbol, tipo, detalle, estrategia=null)=>{
-    try{ updateErrorsRef.current.push({ symbol: symbol?String(symbol).toUpperCase():null, tipo, detalle: detalle!=null?String(detalle):'', estrategia: estrategia||null }) }catch(_){}
-  },[])
-
-  const calcScoreMetSen = useCallback(async (rankSymbols=null, scoreOverride=null, topScoreOverride=null, topMetricsOverride=null) => {
-    const items = rankSymbols || watchlist
-    const syms = items.map(w=>w.symbol)
-    setRankingRunning(true); setRankingError(null)
-    setRankingProgress({done:0, total:syms.length})
-    const sett=(()=>{try{return JSON.parse(localStorage.getItem('v50_settings')||'{}')}catch(_){return {}}})()
-    const wMercado=(sett.ranking?.rankingWeightMercado??20)/100, wHistorico=(sett.ranking?.rankingWeightHistorico??80)/100
-    const momPct=(sett.ranking?.rankingMomentumPct??33)/100, frPct=(sett.ranking?.rankingFRPct??33)/100
-    const max52Pct=(sett.ranking?.rankingMax52Pct??34)/100, momN=Math.max(5,sett.ranking?.rankingMomentumN??20)
-    const rsWindow=estrategiaIntervalo === 'semanal' ? 13 : 63  // ventana RS del intervalo GLOBAL (activa): 63 diario / 13 semanal
-    const _ivA3=rankingYfIv(estrategiaIntervalo)                  // intervalo global (score activa)
-    const norm=(v,mn,mx)=>Math.max(0,Math.min(100,(v-mn)/(mx-mn)*100))
-
-    // ── Caches por intervalo (evitan re-descargar SP500/closes del mismo par en la corrida) ──
-    const _rsWinForIv=(iv)=>iv==='1wk'?13:63   // ventana RS coherente con el intervalo yahoo
-    const _sp500Cache={}
-    const getSp500=async(iv)=>{
-      if(iv in _sp500Cache) return _sp500Cache[iv]
-      let s=null
-      if(wMercado>0&&frPct>0){try{const r=await apiFetch(`/api/closes?symbol=%5EGSPC&interval=${iv}&days=${rankingRsDays(_rsWinForIv(iv),iv)}`);if(r.ok)s=await r.json();else logUpdateError('^GSPC','descarga',r.status,null)}catch(e){logUpdateError('^GSPC','excepcion',e?.message,null);console.warn('[calcScoreMetSen] SP500:',e.message)}}
-      _sp500Cache[iv]=s; return s
-    }
-    const _closesCache={}
-    const getCloses=async(sym,iv)=>{
-      const key=sym.toUpperCase()+'|'+iv
-      if(key in _closesCache) return _closesCache[key]
-      let arr=null
-      try{const r=await apiFetch(`/api/closes?symbol=${encodeURIComponent(sym)}&interval=${iv}&days=${rankingRsDays(_rsWinForIv(iv),iv)}`);if(r.ok){const closes=await r.json();arr=(Array.isArray(closes)?closes:[]).filter(v=>v!=null&&!isNaN(v))}else logUpdateError(sym,'descarga',r.status,null)}catch(e){logUpdateError(sym,'excepcion',e?.message,null)}
-      _closesCache[key]=arr; return arr
-    }
-    // Helper de mercado — MISMA lógica/pesos/normalizaciones que antes (momentum + RS + proximidad)
-    const computeScoreMercado=(priceArr,sp500ForIv,rsWin)=>{
-      if(!priceArr||priceArr.length<momN+1) return 0
-      const lastP=priceArr[priceArr.length-1], momP=priceArr[Math.max(0,priceArr.length-1-momN)]
-      const momentum=momP>0?(lastP/momP-1)*100:0
-      const hist252=priceArr.slice(-252), high52=Math.max(...hist252)
-      const proximity52=high52>0?(lastP/high52)*100:50
-      const relStrength=calcRankingRS(priceArr, sp500ForIv, rsWin, frPct)
-      return Math.max(0,Math.min(100,norm(momentum,-20,40)*momPct+norm(relStrength,-30,30)*frPct+norm(proximity52,50,100)*max52Pct))
-    }
-
-    const BATCH=4, activeScMap={}, topScMap={}
-    for(let i=0;i<syms.length;i+=BATCH){
-      const batch=syms.slice(i,i+BATCH)
-      await Promise.allSettled(batch.map(async sym=>{
-        try{
-          const symUp=sym.toUpperCase()
-          const activeShist=scoreOverride?.[symUp]??wlData[symUp]?.active?.scoreMetricas
-          const topShist=topScoreOverride?.[symUp]??wlData[symUp]?.top?.scoreMetricas
-          if(activeShist==null) return
-
-          // ── Mercado (ACTIVA): intervalo global — resultado IDÉNTICO al anterior ──
-          let scoreMercadoActive=0
-          if(wMercado>0){
-            const priceArr=await getCloses(sym,_ivA3)
-            const sp500A=await getSp500(_ivA3)
-            scoreMercadoActive=computeScoreMercado(priceArr,sp500A,rsWindow)
-          }
-
-          // ── Mercado (TOP): temporalidad de la top estrategia de ESTE activo ──
-          let scoreMercadoTop=scoreMercadoActive
-          if(wMercado>0&&topShist!=null){
-            let topIntv=topMetricsOverride?.[symUp]?.intervalo
-            if(!topIntv){  // fallback: derivar del stratId de la top
-              const sid=topMetricsOverride?.[symUp]?.stratId??wlData[symUp]?.top?.stratId
-              const st=sid?(strategies||[]).find(s=>s.id===sid):null
-              if(st){try{const p=typeof st.params==='string'?JSON.parse(st.params||'{}'):(st.params||{});topIntv=p.intervalo}catch(_){}}
-            }
-            topIntv=topIntv||estrategiaIntervalo
-            if(topIntv!==estrategiaIntervalo){  // difiere → recalcular al intervalo top (si coincide, se reutiliza)
-              try{
-                const ivTop=rankingYfIv(topIntv)
-                const priceArrTop=await getCloses(sym,ivTop)
-                const sp500T=await getSp500(ivTop)
-                scoreMercadoTop=computeScoreMercado(priceArrTop,sp500T,topIntv==='semanal'?13:63)
-              }catch(_){ scoreMercadoTop=scoreMercadoActive }  // fallo → fallback a activa, no romper
-            }
-          }
-
-          activeScMap[symUp]=Math.max(0,Math.min(100,activeShist*wHistorico+scoreMercadoActive*wMercado))
-          if(topShist!=null) topScMap[symUp]=Math.max(0,Math.min(100,topShist*wHistorico+scoreMercadoTop*wMercado))
-        }catch(e){console.error('[calcScoreMetSen]',sym,e)}
-      }))
-      setRankingProgress({done:Math.min(i+BATCH,syms.length),total:syms.length})
-    }
-
-    // ── Guardar en Supabase ──
-    await upsertScoreCompletoRemote(activeScMap, currentStratId||null)
-    const topScByStrat={}
-    Object.entries(topScMap).forEach(([sym,sc])=>{
-      const sid=topMetricsOverride?.[sym]?.stratId??wlData[sym]?.top?.stratId; if(sid){if(!topScByStrat[sid])topScByStrat[sid]={};topScByStrat[sid][sym]=sc}
-    })
-    for(const [sid,m] of Object.entries(topScByStrat)) await upsertScoreCompletoRemote(m,sid)
-
-    // ── Actualizar rankingData y wlData ──
-    setRankingData(prev=>{const next={...prev};Object.entries(activeScMap).forEach(([sym,sc])=>{next[sym]={...(next[sym]||{}),scoreCompleto:sc,score:sc}});return next})
-    setRankingStratId(currentStratId); setRankingStratName(stratName||'')
-    setWlData(prev=>{
-      const next={...prev}
-      Object.keys(activeScMap).forEach(sym=>{
-        next[sym]={...(next[sym]||{}),
-          active:{...(next[sym]?.active||{}),scoreMetSeñ:activeScMap[sym]},
-          top:topScMap[sym]!=null?{...(next[sym]?.top||{}),scoreMetSeñ:topScMap[sym]}:(next[sym]?.top||{}),
-        }
-      })
-      return next
-    })
-    setRankingRunning(false); setRankingProgress({done:0,total:0})
-    return { ok: true }
-  },[watchlist,wlData,currentStratId,stratName,estrategiaIntervalo,strategies,logUpdateError])  // estrategiaIntervalo: timeframe RS activa; strategies: fallback intervalo top por stratId
-
-  // ── MÉTRICAS ↻ — Calcula solo métricas (CAGR, Profit, Win%, MaxDD, Ops) para activa + todas ──
-  const calcMetricas = useCallback(async (rankSymbols=null) => {
-    const syms = (rankSymbols || watchlist).map(w=>w.symbol)
-    const sett=(()=>{try{return JSON.parse(localStorage.getItem('v50_settings')||'{}')}catch(_){return {}}})()
-    // LAS MISMAS CONDICIONES PARA TODAS. El ranking compara estrategias entre si, asi que medirlas
-    // con el `years` y el `capital_ini` de cada fila no significaba nada: «23.0 EMA20 breakouts
-    // (open)» llevaba 20 años frente a los 5 de las otras 43. Periodo, capital y comisiones salen
-    // de Ajustes → Ajustes del ranking; la temporalidad NO, porque la pone cada estrategia.
-    const _rk=condicionesDelRanking(sett)
-    const _rkCom=comisionesDelRanking(sett)
-    const _rkPer=rangoDePeriodo({modo:'years',years:_rk.years})
-    const minTrades=_rk.minTrades
-    // LOS FILTROS SON LOS DEL RANKING, NO LOS DE LA PANTALLA. Antes iba `filtrosBackend`: con
-    // `indiceEma` encendido para explorar, todo el ranking salia filtrado, y la fila no guardaba
-    // con que. Por defecto el ranking no lleva ninguno. Ver lib/rankingRecalculo.js.
-    const _rkFlt=filtrosDelRanking(sett)
-    // Las condiciones que se guardan en cada fila de ranking_results. La temporalidad se añade
-    // por estrategia, que es lo unico que no es comun.
-    const _rkCond=(intervalo)=>({intervalo, desde:_rkPer.fromDate, hasta:_rkPer.toDate,
-      capitalIni:_rk.capitalIni, comisiones:_rkCom, filtros:_rkFlt})
-    const BATCH=4
-
-    // ── Fase 1: Métricas de la estrategia activa ──
-    setRankingRunning(true); setRankingError(null)
-    setRankingProgress({done:0, total:syms.length})
-    const activeMetrics={}
-    // La temporalidad declarada por la estrategia activa (sus params), no `estrategiaIntervalo`,
-    // que es la de la simulacion y puede estar explorando otra.
-    const _estrActivaRk=currentStratId?(strategies||[]).find(s=>s.id===currentStratId):null
-    const _ivActiva=_estrActivaRk?temporalidadDeEstrategia(_estrActivaRk):'diario'
-
-    // Reset de errores: cada corrida empieza limpia (calcMetricas es la primera fase del botón ↻).
-    updateErrorsRef.current=[]
-
-    // ── Limpieza previa: borrar filas viejas de ranking_results de los símbolos SELECCIONADOS ──
-    // Evita "filas zombis": una estrategia que hoy no cualifica (<minTrades) dejaba su fila antigua
-    // con CAGR alto y seguía ganando el "top" (refreshWlData elige por mayor cagr_simple entre TODAS
-    // las filas). Al borrar antes, solo se regeneran las de estrategias que cualifican en este run.
-    // Acotado a syms (mayúsculas) + usuario actual vía RLS (getSupaH). No toca otras tablas.
-    const _wipeSyms=[...new Set(syms.map(s=>(s||'').toUpperCase()).filter(Boolean))]
-    try{
-      if(getSupaUrl()&&_wipeSyms.length){
-        for(let i=0;i<_wipeSyms.length;i+=100){  // trocear para no exceder longitud de URL
-          const chunk=_wipeSyms.slice(i,i+100)
-          const res=await fetch(`${getSupaUrl()}/rest/v1/ranking_results?symbol=in.(${chunk.join(',')})`,{
-            method:'DELETE', headers:{...getSupaH(),'Prefer':'return=minimal'}
-          })
-          if(!res.ok){ logUpdateError(null,'wipe',res.status,null); const t=await res.text().catch(()=>''); console.error('[calcMetricas] fallo al limpiar ranking_results', res.status, t) }
-        }
-      }
-    }catch(e){ logUpdateError(null,'wipe',e?.message,null); console.error('[calcMetricas] fallo al limpiar ranking_results', e) }
-
-    // UNA PETICIÓN POR ACTIVO con todas sus estrategias (/api/ranking-activo): el servidor hace el backtest
-    // de cada una con el mismo código que /api/datos y devuelve solo las métricas que se guardan. Antes
-    // eran 1 + N peticiones a /api/datos por activo (1.400 por tanda de 25). Las fases 1 y 2 de abajo
-    // reparten esos resultados como antes: la activa y luego cada estrategia, con su upsert y sus avisos.
-    // Concurrencia 4. Sin pausa con la caché de precios encendida (las velas salen de la caché); con ella
-    // apagada, 250 ms entre grupos, porque entonces cada petición descarga de Yahoo.
-    const _habilitadasRk=(strategies||[]).filter(s=>s.enabled!==false)
-    const _estrRk=[...new Map([
-      ...(currentStratId?[[currentStratId,{id:currentStratId,intervalo:_ivActiva}]]:[]),
-      ..._habilitadasRk.map(s=>[s.id,{id:s.id,intervalo:temporalidadDeEstrategia(s)}])]).values()]
-    const _pausaRk=loadSettings()?.precios?.usarCache===true?0:250
-    const porSimboloRk={}   // símbolo → { resultados } | { status, json } | { excepcion }
-    for(let i=0;i<syms.length;i+=BATCH){
-      const batch=syms.slice(i,i+BATCH)
-      await Promise.allSettled(batch.map(async sym=>{
-        if(!_estrRk.length) return
-        try{
-          const res=await apiFetch('/api/ranking-activo',{method:'POST',headers:{'Content-Type':'application/json'},
-            body:JSON.stringify({simbolo:sym,estrategias:_estrRk,capitalIni:_rk.capitalIni,aniosRanking:_rk.years,
-              minTrades,fromDate:_rkPer.fromDate,toDate:_rkPer.toDate,comisiones:_rkCom,filtros:_rkFlt})})
-          const json=await res.json().catch(()=>null)
-          porSimboloRk[sym]=res.ok&&json?.resultados?{resultados:json.resultados}:{status:res.status,json}
-        }catch(e){porSimboloRk[sym]={excepcion:e}}
-      }))
-      setRankingProgress({done:Math.min(i+BATCH,syms.length),total:syms.length})
-      if(_pausaRk&&i+BATCH<syms.length) await new Promise(r=>setTimeout(r,_pausaRk))
-    }
-    // El resultado de una estrategia en un activo, con los MISMOS avisos que daba /api/datos: 422 con tipo
-    // 'codigo_estrategia' = el code_js no compila o revienta, que no es un fallo de descarga y el aviso lo
-    // lista aparte, por estrategia. Devuelve las métricas o null (sin fila: sin operaciones o < minTrades).
-    const metricaRk=(sym,stratId,nombreRespaldo,etiqueta)=>{
-      const r=porSimboloRk[sym]
-      if(!r) return null
-      if(r.excepcion){logUpdateError(sym,'excepcion',r.excepcion?.message,nombreRespaldo);console.error(etiqueta,sym,r.excepcion);return null}
-      const x=r.resultados?r.resultados[stratId]:{status:r.status,...(r.json||{})}
-      if(!x) return null
-      if(x.status!==200){
-        logUpdateError(sym,
-          x.tipo==='codigo_estrategia'?'codigo':'descarga',
-          x.tipo==='codigo_estrategia'?x.error:x.status,
-          x.estrategia||nombreRespaldo)
-        return null }
-      return x.metricas||null
-    }
-    for(const sym of syms){
-      // Sin estrategia activa no hay nada que pedir para la fase 1: /api/datos respondía 400 a cada activo.
-      if(!currentStratId){ logUpdateError(sym,'descarga',400,null); continue }
-      const m=metricaRk(sym,currentStratId,null,'[calcMetricas-activa]')
-      if(m) activeMetrics[sym.toUpperCase()]=m
-    }
-    await upsertMetricsRemote(activeMetrics,currentStratId||null,_rkCond(_ivActiva))
-    setRankingData(prev=>{const next={...prev};Object.entries(activeMetrics).forEach(([sym,m])=>{next[sym]={...(next[sym]||{}),metrics:m}});return next})
-    setRankingStratId(currentStratId); setRankingStratName(stratName||'')
-    setRankingRunning(false); setRankingProgress({done:0,total:0})
-    setWlData(prev=>{
-      const next={...prev}
-      Object.entries(activeMetrics).forEach(([sym,m])=>{
-        next[sym]={...(next[sym]||{}),
-          active:{...(next[sym]?.active||{}),cagr:m.cagr??null,robustez:m.robustez??null,profit:m.profit??null,winRate:m.winRate??null,maxDD:m.maxDD??null,ops:m.trades??null,stratName:stratName||'',stratId:currentStratId,intervalo:_ivActiva}
-        }
-      })
-      return next
-    })
-
-    // ── Fase 2: Métricas de TODAS las estrategias ──
-    const enabledStrats=(strategies||[]).filter(s=>s.enabled!==false)
-    if(enabledStrats.length){
-      setTopStratRunning(true); setTopStratProgress({current:0,total:enabledStrats.length})
-      const allStratMetricsMap={}
-      for(let si=0;si<enabledStrats.length;si++){
-        const strat=enabledStrats[si]
-        setTopStratProgress({current:si+1,total:enabledStrats.length})
-        const stratId=strat.id
-        // Ni `strat.years` ni `strat.capital_ini`: el periodo y el capital son los del ranking para
-        // todas. De la estrategia solo sale su temporalidad.
-        const stratIntv=temporalidadDeEstrategia(strat)
-        const stratMetrics={}
-        try{
-          // Los resultados ya están: los trajo la petición por activo de arriba. Las métricas se
-          // calculan en el servidor con lib/metricasRanking.js, la misma cuenta que se hacía aquí.
-          for(const sym of syms){
-            const m=metricaRk(sym,stratId,strat.name,'[calcMetricas-all]')
-            if(m) stratMetrics[sym.toUpperCase()]=m
-          }
-          await upsertMetricsRemote(stratMetrics,stratId,_rkCond(stratIntv))
-          allStratMetricsMap[stratId]=stratMetrics
-        }catch(e){logUpdateError(null,'excepcion',e?.message,strat.name);console.error('[calcMetricas] Error estrategia:',stratId,strat.name,stratIntv,e)}
-      }
-      // ── Merge top metrics: determinar top estrategia por CAGR desde allStratMetricsMap ──
-      // No depende de refreshBestStratPerSymbol (que usa score_historico, no calculado aquí)
-      // Construir topMetricsMap ANTES de setWlData — el updater de setState es asíncrono
-      // y no popula el mapa a tiempo para el return { topMetricsMap }
-      const topMetricsMap={}
-      const topWlUpdates={}  // datos para setWlData, calculados síncronamente
-      // ── Criterio de TOP: el SCORE PONDERADO de Ajustes → Ranking (mismo helper que calcScoreMetricas),
-      //    no el CAGR. Los umbrales son ABSOLUTOS (leídos de settings), así que el score de un activo
-      //    no depende de con qué otros se compare ni de cuántos se actualicen en esta corrida. ──
-      const _pesosTop=pesosScoreHistorico(sett)
-      const _floorsTop=umbralesDe(sett)
-      syms.forEach(sym=>{
-        const symUp=sym.toUpperCase()
-        let bestStratId=null, bestScore=-Infinity, bestCagr=-Infinity
-        Object.entries(allStratMetricsMap).forEach(([sid,metricsForStrat])=>{
-          const m=metricsForStrat[symUp]
-          if(!m||m.cagr==null||m.winRate==null||m.maxDD==null) return   // solo métricas completas
-          const sc=scoreHistoricoDe(m,_floorsTop,_pesosTop)
-          if(sc==null) return
-          const cg=m.cagr??-Infinity
-          // Empate en score → desempata el CAGR (comportamiento predecible)
-          if(sc>bestScore||(sc===bestScore&&cg>bestCagr)){ bestScore=sc; bestCagr=cg; bestStratId=sid }
-        })
-        if(bestStratId){
-          const topM=allStratMetricsMap[bestStratId][symUp]
-          const topStrat=enabledStrats.find(s=>s.id===bestStratId)
-          const topStratName=topStrat?.name||''
-          const topIntv=(()=>{try{const p=typeof topStrat?.params==='string'?JSON.parse(topStrat.params||'{}'):(topStrat?.params||{});return p.intervalo||'diario'}catch(_){return 'diario'}})()
-          topMetricsMap[symUp]={cagr:topM.cagr??null,robustez:topM.robustez??null,winRate:topM.winRate??null,maxDD:topM.maxDD??null,stratId:bestStratId,intervalo:topIntv}
-          topWlUpdates[symUp]={cagr:topM.cagr??null,robustez:topM.robustez??null,profit:topM.profit??null,winRate:topM.winRate??null,maxDD:topM.maxDD??null,ops:topM.trades??null,stratName:topStratName,stratId:bestStratId,intervalo:topIntv}
-        }
-      })
-      setWlData(prev=>{
-        const next={...prev}
-        Object.entries(topWlUpdates).forEach(([symUp,topData])=>{
-          next[symUp]={...(next[symUp]||{}),top:{...(next[symUp]?.top||{}), ...topData}}
-        })
-        return next
-      })
-      await refreshBestStratPerSymbol().catch(()=>{})
-      setTopStratRunning(false); setTopStratProgress({current:0,total:0})
-      // ── SIN MÉTRICAS: símbolos procesados SIN error pero para los que NINGUNA estrategia (ni la
-      //    activa ni ninguna de la Fase 2) generó métricas válidas (todas <minTrades). Quedan con la
-      //    fila vacía en la tabla → se avisan en el modal como categoría propia (no es fallo de descarga). ──
-      try{
-        const _conMet=new Set(Object.keys(activeMetrics))
-        Object.values(allStratMetricsMap).forEach(m=>Object.keys(m||{}).forEach(s=>_conMet.add(s)))
-        syms.forEach(sym=>{ const symUp=(sym||'').toUpperCase(); if(symUp&&!_conMet.has(symUp)) logUpdateError(symUp,'sin_metricas',String(enabledStrats.length),null) })
-      }catch(_){}
-      return { ok: true, topMetricsMap, activeMetricsMap: activeMetrics }
-    }
-    return { ok: true, topMetricsMap: {}, activeMetricsMap: activeMetrics }
-
-    // Ni `filtrosBackend` ni `years`/`capitalIni`: el ranking no depende de nada de la pantalla.
-    // Sus condiciones salen de los Ajustes, que se leen de localStorage en cada corrida.
-  },[watchlist,currentStratId,stratName,strategies,refreshBestStratPerSymbol,logUpdateError])
-
-
-  // ── RECALCULO POR TANDAS ─────────────────────────────────────────────────────────────────
-  //
-  // Recalcular los 163 activos de una vez son 163 x (1 activa + 56 habilitadas) = 9.291 peticiones
-  // en una sola corrida. Si se corta a la mitad —se cierra la pestaña, se va la red— no queda
-  // rastro de por donde iba, y lo peor: `calcMetricas` BORRA las filas de los activos que va a
-  // recalcular antes de empezar, asi que una interrupcion deja activos sin ninguna fila.
-  //
-  // Por eso va en tandas. Cada tanda es una corrida completa de la cadena de tres fases del boton
-  // ↻ Actualizar sobre un trozo de la watchlist, y entre tandas queda todo guardado y consistente.
-  // Detener solo se mira ENTRE tandas, nunca a mitad: parar dentro de una dejaria justo el agujero
-  // que esto viene a evitar.
-  const [recalc,setRecalc]=useState(null)   // null = en reposo
-  const recalcPararRef=useRef(false)
-  const recalcularPorTandas=useCallback(async(modo)=>{
-    if(recalc) return
-    if(!currentStratId){ alert('Selecciona una estrategia activa antes de recalcular'); return }
-    const sett=(()=>{try{return JSON.parse(localStorage.getItem('v50_settings')||'{}')}catch(_){return {}}})()
-    const tam=tandaDelRanking(sett)
-    let activos=watchlist||[]
-    if(modo==='pendientes'){
-      // QUE ES «PENDIENTE»: un activo sin ninguna fila calculada con las condiciones de HOY. Se
-      // lee ranking_results y se compara columna a columna; la temporalidad de cada fila tiene que
-      // ser la que declara SU estrategia, asi que se pasa el mapa. Ver lib/rankingRecalculo.js.
-      setRecalc({modo,fase:'leyendo',tanda:0,tandas:0,hechos:0,total:0,parando:false})
-      let filas=[]
-      try{
-        // PAGINADO en bloques de 1.000. Supabase corta en max_rows=1000 e IGNORA un `limit`
-        // mayor, asi que pedir 20.000 devuelve 1.000 de las 5.792 SIN avisar — y entonces casi
-        // todo saldria «pendiente» por no haberlo leido. Mismo patron que
-        // loadAllRankingsWithMetrics en components/WatchlistManager.js.
-        const PAG=1000
-        const SEL='symbol,strategy_id,intervalo,periodo_desde,periodo_hasta,capital_ini,comisiones,filtros'
-        for(let off=0;;off+=PAG){
-          const res=await fetch(`${getSupaUrl()}/rest/v1/ranking_results?select=${SEL}&offset=${off}&limit=${PAG}`,{headers:getSupaH()})
-          if(!res.ok){ setRecalc(null); alert('No se pudo leer el ranking guardado ('+res.status+')'); return }
-          const pag=await res.json()
-          if(!Array.isArray(pag)||!pag.length) break
-          filas=filas.concat(pag)
-          if(pag.length<PAG) break
-        }
-      }catch(e){ setRecalc(null); alert('No se pudo leer el ranking guardado: '+(e?.message||'error')); return }
-      const _ivPorId=new Map((strategies||[]).filter(s=>s.enabled!==false).map(s=>[s.id,temporalidadDeEstrategia(s)]))
-      const _rk=condicionesDelRanking(sett)
-      const cond={years:_rk.years,capitalIni:_rk.capitalIni,
-        comisiones:comisionesDelRanking(sett),filtros:filtrosDelRanking(sett)}
-      const pend=new Set(activosPendientes(filas,(watchlist||[]).map(w=>w.symbol),cond,{
-        diasTolerancia:diasToleranciaDelRanking(sett),
-        intervaloDe:(id)=>_ivPorId.has(id)?_ivPorId.get(id):null,
-      }).map(s=>(s||'').toUpperCase()))
-      activos=(watchlist||[]).filter(w=>pend.has((w.symbol||'').toUpperCase()))
-      if(!activos.length){ setRecalc(null); alert('No hay pendientes: todos los activos estan calculados con las condiciones actuales.'); return }
-    }
-    const tandas=enTandas(activos,tam)
-    recalcPararRef.current=false
-    updateErrorsRef.current=[]
-    let hechos=0, detenido=false
-    for(let t=0;t<tandas.length;t++){
-      const lote=tandas[t]
-      setRecalc({modo,fase:'calculando',tanda:t+1,tandas:tandas.length,hechos,total:activos.length,
-        enTanda:0,tandaTam:lote.length,parando:recalcPararRef.current})
-      try{
-        const r1=await calcMetricas(lote)
-        const r2=await calcScoreMetricas(lote,r1?.topMetricsMap??null,r1?.activeMetricsMap??null)
-        await calcScoreMetSen(lote,r2?.activeScoreMap??null,r2?.topScoreMap??null,r1?.topMetricsMap??null)
-        await refreshWlData()
-      }catch(e){ console.error('[recalculo] tanda',t+1,e) }
-      hechos+=lote.length
-      // Detener se mira AQUI, con la tanda ya terminada y guardada.
-      if(recalcPararRef.current&&t<tandas.length-1){ detenido=true; break }
-    }
-    const conIncidencias=new Set((updateErrorsRef.current||[]).map(e=>e.symbol).filter(Boolean)).size
-    setRecalc({modo,fase:'hecho',tanda:tandas.length,tandas:tandas.length,hechos,total:activos.length,
-      detenido,incidencias:conIncidencias,parando:false})
-  },[recalc,watchlist,strategies,currentStratId,calcMetricas,calcScoreMetricas,calcScoreMetSen,refreshWlData])
-  // ── Borrar scores (score_historico + score_completo) de símbolos seleccionados ──
-  const deleteScores = useCallback(async (symbols) => {
-    if (!symbols?.length) return
-    await nullifyScoresRemote(symbols)
-    const symSet = new Set(symbols.map(s => s.toUpperCase()))
-    setRankingData(prev => {
-      const next = { ...prev }
-      symSet.forEach(sym => { if (next[sym]) next[sym] = { ...next[sym], scoreHistorico: null, scoreCompleto: null, score: null } })
-      return next
-    })
-    setBestStratBySymbol(prev => {
-      const next = { ...prev }
-      symSet.forEach(sym => { if (next[sym]) next[sym] = { ...next[sym], scoreHistorico: null, scoreCompleto: null, score: null } })
-      return next
-    })
-    setWlData(prev => {
-      const next = { ...prev }
-      symSet.forEach(sym => {
-        if (next[sym]) {
-          next[sym] = {
-            ...next[sym],
-            active: { ...(next[sym].active || {}), scoreMetricas: null, scoreMetSeñ: null },
-            top:    { ...(next[sym].top    || {}), scoreMetricas: null, scoreMetSeñ: null },
-          }
-        }
-      })
-      return next
-    })
-  }, [])
-
-  // ── Borrar todas las métricas de ranking_results para símbolos seleccionados ──
-  const deleteMetrics = useCallback(async (symbols) => {
-    if (!symbols?.length) return
-    await deleteMetricsRemote(symbols)
-    const symSet = new Set(symbols.map(s => s.toUpperCase()))
-    setRankingData(prev => { const next = { ...prev }; symSet.forEach(sym => delete next[sym]); return next })
-    setBestStratBySymbol(prev => { const next = { ...prev }; symSet.forEach(sym => delete next[sym]); return next })
-    setWlData(prev => {
-      const next = { ...prev }
-      symSet.forEach(sym => { delete next[sym] })
-      return next
-    })
-  }, [])
-
   // ── Analizar candidatos: extrae tickers, corre backtest en paralelo ──
-  // Usa gananciaSimple (CAGR Simple) — mismo método y fórmulas que calcRanking
+  // Usa gananciaSimple (CAGR Simple) — el mismo método que el resumen de una estrategia
   const clearCandidates=useCallback(()=>{
     setCandidatesResults([])
     setCandidatesText('')
@@ -3985,7 +3131,6 @@ export default function Home() {
         const json=await res.json()
         const trades=json.trades||[]
         if(!trades.length) return {symbol:sym,error:true}
-        // Fórmulas idénticas a calcRanking para garantizar coherencia
         const wins=trades.filter(t=>t.pnlPct>=0), losses=trades.filter(t=>t.pnlPct<0)
         const winRate=(wins.length/trades.length)*100
         const gBrut=wins.reduce((s,t)=>s+t.pnlSimple,0)
@@ -4043,19 +3188,11 @@ export default function Home() {
     setStratDesc(strat.description||'')
     setStratColor(strat.color||'#00d4ff')
     setCurrentStratId(strat.id)
-    refreshWlData()
     { const _v=velasPorDefecto(strat); if(_v) setEstrategiaIntervalo(_v) }   // §397
     // symbol intentionally not stored in strategy (apply to any asset separately)
     setStratMsg({type:'ok',text:`Cargada: ${strat.name}`})
     // Persist default strategy so it restores on reload
     if(strat.id){try{const _s=JSON.parse(localStorage.getItem('v50_settings')||'{}');_s.defaultStrategyId=strat.id;localStorage.setItem('v50_settings',JSON.stringify(_s))}catch(_){}}
-    // Load saved ranking for this strategy (clear if none)
-    setRankingData({});setRankingStratId(null);setRankingStratName('')
-    if(strat.id){
-      loadRankingRemote(strat.id).then(rd=>{
-        if(rd){setRankingData(rd);setRankingStratId(strat.id);setRankingStratName(strat.name||'')}
-      }).catch(()=>{})
-    }
   },[])
 
   // ── Persistir estrategia activa en localStorage + Supabase al cambiar ──
@@ -4969,7 +4106,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
       }
     }
     setMcLoading(false);setMcProgress(null)
-  },[mcSelected,mcMode,selectedModos,mcWeights,mcCapital,mcCapitalIni,mcYears,mcPeriodMode,mcFromDate,mcToDate,mcComisiones,emaR,emaL,years,capitalIni,tipoStop,atrP,atrM,sinPerdidas,reentry,tipoFiltro,sp500EmaR,sp500EmaL,rankingData,mcStratSelected,strategies,currentStratId,mcRiskPerTrade,mcMaxPortfolioPct,mcMaxAccumRisk,mcAssumedStopPct,mcMaxPosiciones,mcPrioridad,mcCriterioUso,mcMomentumN,mcRsWindow,mcRsGateThr,mcMomGateThr,mcProxGateThr,mcCalculoPrioridad,filtrosBackend,mcIntervalo,mcPrueba,mcUniverso,mcUniversoDatos])
+  },[mcSelected,mcMode,selectedModos,mcWeights,mcCapital,mcCapitalIni,mcYears,mcPeriodMode,mcFromDate,mcToDate,mcComisiones,emaR,emaL,years,capitalIni,tipoStop,atrP,atrM,sinPerdidas,reentry,tipoFiltro,sp500EmaR,sp500EmaL,mcStratSelected,strategies,currentStratId,mcRiskPerTrade,mcMaxPortfolioPct,mcMaxAccumRisk,mcAssumedStopPct,mcMaxPosiciones,mcPrioridad,mcCriterioUso,mcMomentumN,mcRsWindow,mcRsGateThr,mcMomGateThr,mcProxGateThr,mcCalculoPrioridad,filtrosBackend,mcIntervalo,mcPrueba,mcUniverso,mcUniversoDatos])
   // §424: una fila de «Mejores combinaciones», en «Comparar»: los mismos valores, estrategia, reparto, periodo, dinero y comisiones, y sin filtros.
   // §426: antes se guardan los tuyos, y el aviso de «Comparar» lleva un botón para volver a ponerlos.
   const abrirFilaBuscador=(f)=>{
@@ -5640,7 +4777,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1528</title>
+        <title>Trading Simulator V9.1529</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -5729,7 +4866,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1528
+            <span className="dot"/>Trading Simulator V9.1529
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}
@@ -6127,13 +5264,11 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                     const pendingSet=new Set((pendingOrders||[]).map(o=>(o.symbol||'').toUpperCase()).filter(Boolean))
                     const allFiltered=onlyOpen?all.filter(w=>w.symbol&&(openSymbols.has(w.symbol.toUpperCase())||pendingSet.has(w.symbol.toUpperCase()))):all
                     if(!allFiltered.length) return <div style={{padding:'12px',fontFamily:MONO,fontSize:11,color:'#8aadcc'}}>Sin activos para los filtros activos</div>
-                    // Count badge + ranking button above list
-                    const hasRanking=Object.keys(rankingData).length>0
+                    // Cuántos valores, el ⚙ y el orden
                     const countBadge=(
                       <div style={{padding:'3px 8px',fontFamily:MONO,fontSize:11,color:'#a8ccdf',background:'var(--bg2)',borderBottom:'1px solid var(--border)',display:'flex',gap:5,alignItems:'center',flexWrap:'wrap'}}>
                         <span style={{color:'#a8c8e8',fontWeight:600}}>{allFiltered.length}</span>
                         <span style={{color:'#8abcd4'}}>valores</span>
-                        {rankingRunning&&<span style={{color:'#ffd166',fontSize:10}}>⟳ {rankingProgress.done}/{rankingProgress.total}</span>}
                         <button data-ajustes-valores onClick={()=>setShowWlManager(true)} title="Tus valores: añadir, quitar, listas, favoritos y analizar candidatos"
                           style={{marginLeft:'auto',background:'transparent',border:'1px solid var(--border)',color:'var(--text2)',fontSize:13,lineHeight:'18px',padding:'0 6px',borderRadius:4,cursor:'pointer'}}>⚙</button>
                         <select value={wlSortMode} onChange={e=>setWlSortMode(e.target.value)}
@@ -6487,7 +5622,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
 
                 <PanelPesos {...{mcMode,mcSelected,mcWeights,setMcWeights}}/>
 
-                <PanelValores {...{mcListFilter,mcOnlyFavs,mcSearch,mcSelected,mcUniverso,mcUniversoDatos,rankingData,setMcListFilter,setMcOnlyFavs,setMcSearch,setMcSelected,setMcUniverso,setMcUniversoDatos,watchlist,wlLists}} vistas={mcVistasScr||[]} estado={mcEstadoUniverso}/>
+                <PanelValores {...{mcListFilter,mcOnlyFavs,mcSearch,mcSelected,mcUniverso,mcUniversoDatos,setMcListFilter,setMcOnlyFavs,setMcSearch,setMcSelected,setMcUniverso,setMcUniversoDatos,watchlist,wlLists}} vistas={mcVistasScr||[]} estado={mcEstadoUniverso}/>
               </div>
             )}
 
@@ -6663,24 +5798,12 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
             <div style={{ position:'relative', height:'calc(100vh - 56px)', overflow:'hidden', zIndex:20 }}>
               <WatchlistManager
                 watchlist={watchlist}
-                bestStratBySymbol={bestStratBySymbol}
                 strategies={strategies}
                 wlLists={wlLists}
                 onReload={reloadWatchlist}
                 onClose={()=>setShowWlManager(false)}
                 onEditItem={w=>{setShowWlManager(false);setWlManagerReturn(true);openEditItem(w)}}
                 onDeleteItem={async(id)=>{await deleteWatchlistItem(id);reloadWatchlist()}}
-                calcPhase={calcPhase}
-                onCalcScoreMetricas={calcScoreMetricas}
-                onCalcScoreMetSen={calcScoreMetSen}
-                onCalcMetricas={calcMetricas}
-                recalc={recalc}
-                onRecalcular={recalcularPorTandas}
-                onRecalcParar={()=>{recalcPararRef.current=true;setRecalc(r=>r?{...r,parando:true}:r)}}
-                onRecalcCerrar={()=>setRecalc(null)}
-                rankingRunning={rankingRunning}
-                rankingProgress={rankingProgress}
-                rankingStratName={rankingStratName}
                 candidatesText={candidatesText}
                 setCandidatesText={setCandidatesText}
                 candidatesLoading={candidatesLoading}
@@ -6693,21 +5816,6 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                 onCreateList={createWatchlistList}
                 onRenameList={renameWatchlistList}
                 onDeleteList={deleteWatchlistList}
-                hasRanking={Object.keys(rankingData).length>0}
-                onClearRanking={()=>{setRankingData({});setRankingStratId(null);setRankingStratName('')}}
-                rankingData={rankingData}
-                rankingStratId={rankingStratId}
-                onRefreshBestStrat={refreshBestStratPerSymbol}
-                topStratRunning={topStratRunning}
-                topStratProgress={topStratProgress}
-                updateErrorsRef={updateErrorsRef}
-                hasBestStrat={Object.keys(bestStratBySymbol).length>0}
-                onClearBestStrat={()=>setBestStratBySymbol({})}
-                onDeleteScores={deleteScores}
-                onDeleteMetrics={deleteMetrics}
-                wlData={wlData}
-                currentStratId={currentStratId}
-                onRefreshWlData={refreshWlData}
               />
             </div>
             )}
@@ -9822,7 +8930,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
     {/* ── Modal de configuración global ── */}
     {settingsOpen&&<SettingsModal onClose={()=>{
       setSettingsOpen(false);setTemaKey(k=>k+1);
-    }} strategies={strategies} initialTab={settingsInitTab} wlData={wlData}/>}
+    }} strategies={strategies} initialTab={settingsInitTab}/>}
 
     {/* §218: ventana «Nueva alerta» / «Cambiar alerta» (alertas nuevas) */}
     {bandejaAbierta&&<BandejaAlertas estado={alertasN} onCierra={()=>setBandejaAbierta(false)} onVer={(sy,s)=>{setBandejaAbierta(false);salirDeTesis(()=>{if(sidePanel!=='watchlist')setSidePanel('watchlist');eligeSalto(s)})}} onGestionar={()=>{setBandejaAbierta(false);salirDeTesis(()=>{if(sidePanel!=='watchlist')setSidePanel('watchlist');setPestanaDer('alertas')})}}/>}

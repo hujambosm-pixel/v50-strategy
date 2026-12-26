@@ -5192,3 +5192,11 @@ dinero, compra solo lo que entra. Antes compraba solo hasta «máx. N» posicion
   /api/para-hoy con historia pide 15 años de velas (los que haya en la caché).
 - Sustituye a la idea del ranking («la mejor estrategia de cada valor»). Medido (26/12, 680 valores, 2016–2025): la mejor de los 5 años anteriores repite el 8 % de las veces
   (azar, 5 %) y da casi lo mismo que la mejor de otro valor; por eso el aviso.
+
+## §456 — Retirado el ranking antiguo entero
+
+- Pedido por Sergi (26/12) tras medir su idea y ver §455. Fuera: las columnas de notas y métricas del «Mantenimiento Watchlist» (con Actualizar, Recalcular y Estrategia activa /
+  Top estrategia), Configuración › Ranking, el puesto en el selector de valores, /api/ranking-activo, lib/metricasRanking.js y lib/rankingRecalculo.js. `cagrSimple` pasa a lib/utils.js.
+- El mantenimiento se queda con: símbolo, nombre, tipo, listas (añadir, quitar, crear, renombrar, borrar, mover varios), buscador, «Analizar» candidatos, editar y eliminar. Se abre por símbolo.
+- El selector de valores de Backtesting y planes ordena por nombre. Borrar una estrategia ya no toca `ranking_results` (vacía; copia de sus filas en backups/).
+- Los ajustes del ranking (`settings.ranking`) se quitan al leer los ajustes y desaparecen de la base con el siguiente guardado.

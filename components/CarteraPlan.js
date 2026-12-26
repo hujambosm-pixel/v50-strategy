@@ -172,7 +172,7 @@ export default function CarteraPlan({ c, onCambia, capital = 0, conAportaciones 
               {!conLista && <>
               <PanelUniverso mcUniverso={Lp.universo} mcUniversoDatos={vistaLista.universoDatos} setMcUniverso={ponValores('universo')} setMcUniversoDatos={ponVista('universoDatos')}/>
               <div style={{ display: 'flex', flexDirection: 'column', maxHeight: 330 }}>
-                <SelectorValores mcListFilter={vistaLista.lista} mcOnlyFavs={vistaLista.favs} mcSearch={vistaLista.busca} mcSelected={marc} mcUniverso={Lp.universo} rankingData={datosLista?.rankingData || {}}
+                <SelectorValores mcListFilter={vistaLista.lista} mcOnlyFavs={vistaLista.favs} mcSearch={vistaLista.busca} mcSelected={marc} mcUniverso={Lp.universo}
                   setMcListFilter={ponVista('lista')} setMcOnlyFavs={ponVista('favs')} setMcSearch={ponVista('busca')} setMcSelected={ponValores('simbolos')} watchlist={watchlistDe(Lp)} wlLists={datosLista?.wlLists || []} primero={primeros[p.id] || marc}/>
               </div>
               </>}

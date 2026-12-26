@@ -7,7 +7,7 @@ import { MONO } from '../../lib/utils'
 // El buscador no distingue mayúsculas ni acentos (norma de buscadores; V9.1148).
 import { sinTildes } from '../../lib/builder/buscar'
 
-export default function SelectorValores({ mcListFilter, mcOnlyFavs, mcSearch, mcSelected, mcUniverso, rankingData, setMcListFilter, setMcOnlyFavs, setMcSearch, setMcSelected, watchlist, wlLists, primero = null, sumaLista = null }) {   // primero (§154, solo el plan): símbolos que salen arriba de la lista (los marcados al abrirla)
+export default function SelectorValores({ mcListFilter, mcOnlyFavs, mcSearch, mcSelected, mcUniverso, setMcListFilter, setMcOnlyFavs, setMcSearch, setMcSelected, watchlist, wlLists, primero = null, sumaLista = null }) {   // primero (§154, solo el plan): símbolos que salen arriba de la lista (los marcados al abrirla)
   return (
     <div style={{display:mcUniverso==='manual'?'flex':'none',flexDirection:'column',flex:1,minHeight:0}}>
       {/* Filtros */}
@@ -61,14 +61,9 @@ export default function SelectorValores({ mcListFilter, mcOnlyFavs, mcSearch, mc
         return matchSearch&&matchFav&&matchList
       }).sort((a,b)=>{
         if(primero){const pa=primero.includes(a.symbol), pb=primero.includes(b.symbol); if(pa!==pb) return pa?-1:1}
-        const ra=rankingData[(a.symbol||'').toUpperCase()]?.rank, rb=rankingData[(b.symbol||'').toUpperCase()]?.rank
-        if(ra!=null&&rb!=null) return ra-rb
-        if(ra!=null) return -1
-        if(rb!=null) return 1
         return a.name.localeCompare(b.name)
       }).map(w=>{
         const sel=mcSelected.includes(w.symbol)
-        const rd=rankingData[(w.symbol||'').toUpperCase()]
         return(
           <div key={w.symbol} onClick={()=>setMcSelected(prev=>sel?prev.filter(s=>s!==w.symbol):[...prev,w.symbol])}
             style={{display:'flex',alignItems:'center',gap:7,padding:'5px 6px',borderRadius:3,marginBottom:2,cursor:'pointer',
@@ -85,11 +80,6 @@ export default function SelectorValores({ mcListFilter, mcOnlyFavs, mcSearch, mc
               <div style={{fontFamily:MONO,fontSize:12,color:sel?'var(--accent)':'#d0e8fa',fontWeight:600}}>{w.symbol}</div>
               <div style={{fontFamily:MONO,fontSize:11,color:'#b0d0e8',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{w.name}</div>
             </div>
-            {rd?.rank!=null&&<span style={{fontFamily:MONO,fontSize:9,fontWeight:700,
-              color:rd.rank===1?'#ffd700':rd.rank===2?'#c0c0c0':rd.rank===3?'#cd7f32':rd.rank<=10?'#00d4ff':'#4a7a95',
-              minWidth:22,textAlign:'right',flexShrink:0}}>
-              {rd.rank<=3?['🥇','🥈','🥉'][rd.rank-1]:`#${rd.rank}`}
-            </span>}
             {w.favorite&&<span style={{color:'#ffd166',fontSize:12}}>★</span>}
           </div>
         )

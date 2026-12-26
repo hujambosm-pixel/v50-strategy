@@ -62,7 +62,7 @@ export function estadoUniversoPlan({ a, estrategia, universoDatos = {} }) {
 }
 // §146: el intervalo del Backtesting que corresponde a las velas del plan.
 export const intervaloDe = (a, estrategia) => velasDelPlan(a, estrategia) === 'semanales' ? 'semanal' : 'diario'
-export function peticionPorDentro({ a, estrategia, wlData = {}, universoDatos = {} }) {
+export function peticionPorDentro({ a, estrategia, universoDatos = {} }) {
   if (!estrategia?.id || a?.donde !== 'lista') return null
   const l = mergeLista(a.lista), per = fechasDe(a), capital = Number(a.capital) || 0
   const estU = estadoUniversoPlan({ a, estrategia, universoDatos })
@@ -118,7 +118,7 @@ export function motivoSinPeticion({ a, estrategia, universoDatos = {} }) {
 // La petición usa la estrategia que usa el plan (la foto guardada o la de ahora, estrategiaBloque); el Backtesting calcula con la de
 // AHORA por su id: si está borrada o su regla ha cambiado, no se pide y se dice por qué (motivo).
 // Devuelve { plan, cuerpoLista, cuerposLista, motivo, ignorado }; plan = null si la cartera todavía no se puede calcular (validaPlan lo dice).
-export function peticionesCartera({ a, estrategiaDe = null, wlData = {}, universoDatos = {} }) {
+export function peticionesCartera({ a, estrategiaDe = null, universoDatos = {} }) {
   const c = a?.cartera || { piezas: [] }, ignorado = []
   const pant = (id) => (c.piezas || []).find(p => p.id === id) || null
   const conLista = (c.piezas || []).filter(p => p.tipo === 'estrategia' && p.donde === 'lista')
@@ -140,7 +140,7 @@ export function peticionesCartera({ a, estrategiaDe = null, wlData = {}, univers
     else if (est !== actual && reglaDeFoto(est) !== reglaDeFoto(actual)) m = 'La estrategia ha cambiado desde que guardaste este plan y, con varios valores, el plan solo sabe calcular con la de ahora: pulsa «Usar la versión actual» para verlo.'
     else {
       const ab = { ...a, activo: p.activo, donde: 'lista', lista: p.lista, velas: p.velas, filtros: p.filtros, capital: motor.dinero.capitalInicial * P.peso }
-      cu = peticionPorDentro({ a: ab, estrategia: est, wlData, universoDatos })
+      cu = peticionPorDentro({ a: ab, estrategia: est, universoDatos })
       m = !cu ? motivoSinPeticion({ a: ab, estrategia: est, universoDatos }) || 'Falta algo para pedir sus valores.' : motivoListaNoCalculable(motor, cu.symbols || null, varias ? P : null)
     }
     cuerpos[P.id] = cu
@@ -150,8 +150,8 @@ export function peticionesCartera({ a, estrategiaDe = null, wlData = {}, univers
   return varias ? { ...vacio, cuerposLista: cuerpos } : { ...vacio, cuerpoLista: cuerpos[piezas[0].id] }
 }
 
-export default function PlanPorDentro({ a, estrategia, estrategias = VACIO, apiFetch = apiFetchApp, version = null, visible = true, onIrAValor = null, wlData = null, calcula = null, motivo: motivoFuera = null, universoDatos = null }) {
-  const cuerpo = useMemo(() => motivoFuera ? null : peticionPorDentro({ a, estrategia, wlData: wlData || {}, universoDatos: universoDatos || {} }), [a, estrategia, wlData, motivoFuera, universoDatos])
+export default function PlanPorDentro({ a, estrategia, estrategias = VACIO, apiFetch = apiFetchApp, version = null, visible = true, onIrAValor = null, calcula = null, motivo: motivoFuera = null, universoDatos = null }) {
+  const cuerpo = useMemo(() => motivoFuera ? null : peticionPorDentro({ a, estrategia, universoDatos: universoDatos || {} }), [a, estrategia, motivoFuera, universoDatos])
   const clave = cuerpo ? JSON.stringify(cuerpo) : null
   const [calc, setCalc] = useState({ calculando: false, resultado: null, error: null, clave: null })
   const vivo = useRef(true)

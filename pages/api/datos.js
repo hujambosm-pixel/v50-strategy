@@ -248,7 +248,7 @@ async function handlerDatos(req, res) {
 
   try {
     // Periodo, calentamiento, descargas, filtros, compilar el code_js y el núcleo: lib/backtestActivo.js,
-    // que comparte /api/ranking-activo. Aquí se construye la respuesta con lo que devuelve.
+    // de lib/backtestActivo.js. Aquí se construye la respuesta con lo que devuelve.
     const { desde, hasta, modo, nCal, data, _corte, anyFiltroOn, filterZonesFromFiltros, sinSerieSemanal, _nucleo, avisoFuerzaRelativa } =
       await backtestActivo({ simbolo, codeJs, stratParams, stratName, capital_ini, years, allocation_pct, filtros,
         intervalo, fromDate, toDate, comisiones: _com, params, calentamiento }, { fetchAV, grafico: true, fuerzaRelativa: proveedorFuerzaRelativa(req) })

@@ -1,7 +1,7 @@
 /** @jsxImportSource react */
 // §435: esta ventana ya es clara en los dos tonos: sus colores no pasan por lib/tono (la línea de arriba usa el React de siempre).
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { MONO, fmt, pesosScoreHistorico, umbralesDe, scoreHistoricoDe, AYUDA_CAGR } from '../lib/utils'
+import { MONO, fmt, AYUDA_CAGR } from '../lib/utils'
 import { getSupaUrl, getSupaH } from '../lib/supabase'
 import { BotonLimpiar } from './LimpiarBusqueda'
 
@@ -17,80 +17,6 @@ async function _setItemLists(itemId, listIds) {
       body: JSON.stringify(listIds.map(list_id => ({ watchlist_id: itemId, list_id })))
     })
   }
-}
-
-async function loadAllRankingsWithMetrics() {
-  // Selects con fallback progresivo (algunas columnas pueden no existir en el proyecto)
-  const SELECTS = [
-    'symbol,strategy_id,score,score_historico,score_completo,updated_at,win_rate,cagr_simple,max_drawdown,total_trades,profit_simple,rank_position',
-    'symbol,strategy_id,score,score_historico,score_completo,updated_at,win_rate,cagr_simple,max_drawdown,total_trades,rank_position',
-    'symbol,strategy_id,score,score_historico,win_rate,cagr_simple,max_drawdown,total_trades,rank_position',
-    'symbol,strategy_id,score,win_rate,cagr_simple,max_drawdown,total_trades,rank_position',
-  ]
-  const PAGE_SIZE = 1000
-  // Determinar el select que funciona pidiendo la primera página
-  let select = null, firstPage = null
-  for (const sel of SELECTS) {
-    const res = await fetch(`${getSupaUrl()}/rest/v1/ranking_results?select=${sel}&offset=0&limit=${PAGE_SIZE}`, { headers: getSupaH() })
-    if (res.ok) { select = sel; firstPage = (await res.json()) || []; break }
-  }
-  if (select == null) return []
-  // Paginar en bloques de 1000 — Supabase corta en max_rows=1000, ignora limits mayores
-  let allRows = firstPage, from = PAGE_SIZE, hasMore = firstPage.length === PAGE_SIZE
-  while (hasMore) {
-    const res = await fetch(`${getSupaUrl()}/rest/v1/ranking_results?select=${select}&offset=${from}&limit=${PAGE_SIZE}`, { headers: getSupaH() })
-    if (!res.ok) break
-    const page = (await res.json()) || []
-    if (!Array.isArray(page) || page.length === 0) { hasMore = false }
-    else { allRows = allRows.concat(page); if (page.length < PAGE_SIZE) hasMore = false; else from += PAGE_SIZE }
-  }
-  return allRows
-}
-
-// ── Warm-notebook color helpers ──────────────────────────────
-const cagrBg = v => {
-  if (v == null) return 'transparent'
-  if (v > 15) return '#d4edda'
-  if (v > 5)  return '#dff0d8'
-  if (v > 0)  return '#eaf6ec'
-  return '#fde8e8'
-}
-const cagrFg = v => {
-  if (v == null) return '#9a9590'
-  if (v > 15) return '#1a5c30'
-  if (v > 5)  return '#2d6a4f'
-  if (v > 0)  return '#386641'
-  return '#8b1a1a'
-}
-const ddBg = v => {
-  if (v == null) return 'transparent'
-  const abs = Math.abs(v)
-  if (abs > 30) return '#f9cccc'
-  if (abs > 15) return '#fad7d7'
-  return 'transparent'
-}
-const ddFg = v => {
-  if (v == null) return '#9a9590'
-  const abs = Math.abs(v)
-  if (abs > 30) return '#8b1a1a'
-  if (abs > 15) return '#9b2c2c'
-  return '#4a4540'
-}
-const wrFg = v => v == null ? '#9a9590' : v >= 50 ? '#1a5c30' : '#8b1a1a'
-const scoreFg = v => v == null ? '#9a9590' : v > 70 ? '#1a5c30' : v > 40 ? '#7a5c10' : '#8b1a1a'
-const scoreBar = v => v == null ? null : v > 70 ? '#4a9b6a' : v > 40 ? '#b87a20' : '#c04040'
-
-// ── Helper: tiempo desde timestamp en localStorage ────────────
-function timeSinceLS(key) {
-  try {
-    const ts = localStorage.getItem(key)
-    if (!ts) return 'nunca'
-    const diffMs = Date.now() - Number(ts)
-    const diffH  = diffMs / 3600000
-    if (diffH < 1)  return `${Math.round(diffMs / 60000)}min`
-    if (diffH < 24) return `${Math.round(diffH)}h`
-    return `${Math.round(diffH / 24)}d`
-  } catch(_) { return '?' }
 }
 
 // ── Asset type helpers ────────────────────────────────────────
@@ -130,34 +56,14 @@ const P = {
   hover:        '#e8e3da',
   accentBg:     '#2c2820',
   accentFg:     '#f5f0e8',
-  badgeDiario:  { bg: '#e8e0d0', border: '#c8c0b0', color: '#4a3c28' },
-  badgeSemanal: { bg: '#e0d8ec', border: '#c0b4d8', color: '#3c2860' },
 }
 
 // ── Main component ───────────────────────────────────────────
 export default function WatchlistManager({
   watchlist,
-  bestStratBySymbol,
-  strategies,
   wlLists,
   onReload,
   onClose,
-  calcPhase,    // 0=idle (residual tras eliminar calcRankingFull; se lee para mostrar el 🗑 de métricas)
-  // Cálculos específicos por columna
-  onCalcScoreMetricas,   // solo score_historico (activa + top)
-  onCalcScoreMetSen,     // solo score_completo  (activa + top)
-  onCalcMetricas,        // solo métricas: CAGR, Profit, Win%, MaxDD, Ops
-  // Recalculo por tandas de TODA la watchlist (pages/index.js: recalcularPorTandas)
-  recalc,                // null = en reposo; si no, {modo,fase,tanda,tandas,hechos,total,…}
-  onRecalcular,          // ('todo'|'pendientes') => void
-  onRecalcParar,         // detener AL TERMINAR la tanda en curso
-  onRecalcCerrar,        // descartar el resumen final
-  // Ranking
-  onClearRanking,
-  hasRanking,
-  rankingRunning,
-  rankingProgress,
-  rankingStratName,
   // Analizar candidatos props
   candidatesText,
   setCandidatesText,
@@ -172,31 +78,12 @@ export default function WatchlistManager({
   onCreateList,
   onRenameList,
   onDeleteList,
-  // Top estrategia
-  onRefreshBestStrat,
-  topStratRunning,
-  topStratProgress,
-  updateErrorsRef,   // ref (pages/index.js) con los errores REALES de la corrida (descarga/excepcion/wipe)
-  hasBestStrat,
-  onClearBestStrat,
-  // Ranking data from parent (for score columns)
-  rankingData,
-  rankingStratId,
   // Item edit/delete
   onEditItem,
   onDeleteItem,
-  // Borrar scores / métricas de ranking_results
-  onDeleteScores,
-  onDeleteMetrics,
-  // Unified data state from parent
-  wlData,
-  currentStratId,
-  onRefreshWlData,
 }) {
-  const [allRankings, setAllRankings]       = useState({})
-  const [loadingRank, setLoadingRank]       = useState(true)
   const [selected, setSelected]             = useState(new Set())
-  const [sortState, setSortState]           = useState({ metric: 'cagr', dir: 'desc' })
+  const [sortState, setSortState]           = useState({ metric: 'symbol', dir: 'asc' })
   const [filterSearch, setFilterSearch]     = useState('')
   const [filterLists, setFilterLists]       = useState([])
   const [bulkMoveList, setBulkMoveList]     = useState('')
@@ -210,44 +97,11 @@ export default function WatchlistManager({
   const [newListName, setNewListName]     = useState('')
   const [renameValue, setRenameValue]     = useState('')
   const [listOpLoading, setListOpLoading] = useState(false)
-  const [calcStep, setCalcStep]                    = useState(null)  // null | 1|2|3 (fase encadenada del botón ↻ Actualizar)
-  const [recalcMenu, setRecalcMenu]                = useState(false) // desplegable de ⟳ Recalcular
-  const [errorModal, setErrorModal]                = useState(null)  // null | { rows:[], sinMet:[], global:[], symConErrores, symSinMet, symTotal }
-  const [metricsView, setMetricsView]             = useState('top') // 'active' | 'top'
-  const [rankingDoneFlash, setRankingDoneFlash]   = useState(false)
-  const [topStratDoneFlash, setTopStratDoneFlash] = useState(false)
-  const [confirmScoresDelete, setConfirmScoresDelete]   = useState(false)
-  const [confirmMetricsDelete, setConfirmMetricsDelete] = useState(false)
   const [scrollbarWidth, setScrollbarWidth] = useState(0)
-  const prevRankingRunning  = useRef(false)
-  const prevTopStratRunning = useRef(false)
   const addDropRef      = useRef(null)
   const listFilterRef   = useRef(null)
-  const recalcRef       = useRef(null)
   const headerScrollRef = useRef(null)
   const bodyScrollRef   = useRef(null)
-
-  // ── Helper: convierte filas de Supabase al mapa allRankings ──
-  function buildAllRankingsMap(rows) {
-    const map = {}
-    rows.forEach(r => {
-      const sid = r.strategy_id || '__null__'
-      const sym = (r.symbol || '').toUpperCase()
-      if (!map[sid]) map[sid] = {}
-      map[sid][sym] = {
-        cagr:           r.cagr_simple,
-        winRate:        r.win_rate,
-        maxDD:          r.max_drawdown,
-        trades:         r.total_trades,
-        profit:         r.profit_simple  ?? null,
-        score:          r.score,
-        scoreHistorico: r.score_historico ?? null,
-        scoreCompleto:  r.score_completo  ?? null,
-        updatedAt:      r.updated_at      ?? null,
-      }
-    })
-    return map
-  }
 
   // ── Calcular ancho real del scrollbar vertical ────────────
   useEffect(() => {
@@ -255,15 +109,6 @@ export default function WatchlistManager({
       const w = bodyScrollRef.current.offsetWidth - bodyScrollRef.current.clientWidth
       setScrollbarWidth(w)
     }
-  }, [])
-
-  // ── Load all ranking data on mount ────────────────────────
-  useEffect(() => {
-    setLoadingRank(true)
-    loadAllRankingsWithMetrics()
-      .then(rows => setAllRankings(buildAllRankingsMap(rows)))
-      .catch(() => {})
-      .finally(() => setLoadingRank(false))
   }, [])
 
   // ── Outside-click handlers ─────────────────────────────────
@@ -275,92 +120,10 @@ export default function WatchlistManager({
         setDropdownMode(null)
         setNewListName('')
       }
-      if (recalcRef.current && !recalcRef.current.contains(e.target)) setRecalcMenu(false)
     }
     document.addEventListener('mousedown', h)
     return () => document.removeEventListener('mousedown', h)
   }, [])
-
-  // ── Flash "✓ Listo" 2s al terminar + reload datos desde Supabase ────────────
-  useEffect(() => {
-    if (prevRankingRunning.current && !rankingRunning) {
-      // Recargar allRankings para reflejar datos recién guardados (solo si no viene otra fase)
-      loadAllRankingsWithMetrics()
-        .then(rows => setAllRankings(buildAllRankingsMap(rows)))
-        .catch(() => {})
-      setRankingDoneFlash(true)
-      const t = setTimeout(() => setRankingDoneFlash(false), 2000)
-      return () => clearTimeout(t)
-    }
-    prevRankingRunning.current = rankingRunning
-  }, [rankingRunning])  // eslint-disable-line
-
-  useEffect(() => {
-    if (prevTopStratRunning.current && !topStratRunning) {
-      // Recargar allRankings para reflejar datos de todas las estrategias recién guardados
-      loadAllRankingsWithMetrics()
-        .then(rows => setAllRankings(buildAllRankingsMap(rows)))
-        .catch(() => {})
-      setTopStratDoneFlash(true)
-      const t = setTimeout(() => setTopStratDoneFlash(false), 2000)
-      return () => clearTimeout(t)
-    }
-    prevTopStratRunning.current = topStratRunning
-  }, [topStratRunning])  // eslint-disable-line
-
-  // ── Best strategy for a symbol ────────────────────────────
-  // Priority: bestStratBySymbol (score-based, same source as sidebar tooltip)
-  // Fallback: allRankings scan by CAGR (when bestStratBySymbol not populated)
-  const bestForSymbol = useCallback(sym => {
-    const symUp = sym.toUpperCase()
-
-    // ── Primary: use bestStratBySymbol (keeps sidebar & Gestionar in sync) ──
-    const bsb = bestStratBySymbol[symUp]
-    if (bsb?.stratId) {
-      const metrics = allRankings[bsb.stratId]?.[symUp] ?? null
-      return {
-        sid:            bsb.stratId,
-        metrics,
-        stratName:      bsb.stratName || '—',
-        intervalo:      bsb.intervalo || 'diario',
-        stratCount:     bsb.stratCount ?? Object.values(allRankings).filter(d => d[symUp]).length,
-        scoreHistorico: bsb.scoreHistorico ?? metrics?.scoreHistorico ?? null,
-        scoreCompleto:  bsb.scoreCompleto  ?? metrics?.scoreCompleto  ?? null,
-        updatedAt:      bsb.updatedAt      ?? metrics?.updatedAt      ?? null,
-      }
-    }
-
-    // ── Fallback: mejor SCORE ponderado (mismo criterio que calcMetricas / refreshWlData) ──
-    const sett = (()=>{try{return JSON.parse(localStorage.getItem('v50_settings')||'{}')}catch(_){return {}}})()
-    const pesos = pesosScoreHistorico(sett)
-    const floors = umbralesDe(sett)   // umbrales absolutos: no dependen del universo de comparación
-    let best = null
-    Object.entries(allRankings).forEach(([sid, data]) => {
-      const m = data[symUp]
-      if (!m || m.cagr == null || m.winRate == null || m.maxDD == null) return
-      const sc = scoreHistoricoDe(m, floors, pesos)
-      if (sc == null) return
-      if (best == null || sc > best.sc || (sc === best.sc && (m.cagr ?? -999) > (best.metrics.cagr ?? -999)))
-        best = { sid, metrics: m, sc }
-    })
-    if (!best) return null
-    const strat = strategies.find(s => s.id === best.sid)
-    let intervalo = 'diario'
-    try {
-      const p = typeof strat?.params === 'string' ? JSON.parse(strat.params || '{}') : (strat?.params || {})
-      intervalo = p.intervalo || 'diario'
-    } catch (_) {}
-    return {
-      sid:            best.sid,
-      metrics:        best.metrics,
-      stratName:      strat?.name || '—',
-      intervalo,
-      stratCount:     Object.values(allRankings).filter(d => d[symUp]).length,
-      scoreHistorico: best.metrics?.scoreHistorico ?? null,
-      scoreCompleto:  best.metrics?.scoreCompleto  ?? null,
-      updatedAt:      best.metrics?.updatedAt      ?? null,
-    }
-  }, [allRankings, strategies, bestStratBySymbol])
 
   // ── Filter ─────────────────────────────────────────────────
   const filtered = watchlist.filter(w => {
@@ -373,19 +136,6 @@ export default function WatchlistManager({
         .map(lid => wlLists.find(l => l.id === lid)?.name || '')
         .join(' ').toLowerCase()
       if (listNames.includes(sl)) return true
-      // Estrategia favorita + métricas
-      const best = bestForSymbol(w.symbol || '')
-      if (best) {
-        if ((best.stratName || '').toLowerCase().includes(sl)) return true
-        if ((best.intervalo || '').toLowerCase().includes(sl)) return true
-        const m = best.metrics
-        if (m) {
-          if (m.cagr    != null && m.cagr.toFixed(1).includes(sl))              return true
-          if (m.winRate != null && m.winRate.toFixed(0).includes(sl))            return true
-          if (m.maxDD   != null && Math.abs(m.maxDD).toFixed(1).includes(sl))   return true
-          if (m.trades  != null && String(Math.round(m.trades)).includes(sl))    return true
-        }
-      }
       return false
     })()
     const matchList = (() => {
@@ -401,26 +151,12 @@ export default function WatchlistManager({
   })
 
   // ── Sort ───────────────────────────────────────────────────
-  const STR_METRICS = ['symbol', 'name', 'tipo', 'stratName', 'intervalo']
-  const SCORE_METRICS = ['scoreHistorico', 'scoreCompleto']
   const sorted = [...filtered].sort((a, b) => {
     const { metric, dir } = sortState
-    const cmp    = (va, vb) => dir === 'asc' ? va - vb : vb - va
     const cmpStr = (sa, sb) => dir === 'asc' ? sa.localeCompare(sb) : sb.localeCompare(sa)
-    if (metric === 'symbol') return cmpStr(a.symbol || '', b.symbol || '')
-    if (metric === 'name')   return cmpStr(a.name   || '', b.name   || '')
-    if (metric === 'tipo')   return cmpStr(getAssetType(a.symbol || ''), getAssetType(b.symbol || ''))
-    const symA = (a.symbol || '').toUpperCase()
-    const symB = (b.symbol || '').toUpperCase()
-    const da = wlData?.[symA]?.[metricsView] || {}
-    const db = wlData?.[symB]?.[metricsView] || {}
-    if (metric === 'scoreHistorico') return cmp(da.scoreMetricas ?? (dir==='asc'?Infinity:-Infinity), db.scoreMetricas ?? (dir==='asc'?Infinity:-Infinity))
-    if (metric === 'scoreCompleto')  return cmp(da.scoreMetSeñ   ?? (dir==='asc'?Infinity:-Infinity), db.scoreMetSeñ   ?? (dir==='asc'?Infinity:-Infinity))
-    if (metric === 'stratName') return cmpStr(da.stratName || '', db.stratName || '')
-    if (metric === 'intervalo') return cmpStr(da.intervalo || 'diario', db.intervalo || 'diario')
-    const fieldMap = { cagr:'cagr', profit:'profit', winRate:'winRate', maxDD:'maxDD', trades:'ops' }
-    const field = fieldMap[metric] || metric
-    return cmp(da[field] ?? (dir==='asc'?Infinity:-Infinity), db[field] ?? (dir==='asc'?Infinity:-Infinity))
+    if (metric === 'name') return cmpStr(a.name || '', b.name || '')
+    if (metric === 'tipo') return cmpStr(getAssetType(a.symbol || ''), getAssetType(b.symbol || '')) || (a.symbol || '').localeCompare(b.symbol || '')
+    return cmpStr(a.symbol || '', b.symbol || '')
   })
 
   // ── Selection ─────────────────────────────────────────────
@@ -436,7 +172,7 @@ export default function WatchlistManager({
   const handleSort = metric => setSortState(prev =>
     prev.metric === metric
       ? { metric, dir: prev.dir === 'desc' ? 'asc' : 'desc' }
-      : { metric, dir: STR_METRICS.includes(metric) ? 'asc' : 'desc' }
+      : { metric, dir: 'asc' }
   )
   const sortIcon = metric => {
     if (sortState.metric !== metric)
@@ -509,8 +245,6 @@ export default function WatchlistManager({
     userSelect: 'none',
     ...extra,
   })
-  // TH para la segunda fila de headers (columnas individuales) — top=32 para quedar bajo la fila de grupos
-  const TH2 = (extra = {}) => TH({ top: 32, zIndex: 9, ...extra })
   const TD = (extra = {}) => ({
     padding: '3px 8px',
     borderBottom: `1px solid ${P.border}`,
@@ -524,10 +258,6 @@ export default function WatchlistManager({
 
   const rowBg = (w, isSelected, isOdd) => {
     if (isSelected) return P.selected
-    const m    = bestForSymbol((w.symbol || '').toUpperCase())?.metrics
-    const cagr = m?.cagr
-    if (cagr > 10) return isOdd ? '#eaf5ec' : '#f0f8f2'
-    if (cagr != null && cagr < 0) return isOdd ? '#f8eaea' : '#faf0f0'
     return isOdd ? P.bgAlt : P.bg
   }
 
@@ -623,16 +353,6 @@ export default function WatchlistManager({
     finally { setListOpLoading(false) }
   }
 
-  // ── Derived: intervalo of the ranking strategy (for active view) ──
-  const rankingIntervalo = (() => {
-    if (!rankingStratId) return 'diario'
-    const strat = strategies.find(s => s.id === rankingStratId)
-    try {
-      const p = typeof strat?.params === 'string' ? JSON.parse(strat?.params || '{}') : (strat?.params || {})
-      return p.intervalo || 'diario'
-    } catch (_) { return 'diario' }
-  })()
-
   // ── Derived: watchlist symbol set (for candidates WL badge)
   const wlSymSet = new Set(watchlist.map(w => (w.symbol || '').toUpperCase()))
 
@@ -645,115 +365,6 @@ export default function WatchlistManager({
       overflow: 'hidden',
       fontFamily: MONO,
     }}>
-
-      {/* ── Modal de ERRORES de la corrida (solo si hubo fallos reales) ── */}
-      {errorModal && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.65)' }}
-          onClick={() => setErrorModal(null)}>
-          <div onClick={e => e.stopPropagation()} style={{
-            width: 'min(560px, 92vw)', maxHeight: '82vh', overflow: 'auto',
-            background: P.bg, border: `1px solid ${P.borderStrong}`, borderRadius: 8,
-            boxShadow: '0 16px 60px rgba(0,0,0,0.7)', fontFamily: MONO, padding: '16px 18px', color: P.text,
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-              <span style={{ fontSize: 14, fontWeight: 700, color: '#b87a20' }}>⚠ Problemas durante la actualización</span>
-              <button onClick={() => setErrorModal(null)} style={{ background: 'none', border: 'none', color: P.textSec, fontSize: 16, cursor: 'pointer', padding: '0 4px', lineHeight: 1 }}>✕</button>
-            </div>
-            <div style={{ fontSize: 12, color: P.textSec, marginBottom: 8 }}>
-              {(() => {
-                const parts = []
-                if (errorModal.codigo?.length) parts.push(`${errorModal.codigo.length} estrategia${errorModal.codigo.length > 1 ? 's' : ''} con error de código`)
-                if (errorModal.symConErrores > 0) parts.push(`${errorModal.symConErrores} con errores de descarga`)
-                if (errorModal.symSinMet > 0) parts.push(`${errorModal.symSinMet} sin métricas`)
-                return parts.length ? `${parts.join(' · ')} (de ${errorModal.symTotal} activos).` : 'Hubo incidencias generales durante la actualización.'
-              })()}
-            </div>
-
-            {/* Estrategias con error de código — va PRIMERA porque no se arregla reintentando */}
-            {errorModal.codigo?.length > 0 && (
-              <>
-                <div style={{ fontSize: 11, fontWeight: 700, color: '#8b1a1a', marginBottom: 4 }}>Estrategias con error de código</div>
-                <div style={{ fontSize: 11, color: P.textMuted, lineHeight: 1.5, marginBottom: 8 }}>
-                  Su código no compila o falla al ejecutarse, así que no es un problema de datos y volver a
-                  actualizar no lo arregla. Falla en todos los activos por igual.
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 3, marginBottom: 12 }}>
-                  {errorModal.codigo.map(c => (
-                    <div key={c.estrategia} style={{
-                      padding: '5px 8px', borderRadius: 4,
-                      background: 'rgba(184,26,26,0.10)', border: '1px solid rgba(184,26,26,0.4)',
-                    }}>
-                      <div style={{ fontWeight: 700, fontSize: 12, color: '#8b1a1a' }}>{c.estrategia}</div>
-                      {c.mensaje && (
-                        <div style={{ fontSize: 10, color: P.textSec, marginTop: 2, wordBreak: 'break-word' }}>{c.mensaje}</div>
-                      )}
-                      <div style={{ fontSize: 10, color: P.textMuted, marginTop: 2 }}>
-                        Revisa el código de esta estrategia en el editor.
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </>
-            )}
-
-            {/* Fallos de descarga */}
-            {errorModal.rows.length > 0 && (
-              <>
-                <div style={{ fontSize: 11, fontWeight: 700, color: '#8b1a1a', marginBottom: 4 }}>Fallos de descarga</div>
-                <div style={{ fontSize: 11, color: P.textMuted, lineHeight: 1.5, marginBottom: 8 }}>
-                  Suelen ser temporales (límite de peticiones de la fuente de datos). Normalmente basta con volver a actualizar esos activos.
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 3, marginBottom: 12 }}>
-                  {errorModal.rows.map(r => (
-                    <div key={r.symbol} style={{
-                      display: 'flex', alignItems: 'center', gap: 8, padding: '4px 8px', borderRadius: 4,
-                      background: r.sinDatos ? 'rgba(184,26,26,0.10)' : 'rgba(184,122,32,0.08)',
-                      border: `1px solid ${r.sinDatos ? 'rgba(184,26,26,0.4)' : P.border}`,
-                    }}>
-                      <span style={{ fontWeight: 700, fontSize: 12, minWidth: 64, color: r.sinDatos ? '#8b1a1a' : P.text }}>{r.symbol}</span>
-                      {r.sinDatos && <span style={{ fontSize: 9, fontWeight: 700, color: '#fff', background: '#8b1a1a', padding: '1px 6px', borderRadius: 3 }}>SIN DATOS</span>}
-                      <span style={{ fontSize: 10, color: P.textSec, marginLeft: 'auto' }}>
-                        {[r.descarga && `${r.descarga} descarga${r.descarga > 1 ? 's' : ''}`, r.excepcion && `${r.excepcion} excepción${r.excepcion > 1 ? 'es' : ''}`].filter(Boolean).join(' · ')}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </>
-            )}
-
-            {/* Sin métricas — procesados OK pero ninguna estrategia generó suficientes operaciones */}
-            {errorModal.sinMet.length > 0 && (
-              <>
-                <div style={{ fontSize: 11, fontWeight: 700, color: '#7a5c10', marginBottom: 4 }}>Sin métricas</div>
-                <div style={{ fontSize: 11, color: P.textMuted, lineHeight: 1.5, marginBottom: 8 }}>
-                  Se procesaron correctamente, pero ninguna estrategia generó suficientes operaciones (mínimo configurado), así que quedan sin datos en la tabla. Suele deberse a activos con muy poco movimiento, poco histórico o cotización casi plana.
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginBottom: 12 }}>
-                  {errorModal.sinMet.map(r => (
-                    <span key={r.symbol} style={{
-                      fontWeight: 700, fontSize: 11, color: '#7a5c10',
-                      background: 'rgba(122,92,16,0.08)', border: `1px solid ${P.border}`,
-                      padding: '2px 8px', borderRadius: 4,
-                    }}>{r.symbol}</span>
-                  ))}
-                </div>
-              </>
-            )}
-
-            {errorModal.global.length > 0 && (
-              <div style={{ fontSize: 10, color: P.textMuted, borderTop: `1px solid ${P.border}`, paddingTop: 8 }}>
-                Incidencias generales: {errorModal.global.length} (borrado previo / índice SP500).
-              </div>
-            )}
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 14 }}>
-              <button onClick={() => setErrorModal(null)} style={{
-                padding: '6px 16px', borderRadius: 4, border: `1px solid ${P.borderStrong}`, background: 'transparent',
-                color: P.text, fontFamily: MONO, fontSize: 11, fontWeight: 600, cursor: 'pointer',
-              }}>Entendido</button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* ── Cabecera ── */}
       <div style={{
@@ -999,28 +610,9 @@ export default function WatchlistManager({
           )}
         </div>
 
-        {/* Toggle Estrategia activa / Top estrategia */}
-        <div style={{ display: 'inline-flex', borderRadius: 4, overflow: 'hidden', border: `1px solid ${P.borderStrong}`, flexShrink: 0 }}>
-          {[
-            ['active', 'Estrategia activa', 'Muestra los scores y métricas calculados con la estrategia actualmente activa (resultado del último Ranking ejecutado)'],
-            ['top',    'Top estrategia',    'Muestra la estrategia con mejor score histórico para cada activo (puede ser diferente de la activa)'],
-          ].map(([mode, label, tip]) => (
-            <button key={mode} onClick={() => setMetricsView(mode)} title={tip}
-              style={{
-                background: metricsView === mode ? P.accentBg : P.bg,
-                color: metricsView === mode ? P.accentFg : P.textSec,
-                border: 'none', fontFamily: MONO, fontSize: 10,
-                padding: '4px 10px', cursor: 'pointer', whiteSpace: 'nowrap',
-              }}>
-              {label}
-            </button>
-          ))}
-        </div>
-
         {/* Contador */}
         <span style={{ fontSize: 12, color: P.textSec }}>
           {sorted.length} activo{sorted.length !== 1 ? 's' : ''}
-          {loadingRank && <span style={{ color: '#b87a20', marginLeft: 8 }}>⟳ cargando…</span>}
         </span>
 
         {/* ── Acciones masivas — inline compactas ── */}
@@ -1065,195 +657,8 @@ export default function WatchlistManager({
           </div>
         )}
 
-        {/* ── Botones derecha: ↻ Actualizar + ✕ Cerrar ── */}
+        {/* ── Botón derecha: ✕ Cerrar ── */}
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 6, flexShrink: 0, alignItems: 'center' }}>
-          <button
-            disabled={selected.size === 0 || !!calcStep}
-            onClick={async () => {
-              const sel = watchlist.filter(w => selected.has(w.id))
-              if (!sel.length) return
-              if (!currentStratId) {
-                alert('Selecciona una estrategia activa antes de actualizar')
-                return
-              }
-              try {
-                setCalcStep(1)
-                const r1 = await onCalcMetricas?.(sel)
-                setCalcStep(2)
-                const r2 = await onCalcScoreMetricas?.(sel, r1?.topMetricsMap ?? null, r1?.activeMetricsMap ?? null)
-                setCalcStep(3)
-                await onCalcScoreMetSen?.(sel, r2?.activeScoreMap ?? null, r2?.topScoreMap ?? null, r1?.topMetricsMap ?? null)
-                await onRefreshWlData?.()
-              } catch(e) { console.error('[Actualizar]', e) }
-              finally {
-                setCalcStep(null)
-                // Errores reales de la corrida (leídos del ref del padre → siempre valor final, sin estado obsoleto)
-                try {
-                  const errs = updateErrorsRef?.current || []
-                  if (errs.length) {
-                    const enabledCount = (strategies || []).filter(s => s.enabled !== false).length
-                    const bySym = {}, global = [], porCodigo = {}
-                    errs.forEach(e => {
-                      // Error de CÓDIGO de una estrategia: se agrupa por ESTRATEGIA, no por activo.
-                      // Falla igual en todos, así que repetirlo activo por activo solo hacía ruido y
-                      // lo disfrazaba de problema de datos.
-                      if (e.tipo === 'codigo') {
-                        const k = e.estrategia || '(estrategia sin identificar)'
-                        if (!porCodigo[k]) porCodigo[k] = { estrategia: k, mensaje: e.detalle || '', activos: 0 }
-                        porCodigo[k].activos++
-                        return
-                      }
-                      const s = e.symbol
-                      if (!s || s === '^GSPC') { global.push(e); return }  // wipe / errores de estrategia / SP500 = globales
-                      if (!bySym[s]) bySym[s] = { symbol: s, descarga: 0, excepcion: 0, wipe: 0, sin_metricas: 0, stratErrs: 0 }
-                      bySym[s][e.tipo] = (bySym[s][e.tipo] || 0) + 1
-                      if (e.estrategia) bySym[s].stratErrs++
-                    })
-                    const all = Object.values(bySym)
-                    // Fallos de descarga (prioridad sobre 'sin métricas' si un símbolo tiene ambos)
-                    const rows = all.filter(r => (r.descarga + r.excepcion) > 0)
-                      .map(r => ({ ...r, total: r.descarga + r.excepcion, sinDatos: enabledCount > 0 && r.stratErrs >= enabledCount }))
-                      .sort((a, b) => (b.sinDatos - a.sinDatos) || (b.total - a.total))
-                    // Sin métricas: procesados SIN error de descarga pero sin ninguna métrica válida
-                    const sinMet = all.filter(r => (r.descarga + r.excepcion) === 0 && r.sin_metricas > 0)
-                      .map(r => ({ symbol: r.symbol }))
-                      .sort((a, b) => a.symbol.localeCompare(b.symbol))
-                    const codigo = Object.values(porCodigo).sort((a, b) => a.estrategia.localeCompare(b.estrategia))
-                    if (rows.length || sinMet.length || global.length || codigo.length) {
-                      setErrorModal({ rows, sinMet, global, codigo, symConErrores: rows.length, symSinMet: sinMet.length, symTotal: sel.length })
-                    }
-                  }
-                } catch(_) {}
-              }
-            }}
-            title="Actualiza métricas, scores y señales para los activos seleccionados"
-            style={{
-              background: selected.size === 0 ? 'rgba(26,107,58,0.06)' : 'rgba(26,107,58,0.18)',
-              border: '1px solid #1a6b3a',
-              color: selected.size === 0 ? '#2a4a30' : '#1a6b3a',
-              fontFamily: MONO, fontSize: 11, fontWeight: 600,
-              padding: '5px 12px', borderRadius: 5,
-              cursor: selected.size === 0 || !!calcStep ? 'not-allowed' : 'pointer',
-              flexShrink: 0, whiteSpace: 'nowrap',
-            }}>
-            {calcStep ? (() => {
-              // Fase 1 (métricas): mientras corre la Fase 2 (por estrategia) → contador de estrategias;
-              // si no → contador de activos. Fases 2 y 3 → contador de activos. Si no hay dato → solo fase.
-              const cnt = (calcStep === 1 && topStratRunning)
-                ? (topStratProgress?.total ? `str ${topStratProgress.current || 0}/${topStratProgress.total}` : '')
-                : (rankingProgress?.total ? `${rankingProgress.done || 0}/${rankingProgress.total}` : '')
-              return `⟳ ${calcStep}/3${cnt ? ` · ${cnt}` : ''}`
-            })() : '↻ Actualizar'}
-          </button>
-          {/* ── Recalculo por tandas ── */}
-          {/* Al lado de ↻ Actualizar y no en una pantalla propia: es la MISMA cadena de tres
-              fases, sobre toda la watchlist en vez de sobre lo seleccionado. Lo unico que cambia
-              es que va por tandas y se puede detener. Ver recalcularPorTandas en pages/index.js. */}
-          <div ref={recalcRef} style={{ position: 'relative', flexShrink: 0 }}>
-            <button
-              disabled={!!calcStep || !!recalc}
-              onClick={() => setRecalcMenu(o => !o)}
-              title="Recalcula el ranking de TODA la watchlist, en tandas, con progreso y sin perder lo ya hecho si lo detienes"
-              style={{
-                background: recalc ? 'rgba(0,212,255,0.18)' : 'rgba(26,107,58,0.10)',
-                border: `1px solid ${recalc ? '#00d4ff' : '#1a6b3a'}`,
-                color: recalc ? '#00d4ff' : '#1a6b3a',
-                fontFamily: MONO, fontSize: 11, fontWeight: 600,
-                padding: '5px 10px', borderRadius: 5,
-                cursor: (calcStep || recalc) ? 'not-allowed' : 'pointer',
-                flexShrink: 0, whiteSpace: 'nowrap',
-              }}>
-              {recalc
-                ? (recalc.fase === 'leyendo' ? '⟳ Buscando pendientes…'
-                  : recalc.fase === 'hecho' ? (recalc.detenido ? '⏸ Detenido' : '✓ Recálculo hecho')
-                  : `⟳ tanda ${recalc.tanda} de ${recalc.tandas}`)
-                : '⟳ Recalcular ▾'}
-            </button>
-            {recalcMenu && !recalc && (
-              <div style={{
-                position: 'absolute', top: 'calc(100% + 4px)', right: 0, zIndex: 60,
-                background: '#0b1623', border: `1px solid ${P.borderStrong}`, borderRadius: 6,
-                minWidth: 290, padding: 6, boxShadow: '0 8px 24px rgba(0,0,0,0.6)',
-              }}>
-                {[
-                  ['todo', 'Recalcular todo el ranking',
-                    `Las ${watchlist.length} de la watchlist, en tandas. Borra y recalcula.`],
-                  ['pendientes', 'Recalcular pendientes',
-                    'Solo los que no están calculados con las condiciones de ahora. Para reanudar.'],
-                ].map(([modo, et, ayuda]) => (
-                  <div key={modo} onClick={() => { setRecalcMenu(false); onRecalcular?.(modo) }}
-                    style={{ padding: '7px 9px', borderRadius: 4, cursor: 'pointer' }}
-                    onMouseEnter={e => e.currentTarget.style.background = 'rgba(0,212,255,0.08)'}
-                    onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
-                    <div style={{ fontFamily: MONO, fontSize: 11, color: '#cce0f5', fontWeight: 600 }}>{et}</div>
-                    <div style={{ fontFamily: MONO, fontSize: 9, color: '#5a7a95', marginTop: 2, lineHeight: 1.45 }}>{ayuda}</div>
-                  </div>
-                ))}
-                <div style={{ fontFamily: MONO, fontSize: 9, color: '#4a6a85', padding: '6px 9px 2px', lineHeight: 1.45, borderTop: `1px solid ${P.border}`, marginTop: 4 }}>
-                  Mide con las condiciones de Ajustes → Ranking, no con las de la pantalla.
-                </div>
-              </div>
-            )}
-            {recalc && recalc.fase !== 'hecho' && (
-              <div style={{
-                position: 'absolute', top: 'calc(100% + 4px)', right: 0, zIndex: 60,
-                background: '#0b1623', border: '1px solid #00d4ff', borderRadius: 6,
-                minWidth: 290, padding: '8px 10px', boxShadow: '0 8px 24px rgba(0,0,0,0.6)',
-              }}>
-                <div style={{ fontFamily: MONO, fontSize: 11, color: '#cce0f5' }}>
-                  {recalc.fase === 'leyendo'
-                    ? 'Leyendo el ranking guardado…'
-                    : `tanda ${recalc.tanda} de ${recalc.tandas} · activo ${rankingProgress?.done ?? 0} de ${rankingProgress?.total ?? recalc.tandaTam ?? 0}`}
-                </div>
-                {recalc.fase !== 'leyendo' && (
-                  <div style={{ fontFamily: MONO, fontSize: 9, color: '#5a7a95', marginTop: 3 }}>
-                    {recalc.hechos} de {recalc.total} activos terminados
-                    {topStratRunning && topStratProgress?.total ? ` · estrategia ${topStratProgress.current || 0}/${topStratProgress.total}` : ''}
-                  </div>
-                )}
-                {recalc.parando
-                  ? <div style={{ fontFamily: MONO, fontSize: 10, color: '#f0c040', marginTop: 6 }}>
-                      Se detendrá al terminar esta tanda.
-                    </div>
-                  : <button onClick={() => onRecalcParar?.()}
-                      title="Termina la tanda en curso y para. Nunca corta a mitad de tanda: eso dejaría activos sin filas."
-                      style={{ marginTop: 6, background: 'transparent', border: '1px solid #8b3030',
-                        color: '#c05050', fontFamily: MONO, fontSize: 10, padding: '4px 10px',
-                        borderRadius: 4, cursor: 'pointer' }}>
-                      ⏸ Detener al terminar la tanda
-                    </button>}
-              </div>
-            )}
-            {recalc && recalc.fase === 'hecho' && (
-              <div style={{
-                position: 'absolute', top: 'calc(100% + 4px)', right: 0, zIndex: 60,
-                background: '#0b1623', border: `1px solid ${recalc.detenido ? '#f0c040' : '#1a6b3a'}`,
-                borderRadius: 6, minWidth: 290, padding: '8px 10px', boxShadow: '0 8px 24px rgba(0,0,0,0.6)',
-              }}>
-                <div style={{ fontFamily: MONO, fontSize: 11, color: '#cce0f5' }}>
-                  {recalc.detenido
-                    ? `Detenido tras la tanda ${recalc.tanda}: ${recalc.hechos} de ${recalc.total} activos.`
-                    : `${recalc.hechos} activos recalculados en ${recalc.tandas} tanda${recalc.tandas === 1 ? '' : 's'}.`}
-                </div>
-                {!!recalc.incidencias && (
-                  <div style={{ fontFamily: MONO, fontSize: 9, color: '#f0c040', marginTop: 3 }}>
-                    {recalc.incidencias} activo{recalc.incidencias === 1 ? '' : 's'} con incidencias.
-                  </div>
-                )}
-                {recalc.detenido && (
-                  <div style={{ fontFamily: MONO, fontSize: 9, color: '#5a7a95', marginTop: 3, lineHeight: 1.45 }}>
-                    Lo que falta sigue ahí: «Recalcular pendientes» lo reanuda.
-                  </div>
-                )}
-                <button onClick={() => onRecalcCerrar?.()}
-                  style={{ marginTop: 6, background: 'transparent', border: `1px solid ${P.borderStrong}`,
-                    color: '#7a9bc0', fontFamily: MONO, fontSize: 10, padding: '4px 10px',
-                    borderRadius: 4, cursor: 'pointer' }}>
-                  Cerrar
-                </button>
-              </div>
-            )}
-          </div>
           <button onClick={onClose}
             title="Cerrar el panel de gestión y volver a la vista del gráfico"
             style={{
@@ -1420,11 +825,7 @@ export default function WatchlistManager({
       {/* ── Tabla (dos tablas sincronizadas: header fijo + body con scroll) ── */}
       {(()=>{
         // Anchos fijos — idénticos en ambas tablas
-        // chk=36 + tick,nom,tipo,listas,smet,smetseg,cagr,profit,wr,dd,ops,strat,temp[,elim]
-        // suma datos = 70+180+70+180+110+110+70+90+60+70+50+160+90 = 1310, +50 elim = 1360
-        const COL_WIDTHS = onDeleteItem
-          ? [36, 70, 180, 70, 180, 110, 110, 70, 90, 60, 70, 50, 160, 90, 90, 50]
-          : [36, 70, 180, 70, 180, 110, 110, 70, 90, 60, 70, 50, 160, 90, 90]
+        const COL_WIDTHS = [36, 110, 320, 110, 560, ...(onDeleteItem ? [60] : [])]   // casilla, símbolo, nombre, tipo, listas, eliminar
         const totalWidth = COL_WIDTHS.reduce((a, b) => a + b, 0)
         const colGroup = (
           <colgroup>
@@ -1438,206 +839,35 @@ export default function WatchlistManager({
           <table style={tblStyle}>
             {colGroup}
             <thead>
-            {/* Sub-header agrupador de métricas */}
-            <tr>
-              <th colSpan={5} style={{ ...TH(), background: P.thBg, borderBottom: `1px solid ${P.border}` }} />
-              <th colSpan={2} style={{
-                ...TH(),
-                background: '#d4d0c8',
-                borderLeft:  `2px solid ${P.borderStrong}`,
-                borderRight: `1px solid ${P.border}`,
-                textAlign: 'center', color: P.thFg, fontSize: 10,
-                borderBottom: `1px solid ${P.border}`,
-              }}>
-                {confirmScoresDelete ? (
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5, fontSize: 10 }}>
-                    <span>¿Borrar scores de {selected.size}?</span>
-                    <button
-                      onClick={async () => {
-                        const syms = watchlist.filter(w => selected.has(w.id)).map(w => w.symbol)
-                        await onDeleteScores?.(syms)
-                        loadAllRankingsWithMetrics().then(rows => setAllRankings(buildAllRankingsMap(rows))).catch(() => {})
-                        setConfirmScoresDelete(false)
-                      }}
-                      style={{ fontFamily: MONO, fontSize: 10, padding: '1px 6px', borderRadius: 3, cursor: 'pointer',
-                        background: '#8b1a1a', border: '1px solid #c02020', color: '#ffc8c8' }}>
-                      Sí
-                    </button>
-                    <button
-                      onClick={() => setConfirmScoresDelete(false)}
-                      style={{ fontFamily: MONO, fontSize: 10, padding: '1px 6px', borderRadius: 3, cursor: 'pointer',
-                        background: P.bg, border: `1px solid ${P.borderStrong}`, color: P.textSec }}>
-                      No
-                    </button>
-                  </div>
-                ) : (
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5 }}>
-                    {rankingRunning
-                      ? <span style={{ fontSize: 9 }}>Calculando {rankingProgress?.done ?? 0}/{rankingProgress?.total ?? 0}…</span>
-                      : <span>SCORES</span>}
-                    {!rankingRunning && !rankingDoneFlash && selected.size > 0 && onDeleteScores && (
-                      <span
-                        onClick={e => { e.stopPropagation(); setConfirmScoresDelete(true) }}
-                        title={`Borrar score_historico y score_completo de los ${selected.size} activos seleccionados en Supabase (todas las estrategias)`}
-                        style={{ cursor:'pointer', fontSize:11, lineHeight:1, color:P.textMuted, transition:'color 0.15s', flexShrink:0 }}
-                        onMouseEnter={e => e.currentTarget.style.color = '#ef4444'}
-                        onMouseLeave={e => e.currentTarget.style.color = P.textMuted}>🗑</span>
-                    )}
-                  </div>
-                )}
-              </th>
-              <th colSpan={5} style={{
-                ...TH(),
-                background: '#d8d2c8',
-                borderLeft:  `2px solid ${P.borderStrong}`,
-                borderRight: `2px solid ${P.borderStrong}`,
-                textAlign: 'center', color: P.thFg, fontSize: 10,
-                cursor: 'pointer',
-              }}
-                onClick={() => { if (!confirmMetricsDelete) setMetricsView(v => v === 'active' ? 'top' : 'active') }}
-                title={confirmMetricsDelete ? undefined : (metricsView === 'active' ? 'Métricas de la estrategia actualmente activa para cada activo. Clic para cambiar a Top estrategia' : 'Métricas de la estrategia con mejor score histórico para cada activo entre todas las evaluadas. Clic para cambiar a estrategia activa')}>
-                {confirmMetricsDelete ? (
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5, fontSize: 10 }} onClick={e => e.stopPropagation()}>
-                    <span>¿Borrar métricas de {selected.size}?</span>
-                    <button
-                      onClick={async () => {
-                        const syms = watchlist.filter(w => selected.has(w.id)).map(w => w.symbol)
-                        await onDeleteMetrics?.(syms)
-                        loadAllRankingsWithMetrics().then(rows => setAllRankings(buildAllRankingsMap(rows))).catch(() => {})
-                        setConfirmMetricsDelete(false)
-                      }}
-                      style={{ fontFamily: MONO, fontSize: 10, padding: '1px 6px', borderRadius: 3, cursor: 'pointer',
-                        background: '#8b1a1a', border: '1px solid #c02020', color: '#ffc8c8' }}>
-                      Sí
-                    </button>
-                    <button
-                      onClick={() => setConfirmMetricsDelete(false)}
-                      style={{ fontFamily: MONO, fontSize: 10, padding: '1px 6px', borderRadius: 3, cursor: 'pointer',
-                        background: P.bg, border: `1px solid ${P.borderStrong}`, color: P.textSec }}>
-                      No
-                    </button>
-                  </div>
-                ) : (
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5 }}>
-                    {topStratRunning
-                      ? <span style={{ fontSize: 9 }}>Estrategia {topStratProgress?.current||0}/{topStratProgress?.total||0}…</span>
-                      : (metricsView === 'active' ? (rankingStratName ? `MÉTRICAS · ${rankingStratName.toUpperCase()}` : 'MÉTRICAS ESTRATEGIA ACTIVA') : 'MÉTRICAS TOP ESTRATEGIA')}
-                    {calcPhase === 0 && !rankingRunning && !topStratRunning && selected.size > 0 && onDeleteMetrics && (
-                      <span
-                        onClick={e => { e.stopPropagation(); setConfirmMetricsDelete(true) }}
-                        title={`Borrar TODAS las filas de ranking_results de los ${selected.size} activos seleccionados (todas las estrategias). Afecta a CAGR, Profit €, Win%, MaxDD y Ops.`}
-                        style={{ cursor: 'pointer', fontSize: 11, lineHeight: 1, color: P.textMuted,
-                          transition: 'color 0.15s', flexShrink: 0 }}
-                        onMouseEnter={e => e.currentTarget.style.color = '#ef4444'}
-                        onMouseLeave={e => e.currentTarget.style.color = P.textMuted}>
-                        🗑
-                      </span>
-                    )}
-                  </div>
-                )}
-              </th>
-              <th colSpan={onDeleteItem ? 4 : 3} style={{
-                ...TH(),
-                background: P.thBg,
-                borderLeft: `2px solid ${P.borderStrong}`,
-                borderBottom: `1px solid ${P.border}`,
-              }} />
-            </tr>
-
-            {/* Headers de columna — cada th tiene position:sticky,top:32 via TH2() */}
             <tr>
               {/* Checkbox */}
-              <th style={{ ...TH2(), width: 36, textAlign: 'center', padding: '7px 6px' }}>
+              <th style={{ ...TH(), width: 36, textAlign: 'center', padding: '7px 6px' }}>
                 <input type="checkbox" checked={allSelected} onChange={toggleAll}
                   style={{ cursor: 'pointer', width: 14, height: 14 }} />
               </th>
               {/* Ticker */}
-              <th style={{ ...TH2(), cursor: 'pointer', minWidth: 76 }}
+              <th style={{ ...TH(), cursor: 'pointer', minWidth: 76 }}
                 onClick={() => handleSort('symbol')}>
                 Ticker{sortIcon('symbol')}
               </th>
               {/* Nombre */}
-              <th style={{ ...TH2(), minWidth: 130, cursor: 'pointer' }}
+              <th style={{ ...TH(), minWidth: 130, cursor: 'pointer' }}
                 onClick={() => handleSort('name')}>
                 Nombre{sortIcon('name')}
               </th>
               {/* Tipo */}
-              <th style={{ ...TH2(), width: 80, textAlign: 'center', cursor: 'pointer' }}
+              <th style={{ ...TH(), width: 80, textAlign: 'center', cursor: 'pointer' }}
                 onClick={() => handleSort('tipo')}>
                 Tipo{sortIcon('tipo')}
               </th>
               {/* Listas */}
-              <th style={{ ...TH2(), minWidth: 110, borderRight: `2px solid ${P.borderStrong}` }}>
+              <th style={{ ...TH(), minWidth: 110, borderRight: `2px solid ${P.borderStrong}` }}>
                 Listas
               </th>
 
-              {/* SCORE MÉTRICAS */}
-              <th style={{ ...TH2(), minWidth: 80, textAlign: 'right',
-                background: '#d4d0c8', borderLeft: `2px solid ${P.borderStrong}`, borderRight: `1px solid ${P.border}`,
-                cursor: 'pointer' }}
-                onClick={() => handleSort('scoreHistorico')}
-                title="Score 0-100 basado en métricas históricas. Clic para ordenar.">
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 4 }}>
-                  {rankingRunning
-                    ? <span style={{ fontSize: 9 }}>Calculando {rankingProgress?.done ?? 0}/{rankingProgress?.total ?? 0}…</span>
-                    : <>SCORE MÉTRICAS{sortIcon('scoreHistorico')}</>}
-                </div>
-              </th>
-
-              {/* SCORE MÉT.+SEÑ. */}
-              <th style={{ ...TH2(), minWidth: 88, textAlign: 'right',
-                background: '#d4d0c8', borderLeft: `1px solid ${P.border}`, borderRight: `2px solid ${P.borderStrong}`,
-                cursor: 'pointer' }}
-                onClick={() => handleSort('scoreCompleto')}
-                title="Score 0-100 que combina métricas históricas + señales de mercado. Clic para ordenar.">
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 4 }}>
-                  {rankingRunning
-                    ? <span style={{ fontSize: 9 }}>Calculando {rankingProgress?.done ?? 0}/{rankingProgress?.total ?? 0}…</span>
-                    : <>SCORE MÉT.+SEÑ.{sortIcon('scoreCompleto')}</>}
-                </div>
-              </th>
-
-              {/* Métricas de favorita */}
-              {[
-                ['cagr',    'CAGR simple %', false],
-                ['profit',  'PROFIT €', false],
-                ['winRate', 'Win%',   false],
-                ['maxDD',   'MaxDD%', false],
-                ['trades',  'Ops',    true],
-              ].map(([metric, label, isLast]) => (
-                <th key={metric} onClick={() => handleSort(metric)}
-                  title={metric === 'profit' ? 'Ganancia/pérdida simple total acumulada en € con esta estrategia sobre este activo.\nCalculado con capital inicial de 10.000€ en modo Simple (sin reinversión).\nUn CAGR alto con Profit bajo puede indicar pocas operaciones o período corto.' : metric === 'cagr' ? AYUDA_CAGR.simple : undefined}
-                  style={{
-                    ...TH2(),
-                    cursor: 'pointer', textAlign: 'right',
-                    background: '#d4cfc5',
-                    borderLeft:  metric === 'cagr'   ? `2px solid ${P.borderStrong}` : `1px solid ${P.border}`,
-                    borderRight: isLast ? `2px solid ${P.borderStrong}` : `1px solid ${P.border}`,
-                    minWidth: metric === 'profit' ? 82 : 68,
-                  }}>
-                  {label}{sortIcon(metric)}
-                </th>
-              ))}
-
-              {/* Estrategia (nombre) — sortable, título dinámico según toggle */}
-              <th style={{ ...TH2(), minWidth: 130, borderLeft: `2px solid ${P.borderStrong}`, cursor: 'pointer' }}
-                onClick={() => handleSort('stratName')}>
-                {metricsView === 'active' ? 'ESTRATEGIA ACTIVA' : 'TOP ESTRATEGIA'}{sortIcon('stratName')}
-              </th>
-              {/* Actualizado */}
-              <th style={{ ...TH2(), minWidth: 90, textAlign: 'center' }}
-                title="Fecha de la última actualización completa de métricas y scores">
-                Actualizado
-              </th>
-              {/* Temporalidad — sortable */}
-              <th style={{ ...TH2(), minWidth: 80, textAlign: 'center', cursor: 'pointer' }}
-                onClick={() => handleSort('intervalo')}
-                title="Temporalidad con la que se abrieron los gráficos al calcular el ranking para este activo con la estrategia seleccionada. Corresponde a la temporalidad definida en cada estrategia.">
-                Temporalidad{sortIcon('intervalo')}
-              </th>
               {/* Eliminar */}
               {onDeleteItem && (
-                <th style={{ ...TH2(), width: 42, textAlign: 'center' }}>Elim.</th>
+                <th style={{ ...TH(), width: 42, textAlign: 'center' }}>Elim.</th>
               )}
             </tr>
           </thead>
@@ -1657,11 +887,6 @@ export default function WatchlistManager({
               const isSelected = selected.has(w.id)
               const isOdd      = idx % 2 === 1
               const bg         = rowBg(w, isSelected, isOdd)
-              const datos      = wlData?.[sym]?.[metricsView] || {}
-              const displayM   = { cagr: datos.cagr, profit: datos.profit, winRate: datos.winRate, maxDD: datos.maxDD, trades: datos.ops }
-              const displayStratName = datos.stratName || null
-              const displayIntervalo = datos.intervalo || 'diario'
-
               return (
                 <tr key={w.id || w.symbol}
                   style={{ background: bg, opacity: isSaving ? 0.5 : 1, transition: 'background 0.1s', cursor: onEditItem ? 'pointer' : 'default' }}
@@ -1759,149 +984,6 @@ export default function WatchlistManager({
                     </div>
                   </td>
 
-                  {/* Score histórico + indicador cobertura de estrategias */}
-                  {(()=>{
-                    const sh = datos.scoreMetricas ?? null
-                    // Cobertura: cuántas estrategias habilitadas dejaron métricas completas para este activo.
-                    // NO es un error que "falten": todas se ejecutan, pero muchas generan menos operaciones
-                    // que el mínimo exigido y por eso no dejan fila. Se muestra solo como tooltip informativo
-                    // (sin ⚠ ni color de alerta). El ⚠ se reservará para errores reales de descarga.
-                    const enabledStrats = strategies.filter(s => s.enabled !== false)
-                    const stratsWithData = enabledStrats.filter(s => {
-                      const d = allRankings[s.id]?.[sym]
-                      return d != null && d.cagr != null && d.winRate != null && d.maxDD != null
-                    })
-                    const coverageCount = stratsWithData.length
-                    const coverageTotal = enabledStrats.length
-                    // Cobertura tiene sentido sobre todo en la vista TOP (considera todas las estrategias);
-                    // en la vista activa solo cuenta la estrategia activa, así que ahí no mostramos el tooltip.
-                    const showCoverage = metricsView === 'top' && coverageTotal > 0 && coverageCount > 0 && coverageCount < coverageTotal
-                    let coverageTip
-                    if (showCoverage) {
-                      const missing = enabledStrats
-                        .filter(s => !allRankings[s.id]?.[sym] || allRankings[s.id][sym].cagr == null)
-                        .map(s => s.name)
-                      const missingTxt = missing.length > 10
-                        ? `${missing.slice(0, 10).join(', ')} y ${missing.length - 10} más`
-                        : missing.join(', ')
-                      coverageTip =
-                        `Score calculado con ${coverageCount} de ${coverageTotal} estrategias habilitadas.\n` +
-                        `Las demás sí se ejecutaron, pero generaron menos operaciones que el mínimo configurado y por eso no cuentan.\n` +
-                        `Suele deberse a que las reglas de esas estrategias se cumplen pocas veces en este activo, o a que el activo tiene poco histórico de cotización.\n` +
-                        `Es normal y no indica ningún error.\n` +
-                        `No cualifican: ${missingTxt}`
-                    }
-                    return (
-                      <td title={coverageTip} style={{
-                        ...TD(), textAlign: 'right', fontWeight: 600,
-                        borderLeft: `2px solid ${P.borderStrong}`, borderRight: `1px solid ${P.border}`,
-                        color: scoreFg(sh),
-                      }}>
-                        {sh != null
-                          ? <>{fmt(sh, 1)}%{showCoverage && <span style={{ marginLeft: 2, fontSize: 9, color: P.textMuted }}>ⓘ</span>}</>
-                          : <span style={{ color: P.textMuted }}>—</span>}
-                      </td>
-                    )
-                  })()}
-
-                  {/* Score completo — guardado en DB */}
-                  {(()=>{
-                    const sc = datos.scoreMetSeñ ?? null
-                    return (
-                      <td style={{
-                        ...TD(), textAlign: 'right', fontWeight: 600,
-                        borderLeft: `1px solid ${P.border}`, borderRight: `2px solid ${P.borderStrong}`,
-                        color: scoreFg(sc),
-                      }}>
-                        {sc != null
-                          ? <>{fmt(sc, 1)}%</>
-                          : <span style={{ color: P.textMuted }}>—</span>}
-                      </td>
-                    )
-                  })()}
-
-                  {/* CAGR */}
-                  <td style={{
-                    ...TD(), background: cagrBg(displayM?.cagr), color: cagrFg(displayM?.cagr),
-                    textAlign: 'right', fontWeight: 600,
-                    borderLeft: `2px solid ${P.borderStrong}`, borderRight: `1px solid ${P.border}`,
-                  }}>
-                    {displayM?.cagr != null ? `${fmt(displayM.cagr, 1)}%`
-                      : <span style={{ color: P.textMuted }}>—</span>}
-                  </td>
-
-                  {/* PROFIT € */}
-                  {(()=>{
-                    const pv = displayM?.profit ?? null
-                    const pColor = pv == null ? P.textMuted : pv >= 0 ? '#1a5c30' : '#8b1a1a'
-                    const pFmt = pv == null ? null : (pv >= 0 ? '+' : '') + fmt(pv, 0) + ' €'
-                    return (
-                      <td title="Ganancia/pérdida simple total acumulada en € con esta estrategia sobre este activo · modo Simple (sin reinversión)"
-                        style={{ ...TD(), textAlign: 'right', fontWeight: 600, borderRight: `1px solid ${P.border}`, color: pColor }}>
-                        {pFmt ? pFmt : <span style={{ color: P.textMuted }}>—</span>}
-                      </td>
-                    )
-                  })()}
-
-                  {/* WinRate */}
-                  <td style={{
-                    ...TD(), color: wrFg(displayM?.winRate),
-                    textAlign: 'right', fontWeight: 600, borderRight: `1px solid ${P.border}`,
-                  }}>
-                    {displayM?.winRate != null ? `${fmt(displayM.winRate, 0)}%`
-                      : <span style={{ color: P.textMuted }}>—</span>}
-                  </td>
-
-                  {/* MaxDD */}
-                  <td style={{
-                    ...TD(), background: ddBg(displayM?.maxDD), color: ddFg(displayM?.maxDD),
-                    textAlign: 'right', fontWeight: 600, borderRight: `1px solid ${P.border}`,
-                  }}>
-                    {displayM?.maxDD != null ? `-${fmt(Math.abs(displayM.maxDD), 1)}%`
-                      : <span style={{ color: P.textMuted }}>—</span>}
-                  </td>
-
-                  {/* Ops */}
-                  <td style={{
-                    ...TD(), color: P.textSec, textAlign: 'right',
-                    borderRight: `2px solid ${P.borderStrong}`,
-                  }}>
-                    {displayM?.trades != null ? Math.round(displayM.trades)
-                      : <span style={{ color: P.textMuted }}>—</span>}
-                  </td>
-
-                  {/* Estrategia — nombre truncado con tooltip */}
-                  <td style={{
-                    ...TD(), borderLeft: `2px solid ${P.borderStrong}`,
-                    maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                  }} title={displayStratName || undefined}>
-                    {displayStratName
-                      ? <span style={{ color: P.text, fontWeight: 600 }}>{displayStratName}</span>
-                      : <span style={{ color: P.textMuted }}>—</span>}
-                  </td>
-
-                  {/* Actualizado */}
-                  <td style={{ ...TD(), textAlign: 'center', fontSize: 11, color: '#5a8aaa' }}>
-                    {datos?.updatedAt
-                      ? new Date(datos.updatedAt).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: '2-digit' })
-                      : <span style={{ color: P.textMuted }}>—</span>}
-                  </td>
-
-                  {/* Temporalidad — badge coloreado */}
-                  <td style={{ ...TD(), textAlign: 'center' }}>
-                    {(displayStratName || displayM) ? (
-                      <span style={{
-                        ...(displayIntervalo === 'semanal' ? P.badgeSemanal : P.badgeDiario),
-                        fontFamily: MONO, fontSize: 10,
-                        padding: '2px 7px', borderRadius: 4,
-                        display: 'inline-block',
-                        border: `1px solid ${displayIntervalo === 'semanal' ? P.badgeSemanal.border : P.badgeDiario.border}`,
-                      }}>
-                        {displayIntervalo === 'semanal' ? 'Semanal' : 'Diario'}
-                      </span>
-                    ) : <span style={{ color: P.textMuted }}>—</span>}
-                  </td>
-
                   {/* Eliminar — stop propagation para no abrir editor */}
                   {onDeleteItem && (
                     <td style={{ ...TD(), textAlign: 'center', width: 42 }} onClick={e => e.stopPropagation()}>
@@ -1926,7 +1008,7 @@ export default function WatchlistManager({
 
             {sorted.length === 0 && (
               <tr>
-                <td colSpan={onDeleteItem ? 15 : 14}
+                <td colSpan={COL_WIDTHS.length}
                   style={{ ...TD(), textAlign: 'center', color: P.textMuted, padding: '32px' }}>
                   Sin activos para los filtros aplicados
                 </td>

@@ -28,7 +28,6 @@ const EMA = { tipo: 'editor', motor: 1, formato: 1, nombre: 'EMA2', stops: [{ id
         if (o.falla && s.includes(o.falla)) return { ok: false, status: 500, json: async () => ({}) }
         if (s.includes('backtesting_combinaciones?clave=like.')) { const e = decodeURIComponent(s.split('like.')[1]).replace('*', ''); b.combis = b.combis.filter(c => !c.clave.startsWith(e)); return J(null, 204) }
         if (s.includes('strategies?id=eq.')) return J([{ id: s.split('eq.')[1] }])
-        if (s.includes('ranking_results?strategy_id=eq.')) return J([], 204)   // §291: antes, su ranking de la Watchlist
       }
       if (m !== 'GET' && !s.includes('builder_pestanas')) b.escritos.push(s)
       if (s.includes('builder_pestanas')) return m === 'POST' ? J(null, 201) : J([{ planes: b.planes.map(p => p.id) }])
@@ -57,7 +56,7 @@ const EMA = { tipo: 'editor', motor: 1, formato: 1, nombre: 'EMA2', stops: [{ id
   ok(!b.borrados.length && m.raiz.busca(n => n.getAttribute('aria-selected') === 'true')?.getAttribute('data-pestana') === 'g5', '«Abrir el plan»: lo abre y no borra nada'); m.quita(); await D.espera(5)
   b = base({ combis: [combi('ndx_todo'), combi('ndx_vol_10')] }); m = D.monta(h(BP, props()), RDC); await D.espera(LARGO)
   D.pulsa(q(m, 'data-borrar-estrategia', 'e1')); await D.espera(5); D.pulsa(q(m, 'data-boton', 'si-borrar-estrategia')); await D.espera(LARGO)
-  ok(b.borrados.join(' ') === 'ranking_results?strategy_id=eq.e1 strategies?id=eq.e1 backtesting_combinaciones?clave=like.e1%7C*' && !b.combis.length, '§291: primero su ranking de la Watchlist, luego la estrategia y luego sus resultados')
+  ok(b.borrados.join(' ') === 'strategies?id=eq.e1 backtesting_combinaciones?clave=like.e1%7C*' && !b.combis.length, 'primero la estrategia y luego sus resultados')
   ok(b.planes.length === 1 && !b.escritos.length, 'el plan no se toca')
   ok(!m.raiz.busca(n => n.getAttribute('data-fila-estrategia') === 'e1'), 'y la fila desaparece'); m.quita(); await D.espera(5)
   // Sin resultados ni planes.

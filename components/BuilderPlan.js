@@ -548,7 +548,7 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
   useEffect(() => { if (vistasPendientes) vistasPendientes.split(',').forEach(cargaVista) }, [vistasPendientes, vistasScr])
   const nombreVistaDe = (u) => u === UNIVERSO_NDX ? NOMBRE_NDX : universoDatos[u]?.nombre || vistasScr?.find(x => String(x.id) === String(idDeVista(u)))?.nombre || '…'
   // §335: lo que se pide (con listas, la petición de candidatos de cada pieza; motivo: por qué todavía no se puede pedir).
-  const pet = useMemo(() => peticionesCartera({ a, estrategiaDe, wlData: datosLista?.wlData || {}, universoDatos }), [a, estrategiaDe, datosLista?.wlData, universoDatos])
+  const pet = useMemo(() => peticionesCartera({ a, estrategiaDe, universoDatos }), [a, estrategiaDe, universoDatos])
   const motivoCalc = pet.motivo
   const eligiendo = false   // §335: ya no se pregunta «¿Cómo quieres invertir?» (la cartera nueva empieza vacía, con «＋ Añadir»)
   const clave = !actual || errores.length || motivoCalc ? null : JSON.stringify({ plan: pet.plan, ...(pet.cuerpoLista ? { cuerpoLista: pet.cuerpoLista } : {}), ...(pet.cuerposLista ? { cuerposLista: pet.cuerposLista } : {}) })
@@ -599,7 +599,7 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
   }, [claveRevesDatos])
   const datosRev = claveRevesDatos ? revesDatos[claveRevesDatos] : null
   const udRev = useMemo(() => datosRev && !datosRev.error ? { ...universoDatos, [universoLista]: datosRev } : null, [datosRev, universoDatos, universoLista])
-  const petRev = useMemo(() => udRev && enLista ? peticionesCartera({ a, estrategiaDe, wlData: datosLista?.wlData || {}, universoDatos: udRev }) : null, [udRev, enLista, a, estrategiaDe, datosLista?.wlData])   // §335
+  const petRev = useMemo(() => udRev && enLista ? peticionesCartera({ a, estrategiaDe, universoDatos: udRev }) : null, [udRev, enLista, a, estrategiaDe])   // §335
   const distintosRev = datosRev && !datosRev.error && plan?.periodo ? cuentaVista(datosRev.semanas, plan.periodo.desde, plan.periodo.hasta).distintos : 0
   const motivoReves = !revesOk ? null : !datosRev ? 'Leyendo la vista con el filtro al revés…' : datosRev.error
     || (distintosRev > MAX_VALORES_PLAN_VISTA ? 'No se calcula: con ese filtro al revés pasan ' + distintosRev + ' valores distintos en el periodo y como mucho caben ' + MAX_VALORES_PLAN_VISTA + '.' : null)
@@ -883,7 +883,7 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
   const peticionComparar = (f) => {
     const r = ajustesDeCartera(f.plan)
     if (!r.a) return { motivo: r.avisos[0] || 'Este plan no se puede calcular.' }
-    const pc = peticionesCartera({ a: r.a, estrategiaDe, wlData: datosLista?.wlData || {}, universoDatos })
+    const pc = peticionesCartera({ a: r.a, estrategiaDe, universoDatos })
     if (pc.motivo) return { motivo: pc.motivo }
     const e = validaPlan(pc.plan); if (e.length) return { motivo: e.join(' ') }
     const cu = { plan: pc.plan, ...(pc.cuerpoLista ? { cuerpoLista: pc.cuerpoLista } : {}), ...(pc.cuerposLista ? { cuerposLista: pc.cuerposLista } : {}) }
@@ -901,7 +901,7 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
   // §275: con una vista del screener, su lista de cada lunes (la misma carga que en la pestaña).
   const vistasComp = [...new Set(filasComp.map(f => piezaDe(f.plan)).filter(x => x?.donde === 'lista' && esUniversoVista(x.lista?.universo)).map(x => x.lista.universo))].filter(u => !universoDatos[u]).join(',')
   useEffect(() => { if (vistasComp) vistasComp.split(',').forEach(cargaVista) }, [vistasComp, vistasScr])
-  const peticionesComp = useMemo(() => filasComp.map(f => ({ id: f.id, ...peticionComparar(f) })), [filasComp, estrategias, universoDatos, datosLista?.wlData])
+  const peticionesComp = useMemo(() => filasComp.map(f => ({ id: f.id, ...peticionComparar(f) })), [filasComp, estrategias, universoDatos])
   const clavesComp = JSON.stringify(peticionesComp.map(p => [p.id, p.clave || p.motivo]))
   // Cada plan, a la vez; lo ya calculado (aquí o en su pestaña con la misma petición) no se repite.
   useEffect(() => {

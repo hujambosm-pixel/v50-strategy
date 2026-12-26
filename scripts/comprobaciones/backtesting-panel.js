@@ -37,7 +37,6 @@ function estado() {
   const strats = uno([[], ['e1'], ['e2', 'e1'], ['e1', 'e2', '__portfolio__'], ['e1', 'e2', 'e3', 'e4']])
   const mcSelected = uno([[], ['AAPL'], ['AAPL', 'MSFT', 'NVDA'], WATCH.map(w => w.symbol).filter((s, i, a) => a.indexOf(s) === i)])
   const pesos = {}; for (const s of mcSelected) if (azar() < 0.8) pesos[s] = uno(['25', 10, '33.3', '', 0, 50])
-  const ranking = {}; for (const s of algunos(['AAPL', 'MSFT', 'NVDA', 'ASML', 'TSLA'])) ranking[s] = { rank: uno([1, 2, 3, 7, 15]) }
   return {
     mcAssumedStopPct: uno([8, 5.5]), mcCalculoPrioridad: uno([1, 2]), mcCriterioUso: uno(['desempate', 'filtro']), mcMaxAccumRisk: uno([6, 20]),
     mcMaxPortfolioPct: uno([25, 40]), mcMaxPosiciones: uno([1, 4, 20]), mcMode: uno(['slots', 'compartido', 'concentrado', 'positionsizing', 'custom', 'raro']),
@@ -48,7 +47,7 @@ function estado() {
     currentStratId: uno(['e1', 'e2', null]), mcPortfolioTipOpen: azar() < 0.3, strLoading: azar() < 0.15, strategies: uno([[], ESTRATEGIAS, ESTRATEGIAS.slice(0, 2)]),
     mcSelected, mcWeights: pesos, mcUniversoDatos: uno([{}, { ndx_vol_10: { error: 'x' } }]),
     mcListFilter: uno(['', '', 'Tecnológicas', 'Pagos']), mcOnlyFavs: azar() < 0.3, mcSearch: uno(['', '', 'a', 'APPLE', 'zz']),
-    rankingData: ranking, watchlist: uno([WATCH, WATCH.slice(0, 3), []]), wlLists: [{ id: 'l1', name: 'Tecnológicas' }, { id: 'l2', name: 'Pagos' }],
+    rankingData: {}, watchlist: uno([WATCH, WATCH.slice(0, 3), []]), wlLists: [{ id: 'l1', name: 'Tecnológicas' }, { id: 'l2', name: 'Pagos' }],
   }
 }
 // Los «set…» graban lo que reciben; las funciones (p. ej. s => ({...s, mode: !s.mode})) se aplican sobre el valor de antes.
@@ -144,11 +143,11 @@ const pieza = (raiz, nombre) => fs.existsSync(path.join(raiz, 'components/backte
   {
     const W = [{ symbol: 'TEF', name: 'Telefónica', list_ids: [] }, { symbol: 'ELT', name: 'Elite Corp', list_ids: [] }, { symbol: 'AAPL', name: 'Apple Inc.', list_ids: [] }]
     const base = { ...estado(), mcSelected: [], mcListFilter: '', mcOnlyFavs: false, mcUniverso: 'manual', watchlist: W }
-    const ve = (busca, ranking = {}) => renderToString(React.createElement(pieza(RAIZ, 'SelectorValores'), conSetters({ ...base, mcSearch: busca, rankingData: ranking }, [])))
-    const a = ve('telefonica'), b = ve('ÉLITE'), c = ve('', { AAPL: { rank: 7 }, TEF: {}, ELT: { rank: null } })
-    const bien = a.includes('Telefónica') && !a.includes('Apple') && b.includes('Elite Corp') && !b.includes('Telefónica') && !c.includes('undefined') && !c.includes('#null') && c.includes('#7')
+    const ve = (busca) => renderToString(React.createElement(pieza(RAIZ, 'SelectorValores'), conSetters({ ...base, mcSearch: busca }, [])))
+    const a = ve('telefonica'), b = ve('ÉLITE'), c = ve('')
+    const bien = a.includes('Telefónica') && !a.includes('Apple') && b.includes('Elite Corp') && !b.includes('Telefónica') && !c.includes('undefined') && c.indexOf('Apple') < c.indexOf('Elite') && c.indexOf('Elite') < c.indexOf('Telefónica')
     if (!bien) fallos++
-    out(`${bien ? 'OK ' : 'MAL'} buscador sin acentos («telefonica» → Telefónica, «ÉLITE» → Elite Corp) y sin «#undefined» (AAPL #7; TEF y ELT sin puesto)`)
+    out(`${bien ? 'OK ' : 'MAL'} buscador sin acentos («telefonica» → Telefónica, «ÉLITE» → Elite Corp) y los valores por orden alfabético`)
   }
   out(`backtesting-panel: ${casos} montajes, ${pulsaciones / 2} pulsaciones por versión, fallos: ${fallos}`)
   process.exit(fallos ? 1 : 0)
