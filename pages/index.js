@@ -21,6 +21,7 @@ import { supabase } from '../lib/supabaseClient'
 import { fetchConditions, lsGetConds, lsSaveConds, COND_LS_KEY } from '../lib/conditions'
 import CandleChart from '../components/CandleChart'
 import VentanaIndicadores from '../components/VentanaIndicadores'
+import BotonCondiciones from '../components/BotonCondiciones'   // §445
 import { BotonReplay, BotonDiana, VentanaReplay, BarraReplay, VentanaSenal, VentanaCambioVelas } from '../components/Replay'   // §226: modo Replay del gráfico grande
 import { FilaVelas, BotonBarra, DesplegableBuscador, SOLO_VER } from '../components/BarraGrafico'
 import { velasParaVer } from '../lib/velasHoras'   // §413: ver el gráfico con velas de 15m, 1h, 4h y mensuales   // §395: la barra de arriba con color; §396: la estrategia activa con buscador
@@ -58,7 +59,7 @@ import { listasParaBuscar, reglasDeReparto, intervaloDe, DESDE as BUSCAR_DESDE, 
 import { esUniversoBt, cargaUniversoBt, estadoUniversoBt, esUniversoConLista } from '../lib/universoBacktesting'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1517'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1518'.replace('Trading Simulator ','')
 // memo: una vez montada, la pantalla 🎯 se queda montada (oculta) al cambiar de sección; así no se vuelve a pintar
 // con cada render de la página mientras sus props no cambien (todas son estables: estado, apiFetch y onProbarOptimiza).
 const OptimizacionPanelMemo = memo(OptimizacionPanel)
@@ -2071,10 +2072,14 @@ export default function Home() {
     if(v.startsWith('e:')) setSenalReplay({tipo:'estrategia',id:v.slice(2)}) }
   // §396: la ★ de la fila de velas de arriba: en el Replay, la de la estrategia de la SEÑAL (sin estrategia, ninguna); fuera, la de la activa.
   const _estrSenal=replay&&senalReplay?.tipo==='estrategia'?estrategiasSenalReplay.find(x=>String(x.id)===String(senalReplay.id)):null
+  // §445: las condiciones del gráfico (el botón «⚙ 10 años · 10.000 €» de las dos barras). Cada cambio se guarda en los ajustes, como siempre.
+  const _cond=f=>v=>{indCondTocadaRef.current=true;f(v)}
+  const condicionesGrafico={modo:indPeriodMode,setModo:_cond(setIndPeriodMode),years,setYears:_cond(setYears),desde:indDesde,setDesde:_cond(setIndDesde),hasta:indHasta,setHasta:_cond(setIndHasta),
+    capitalIni,setCapitalIni:_cond(setCapitalIni),comisiones:indComisiones,setComisiones:setComisionesUsuario}
   const velasBarra=replay?{porDefecto:_estrSenal?velasPorDefecto(_estrSenal):null,nombre:_estrSenal?.name||''}:{porDefecto:temporalidadEstrategia,nombre:_estrActiva?.name||''}
   const opcionesEstrategiaActiva=useMemo(()=>{ const xs=(strategies||[]).filter(s=>s.enabled!==false), tj=xs.filter(s=>esDefinicionEditor(s.definition)), cd=xs.filter(s=>!esDefinicionEditor(s.definition))
     const op=(s,g)=>({valor:s.id,texto:s.name||'—',grupo:g,nota:({diario:'diarias',semanal:'semanales'})[velasPorDefecto(s)]||'sin velas por defecto',apagada:g==='De código'})
-    return [...tj.map(s=>op(s,'De tarjetas')),...cd.map(s=>op(s,'De código'))] },[strategies])
+    return [{valor:'',texto:'Sin estrategia',nota:'solo el gráfico'},...tj.map(s=>op(s,'De tarjetas')),...cd.map(s=>op(s,'De código'))] },[strategies])
   const barraSenalReplay=(()=>{ const ff=fechasSenalReplay, err=ff&&!Array.isArray(ff)?ff.error:null
     const cond=senalReplay?.tipo==='condicion'||senalReplay?.tipo==='pasos'
     return { elegida:senalReplay?(cond?'cond':'e:'+senalReplay.id):'', onElige:eligeSenalReplay, onSiguiente:()=>saltaSenalReplay(1), onAnterior:()=>saltaSenalReplay(-1),
@@ -3504,6 +3509,11 @@ export default function Home() {
     }
   },[wlData]) // eslint-disable-line
 
+  const velasSolasRef=useRef(null)
+  // §445: «Sin estrategia» en el desplegable del gráfico: se recuerda (si no, al recargar volvía la de antes).
+  const sinEstrategia=()=>{ stopStrategy(); guardaEstrategiaActiva(null) }
+  // §445: sin estrategia, cambiar de valor, de velas o de periodo vuelve a pedir las velas (antes el gráfico se quedaba en el valor anterior).
+  useEffect(()=>{ if(!currentStratId&&result?.isBareChart) cargaVelasSolas() },[simbolo,estrategiaIntervalo,years,indPeriodMode,indDesde])   // eslint-disable-line
   function stopStrategy({skipDebounce=true}={}) {
     if(skipDebounce) skipNextRunRef.current = true
     setResult(null)
@@ -3517,11 +3527,16 @@ export default function Home() {
       delete s.defaultStrategyId
       localStorage.setItem('v50_settings', JSON.stringify(s))
     } catch(_) {}
-    // Cargar velas limpias del símbolo activo sin backtest
-    fetch(`/api/chartdata?symbol=${encodeURIComponent(simbolo)}&years=${years}`)
+    cargaVelasSolas('diario')
+  }
+  // Las velas del símbolo activo, sin estrategia (con las velas y el periodo elegidos; §445).
+  function cargaVelasSolas(iv=estrategiaIntervalo) {
+    const n=indPeriodMode==='range'?Math.max(1,Math.ceil((Date.now()-new Date(indDesde))/31557600000)):years
+    const pedido=velasSolasRef.current={}
+    fetch(`/api/chartdata?symbol=${encodeURIComponent(simbolo)}&years=${n}${iv==='semanal'?'&intervalo=semanal':''}`)
       .then(r => r.json())
       .then(data => {
-        if (Array.isArray(data) && data.length) {
+        if (pedido===velasSolasRef.current && !currentStratIdRef.current && Array.isArray(data) && data.length) {
           savedRangeRef.current=null   // reset zoom so recentMonths is applied on new load
           isNewResultRef.current=true  // tell CandleChart to ignore savedRange on first mount
           setChartViewFull(false)
@@ -4266,9 +4281,9 @@ export default function Home() {
   },[])
 
   // ── Persistir estrategia activa en localStorage + Supabase al cambiar ──
-  useEffect(()=>{
-    if(!currentStratId) return
-    try{const _s=JSON.parse(localStorage.getItem('v50_settings')||'{}');_s.defaultStrategyId=currentStratId;localStorage.setItem('v50_settings',JSON.stringify(_s))}catch(_){}
+  useEffect(()=>{ if(currentStratId) guardaEstrategiaActiva(currentStratId) },[currentStratId])   // eslint-disable-line
+  function guardaEstrategiaActiva(id){
+    try{const _s=JSON.parse(localStorage.getItem('v50_settings')||'{}');_s.defaultStrategyId=id;localStorage.setItem('v50_settings',JSON.stringify(_s))}catch(_){}
     const uid=getUidFromJwt()
     if(!uid) return
     ;(async()=>{
@@ -4279,11 +4294,11 @@ export default function Home() {
         await fetch(`${getSupaUrl()}/rest/v1/user_settings?user_id=eq.${uid}`,{
           method:'PATCH',
           headers:{...getSupaH(),'Content-Type':'application/json','Prefer':'return=minimal'},
-          body:JSON.stringify({settings:{...prev,defaultStrategyId:currentStratId}})
+          body:JSON.stringify({settings:{...prev,defaultStrategyId:id}})
         })
       }catch(_){}
     })()
-  },[currentStratId])
+  }
 
   // ── Eliminar estrategia ──
   const deleteStrategy=useCallback(async(id)=>{
@@ -5876,7 +5891,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1517</title>
+        <title>Trading Simulator V9.1518</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -5965,7 +5980,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1517
+            <span className="dot"/>Trading Simulator V9.1518
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}
@@ -7627,9 +7642,10 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                         )}
                         {/* §395: las velas (★ = las de la estrategia activa por defecto; ámbar = otras) y los botones con color, como TradingView */}
                         <FilaVelas valor={ivRep} enReplay={!!replay} porDefecto={velasBarra.porDefecto} nombre={velasBarra.nombre} onCambia={cambiaVelasBarra} soloVer={listaSoloVer}/>
-                        {!replay&&<DesplegableBuscador tipo="est" data="estrategia-activa" opciones={opcionesEstrategiaActiva} elegida={currentStratId} etiqueta={_estrActiva?.name||stratName} vacio="Elige una estrategia"
+                        {!replay&&<DesplegableBuscador tipo="est" data="estrategia-activa" opciones={opcionesEstrategiaActiva} elegida={currentStratId||''} etiqueta={_estrActiva?.name||stratName} vacio="Sin estrategia"
                           title="Estrategia activa: la que se dibuja en el gráfico y ordena la Watchlist. Pulsa para cambiarla (puedes escribir para buscar)" placeholder="Escribe para buscar una estrategia…"
-                          onElige={id=>{ if(String(id)===String(currentStratId)) return /* §444: ya está puesta; volver a cargarla vaciaba el gráfico */; const s=(strategies||[]).find(x=>String(x.id)===String(id)); if(s) loadStrategy(s) }}/>}
+                          onElige={id=>{ if(!id){ if(currentStratId) sinEstrategia(); return } if(String(id)===String(currentStratId)) return /* §444: ya está puesta; volver a cargarla vaciaba el gráfico */; const s=(strategies||[]).find(x=>String(x.id)===String(id)); if(s) loadStrategy(s) }}/>}
+                        {!replay&&<BotonCondiciones condiciones={condicionesGrafico} filtros={filtrosSafe} setFiltros={setFiltros} avisoFiltros={avisoFiltrosIndiv} semanal={estrategiaIntervalo==='semanal'}/>}
                         {/* 📈 Indicadores (§212): ventana con grupos y buscador para añadirlos al gráfico */}
                         <BotonBarra tipo="ind" onClick={()=>setVentanaInd(true)} data-boton-indicadores=""
                           title="Añadir indicadores al gráfico (medias, Bollinger, RSI, MACD, volumen)">Indicadores</BotonBarra>
@@ -7847,9 +7863,10 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                         </span>
                         {/* §395: las velas (★ = las de la estrategia activa por defecto; ámbar = otras) y los botones con color, como TradingView */}
                         <FilaVelas valor={ivRep} enReplay={!!replay} porDefecto={velasBarra.porDefecto} nombre={velasBarra.nombre} onCambia={cambiaVelasBarra} soloVer={listaSoloVer}/>
-                        {!replay&&<DesplegableBuscador tipo="est" data="estrategia-activa" opciones={opcionesEstrategiaActiva} elegida={currentStratId} etiqueta={_estrActiva?.name||stratName} vacio="Elige una estrategia"
+                        {!replay&&<DesplegableBuscador tipo="est" data="estrategia-activa" opciones={opcionesEstrategiaActiva} elegida={currentStratId||''} etiqueta={_estrActiva?.name||stratName} vacio="Sin estrategia"
                           title="Estrategia activa: la que se dibuja en el gráfico y ordena la Watchlist. Pulsa para cambiarla (puedes escribir para buscar)" placeholder="Escribe para buscar una estrategia…"
-                          onElige={id=>{ if(String(id)===String(currentStratId)) return /* §444: ya está puesta; volver a cargarla vaciaba el gráfico */; const s=(strategies||[]).find(x=>String(x.id)===String(id)); if(s) loadStrategy(s) }}/>}
+                          onElige={id=>{ if(!id){ if(currentStratId) sinEstrategia(); return } if(String(id)===String(currentStratId)) return /* §444: ya está puesta; volver a cargarla vaciaba el gráfico */; const s=(strategies||[]).find(x=>String(x.id)===String(id)); if(s) loadStrategy(s) }}/>}
+                        {!replay&&<BotonCondiciones condiciones={condicionesGrafico} filtros={filtrosSafe} setFiltros={setFiltros} avisoFiltros={avisoFiltrosIndiv} semanal={estrategiaIntervalo==='semanal'}/>}
                         {/* 📈 Indicadores (§212): ventana con grupos y buscador para añadirlos al gráfico */}
                         <BotonBarra tipo="ind" onClick={()=>setVentanaInd(true)} data-boton-indicadores=""
                           title="Añadir indicadores al gráfico (medias, Bollinger, RSI, MACD, volumen)">Indicadores</BotonBarra>

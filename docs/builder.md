@@ -5075,3 +5075,11 @@ Visto por Sergi (26/12): al elegir una estrategia de MACD en el gráfico (Watchl
 - Se calculan con las velas de antes del periodo, así que valen desde la primera vela. Nada se dibuja dos veces y los indicadores añadidos a mano no se tocan.
 - Solo dibujo: ninguna cifra cambia. Prueba: `indicadores-estrategia.js`.
 - Y elegir en ese desplegable la estrategia que ya estaba puesta ya no deja el gráfico en «Cargando datos…» (fallo de antes): no hace nada.
+
+## §445 — Las condiciones del gráfico, a la vista («⚙ 10 años · 10.000 €») y «Sin estrategia»
+
+Primer paso para retirar «Backtest de un valor» (decidido con Sergi el 26/12, boceto optimizacion-validar.html). Su capital, periodo, comisiones y filtros mandaban también en la Watchlist y en Risk Mgmt, donde no se veían.
+
+- `components/BotonCondiciones.js`: botón en las dos barras del gráfico, junto a la estrategia (no en el Replay). Dice periodo y capital siempre; en ámbar «· N filtros» si hay alguno encendido. Al pulsarlo, las piezas de siempre: CondicionesSimulacion (prop `siempreAbierto`, sin temporalidad, que está en la fila de velas) y los dos FiltrosPanel. Mismo estado y mismo guardado que antes: ninguna cifra cambia.
+- «Sin estrategia», la primera del desplegable verde: solo el gráfico. Se recuerda al recargar. Arreglado de paso: sin estrategia, cambiar de valor, de velas o de periodo no cambiaba las velas.
+- Prueba: `boton-condiciones.js`.

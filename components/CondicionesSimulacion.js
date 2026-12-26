@@ -110,20 +110,21 @@ export default function CondicionesSimulacion({
   temporalidadEstrategia = null,
   // «CONDICIONES DE LA SIMULACIÓN» no cabe en la barra lateral y se cortaba.
   titulo = 'CONDICIONES SIMULACIÓN', variant = 'mc', claveLs = null,
+  siempreAbierto = false,   // §445: en el botón de condiciones del gráfico, sin cabecera que plegar
 }) {
   const padX = variant === 'panel' ? 10 : 12
   const explorando = !!(temporalidadEstrategia && temporalidad && temporalidadEstrategia !== temporalidad)
   // En el primer render SIEMPRE contraido, aunque localStorage diga lo contrario: el servidor no
   // tiene localStorage, y arrancar con un valor distinto del suyo rompe la hidratación de React.
   // El efecto lo abre justo después si estaba abierto.
-  const [abierto, setAbierto] = useState(false)
+  const [abierto, setAbierto] = useState(siempreAbierto)
   useEffect(() => { if (leeAbierto(claveLs)) setAbierto(true) }, [claveLs])
   const pliega = () => { const v = !abierto; setAbierto(v); guardaAbierto(claveLs, v) }
   const resumen = resumenCondiciones({ modo, years, desde, hasta, capitalIni, temporalidad, comisiones })
   return (
     <div style={{ flexShrink: 0, borderBottom: '1px solid var(--border)',
                   padding: `10px ${padX}px`, display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div onClick={pliega}
+      {!siempreAbierto && <div onClick={pliega}
         title={abierto ? 'Pulsar para contraer' : 'Pulsar para desplegar y cambiar las condiciones'}
         style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', minWidth: 0 }}>
         <span style={{ fontFamily: MONO, fontSize: 9, color: '#4a7a9a', width: 10, flexShrink: 0 }}>
@@ -145,7 +146,7 @@ export default function CondicionesSimulacion({
             {resumen}
           </span>
         )}
-      </div>
+      </div>}
 
       {abierto && (<>
       {setCapitalIni && (
