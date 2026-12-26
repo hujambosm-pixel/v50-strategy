@@ -73,8 +73,7 @@ export function peticionPorDentro({ a, estrategia, wlData = {}, universoDatos = 
   const cfg = cfgBaseMc({ emaR: P.emaR, emaL: P.emaL, years: null, capitalIni: capital, fromDate: per.desde, toDate: per.hasta,
     tipoStop: P.tipoStop, atrP: P.atrP, atrM: P.atrM, sinPerdidas: P.sinPerdidas, reentry: P.reentry, tipoFiltro: P.tipoFiltro, sp500EmaR: P.sp500EmaR, sp500EmaL: P.sp500EmaL, tipoCapital: P.mcCapital,
     riskPerTrade: l.riskPerTrade, maxPortfolioPct: l.maxPortfolioPct, maxAccumRisk: l.maxAccumRisk, assumedStopPct: l.assumedStopPct, maxPosiciones: l.maxPosiciones, prioridad: l.prioridad, criterioUso: l.criterioUso,
-    momentumN: l.momentumN, rsWindow: l.rsWindow, rsGateThr: l.rsGateThr, momGateThr: l.momGateThr, proxGateThr: l.proxGateThr, calculoPrioridad: l.calculoPrioridad,
-    scoreMap: Object.fromEntries(simbolos.map(sym => [sym, wlData?.[sym.toUpperCase()]?.active?.scoreMetricas ?? null])) })
+    momentumN: l.momentumN, rsWindow: l.rsWindow, rsGateThr: l.rsGateThr, momGateThr: l.momGateThr, proxGateThr: l.proxGateThr, calculoPrioridad: l.calculoPrioridad })
   const isNoStrategy = (estrategia.name || '').includes('No Strategy'), comisiones = comisionesDePlan(costesDe(a))
   const intervalo = intervaloDe(a, estrategia)
   // §150: con filtros del plan, el Backtesting calcula con la ESTRATEGIA EFECTIVA (la foto + las filas del plan, con o sin sus filtros

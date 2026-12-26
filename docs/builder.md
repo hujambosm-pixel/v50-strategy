@@ -5175,3 +5175,11 @@ dinero, compra solo lo que entra. Antes compraba solo hasta «máx. N» posicion
   «Validar» si pesa ≥ 25 % al final de «Mantener la lista», con lo que habría dado sin ella. Solo avisa: por decisión de Sergi (26/12) la app no recorta ni
   rebalancea dentro de una lista, salvo que algún día lo diga el plan (opción aparte, sin hacer).
 - Ninguna cifra cambia.
+
+## §454 — Fuera la prioridad «Ranking por métricas» y el recálculo diario de las notas antiguas
+
+- «Criterio de entrada» (Backtesting y planes con lista) ya no ofrece «Ranking por métricas (sesgo futuro)»: ordenaba compras del pasado con una nota de hoy.
+  Quitada también del cálculo y de la petición (`scoreMap`). Unos ajustes viejos que la llevaran pasan a «Alfabético» (`mergeAsignacionMc`). Ningún plan la usaba.
+- Al abrir la app ya no se recalculan las notas del ranking antiguo (ni su ajuste en Configuración › Ranking). A mano se siguen calculando en el mantenimiento
+  de la Watchlist; `ranking_results` no se toca. Quedan usándolas: ese mantenimiento y el orden de los valores en el selector de Backtesting y planes.
+- Ninguna cifra cambia con los demás criterios.

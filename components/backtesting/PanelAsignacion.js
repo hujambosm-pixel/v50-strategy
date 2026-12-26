@@ -103,16 +103,15 @@ export default function PanelAsignacion({ mcAssumedStopPct, mcCalculoPrioridad, 
           {/* Prioridad de entrada */}
           <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:mcPrioridad==='momentum'?4:0}}>
             <span style={{display:'inline-flex',alignItems:'center',gap:3}}>
-              <span title="Criterio para decidir qué activo entra primero cuando hay más señales simultáneas que slots disponibles. 'Score completo' combina rendimiento histórico + condiciones actuales del mercado (configurable en Ajustes → Ranking)"
+              <span title="Criterio para decidir qué activo entra primero cuando hay más señales simultáneas que slots disponibles."
                 style={{fontSize:9,color:'#4a6a88',cursor:'help',textDecoration:'underline dotted'}}>
                 Criterio de entrada
               </span>
               <Tip id="multicarteraDesempate"/>
             </span>
-            <select value={mcPrioridad} onChange={e=>{const v=e.target.value;setMcPrioridad(v);if(v==='alfabetico'||v==='score_metricas'||v==='ranking')setMcCriterioUso('desempate')}}
+            <select value={mcPrioridad} onChange={e=>{const v=e.target.value;setMcPrioridad(v);if(v==='alfabetico')setMcCriterioUso('desempate')}}
               style={{padding:'2px 4px',borderRadius:3,background:'#0d1929',border:'1px solid #1a2a3a',
                 color:'#e0e8f0',fontSize:10,fontFamily:MONO,cursor:'pointer',maxWidth:130}}>
-              <option value="score_metricas" title="Usa el Score métricas actual para priorizar entradas históricas. ⚠️ Sesgo futuro: el ranking actual no refleja el que existía en cada fecha del pasado.">Ranking por métricas (sesgo futuro) ⚠️</option>
               <option value="alfabetico"    title="Orden A→Z por ticker. Sin criterio financiero">Alfabético</option>
               <option value="momentum"      title="Prioriza el activo con mayor retorno en los últimos N días">Momentum (N días)</option>
               <option value="fuerza_relativa" title="Rendimiento del activo menos el del SP500 en los últimos 63 días. Como Filtro: solo entra si es > 0 (el activo ha batido al índice en ese periodo).">Fuerza relativa vs SP500</option>
@@ -121,8 +120,8 @@ export default function PanelAsignacion({ mcAssumedStopPct, mcCalculoPrioridad, 
           </div>
           {/* Uso del criterio: Desempate (defecto) | Filtro (gate) — fuerza_relativa / momentum / max52 */}
           {(()=>{
-            const _filtroDisabled=mcPrioridad==='alfabetico'||mcPrioridad==='score_metricas'||mcPrioridad==='ranking'
-            const _filtroDisabledMsg="Esta métrica no puede usarse como filtro: el orden alfabético no define un umbral, y el ranking por métricas usa datos futuros. Elige Fuerza relativa, Momentum o Proximidad 52s para filtrar."
+            const _filtroDisabled=mcPrioridad==='alfabetico'
+            const _filtroDisabledMsg="Esta métrica no puede usarse como filtro: el orden alfabético no define un umbral. Elige Fuerza relativa, Momentum o Proximidad 52s para filtrar."
             return (
               <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginTop:4}}>
                 <span style={{fontSize:9,color:'#4a6a88'}}>Uso del criterio</span>
@@ -169,11 +168,6 @@ export default function PanelAsignacion({ mcAssumedStopPct, mcCalculoPrioridad, 
                 style={{fontSize:9,color:'#4a6a88',cursor:'help',textDecoration:'underline dotted'}}>Máx. % bajo el máximo 52s</span>
               <input type="number" step="0.5" min="0" max="100" value={mcProxGateThr} onChange={e=>setMcProxGateThr(Math.max(0,Math.min(100,Number(e.target.value))))}
                 style={{width:65,padding:'2px 4px',borderRadius:3,background:'#0d1929',border:'1px solid #1a2a3a',color:'#e0e8f0',fontSize:11,fontFamily:MONO,textAlign:'right'}}/>
-            </div>
-          )}
-          {mcPrioridad==='score_metricas'&&(
-            <div style={{fontSize:9,color:'#f59e0b',lineHeight:1.4,paddingLeft:2,marginBottom:4,marginTop:2}}>
-              ⚠️ Usa el score de métricas actual para priorizar entradas históricas. Los resultados pueden ser optimistas porque el ranking actual no refleja el que existía en cada fecha del pasado.
             </div>
           )}
           {mcPrioridad==='momentum'&&(

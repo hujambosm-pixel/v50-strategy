@@ -22,8 +22,7 @@ function antes(st) {
       tipoStop,atrPeriod:Number(atrP),atrMult:Number(atrM),sinPerdidas,reentry,
       tipoFiltro,sp500EmaR:Number(sp500EmaR),sp500EmaL:Number(sp500EmaL),tipoCapital:mcCapital,
       sizeRules:{riskPerTrade:mcRiskPerTrade,maxPortfolioPct:mcMaxPortfolioPct,maxAccumRisk:mcMaxAccumRisk,assumedStopPct:mcAssumedStopPct,maxPosiciones:mcMaxPosiciones,prioridad:mcPrioridad,criterioUso:mcCriterioUso,momentumN:Number(mcMomentumN),rsWindow:Number(mcRsWindow),rsGateThr:Number(mcRsGateThr),momGateThr:Number(mcMomGateThr),proxGateThr:Number(mcProxGateThr),
-        ...(mcCalculoPrioridad===1?{calculoPrioridad:1}:{}),
-        scoreMap:Object.fromEntries(_activosMc.map(sym=>[sym,wlData[sym.toUpperCase()]?.active?.scoreMetricas??null]))}}
+        ...(mcCalculoPrioridad===1?{calculoPrioridad:1}:{})}}
           const _cuerpoMc={symbols:mcSelected,modoAsig:modesToRun[0],weights:weightsNorm,cfg:baseCfg,strategyId:stratIds[0]||null,isNoStrategy,filtros:filtrosBackend,intervalo:mcIntervalo,comisiones:mcComisiones,..._prueba}
   return { weightsNorm, baseCfg, _cuerpoMc }
 }
@@ -37,8 +36,7 @@ function ahora(L, st) {
     const baseCfg=cfgBaseMc({emaR,emaL,years:_mcYears,capitalIni:mcCapitalIni,fromDate:_mcFrom,toDate:_mcTo,
       tipoStop,atrP,atrM,sinPerdidas,reentry,tipoFiltro,sp500EmaR,sp500EmaL,tipoCapital:mcCapital,
       riskPerTrade:mcRiskPerTrade,maxPortfolioPct:mcMaxPortfolioPct,maxAccumRisk:mcMaxAccumRisk,assumedStopPct:mcAssumedStopPct,maxPosiciones:mcMaxPosiciones,prioridad:mcPrioridad,criterioUso:mcCriterioUso,momentumN:mcMomentumN,rsWindow:mcRsWindow,rsGateThr:mcRsGateThr,momGateThr:mcMomGateThr,proxGateThr:mcProxGateThr,
-      calculoPrioridad:mcCalculoPrioridad,
-      scoreMap:Object.fromEntries(_activosMc.map(sym=>[sym,wlData[sym.toUpperCase()]?.active?.scoreMetricas??null]))})
+      calculoPrioridad:mcCalculoPrioridad})
           const _cuerpoMc={...cuerpoMc({symbols:mcSelected,modoAsig:modesToRun[0],weights:weightsNorm,cfg:baseCfg,strategyId:stratIds[0]||null,isNoStrategy,filtros:filtrosBackend,intervalo:mcIntervalo,comisiones:mcComisiones}),..._prueba}
   return { weightsNorm, baseCfg, _cuerpoMc }
 }
@@ -59,7 +57,7 @@ function estado() {
     _mcFrom: uno(['2016-01-01', null, '2021-06-30']), _mcTo: uno(['2025-12-31', null]), tipoStop: uno(['tecnico', 'atr', 'none']), atrP: numRaro(), atrM: numRaro(),
     sinPerdidas: az() < 0.5, reentry: az() < 0.5, tipoFiltro: uno(['none', 'sp500ema']), sp500EmaR: numRaro(), sp500EmaL: numRaro(), mcCapital: uno(['simple', 'compound']),
     mcRiskPerTrade: numRaro(), mcMaxPortfolioPct: numRaro(), mcMaxAccumRisk: numRaro(), mcAssumedStopPct: numRaro(), mcMaxPosiciones: uno([1, 4, 20, '4']),
-    mcPrioridad: uno(['alfabetico', 'momentum', 'rs', 'score']), mcCriterioUso: uno(['desempate', 'filtro']), mcMomentumN: numRaro(), mcRsWindow: numRaro(),
+    mcPrioridad: uno(['alfabetico', 'momentum', 'rs']), mcCriterioUso: uno(['desempate', 'filtro']), mcMomentumN: numRaro(), mcRsWindow: numRaro(),
     mcRsGateThr: numRaro(), mcMomGateThr: numRaro(), mcProxGateThr: numRaro(), mcCalculoPrioridad: uno([1, 2, '1', undefined]),
     _activosMc: az() < 0.8 ? sel : SIMB, wlData: wl, modesToRun: [uno(['slots', 'concentrado', 'custom'])], stratIds: uno([['id-1'], [''], []]),
     isNoStrategy: az() < 0.2, filtrosBackend: uno([[], [{ id: 'f1', tipo: 'benchmarkEma' }]]), mcIntervalo: uno(['diario', 'semanal']),
@@ -78,6 +76,9 @@ function estado() {
       if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) { fallos++; if (fallos < 4) console.log('DISTINTO', k, '\n antes:', JSON.stringify(a[k]).slice(0, 300), '\n ahora:', JSON.stringify(b[k]).slice(0, 300)) }
     }
   }
+  // §454: unos ajustes viejos con la prioridad retirada pasan a «Alfabético» (también en la lista de un plan); los demás criterios, igual.
+  const M = require(path.join(RAIZ, 'lib/mcAsignacion.js')), Li = require(path.join(RAIZ, 'lib/planes/lista.js'))
+  if (M.mergeAsignacionMc({ prioridad: 'score_metricas' }).prioridad !== 'alfabetico' || Li.mergeLista({ prioridad: 'score_metricas' }).prioridad !== 'alfabetico' || M.mergeAsignacionMc({ prioridad: 'momentum' }).prioridad !== 'momentum') { fallos++; console.log('la prioridad retirada no pasa a «Alfabético»') }
   // pages/index.js usa la librería en sus tres sitios (y ya no tiene el código de antes).
   const idx = fs.readFileSync(path.join(RAIZ, 'pages/index.js'), 'utf8')
   const usa = ['const weightsNorm=pesosNormalizadosMc(mcMode,mcSelected,mcWeights)', 'const baseCfg=cfgBaseMc({', 'const _cuerpoMc={...cuerpoMc({symbols:mcSelected,modoAsig:modesToRun[0]']

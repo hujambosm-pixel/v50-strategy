@@ -58,7 +58,7 @@ import { listasParaBuscar, reglasDeReparto, intervaloDe, DESDE as BUSCAR_DESDE, 
 import { esUniversoBt, cargaUniversoBt, estadoUniversoBt, esUniversoConLista } from '../lib/universoBacktesting'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1526'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1527'.replace('Trading Simulator ','')
 import { curvasVelaAVela, caidaMaxima } from '../lib/ddVelaAVela'
 import { colorSigno, colorWinRate, colorFactor, COLOR_DRAWDOWN, COLOR_OPERACIONES, COLOR_TIEMPO, AYUDA_MAX_DD, STRAT_COMPARE_COLORS } from '../lib/coloresCifras'
 import PanelAsignacion from '../components/backtesting/PanelAsignacion'
@@ -1031,7 +1031,7 @@ export default function Home() {
   const [bestStratBySymbol,setBestStratBySymbol]=useState({})
   const [wlData, setWlData] = useState({})
   // §80 y §84: lo que el bloque «Una lista» del paso 3 necesita de la Watchlist: el selector de valores (components/backtesting/
-  // SelectorValores.js) y, en «La cartera por dentro», el scoreMap (wlData).
+  // SelectorValores.js).
   const datosListaPlan=useMemo(()=>({watchlist,wlLists,rankingData,wlData}),[watchlist,wlLists,rankingData,wlData])
   // wlData[SYM] = {
   //   active: { scoreMetricas, scoreMetSeñ, cagr, profit, winRate, maxDD, ops, stratName, stratId, intervalo, updatedAt },
@@ -3329,23 +3329,6 @@ export default function Home() {
   // Sin sesión NO se lanza: es un DELETE, y con la clave anónima borraría de verdad.
   useEffect(()=>{ if(!session?.user?.id) return; cleanCorruptRankingRows() },[session?.user?.id]) // eslint-disable-line
 
-  // ── Auto-refresh Score mét.+señales al cargar (una sola vez cuando wlData tiene datos) ──
-  const autoRefreshTriggered = useRef(false)
-  useEffect(()=>{
-    if(autoRefreshTriggered.current) return
-    const hasData = Object.keys(wlData).some(sym => wlData[sym]?.active?.scoreMetricas != null)
-    if(!hasData) return
-    autoRefreshTriggered.current = true
-    const sett=(()=>{try{return JSON.parse(localStorage.getItem('v50_settings')||'{}')}catch(_){return {}}})()
-    const hours = sett.ranking?.autoRefreshScoreMetSenHours ?? 24
-    if(hours === 0) return
-    const last = localStorage.getItem('wl_score_metsen_last_updated')
-    const elapsed = last ? (Date.now() - Number(last)) / 3600000 : Infinity
-    if(elapsed >= hours){
-      calcScoreMetricas().then(r => { if(r?.ok !== false) calcScoreMetSen() }).catch(()=>{})
-    }
-  },[wlData]) // eslint-disable-line
-
   const velasSolasRef=useRef(null)
   // §445: «Sin estrategia» en el desplegable del gráfico: se recuerda (si no, al recargar volvía la de antes).
   const sinEstrategia=()=>{ stopStrategy(); guardaEstrategiaActiva(null) }
@@ -3658,7 +3641,6 @@ export default function Home() {
       return next
     })
     setRankingRunning(false); setRankingProgress({done:0,total:0})
-    try{localStorage.setItem('wl_score_metsen_last_updated',Date.now().toString())}catch(_){}
     return { ok: true }
   },[watchlist,wlData,currentStratId,stratName,estrategiaIntervalo,strategies,logUpdateError])  // estrategiaIntervalo: timeframe RS activa; strategies: fallback intervalo top por stratId
 
@@ -3914,7 +3896,6 @@ export default function Home() {
     }
     const tandas=enTandas(activos,tam)
     recalcPararRef.current=false
-    autoRefreshTriggered.current=true   // igual que onDisableAutoRefresh: no colisionar con el de scores
     updateErrorsRef.current=[]
     let hechos=0, detenido=false
     for(let t=0;t<tandas.length;t++){
@@ -4813,8 +4794,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
     const baseCfg=cfgBaseMc({emaR,emaL,years:_mcYears,capitalIni:mcCapitalIni,fromDate:_mcFrom,toDate:_mcTo,
       tipoStop,atrP,atrM,sinPerdidas,reentry,tipoFiltro,sp500EmaR,sp500EmaL,tipoCapital:mcCapital,
       riskPerTrade:mcRiskPerTrade,maxPortfolioPct:mcMaxPortfolioPct,maxAccumRisk:mcMaxAccumRisk,assumedStopPct:mcAssumedStopPct,maxPosiciones:mcMaxPosiciones,prioridad:mcPrioridad,criterioUso:mcCriterioUso,momentumN:mcMomentumN,rsWindow:mcRsWindow,rsGateThr:mcRsGateThr,momGateThr:mcMomGateThr,proxGateThr:mcProxGateThr,
-      calculoPrioridad:mcCalculoPrioridad,
-      scoreMap:Object.fromEntries(_activosMc.map(sym=>[sym,wlData[sym.toUpperCase()]?.active?.scoreMetricas??null]))})
+      calculoPrioridad:mcCalculoPrioridad})
     const buildCfgFromStrat=(strat)=>{
       // Parsear params del code_js (campo principal para estrategias modernas)
       let stratParams={}
@@ -5660,7 +5640,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1526</title>
+        <title>Trading Simulator V9.1527</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -5749,7 +5729,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1526
+            <span className="dot"/>Trading Simulator V9.1527
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}
@@ -6728,7 +6708,6 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                 wlData={wlData}
                 currentStratId={currentStratId}
                 onRefreshWlData={refreshWlData}
-                onDisableAutoRefresh={()=>{ autoRefreshTriggered.current=true }}
               />
             </div>
             )}

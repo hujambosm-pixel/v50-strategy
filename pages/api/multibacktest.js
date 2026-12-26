@@ -554,12 +554,10 @@ const PRIORIDADES_CON_VELAS = ['momentum', 'fuerza_relativa', 'max52']
 const calculoPrioridadDe = (sizeRules) => Number(sizeRules?.calculoPrioridad) === 1 ? 1 : 2
 
 // ── MODO CAPITAL CONCENTRADO: pool compartido con techo por posición según maxPosiciones ──
-// prioridad: 'alfabetico' | 'score_metricas' | 'momentum' | 'fuerza_relativa' | 'max52'
+// prioridad: 'alfabetico' | 'momentum' | 'fuerza_relativa' | 'max52'
 // momentumN: lookback en días para criterio 'momentum' (default 20)
 // sp500Data: array de barras del SP500 (para fuerza_relativa)
-// symbolsList: array ordenado de símbolos del watchlist (para score_metricas legacy)
-// scoreMap: {symbol: scoreMetricas} para prioridad 'score_metricas'
-function buildConcentradoCurves(assetResults, capitalIni, maxPosiciones = 5, prioridad = 'alfabetico', momentumN = 20, sp500Data = null, symbolsList = null, scoreMap = null, criterioUso = 'desempate', rsGateThr = 0, momGateThr = 10, proxGateThr = 10, rsWindow = 63, comisiones = COMISIONES_CERO, calculoPrioridad = 2, alCierre = null) {
+function buildConcentradoCurves(assetResults, capitalIni, maxPosiciones = 5, prioridad = 'alfabetico', momentumN = 20, sp500Data = null, criterioUso = 'desempate', rsGateThr = 0, momGateThr = 10, proxGateThr = 10, rsWindow = 63, comisiones = COMISIONES_CERO, calculoPrioridad = 2, alCierre = null) {
   const conCom = !sinComisiones(comisiones)
   const n = assetResults.length
   if (!n) return _emptyCurves()
@@ -581,7 +579,7 @@ function buildConcentradoCurves(assetResults, capitalIni, maxPosiciones = 5, pri
   // estrategias que entran al cierre (_entradaAlCierre); 1 = el antiguo, con la vela de entrada.
   // alCierre: los símbolos que entran al cierre; si no se pasa, los activos con _entradaAlCierre (multicartera).
   const _alCierre = alCierre ?? assetResults.filter(ar => ar._entradaAlCierre === true).map(ar => ar.symbol)
-  const _priorityScore = creaPuntuador({ prioridad, momentumN, rsWindow, scoreMap, symbolsList, sp500Data, dataMap: _dataMap, dateIdxMap: _dateIdxMap, calculoPrioridad, alCierre: _alCierre })
+  const _priorityScore = creaPuntuador({ prioridad, momentumN, rsWindow, sp500Data, dataMap: _dataMap, dateIdxMap: _dateIdxMap, calculoPrioridad, alCierre: _alCierre })
   const allCandidates = assetResults.flatMap(ar =>
     (ar.trades || []).map(t => {
       const c = candidatoDe(ar, t)
@@ -1737,8 +1735,7 @@ function _candidatosParaAzar({ assetResults, sp500DataTf, modoAsig, sizeRules, s
   const opciones = { modo: modoAsig, capitalIni, n: assetResults.length, startDate,
     maxPosiciones: sizeRules.maxPosiciones ?? 5, prioridad: sizeRules.prioridad ?? 'alfabetico', momentumN: sizeRules.momentumN ?? 20,
     rsWindow: sizeRules.rsWindow ?? 63, criterioUso: sizeRules.criterioUso ?? 'desempate', rsGateThr: sizeRules.rsGateThr ?? 0,
-    momGateThr: sizeRules.momGateThr ?? 10, proxGateThr: sizeRules.proxGateThr ?? 10, comisiones,
-    scoreMap: sizeRules.scoreMap ?? null, symbolsList: symbols }
+    momGateThr: sizeRules.momGateThr ?? 10, proxGateThr: sizeRules.proxGateThr ?? 10, comisiones }
   // El cálculo de la prioridad viaja solo con las prioridades que miran velas (con las demás no cambia nada y la respuesta
   // queda igual byte a byte): el azar del navegador lo recalcula con estas mismas opciones.
   if (modoAsig === 'concentrado' && PRIORIDADES_CON_VELAS.includes(opciones.prioridad)) {
@@ -2021,10 +2018,9 @@ async function handlePortfolioMode(req, res) {
     }
 
     // 5. Curvas — prioridad FORZADA a 'alfabetico' en esta fase
-    //    (momentum/fuerza_relativa/scoreMap requieren lookups por synSym → Fase 2)
+    //    (momentum/fuerza_relativa requieren lookups por synSym → Fase 2)
     const _maxPos   = sizeRules.maxPosiciones ?? 5
     const _momentN  = sizeRules.momentumN ?? 20
-    const synList   = assetResults.map(ar => ar.symbol)
     let curves
     if (modoAsig === 'compartido') {
       curves = buildCompartidoCurves(assetResults, cfg.capitalIni, null, _com)
@@ -2036,10 +2032,7 @@ async function handlePortfolioMode(req, res) {
     } else {
       // concentrado — Fase 3: desempate/gate por el criterio del usuario (fuerza_relativa/momentum),
       // reutilizando el mismo motor que el path normal. sp500DataTf ya en timeframe activo.
-      // score_metricas/ranking necesitan scoreMap por símbolo REAL (no mapeable a synSym en Multicartera)
-      // → se degradan a 'alfabetico' de forma segura.
-      const _priorRaw = sizeRules.prioridad ?? 'alfabetico'
-      const _prior    = (_priorRaw === 'score_metricas' || _priorRaw === 'ranking') ? 'alfabetico' : _priorRaw
+      const _prior    = sizeRules.prioridad ?? 'alfabetico'
       const _criterio = sizeRules.criterioUso ?? 'desempate'
       const _rsThr    = sizeRules.rsGateThr   ?? 0
       const _momThr   = sizeRules.momGateThr  ?? 10
@@ -2047,7 +2040,7 @@ async function handlePortfolioMode(req, res) {
       const _rsWindow = sizeRules.rsWindow    ?? 63
       curves = buildConcentradoCurves(
         assetResults, cfg.capitalIni, _maxPos,
-        _prior, _momentN, sp500DataTf, synList, null,
+        _prior, _momentN, sp500DataTf,
         _criterio, _rsThr, _momThr, _proxThr, _rsWindow, _com, calculoPrioridadDe(sizeRules)
       )
     }
@@ -2490,13 +2483,12 @@ async function handlerMultibacktest(req, res) {
     } else if (modoAsig === 'concentrado') {
       const _prior    = sizeRules.prioridad  ?? 'alfabetico'
       const _momentN  = sizeRules.momentumN  ?? 20
-      const _scoreMap = sizeRules.scoreMap   ?? null
       const _criterio = sizeRules.criterioUso ?? 'desempate'
       const _rsThr   = sizeRules.rsGateThr   ?? 0
       const _momThr  = sizeRules.momGateThr  ?? 10
       const _proxThr = sizeRules.proxGateThr ?? 10
       const _rsWindow = sizeRules.rsWindow   ?? 63   // ventana del gate RS en velas (default 63)
-      curves = buildConcentradoCurves(assetResults, cfg.capitalIni, sizeRules.maxPosiciones ?? 5, _prior, _momentN, sp500DataTf, symbols, _scoreMap, _criterio, _rsThr, _momThr, _proxThr, _rsWindow, _com, calculoPrioridadDe(sizeRules),
+      curves = buildConcentradoCurves(assetResults, cfg.capitalIni, sizeRules.maxPosiciones ?? 5, _prior, _momentN, sp500DataTf, _criterio, _rsThr, _momThr, _proxThr, _rsWindow, _com, calculoPrioridadDe(sizeRules),
         effectiveCfg?.entradaAlCierre === true ? assetResults.map(ar => ar.symbol) : [])
     } else if (modoAsig === 'positionsizing') {
       curves = buildPositionSizingCurves(assetResults, cfg.capitalIni, sizeRules, _com)

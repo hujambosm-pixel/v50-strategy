@@ -41,7 +41,7 @@ function estado() {
   return {
     mcAssumedStopPct: uno([8, 5.5]), mcCalculoPrioridad: uno([1, 2]), mcCriterioUso: uno(['desempate', 'filtro']), mcMaxAccumRisk: uno([6, 20]),
     mcMaxPortfolioPct: uno([25, 40]), mcMaxPosiciones: uno([1, 4, 20]), mcMode: uno(['slots', 'compartido', 'concentrado', 'positionsizing', 'custom', 'raro']),
-    mcMomGateThr: uno([10, 2.5]), mcMomentumN: uno([20, 63]), mcPrioridad: uno(['score_metricas', 'alfabetico', 'momentum', 'fuerza_relativa', 'max52', 'ranking']),
+    mcMomGateThr: uno([10, 2.5]), mcMomentumN: uno([20, 63]), mcPrioridad: uno(['alfabetico', 'momentum', 'fuerza_relativa', 'max52']),
     mcProxGateThr: uno([10, 0]), mcRiskPerTrade: uno([1, 2.5]), mcRsGateThr: uno([0, 1.5]), mcRsWindow: uno([63, 13]),
     mcSectionOpen: { mode: azar() < 0.7, strats: azar() < 0.7 }, mcStratSelected: strats, mcUniverso: uno(['manual', 'manual', 'ndx_vol_10', 'ndx_vol_30', 'ndx_mom_20']),
     selectedModos: uno([['slots'], ['compartido'], ['concentrado'], ['positionsizing'], ['concentrado', 'positionsizing'], ['slots', 'compartido', 'concentrado', 'positionsizing']]),
@@ -80,6 +80,8 @@ function piezaDelIndice(raiz, nombre) {
 //   V9.1138 · «Todos» del selector de valores AÑADE los que se ven a los ya marcados (antes los cambiaba): los marcados que no se
 //   ven, delante, y luego los que se ven en su orden.
 const tieneTodosQueAnade = (raiz) => { const f = path.join(raiz, 'components/backtesting/SelectorValores.js'); return fs.existsSync(f) && fs.readFileSync(f, 'utf8').includes('prev.filter(s=>!_v.has(s))') }
+//   §454 · fuera la prioridad «Ranking por métricas» (la opción y sus dos menciones en los textos de ayuda).
+const sinRanking = (h) => h.replace(/<option value="score_metricas"[^>]*>.*?<\/option>/g, '').replace(/ &#x27;Score completo&#x27; combina[^"]*"/g, '"').replace('no define un umbral, y el ranking por métricas usa datos futuros.', 'no define un umbral.')
 function aplicaCambiosQueridos(nombre, e, reg) {
   if (nombre !== 'SelectorValores' || tieneTodosQueAnade(VIEJO)) return reg
   return reg.map((x, i) => x[0] === 'setMcSelected' && reg[i + 1]?.[0] === '·' && reg[i + 1][3] === 'Todos' ? ['setMcSelected', [...e.mcSelected.filter(s => !x[1].includes(s)), ...x[1]], 'f'] : x)
@@ -98,7 +100,7 @@ const pieza = (raiz, nombre) => fs.existsSync(path.join(raiz, 'components/backte
     let iguales = 0, vacios = 0
     for (let k = 0; k < 400; k++) {
       const e = estado()
-      const ha = renderToString(React.createElement(A, conSetters(e, []))), hn = renderToString(React.createElement(N, conSetters(e, [])))
+      const ha = sinRanking(renderToString(React.createElement(A, conSetters(e, [])))), hn = renderToString(React.createElement(N, conSetters(e, [])))
       casos++; if (ha === hn) iguales++; else { fallos++; if (fallos < 4) out('DISTINTO', nombre, k, '\n antes:', ha.slice(0, 300), '\n ahora:', hn.slice(0, 300)) }
       if (!hn) vacios++
       // Pulsar: cada nodo con onClick / onChange / onMouseEnter… en las dos versiones, en el mismo orden, y comparar lo que graban.

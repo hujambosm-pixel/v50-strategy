@@ -192,7 +192,6 @@ export default function WatchlistManager({
   wlData,
   currentStratId,
   onRefreshWlData,
-  onDisableAutoRefresh,
 }) {
   const [allRankings, setAllRankings]       = useState({})
   const [loadingRank, setLoadingRank]       = useState(true)
@@ -1078,7 +1077,6 @@ export default function WatchlistManager({
                 return
               }
               try {
-                onDisableAutoRefresh?.()
                 setCalcStep(1)
                 const r1 = await onCalcMetricas?.(sel)
                 setCalcStep(2)
