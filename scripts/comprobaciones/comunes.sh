@@ -48,6 +48,8 @@ paso indicadores-estrategia node "$DIR/indicadores-estrategia.js" < /dev/null
 tail -1 "$SAL/indicadores-estrategia.txt"
 paso boton-condiciones node "$DIR/boton-condiciones.js" < /dev/null
 tail -1 "$SAL/boton-condiciones.txt"
+paso optimizacion node "$DIR/optimizacion.js" < /dev/null
+tail -1 "$SAL/optimizacion.txt"
 paso espera-compra node "$DIR/espera-compra.js" < /dev/null
 tail -1 "$SAL/espera-compra.txt"
 paso borrar node "$DIR/borrar.js" < /dev/null

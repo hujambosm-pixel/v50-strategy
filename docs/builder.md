@@ -5083,3 +5083,13 @@ Primer paso para retirar «Backtest de un valor» (decidido con Sergi el 26/12, 
 - `components/BotonCondiciones.js`: botón en las dos barras del gráfico, junto a la estrategia (no en el Replay). Dice periodo y capital siempre; en ámbar «· N filtros» si hay alguno encendido. Al pulsarlo, las piezas de siempre: CondicionesSimulacion (prop `siempreAbierto`, sin temporalidad, que está en la fila de velas) y los dos FiltrosPanel. Mismo estado y mismo guardado que antes: ninguna cifra cambia.
 - «Sin estrategia», la primera del desplegable verde: solo el gráfico. Se recuerda al recargar. Arreglado de paso: sin estrategia, cambiar de valor, de velas o de periodo no cambiaba las velas.
 - Prueba: `boton-condiciones.js`.
+
+## §446 — «Optimización», dentro de «Validar»: ¿aguanta si cambio un poco los números?
+
+Decidido con Sergi el 26/12 (boceto optimizacion-validar.html): sustituye a la pantalla «Optimización» antigua, que solo admite estrategias de código (ya no queda ninguna). La antigua no se retira hasta que Sergi vea esta.
+
+- `lib/optimizaListas.js`: `numerosDe` saca los números de la definición; uno que la regla repite (la SMA 225 de la compra, la cancelación y el stop) es UNO y cambia en todos sus sitios. `casillas`: 9 con un número (4 pasos por lado) o 25 con dos. `veredicto`: miran las de al lado (2 por lado, o las 8 que la rodean): AGUANTA si ≥ 3 de cada 4 ganan al S&P 500 y la típica conserva ≥ 2/3 de la ventaja; A MEDIAS si solo lo primero; DEPENDE DEL NÚMERO si no. Sin ventaja propia, no hay resultado.
+- El cálculo es el de «Mejores combinaciones» (cuerpoDe) con `definicionEditor` y sin copias al azar: la casilla de tus números da la misma cifra que la tabla de «Validar».
+- `components/OptimizacionListas.js`: bajo la tabla de «Validar», con la lista de la fila elegida; diarias o semanales; «Abrir una copia con estos números» (en el creador, sin guardar). Lo calculado se guarda en el navegador (validar.optimizacion) y deja de valer si cambia la regla, la lista, las velas, los ajustes o MOTOR.
+- Fuera, por ahora: elegir los números con unos años y probarlos en los siguientes. Los parámetros «$» de una definición no se ofrecen (ninguna tarjeta los usa).
+- Prueba: `optimizacion.js`.
