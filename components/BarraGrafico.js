@@ -86,6 +86,7 @@ const sinAcentos = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '
 const COLORES_DESPLEGABLE = Object.freeze({
   est: { color: '#7ee2a0', fondo: 'rgba(52,163,65,0.10)', borde: 'rgba(52,163,65,0.55)', marca: '#00e5a0', act: 'rgba(52,163,65,0.18)' },
   senal: { color: '#7fe3ef', fondo: 'rgba(38,198,218,0.10)', borde: 'rgba(38,198,218,0.55)', marca: '#26c6da', act: 'rgba(38,198,218,0.18)' },
+  lista: { color: '#9ccbff', fondo: 'rgba(88,166,255,0.10)', borde: 'rgba(88,166,255,0.55)', marca: '#58a6ff', act: 'rgba(88,166,255,0.18)' },   // §447
 })
 export const filtraOpciones = (opciones, q) => {
   const ps = sinAcentos(q).split(/\s+/).filter(Boolean)

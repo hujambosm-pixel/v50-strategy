@@ -22,6 +22,7 @@ import BuilderPlan from './BuilderPlan'
 import BuilderEditor from './BuilderEditor'
 import BuilderCodigo from './BuilderCodigo'
 import { esDeCodigo, filaCopiaCodigo } from '../lib/builder/codigo'
+import { planGuardado } from '../lib/builder/versiones'
 import TesisEnlace from './TesisEnlace'
 import { listarEnlacesTesis, tesisDe } from '../lib/tesis'
 import { coincide, conNombres } from '../lib/builder/buscar'
@@ -339,6 +340,16 @@ function PanelDelBuilder({ ajustesCombi = null, onCombinaciones = null, estrateg
     setEditor(null); abreAzar(fila.id)
   }
 
+  // §447: «Guardar como estrategia nueva», en «Optimización»: la misma estrategia con otros números, otro nombre y las velas elegidas. No se sale de «Validar».
+  const guardaNueva = async (s, def, nombre, iv) => {
+    const { cuerpo } = planGuardado({ fila: null, est: { nombre, descripcion: s.description || '', def, valores: { ...params(s.params), intervalo: iv } }, orig: null })
+    const r = await apiFetch('/api/strategies', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) }), j = await r.json().catch(() => ({}))
+    if (!r.ok || !j?.id) throw new Error(j?.errores ? j.errores.join(' ') : j?.error || `HTTP ${r.status}`)
+    const fila = { ...cuerpo, ...j }
+    setGuardadas(g => [...g.filter(x => String(x.id) !== String(fila.id)), fila]); onGuardada?.(fila)
+    return fila
+  }
+
   // V9.1066: cada pantalla del Builder, con su protección (si algo falla, un aviso dentro con «Volver a intentar»).
   // Una de código, guardada: vuelve a «Mi trabajo» (el paso 2 no la admite).
   const alGuardarCodigo = (fila) => {
@@ -351,7 +362,7 @@ function PanelDelBuilder({ ajustesCombi = null, onCombinaciones = null, estrateg
     salida={salida} onVolver={alVolver(() => setEditor(null), 'estrategias')} onGuardada={alGuardar} onEditorClasico={f => onAbrirEstrategia?.(f, 'editor')} onPaso2={f => { setEditor(null); abreAzar(f.id) }} onPaso3={(f, destino) => { setEditor(null); abrePlan(f.id, destino) }} cargaSimbolos={cargaSimbolos} cargaVelas={cargaVelas} comisiones={comisiones} pestanaInicial={editor.pestana || 'tarjetas'} entradaBuilder={entrada} enlaceTesis={enlaceTesis}/></ProteccionPanel></PlanesUsarCtx.Provider>
   if (azar) return <PlanesUsarCtx.Provider value={planesUsar}><ProteccionPanel nombre="Validar"><BuilderValidar key={azar.n} estrategias={estrategiasEf} estrategiaId={azar.estrategiaId} datosLista={datosLista} ajustesCombi={ajustesCombi} apiFetch={apiFetch}
     onVolver={alVolver(() => setAzar(null), 'estrategias')} onPaso1={f => { setAzar(null); if (f) abreEditor(f); else recarga() }} onPaso3={(id, destino) => { setAzar(null); abrePlan(id, destino) }} onCombinaciones={onCombinaciones}
-    onCopia={(s, def, nombre, iv) => { const f = filaCopia(s); setAzar(null); abreEditor({ ...f, name: nombre, definition: def, params: { ...f.params, intervalo: iv } }) }} enlaceTesis={enlaceTesis}/></ProteccionPanel></PlanesUsarCtx.Provider>
+    onGuardaNueva={guardaNueva} enlaceTesis={enlaceTesis}/></ProteccionPanel></PlanesUsarCtx.Provider>
   if (plan) return <ProteccionPanel nombre="Convertirla en plan"><BuilderPlan key={plan.n} estrategias={estrategiasEf} estrategiaId={plan.estrategiaId} planId={plan.planId ?? null} nuevo={!!plan.nuevo} nuevaCon={!!plan.nuevaCon} anadirParte={!!plan.anadirParte} comparar={!!plan.comparar} salida={salida} apiFetch={apiFetch} version={version}
     cargaSimbolos={cargaSimbolosCache} datosLista={datosLista} onIrAValor={onIrAValor} tema={tema} onVolver={alVolver(() => setPlan(null), 'planes')} onPaso1={f => { setPlan(null); if (f) abreEditor(f); else recarga() }} onPaso2={id => { setPlan(null); abreAzar(id) }} enlaceTesis={enlaceTesis}/></ProteccionPanel>
   // §140: la portada de PLANES: los planes guardados, con su cartera y su dinero. Las cifras se ven al abrirlo o en «Comparar planes» (se calculan allí).

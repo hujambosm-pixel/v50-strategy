@@ -50,6 +50,13 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
   delete BD['e1|ndx_todo']; const c4 = await monta(); await espera(() => c4.conAtributo('data-calcular-una').length); const antes = pedidas.length
   D.pulsa(c4.conAtributo('data-calcular-una', 'ndx_todo')[0]); await espera(() => BD['e1|ndx_todo'])
   ok(pedidas.length === antes + 1 && !!BD['e1|ndx_todo'], 'cada lista sin calcular tiene su «Calcular»')
+  // §447: las dos pestañas y la lista de «Optimización»
+  const c5 = await monta(); await espera(() => c5.conAtributo('data-optimizar').length === 2); D.pulsa(c5.conAtributo('data-optimizar', 'ndx_todo')[0]); await espera(() => c5.conAtributo('data-calcular-opt').length)
+  const pest = () => c5.conAtributo('data-pestana-validar').find(x => x.getAttribute('aria-selected') === 'true').getAttribute('data-pestana-validar')
+  ok(pest() === 'opt' && /Nasdaq-100/.test(c5.conAtributo('data-boton-desplegable', 'lista-opt')[0].textContent), '«Optimizar ›» abre la pestaña con esa lista')
+  D.pulsa(c5.conAtributo('data-boton-desplegable', 'lista-opt')[0]); await espera(() => document.body.conAtributo('data-opcion').length); const op = document.body.conAtributo('data-opcion')
+  ok(op.length === 2 && op.some(x => /12,0 % al año/.test(x.textContent)), 'el desplegable enseña tus listas con lo que gana cada una'); D.pulsa(op.find(x => x.getAttribute('data-opcion') === 'vista:7')); await espera(() => /W/.test(c5.conAtributo('data-boton-desplegable', 'lista-opt')[0].textContent))
+  ok(/W/.test(c5.conAtributo('data-boton-desplegable', 'lista-opt')[0].textContent), 'y al elegir otra, cambia'); D.pulsa(c5.conAtributo('data-pestana-validar', 'listas')[0]); await espera(() => pest() === 'listas'); ok(pest() === 'listas', 'se vuelve a la tabla')
   falla = true; const c3 = await monta(); await espera(() => c3.conAtributo('data-fallo').length)
   ok(/caída/.test(c3.conAtributo('data-fallo')[0].textContent), 'si la base falla, lo dice')
   console.log(fallos ? `validar: ${fallos} FALLOS` : 'validar: todo bien')

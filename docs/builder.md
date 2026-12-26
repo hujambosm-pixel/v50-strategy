@@ -5093,3 +5093,15 @@ Decidido con Sergi el 26/12 (boceto optimizacion-validar.html): sustituye a la p
 - `components/OptimizacionListas.js`: bajo la tabla de «Validar», con la lista de la fila elegida; diarias o semanales; «Abrir una copia con estos números» (en el creador, sin guardar). Lo calculado se guarda en el navegador (validar.optimizacion) y deja de valer si cambia la regla, la lista, las velas, los ajustes o MOTOR.
 - Fuera, por ahora: elegir los números con unos años y probarlos en los siguientes. Los parámetros «$» de una definición no se ofrecen (ninguna tarjeta los usa).
 - Prueba: `optimizacion.js`.
+
+## §447 — «Optimización»: pestaña propia, recomienda y guarda como estrategia nueva
+
+Pedido por Sergi al ver la §446 (quedaba abajo del todo, no se veía dónde se elegía la lista ni cuál era la suya). Boceto optimizacion-pestana.html.
+
+- «Validar» tiene dos pestañas: «¿Funciona en tus listas?» (la tabla y su detalle, igual que antes) y «Optimización». Cada fila de la tabla lleva «Optimizar ›». La lista se elige en un desplegable con buscador (`DesplegableBuscador`, tipo «lista»). Cambiar de pestaña no para el cálculo.
+- ★ = los números de tu estrategia; borde azul = la casilla que miras, con su detalle por periodos junto a la tuya y al S&P 500. Fuera los bordes a rayas y cualquier mención en pantalla a «las de al lado»: Sergi vio que confundían. La regla entera está en los «?».
+- La app RECOMIENDA (`recomienda`, lib/optimizaListas.js). Cada casilla se juzga por la mediana de lo que ganan ella y las que la rodean. Recomienda otra solo si gana más que la tuya en 2016–2020 y en 2021–2025, y más que el S&P 500; si esa mediana supera en 1 punto o más (`MEJORA_MINIMA`) a la de la tuya; si 3 de cada 4 de las que la rodean ganan al S&P 500; y si no está en un borde. Si no, «Quédate con la tuya» y por qué. A igualdad, la más parecida a la tuya.
+- Si lo mejor queda en un borde, calcula 2 números más por ese lado, como mucho dos veces (`mapaDe`). Donde el número no puede seguir (un stop de 1 vela) no es borde. Se deduce de lo guardado: no se apunta aparte.
+- Se elige mirando el pasado, sin apartar años para comprobarlo: la pantalla dice siempre «no está demostrada».
+- «Guardar como estrategia nueva» sustituye a «Abrir una copia con estos números»: solo sale si la casilla no es la tuya (o son otras velas), propone nombre, no deja repetirlo y la guarda sin salir de «Validar» (`guardaNueva`, components/BuilderPanel.js). La original no cambia.
+- Ninguna cifra cambia: el cálculo de cada casilla es el de la §446. Pruebas: `optimizacion.js` y `validar.js`.
