@@ -52,6 +52,8 @@ paso optimizacion node "$DIR/optimizacion.js" < /dev/null
 tail -1 "$SAL/optimizacion.txt"
 paso aspecto node "$DIR/aspecto.js" < /dev/null
 tail -1 "$SAL/aspecto.txt"
+paso festivos node "$DIR/festivos.js" < /dev/null
+tail -1 "$SAL/festivos.txt"
 paso espera-compra node "$DIR/espera-compra.js" < /dev/null
 tail -1 "$SAL/espera-compra.txt"
 paso borrar node "$DIR/borrar.js" < /dev/null

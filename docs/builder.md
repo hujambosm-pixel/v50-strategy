@@ -5117,3 +5117,7 @@ Con el sí de Sergi (26/12), después de que su contenido tuviera otro sitio:
 - No se llevan: el % por operación (el gráfico calcula siempre con el 100 %), el capital y los años de cada fila (mandan los del botón ⚙) y la tabla ⊞ de todas las estrategias, con las notas del ranking antiguo y el interruptor para desactivarlas (la sustituye la portada de «Estrategias»; ninguna estaba desactivada).
 - «Probar» de la Optimización antigua y del Editor abren el gráfico de la Watchlist. Borrados StrategyEditorPanel, StrategyManager y StrategiesManager (este último no se usaba).
 - Ninguna cifra cambia. Prueba: `aspecto.js`.
+
+## §449 — «Faltan velas» conoce los festivos de Nueva York
+
+El 26/12 decía «Faltan velas: … hasta el 24/12/2026» porque el 25 la bolsa cerró. `lib/festivosNY.js` calcula los festivos por regla (sin lista que mantener). Contrastado con las velas de AAPL de 2006 a 2026: ningún festivo de más, y solo se escapan los 5 cierres extraordinarios (02/01/2007, 29 y 30/10/2012, 05/12/2018, 09/01/2025). Los de otras bolsas no se cuentan. Solo cambia el aviso. Prueba: `festivos.js`.
