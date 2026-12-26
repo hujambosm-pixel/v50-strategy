@@ -10,20 +10,24 @@ import { CabeceraPasos } from './BuilderPanel'
 import Ayuda from './BuilderAyuda'
 import { SelectorEstrategia } from './ListaEstrategias'
 import { PastillaVelas, DesplegableBuscador } from './BarraGrafico'
-import { Detalle, frenteAlAzar, frenteALaLista, nu, sg, dia } from './backtesting/Buscador'
-import { RESULTADOS, LISTON_AZAR, COPIAS, resultadoDe, ordenaFilas, resumenDe, porQueAntigua, listasParaBuscar, esDeTarjetas, intervaloDe, leeBuscador, claveDe, MANTENER, esMantener, paraListas, claveMantener } from '../lib/buscador'
+import { frenteAlAzar, frenteALaLista, nu, sg, dia, TITULO_CAGR, TITULO_CAIDA } from './backtesting/Buscador'
+import { DetalleSistema } from './backtesting/DetalleSistema'
+import { RESULTADOS, LISTON_AZAR, COPIAS, TODO, buscaLista, resultadoDe, ordenaFilas, resumenDe, porQueAntigua, listasParaBuscar, esDeTarjetas, intervaloDe, leeBuscador, claveDe, esMantener, paraListas, claveMantener } from '../lib/buscador'
 import OptimizacionListas from './OptimizacionListas'
-import { calculaCombinaciones } from '../lib/calculaCombinaciones'
+import { calculaCombinaciones, conReferencias } from '../lib/calculaCombinaciones'
 import { leerCombinaciones, guardarCombinaciones } from '../lib/combinaciones'
 import { listarVistas } from '../lib/screener/vistasBase'
 import { ctxConSesion, hayConfigSupabase } from '../lib/supabase'
 
-export const CHIP_LISTAS = Object.freeze({ dem: 'supera', pro: 'borrador', no: 'noSupera', info: 'neutro', ref: 'neutro' })
+export const CHIP_LISTAS = Object.freeze({ usa: 'supera', otra: 'neutro', duda: 'borrador', mant: 'neutro', desc: 'noSupera', falta: 'neutro', info: 'neutro', ref: 'neutro' })
 const AYUDA = `La app usa tu estrategia en cada lista como una sola cartera, de 2016 a 2025, y la compara con comprar y mantener el S&P 500. Son las mismas cifras que en «Mejores combinaciones».
 
-DEMOSTRADA: gana al S&P 500 en 2016–2020 y en 2021–2025, gana al ${LISTON_AZAR} % de ${COPIAS} copias al azar en los dos periodos, y la lista tiene los valores que había en cada momento.
-PROMETEDORA: gana al S&P 500 en los 10 años, pero falla en algo de lo anterior.
-NO GANA AL ÍNDICE: en los 10 años gana lo mismo o menos.
+LA CONCLUSIÓN dice qué hacer. Sale de dos preguntas:
+· ¿Aporta la lista? Mantenerla gana más que mantener todo el screener sin elegir, y más que el S&P 500, en 2016–2020 y en 2021–2025.
+· ¿Aporta la estrategia? Gana más que el S&P 500 y que mantener esa misma lista, en los dos periodos, y al ${LISTON_AZAR} % de ${COPIAS} copias que compran al azar.
+
+ÚSALA: aportan las dos. BUSCA OTRA LISTA: solo la estrategia. MEJOR MANTÉN LA LISTA: solo la lista. DESCÁRTALA: ninguna. NO ESTÁ CLARO: hay algo bueno, pero falla en algo.
+Ejemplo: mantener la lista da un 15 % al año, el screener entero un 12 % y tu estrategia un 11 %: la lista aporta y la estrategia no. «Mejor mantén la lista».
 
 FRENTE A LA LISTA: lo que gana de más o de menos que comprar el primer día la lista entera, a partes iguales, y mantenerla.
 
@@ -34,8 +38,8 @@ const izq = { ...td, textAlign: 'left', whiteSpace: 'normal' }
 // La frase de arriba: qué se sabe de la estrategia, en claro.
 export function fraseDe(resumen, faltan) {
   if (!resumen) return 'Todavía no se ha calculado en ninguna lista. Pulsa «Calcular» y la app la prueba en todas.'
-  const t = { dem: 'Gana al S&P 500 en los dos periodos y por algo más que suerte.', pro: 'Gana al S&P 500 en los 10 años, pero no está demostrado que sea por mérito suyo.',
-    no: 'Con estas listas te habría ido mejor comprando el S&P 500 y esperando.', ref: 'Es la referencia: comprar la lista entera el primer día y mantenerla. Lo que gane de más o de menos que el S&P 500 es mérito de la lista.', info: 'Esas listas las hiciste sabiendo ya qué valores habían subido: no sirven de prueba.' }[resumen.clave]
+  const t = { usa: 'Mejora a su lista y no parece suerte.', otra: 'La estrategia aporta, pero prueba con listas mejores.', duda: 'Hay algo bueno, pero no lo bastante para darlo por seguro.', mant: 'Con esas listas te habría ido mejor comprándolas enteras y esperando.',
+    desc: 'Ni la estrategia ni esas listas mejoran a comprar sin elegir.', falta: 'Falta medir lo que da mantener la lista: pulsa «Calcular».', ref: 'Es la referencia: comprar la lista entera el primer día y mantenerla. Lo que gane de más o de menos que el S&P 500 es mérito de la lista.', info: 'Esas listas las hiciste sabiendo ya qué valores habían subido: no sirven de prueba.' }[resumen.clave]
   return t + (faltan ? ` Falta${faltan === 1 ? '' : 'n'} ${faltan} ${faltan === 1 ? 'lista' : 'listas'} por calcular.` : '')
 }
 
@@ -62,19 +66,19 @@ export default function BuilderValidar({ estrategias = [], estrategiaId = null, 
   const com = ajustesCombi?.comisiones
   const ajustes = { posiciones, capital: Number(ajustesCombi?.capital) || 10000, comisiones: { compra: Number(com?.compra) || 0, venta: Number(com?.venta) || 0, porcentaje: Number(com?.porcentaje) || 0 } }
   const listas = useMemo(() => listasParaBuscar({ vistas: vistas || [], wlLists: datosLista?.wlLists || [], watchlist: datosLista?.watchlist || [] }), [vistas, datosLista])
-  const mias = est ? ordenaFilas(Object.values(filas).filter(f => f.estrategiaId === est.id)) : []
+  const mias = est ? ordenaFilas(Object.values(filas).filter(f => f.estrategiaId === est.id && f.listaId !== TODO.id), filas) : []
   const antiguaDe = (f) => porQueAntigua({ fila: f, estrategia: est, lista: listas.find(l => l.id === f.listaId), listaLeida: f.listaId.startsWith('vista:') ? !!vistas : !!datosLista?.watchlist?.length, ajustes })
   // Las que se calculan aquí: las que sirven de prueba (las listas hechas hoy, solo desde «Mejores combinaciones»).
   const prueba = est ? listas.filter(l => l.tipo !== 'hoy') : []
-  const porHacer = prueba.filter(l => { const f = filas[claveDe(est.id, l.id)]; return !f || antiguaDe(f) }), sinCalcular = prueba.filter(l => !filas[claveDe(est.id, l.id)])
-  const resumen = est ? resumenDe(mias, est) : null, elegida = mias.find(f => f.clave === sel) || mias[0] || null, listo = leido && !!vistas
+  const porHacer = prueba.filter(l => { const f = filas[claveDe(est.id, l.id)]; return !f || antiguaDe(f) || resultadoDe(f, filas) === 'falta' }), sinCalcular = prueba.filter(l => !filas[claveDe(est.id, l.id)])
+  const resumen = est ? resumenDe(Object.values(filas), est) : null, elegida = mias.find(f => f.clave === sel) || mias[0] || null, listo = leido && !!vistas
 
+  const guardaFila = async (f) => { pon(p => ({ ...p, [f.clave]: { ...f, enHoy: !!p[f.clave]?.enHoy } })); await guardarCombinaciones(ctx(), [f]) }
   const calcula = async (cuales) => {
     para.current = false; setAvisos([]); setFallo(null)
-    // §437: con cada lista, también su Buy&Hold si falta o es viejo (unos segundos): es la referencia de «Frente a la lista».
-    const sinRef = esMantener(est) ? [] : cuales.filter(l => { const f = ref.current[claveMantener(l.id)]; return !f || porQueAntigua({ fila: f, estrategia: MANTENER, lista: l, ajustes }) })
-    await calculaCombinaciones({ pares: [...sinRef.map(lista => ({ estrategia: MANTENER, lista })), ...cuales.map(lista => ({ estrategia: est, lista }))], vistas: vistas || [], ajustes, base: ctx, apiFetch, universos: universos.current, para: () => para.current, filas: () => ref.current,
-      guarda: async (f) => { pon(p => ({ ...p, [f.clave]: { ...f, enHoy: !!p[f.clave]?.enHoy } })); await guardarCombinaciones(ctx(), [f]) },
+    // §437, §451: también lo que da mantener cada lista (y todo el screener), si falta o es viejo: las referencias de la conclusión.
+    await calculaCombinaciones({ pares: conReferencias({ pares: cuales.map(lista => ({ estrategia: est, lista })), filas: ref.current, ajustes }), vistas: vistas || [], ajustes, base: ctx, apiFetch, universos: universos.current, para: () => para.current, filas: () => ref.current,
+      guarda: guardaFila,
       onMarcha: siVivo(setMarcha), onAviso: siVivo(t => setAvisos(p => [...p, t])), onBase: siVivo(setFallo) })
     siVivo(setMarcha)(null)
   }
@@ -113,9 +117,9 @@ export default function BuilderValidar({ estrategias = [], estrategiaId = null, 
         <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'flex-start' }}>
           <div style={{ ...S.tarjeta, flex: '3 1 520px', minWidth: 0 }}>
             <div style={{ overflowX: 'auto' }}><table data-tabla="validar" style={{ borderCollapse: 'collapse', width: '100%', fontSize: 13 }}>
-              <thead><tr>{cab('Lista', 'left')}{cab('Resultado', 'left')}{cab('Al año', 'right', 'Lo que gana al año, de media, de 2016 a 2025')}{cab('Frente al S&P 500', 'right', 'Puntos al año de más o de menos que comprar y mantener el S&P 500')}{cab('Frente a la lista', 'right', 'Puntos al año de más o de menos que comprar la lista entera el primer día y mantenerla')}{cab('Frente al azar', 'right', 'Puntos al año de más que comprar esos mismos valores en días al azar. En rojo, la estrategia resta.')}{cab('Peor caída')}{cab('Calculada')}{cab('')}</tr></thead>
+              <thead><tr>{cab('Lista', 'left')}{cab('Conclusión', 'left', 'Qué hacer con la estrategia en esa lista. A la derecha, por qué')}{cab('CAGR', 'right', TITULO_CAGR)}{cab('Frente al S&P 500', 'right', 'Puntos al año de más o de menos que comprar y mantener el S&P 500')}{cab('Frente a la lista', 'right', 'Puntos al año de más o de menos que comprar la lista entera el primer día y mantenerla')}{cab('Frente al azar', 'right', 'Puntos al año de más que comprar esos mismos valores en días al azar. En rojo, la estrategia resta.')}{cab('Peor caída', 'right', TITULO_CAIDA)}{cab('Calculada')}{cab('')}</tr></thead>
               <tbody>
-                {mias.map(f => { const r = resultadoDe(f), ant = antiguaDe(f), az = frenteAlAzar(f), fl = frenteALaLista(f, filas[claveMantener(f.listaId)]), v = f.r[2] - f.sp.r[2], on = f === elegida
+                {mias.map(f => { const r = resultadoDe(f, filas), ant = antiguaDe(f), az = frenteAlAzar(f), fl = frenteALaLista(f, filas[claveMantener(f.listaId)]), v = f.r[2] - f.sp.r[2], on = f === elegida
                   return <tr key={f.clave} data-lista-validar={f.listaId} tabIndex={0} aria-selected={on} onClick={() => { if (!optimizando) setSel(f.clave) }} onKeyDown={e => { if (e.key === 'Enter' && !optimizando) setSel(f.clave) }} style={{ cursor: 'pointer', background: on ? B.siguienteFondo : undefined }}>
                     <td style={izq}>{f.lista}{listas.find(l => l.id === f.listaId)?.sinPasado && <span data-lista-sin-pasado title={`Ojo: ${listas.find(l => l.id === f.listaId).sinPasado}.`} style={{ color: C.amarillo, marginLeft: 5 }}>⚠</span>}</td><td style={izq}><span style={S.chip(CHIP_LISTAS[r])}>{RESULTADOS[r].nombre}</span>{ant && <span data-antigua title={ant} style={{ color: C.amarillo, marginLeft: 6 }}>⚠</span>}</td>
                     <td style={{ ...td, fontWeight: 700 }}>{nu(f.r[2])} %</td><td style={{ ...td, color: v > 0 ? C.verde : C.rojo }}>{sg(v)}</td><td data-frente-lista title={fl == null ? 'Falta calcular «Buy&Hold de la lista» en esta lista' : undefined} style={{ ...td, color: fl == null ? B.apagado : fl > 0 ? C.verde : C.rojo }}>{fl == null ? '—' : sg(fl)}</td>
@@ -129,7 +133,7 @@ export default function BuilderValidar({ estrategias = [], estrategiaId = null, 
               {onCombinaciones && <button type="button" data-ir-combinaciones style={{ ...S.enlace, fontSize: 13 }} onClick={onCombinaciones}>Comparar con otras estrategias en «Mejores combinaciones» ›</button>}
             </div>
           </div>
-          {elegida && <div style={{ flex: '2 1 360px', minWidth: 0, background: '#0d1520', color: '#e2eaf5', border: `1px solid ${B.borde}`, borderRadius: B.radioTarjeta, padding: 14 }}><Detalle f={elegida} estrategia={est} antigua={antiguaDe(elegida)} mantener={filas[claveMantener(elegida.listaId)] || null} sinPasado={listas.find(l => l.id === elegida.listaId)?.sinPasado}/></div>}
+          {elegida && <div style={{ flex: '3 1 440px', minWidth: 0, background: '#0d1520', color: '#e2eaf5', border: `1px solid ${B.borde}`, borderRadius: B.radioTarjeta, padding: 14 }}><DetalleSistema key={elegida.clave} f={elegida} filas={filas} estrategia={est} antigua={listo ? antiguaDe(elegida) : null} lista={buscaLista(listas, elegida.listaId)} vistas={vistas || []} base={ctx} apiFetch={apiFetch} universos={universos} ocupado={quieto} onGuarda={guardaFila}/></div>}
         </div>
         </div>
         {vista && !esMantener(est) && <div data-panel-validar="opt" style={{ display: enOpt ? undefined : 'none' }}>

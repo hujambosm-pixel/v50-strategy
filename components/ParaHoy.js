@@ -10,7 +10,7 @@ import { listarVistas } from '../lib/screener/vistasBase'
 import { conTecnico, empresasDeFilas, leerFilasEmpresas, leerReferencias } from '../lib/screener/datos'
 import { cifrasTecnicas, MERCADO } from '../lib/screener/tecnico'
 import { accionesPara, juntaParaHoy, valoresDeLista } from '../lib/paraHoy'
-import { esDeTarjetas, intervaloDe, resultadoDe, RESULTADOS } from '../lib/buscador'
+import { esDeTarjetas, intervaloDe, resultadoDe, RESULTADOS, claveDe } from '../lib/buscador'
 import Ayuda from './BuilderAyuda'
 
 const LETRA = "system-ui,-apple-system,'Segoe UI',sans-serif"
@@ -76,8 +76,8 @@ export function useParaHoy({ activo, estrategias = [], watchlist = [], lee = lee
   }, [clave, activo, d])   // eslint-disable-line react-hooks/exhaustive-deps
   const resultados = useMemo(() => Object.fromEntries(simbolos.map(s => [s, MEMORIA.get(huella + '|' + s)?.r])), [clave, vuelta])   // eslint-disable-line react-hooks/exhaustive-deps
   const filas = useMemo(() => juntaParaHoy({ combinaciones: encendidas, valores, resultados, empresas: d?.empresas, watchlist, ventaja }), [encendidas, valores, resultados, d, watchlist])
-  const fallan = simbolos.filter(s => resultados[s]?.error)
-  return { cargando: !d && !error, error, encendidas, perdidas: encendidas.filter(c => d && valores[c.clave] === null), mirados: simbolos.length, filas, fallan, resultados, progreso, empresas: d?.empresas || [], mercado: d?.mercado ?? null, recarga }
+  const fallan = simbolos.filter(s => resultados[s]?.error), todas = useMemo(() => Object.fromEntries((d?.combinaciones || []).map(c => [claveDe(c.estrategiaId, c.listaId), c])), [d])   // §451: las referencias de cada conclusión
+  return { cargando: !d && !error, error, encendidas, todas, perdidas: encendidas.filter(c => d && valores[c.clave] === null), mirados: simbolos.length, filas, fallan, resultados, progreso, empresas: d?.empresas || [], mercado: d?.mercado ?? null, recarga }
 }
 
 const AYUDA = `Los valores en los que hoy hay algo que hacer, según las combinaciones que has encendido en Backtesting › «Mejores combinaciones».
@@ -88,7 +88,7 @@ YA HAN ENTRADO: la orden saltó hace poco: en las 3 últimas sesiones o, con vel
 RIESGO: lo que perderías desde la entrada hasta la salida de esa estrategia. Ejemplo: entra a 100 y sale a 95 → 5 %.
 
 Se calcula con sesiones ya cerradas. Primero salen los más fuertes frente al resto del screener.
-Que un valor salga aquí no quiere decir que vaya a subir: ninguna combinación se da por buena hasta que sea «Demostrada».`
+Que un valor salga aquí no quiere decir que vaya a subir: ninguna combinación se da por buena hasta que su conclusión sea «Úsala».`
 
 const Riesgo = ({ p }) => <span style={{ marginLeft: 'auto', whiteSpace: 'nowrap', color: G, fontSize: 12 }}>riesgo {nu(p.riesgo)} %</span>
 const CLAVE_PLEGADO = 'watchlist.paraHoy'
@@ -148,12 +148,12 @@ export function FichaValor({ simbolo, nombre = '', estado: h, estrategias = [], 
     {h.mercado != null && h.mercado < 0 && <div data-aviso-mercado style={{ color: AM, border: `1px solid ${AM}55`, background: `${AM}12`, borderRadius: 6, padding: '6px 9px', marginTop: 8 }}>⚠ El S&P 500 está por debajo de su media de 200 sesiones ({nu(h.mercado)} %).</div>}
     {!x ? <p style={{ color: G, margin: '10px 0' }}>Hoy no está en «Para hoy».</p> : <>
       <H3>Por qué está aquí</H3>
-      {x.motivos.map((o, i) => { const c = o.combinacion, v = ventaja(c), r = resultadoDe(c), on = o === m
+      {x.motivos.map((o, i) => { const c = o.combinacion, v = ventaja(c), r = resultadoDe(c, h.todas), on = o === m
         return <div key={c.clave} data-motivo={c.clave} role={x.motivos.length > 1 ? 'button' : undefined} tabIndex={x.motivos.length > 1 ? 0 : undefined} onClick={() => setK(i)} onKeyDown={ev => { if (ev.key === 'Enter') setK(i) }}
           style={{ borderLeft: `3px solid ${on ? AZ : '#4c5f78'}`, padding: '1px 0 1px 10px', margin: '0 0 8px', cursor: x.motivos.length > 1 ? 'pointer' : undefined, opacity: on ? 1 : 0.75 }}>
           <b>{c.estrategia}</b> en {c.lista}
           <div style={{ color: G }}>Velas {o.plan.semanal ? 'semanales' : 'diarias'} · señal del {corta(o.plan.senal)}</div>
-          <span style={{ display: 'inline-block', borderRadius: 10, padding: '0 8px', fontSize: 12, border: `1px solid ${RESULTADOS[r].color}88`, color: RESULTADOS[r].color }}>{RESULTADOS[r].nombre}{r === 'dem' ? '' : ' · sin validar'}</span>
+          <span style={{ display: 'inline-block', borderRadius: 10, padding: '0 8px', fontSize: 12, border: `1px solid ${RESULTADOS[r].color}88`, color: RESULTADOS[r].color }}>{RESULTADOS[r].nombre}{r === 'usa' ? '' : ' · sin validar'}</span>
           {v != null && v < 0 && <div style={{ color: AM }}>Gana menos que comprar al azar en su lista ({sg(v)} puntos al año).</div>}
         </div> })}
       <H3>La operación</H3>

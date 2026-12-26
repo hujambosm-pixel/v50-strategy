@@ -190,7 +190,7 @@ const EMA = { tipo: 'editor', motor: 1, formato: 1, nombre: 'EMA2', stops: [{ id
   const { reglaDeEstrategia } = require(R + '/lib/buscador.js')
   const CUR = [['2016-01-01', 1], ['2020-12-31', 2], ['2025-12-31', 4]]
   const filaC = (e, r, m = {}) => ({ clave: `${e.id}|ndx_todo`, en_hoy: false, fila: { clave: `${e.id}|ndx_todo`, estrategiaId: e.id, estrategia: e.name, listaId: 'ndx_todo', lista: 'Nasdaq', tipo: 'limpia', regla: reglaDeEstrategia(e), r, d: [10, 10, 10], c: CUR, sp: { r: [10, 10, 10], d: [5, 5, 5], c: CUR }, qqq: { r: [12, 12, 12], d: [5, 5, 5], c: CUR }, azar: null, valores: 3, ops: 40, invertido: 50, cuando: '2026-12-23T10:00:00Z', ajustes: { posiciones: 10, capital: 10000, comisiones: { compra: 0.36, venta: 0, porcentaje: 0 } }, ...m } })
-  const combisAz = [filaC(lista[1], [5, 5, 5]), filaC(lista[2], [12, 13, 14]), filaC(lista[0], [12, 13, 14], { regla: 'otra' })]
+  const combisAz = [filaC(lista[1], [5, 5, 5]), filaC(lista[2], [12, 13, 14]), filaC(lista[0], [12, 13, 14], { regla: 'otra' }), filaC(require(R + '/lib/buscador.js').MANTENER, [11, 11, 11])]
   const escrituras = []
   let borraBien = true
   const baseMT = () => { const J = (x, status = 200) => ({ ok: true, status, json: async () => x, text: async () => JSON.stringify(x) })
@@ -217,7 +217,7 @@ const EMA = { tipo: 'editor', motor: 1, formato: 1, nombre: 'EMA2', stops: [{ id
   ok(cabeceras.startsWith('Estrategia · Versión · Velas · En tus listas · Planes · Tesis · Qué toca ahora'), `columnas: ${cabeceras}`)
   const enL = (id) => filaDe(m, id).textContent
   ok(enL('e9').includes('Sin calcular') && enL('e4').includes('Sin calcular'), '§429: sin nada, o con la regla de antes: «Sin calcular»')
-  ok(enL('e7').includes('No gana al índice en la lista probada') && enL('e6').includes('Prometedora en'), `en tus listas: «${enL('e7')}» / «${enL('e6')}»`)
+  ok(enL('e7').includes('Mejor mantén la lista en 1 de 1') && enL('e6').includes('No está claro en 1 de 1'), `en tus listas: «${enL('e7')}» / «${enL('e6')}»`)
   const toca = (id) => filaDe(m, id).busca(n => n.getAttribute('data-toca') != null)?.textContent
   ok(toca('e9') === 'Validarla' && toca('e4') === 'Validarla' && toca('e7') === 'Usar en un plan' && toca('e6') === 'Usar en un plan', '«Qué toca ahora»: sin resultados con la regla de ahora, validarla; con ellos, usarla en un plan')
   const nPl = (id) => filaDe(m, id).busca(n => n.getAttribute('data-planes-n') != null)

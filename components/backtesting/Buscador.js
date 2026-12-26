@@ -9,8 +9,9 @@ import { DesplegableBuscador, PastillaVelas } from '../BarraGrafico'
 import { Papelera } from '../VentanaPregunta'
 import { leerCombinaciones, guardarCombinaciones, encenderCombinacion, borrarCombinacion } from '../../lib/combinaciones'
 import { sinTildes } from '../../lib/builder/buscar'
-import { calculaCombinaciones } from '../../lib/calculaCombinaciones'
-import { DESDE, HASTA, PERIODOS, COPIAS, LISTON_AZAR, RESULTADOS, resultadoDe, ordenaFilas, listasParaBuscar, esDeTarjetas, intervaloDe, porQueAntigua, DESDE_PEG, MANTENER, esMantener, paraListas, claveMantener, leeBuscador, guardaBuscador } from '../../lib/buscador'
+import { calculaCombinaciones, conReferencias } from '../../lib/calculaCombinaciones'
+import { DetalleSistema } from './DetalleSistema'
+import { COPIAS, LISTON_AZAR, RESULTADOS, buscaLista, resultadoDe, ordenaFilas, listasParaBuscar, esDeTarjetas, intervaloDe, porQueAntigua, DESDE_PEG, MANTENER, esMantener, paraListas, claveMantener, leeBuscador, guardaBuscador } from '../../lib/buscador'
 
 const LETRA = "system-ui,-apple-system,'Segoe UI',sans-serif"
 const T = 'var(--text)', G = '#a8bfd4', BORDE = 'var(--border)', F = 'var(--bg2)', AZ = '#00d4ff', VE = '#2fd08d', RO = '#ff6078', AM = '#ffcf5c'
@@ -18,14 +19,21 @@ const boton = { fontFamily: LETRA, fontSize: 13, padding: '6px 12px', borderRadi
 export const nu = (x, d = 1) => x == null ? '—' : x.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d }).replace('-', '−')
 export const sg = (x) => x == null ? '—' : (x > 0 ? '+' : '') + nu(x)
 const color = (x) => x > 0 ? VE : RO
+export const TITULO_CAGR = 'CAGR: lo ganado al año, de media, de 2016 a 2025', TITULO_CAIDA = 'Peor caída: la mayor bajada desde un máximo'
 
 const AYUDA = `Prueba cada estrategia en cada lista como una sola cartera, de 2016 a 2025, y la compara con comprar y mantener el S&P 500.
 Todas las posiciones comparten el dinero. Si un día no caben todas las señales, entran los valores que más han subido en los últimos 6 meses.
 No cuenta impuestos, dividendos ni filtros de mercado añadidos.
 
-DEMOSTRADA: gana al S&P 500 en 2016–2020 y en 2021–2025, gana al ${LISTON_AZAR} % de las copias al azar en los dos periodos, y la lista es limpia.
-PROMETEDORA: gana al S&P 500 en los 10 años, pero falla en algo de lo anterior.
-NO GANA AL ÍNDICE: en los 10 años gana lo mismo o menos.
+LA CONCLUSIÓN sale de dos preguntas (la tercera, el filtro de mercado, se calcula aparte con un botón):
+· ¿Aporta la lista? Mantenerla gana más que mantener todo el screener sin elegir, y más que el S&P 500, en 2016–2020 y en 2021–2025. El Nasdaq-100 se compara solo con el S&P 500.
+· ¿Aporta la estrategia? Gana más que el S&P 500 y que mantener esa misma lista, en los dos periodos, y gana al ${LISTON_AZAR} % de las copias al azar en los dos.
+
+ÚSALA: aportan las dos.
+BUSCA OTRA LISTA: aporta la estrategia, pero no la lista.
+NO ESTÁ CLARO: la estrategia gana a mantener la lista en los 10 años, pero falla en algo de lo anterior; o no la gana y la lista solo destaca en los 10 años, no en los dos periodos.
+MEJOR MANTÉN LA LISTA: la lista aporta y la estrategia no la mejora.
+DESCÁRTALA: ni una cosa ni la otra.
 NO CUENTA COMO PRUEBA: la lista la hiciste hoy, sabiendo ya qué valores habían subido.
 
 Copias al azar: carteras inventadas que compran en días al azar, tan a menudo como tu estrategia, y venden con tus mismas reglas. Ejemplo: si tu estrategia da un 16 % al año y 164 de ${COPIAS} copias dan menos, gana al 82 %: no llega al ${LISTON_AZAR} %.
@@ -94,48 +102,7 @@ export const frenteAlAzar = (f) => f.azar?.mediana?.[2] != null ? f.r[2] - f.aza
 
 export const Etiqueta = ({ r }) => <span data-resultado={r} style={{ display: 'inline-block', whiteSpace: 'nowrap', borderRadius: 10, padding: '1px 9px', fontSize: 12, border: `1px solid ${RESULTADOS[r].color}88`, background: `${RESULTADOS[r].color}18`, color: RESULTADOS[r].color }}>{RESULTADOS[r].nombre}</span>
 
-function Grafico({ f }) {
-  const W = 640, H = 240, X0 = 40, series = [[f.qqq?.c, '#ff9f43', 'QQQ'], [f.sp.c, '#9db1c8', 'S&P 500'], [f.c, AZ, 'Esta combinación']].filter(s => s[0]?.length)
-  const vs = series.flatMap(s => s[0].map(p => p[1])).filter(v => v > 0), mn = Math.min(...vs), mx = Math.max(...vs), t0 = Date.parse(DESDE), t1 = Date.parse(HASTA)
-  const lx = (d) => X0 + (Date.parse(d) - t0) / (t1 - t0) * (W - X0 - 8), ly = (v) => H - 24 - (Math.log(v) - Math.log(mn)) / ((Math.log(mx) - Math.log(mn)) || 1) * (H - 36)
-  return <div>
-    <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 'auto', display: 'block' }} role="img" aria-label="Evolución frente al S&P 500 y al QQQ">
-      {[0.5, 1, 2, 3, 5, 10, 20, 50].filter(v => v >= mn && v <= mx).map(v => <g key={v}><line x1={X0} x2={W - 8} y1={ly(v)} y2={ly(v)} stroke="#24344a"/><text x={X0 - 6} y={ly(v) + 4} textAnchor="end" fontSize="12" fill="#a8bfd4">×{nu(v, v < 1 ? 1 : 0)}</text></g>)}
-      {[2016, 2018, 2020, 2022, 2024].map(y => <text key={y} x={lx(`${y}-01-01`)} y={H - 5} fontSize="12" fill="#a8bfd4">{y}</text>)}
-      {series.map(([c, col], k) => <polyline key={col} fill="none" stroke={col} strokeWidth={k === series.length - 1 ? 2.5 : 1.5} points={c.map(p => `${lx(p[0]).toFixed(1)},${ly(Math.max(p[1], mn)).toFixed(1)}`).join(' ')}/>)}
-    </svg>
-    <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 12, color: G }}>{[...series].reverse().map(([, col, n]) => <span key={n}><i style={{ display: 'inline-block', width: 18, height: 3, background: col, verticalAlign: 'middle', marginRight: 5 }}/>{n}</span>)}<span title="×2 = el dinero del principio, doblado">Veces tu dinero</span></div>
-  </div>
-}
-
-function Pregunta({ ok, titulo, children }) {
-  const c = ok == null ? '#4c5f78' : ok ? VE : RO
-  return <div style={{ borderLeft: `3px solid ${c}`, padding: '1px 0 1px 11px', margin: '0 0 11px' }}><b>{ok == null ? '' : ok ? '✓ ' : '✕ '}{titulo}</b><div style={{ color: G }}>{children}</div></div>
-}
-
 export const frenteALaLista = (f, bh) => bh?.r?.[2] != null && !esMantener({ id: f.estrategiaId }) ? f.r[2] - bh.r[2] : null
-
-export function Detalle({ f, estrategia, onAbrir = null, antigua, mantener = null, sinPasado = null }) {
-  const r = resultadoDe(f), man = r === 'ref', dos = f.r[0] > f.sp.r[0] && f.r[1] > f.sp.r[1], az = f.azar
-  return <div data-detalle-buscador style={{ fontSize: 13, lineHeight: 1.45 }}>
-    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 4 }}><b style={{ fontSize: 15 }}>{f.estrategia}</b><Etiqueta r={r}/></div>
-    <div style={{ color: G, marginBottom: 8 }}>{f.lista} · {f.valores} valores · {man ? 'toda la lista, a partes iguales' : <>{f.ajustes.posiciones} posiciones · {estrategia && intervaloDe(estrategia) === 'semanal' ? 'velas semanales' : 'velas diarias'}</>} · calculada el {dia(f.cuando)}</div>
-    {antigua && <div style={{ color: AM, marginBottom: 8 }}>⚠ {antigua}</div>}
-    {sinPasado && <div data-sin-pasado style={{ color: AM, marginBottom: 8 }}>⚠ Ojo: {sinPasado}.</div>}
-    {onAbrir && !man && <button type="button" data-abrir-comparar title="Pone en «Comparar» los ajustes de esta combinación. Allí tienes un botón para volver a los tuyos." disabled={!estrategia} onClick={() => onAbrir(f)} style={{ ...boton, borderColor: AZ, color: AZ, fontWeight: 600, marginBottom: 12 }}>Abrir en «Comparar» ›</button>}
-    <Grafico f={f}/>
-    <div style={{ marginTop: 12 }}>
-      <Pregunta ok={f.r[2] > f.sp.r[2]} titulo="¿Gana al S&P 500 en los 10 años?">{nu(f.r[2])} % al año frente a {nu(f.sp.r[2])} %. El QQQ, {nu(f.qqq?.r[2])} %.</Pregunta>
-      <Pregunta ok={dos} titulo="¿Y en los dos periodos?">{PERIODOS[0]}: {nu(f.r[0])} % (índice, {nu(f.sp.r[0])} %). {PERIODOS[1]}: {nu(f.r[1])} % (índice, {nu(f.sp.r[1])} %).</Pregunta>
-      {mantener && !man && <Pregunta ok={f.r[2] > mantener.r[2]} titulo="¿Mejora a mantener la lista?">Comprar la lista entera y esperar da un {nu(mantener.r[2])} % al año, con una caída del {nu(mantener.d[2], 0)} %. La estrategia, un {nu(f.r[2])} % y un {nu(f.d[2], 0)} %.</Pregunta>}
-      {man && f.mayor && <Pregunta ok={f.mayor.sin > f.sp.r[2]} titulo={`¿Gana también sin ${f.mayor.s}?`}><span data-mayor>{f.mayor.s} es el valor que más pesa: el {nu(f.mayor.peso, 0)} % del dinero del final. Sin él, la lista habría dado un {nu(f.mayor.sin)} % al año (el S&P 500, {nu(f.sp.r[2])} %).</span></Pregunta>}
-      {man ? <Pregunta titulo="¿Qué mide?">Solo la elección de los valores: el primer día se compran todos a partes iguales y se mantienen. {f.tipo === 'hoy' ? '' : 'Si la lista cambia, se vende lo que sale y se compra lo que entra.'}</Pregunta> : az ? <Pregunta ok={az.pct[0] >= LISTON_AZAR && az.pct[1] >= LISTON_AZAR} titulo="¿Es mérito y no suerte?">Gana al {nu(az.pct[0], 0)} % de {az.n} copias al azar en {PERIODOS[0]} y al {nu(az.pct[1], 0)} % en {PERIODOS[1]}. Hace falta el {LISTON_AZAR} % en los dos. La copia típica gana un {nu(az.mediana[2])} % al año.</Pregunta>
-        : <Pregunta titulo="¿Es mérito o suerte?">{f.tipo === 'hoy' ? 'Con una lista hecha hoy no se calcula.' : 'No se calcula, porque no gana al índice.'}</Pregunta>}
-      <Pregunta ok={f.tipo === 'limpia'} titulo="¿La lista es limpia?">{f.tipo === 'limpia' ? `Sí: los valores que tenía en cada momento.${f.sinPrecios ? ` Faltan los precios de ${f.sinPrecios} empresas, casi todas desaparecidas.` : ''}` : f.tipo === 'casi' ? 'Casi: usa los datos de cada semana, pero solo entre empresas que siguen existiendo hoy.' + (sinPasado ? ` Y ${sinPasado}.` : '') : 'No: está hecha hoy, sabiendo qué valores subieron.'}</Pregunta>
-      <Pregunta ok={null} titulo="Caídas y movimiento">Peor caída, −{nu(f.d[2])} % (índice, −{nu(f.sp.d[2])} %). {f.ops.toLocaleString('es-ES')} {man ? 'compras' : 'operaciones'}, con el {nu(f.invertido, 0)} % del dinero invertido de media.{f.orden ? ` Si cambia el orden de compra, entre ${nu(f.orden[0])} % y ${nu(f.orden[1])} % al año.` : ''}</Pregunta>
-    </div>
-  </div>
-}
 
 export default function Buscador({ estrategias = [], vistas: vistasLeidas = null, wlLists = [], watchlist = [], capital, comisiones, apiFetch, base, vista, onVista, onAbrir, almacen = null, inicial = null }) {
   const vistas = vistasLeidas || SIN_VISTAS   // null = aún se están leyendo
@@ -173,18 +140,19 @@ export default function Buscador({ estrategias = [], vistas: vistasLeidas = null
   const ajustes = { posiciones, capital: Number(capital) || 10000, comisiones: { compra: Number(comisiones?.compra) || 0, venta: Number(comisiones?.venta) || 0, porcentaje: Number(comisiones?.porcentaje) || 0 } }
   const total = eIds.length * lIds.length
 
-  const antiguaDe = (f) => porQueAntigua({ fila: f, estrategia: ests.find(x => x.id === f.estrategiaId), lista: listas.find(x => x.id === f.listaId), listaLeida: f.listaId.startsWith('vista:') ? !!vistasLeidas : !!watchlist.length, ajustes })
-  const filas = useMemo(() => ordenaFilas(Object.values(filasBd).filter(f => ests.some(e => e.id === f.estrategiaId))), [filasBd, ests])
+  const antiguaDe = (f) => porQueAntigua({ fila: f, estrategia: ests.find(x => x.id === f.estrategiaId), lista: buscaLista(listas, f.listaId), listaLeida: f.listaId.startsWith('vista:') ? !!vistasLeidas : !!watchlist.length, ajustes })
+  const filas = useMemo(() => ordenaFilas(Object.values(filasBd).filter(f => ests.some(e => e.id === f.estrategiaId)), filasBd), [filasBd, ests])
   const nombresListas = [...new Set(filas.map(f => f.lista))]
-  const visibles = filas.filter(f => (!fLista || f.lista === fLista) && (!fRes || resultadoDe(f) === fRes))
+  const visibles = filas.filter(f => (!fLista || f.lista === fLista) && (!fRes || resultadoDe(f, filasBd) === fRes))
   const elegida = visibles.find(f => f.clave === sel) || visibles.find(f => f.estrategiaId !== MANTENER.id) || visibles[0] || null
   const cuentan = filas.filter(f => f.tipo !== 'hoy' && !esMantener({ id: f.estrategiaId })).length, indice = filas[0]
 
+  const guardaFila = async (f) => { ponFilas(p => ({ ...p, [f.clave]: { ...f, enHoy: !!p[f.clave]?.enHoy } })); await guardarCombinaciones(base(), [f]) }
   const busca = async () => {
     para.current = false; setAvisos([])
     const pares = lIds.flatMap(lid => eIds.map(eid => ({ estrategia: ests.find(x => x.id === eid), lista: listas.find(x => x.id === lid) })))
-    await calculaCombinaciones({ pares, vistas, ajustes, base, apiFetch, universos: universos.current, para: () => para.current, filas: () => filasRef.current,
-      guarda: async (f) => { ponFilas(p => ({ ...p, [f.clave]: { ...f, enHoy: !!p[f.clave]?.enHoy } })); await guardarCombinaciones(base(), [f]) },
+    await calculaCombinaciones({ pares: conReferencias({ pares, filas: filasRef.current, ajustes }), vistas, ajustes, base, apiFetch, universos: universos.current, para: () => para.current, filas: () => filasRef.current,
+      guarda: guardaFila,
       onMarcha: setMarcha, onAviso: (t) => setAvisos(p => [...p, t]), onBase: setAvisoBase })
     setMarcha(null)
   }
@@ -214,16 +182,16 @@ export default function Buscador({ estrategias = [], vistas: vistasLeidas = null
         <div style={{ flex: '5 1 620px', minWidth: 0, display: 'flex', flexDirection: 'column', maxHeight: '100%' }}>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', padding: '8px 12px' }}>
             <DesplegableBuscador data="filtro-lista" prefijo="Lista:" etiqueta={fLista || 'Todas'} elegida={fLista} onElige={setFLista} opciones={[{ valor: '', texto: 'Todas' }, ...nombresListas.map(n => ({ valor: n, texto: n }))]}/>
-            <DesplegableBuscador data="filtro-resultado" prefijo="Resultado:" etiqueta={fRes ? RESULTADOS[fRes].nombre : 'Todos'} elegida={fRes} onElige={setFRes} opciones={[{ valor: '', texto: 'Todos' }, ...Object.entries(RESULTADOS).map(([k, v]) => ({ valor: k, texto: v.nombre }))]}/>
-            <span style={{ color: G }} title="Cuantas más combinaciones pruebes, más fácil es que alguna gane por suerte">{Object.keys(RESULTADOS).slice(0, 2).map(k => { const n = filas.filter(f => resultadoDe(f) === k).length; return `${n} ${RESULTADOS[k].nombre.toLowerCase()}${n === 1 ? '' : 's'}` }).join(' · ')} de {cuentan} probadas que cuentan</span>
+            <DesplegableBuscador data="filtro-resultado" prefijo="Conclusión:" etiqueta={fRes ? RESULTADOS[fRes].nombre : 'Todas'} elegida={fRes} onElige={setFRes} opciones={[{ valor: '', texto: 'Todas' }, ...Object.entries(RESULTADOS).map(([k, v]) => ({ valor: k, texto: v.nombre }))]}/>
+            <span data-recuento style={{ color: G }} title="Cuantas más combinaciones pruebes, más fácil es que alguna gane por suerte">{['usa', 'duda'].map(k => `${filas.filter(f => resultadoDe(f, filasBd) === k).length} «${RESULTADOS[k].nombre}»`).join(' · ')} de {cuentan} probadas que cuentan</span>
           </div>
           <div style={{ overflow: 'auto', flex: 1 }}><table data-tabla-buscador style={{ borderCollapse: 'collapse', width: '100%', fontSize: 13 }}>
-            <thead><tr>{[['Para hoy', 'left', 'Enciende las que quieras que avisen en «Para hoy», la parte de arriba de la Watchlist nueva, en cuanto esté lista'], ['Resultado', 'left'], ['Estrategia', 'left'], ['Lista', 'left'], ['Al año', '', 'Lo ganado al año, de media, de 2016 a 2025'], ['Frente al S&P', '', 'Puntos al año por encima o por debajo del S&P 500'], ['Frente a la lista', '', 'Puntos al año por encima o por debajo de comprar la lista entera el primer día y mantenerla'], ['Frente al azar', '', 'Puntos al año de más (o de menos) que la copia típica, que compra esos mismos valores en días al azar. En rojo, la estrategia resta: lo bueno es la lista'], ['Peor caída', '', 'La mayor bajada desde un máximo'], ['Calculada', '', 'El día en que se calculó. Es una foto: si algo cambia, sale ⚠'], ['', '']].map(([n, a, t]) => <th key={n || 'papelera'} title={t} style={{ ...th, textAlign: a || 'right' }}>{n}</th>)}</tr></thead>
+            <thead><tr>{[['Para hoy', 'left', 'Enciende las que quieras que avisen en «Para hoy», la parte de arriba de la Watchlist nueva, en cuanto esté lista'], ['Conclusión', 'left', 'Qué hacer con esa estrategia en esa lista. Pulsa la fila para ver por qué'], ['Estrategia', 'left'], ['Lista', 'left'], ['CAGR', '', TITULO_CAGR], ['Frente al S&P', '', 'Puntos al año por encima o por debajo del S&P 500'], ['Frente a la lista', '', 'Puntos al año por encima o por debajo de comprar la lista entera el primer día y mantenerla'], ['Frente al azar', '', 'Puntos al año de más (o de menos) que la copia típica, que compra esos mismos valores en días al azar. En rojo, la estrategia resta: lo bueno es la lista'], ['Peor caída', '', TITULO_CAIDA], ['Calculada', '', 'El día en que se calculó. Es una foto: si algo cambia, sale ⚠'], ['', '']].map(([n, a, t]) => <th key={n || 'papelera'} title={t} style={{ ...th, textAlign: a || 'right' }}>{n}</th>)}</tr></thead>
             <tbody>
               {fila('S&P 500', indice.sp, indice.qqq, false)}{indice.qqq && fila('QQQ', indice.qqq, indice.sp, true)}
               {visibles.map(f => { const on = f === elegida, ant = antiguaDe(f), az = frenteAlAzar(f), man = esMantener({ id: f.estrategiaId }), fl = frenteALaLista(f, filasBd[claveMantener(f.listaId)]), e = ests.find(x => x.id === f.estrategiaId); return <tr key={f.clave} data-fila={f.clave} tabIndex={0} aria-selected={on} onClick={() => setSel(f.clave)} onKeyDown={e => { if (e.key === 'Enter') setSel(f.clave) }} style={{ cursor: 'pointer', background: on ? 'rgba(0,212,255,.12)' : 'transparent', opacity: ant ? 0.6 : 1 }}>
                 <td style={{ ...td, textAlign: 'left' }}>{!man && <Interruptor si={f.enHoy} nombre={`${f.estrategia} en ${f.lista}`} onCambia={si => enBase(f.clave, p => ({ ...p, [f.clave]: { ...p[f.clave], enHoy: si } }), c => encenderCombinacion(c, f.clave, si))}/>}</td>
-                <td style={{ ...td, textAlign: 'left' }}><Etiqueta r={resultadoDe(f)}/>{ant && <span data-antigua title={ant} style={{ color: AM, marginLeft: 5 }}>⚠</span>}</td>
+                <td style={{ ...td, textAlign: 'left' }}><Etiqueta r={resultadoDe(f, filasBd)}/>{ant && <span data-antigua title={ant} style={{ color: AM, marginLeft: 5 }}>⚠</span>}</td>
                 <td style={{ ...td, textAlign: 'left', whiteSpace: 'normal' }}>{f.estrategia} {!man && <PastillaVelas porDefecto={intervaloDe(e)} title="Las velas con las que se ha calculado"/>}</td><td style={{ ...td, textAlign: 'left', whiteSpace: 'normal', color: G }}>{f.lista}{listas.find(l => l.id === f.listaId)?.sinPasado && <span data-lista-sin-pasado title={`Ojo: ${listas.find(l => l.id === f.listaId).sinPasado}.`} style={{ color: AM, marginLeft: 5 }}>⚠</span>}</td>
                 <td style={{ ...td, fontWeight: 700 }}>{nu(f.r[2])} %</td><td style={{ ...td, color: color(f.r[2] - f.sp.r[2]) }}>{sg(f.r[2] - f.sp.r[2])}</td><td data-frente-lista title={man ? 'Es la referencia' : fl == null ? 'Falta calcular «Buy&Hold de la lista» en esta lista' : `Mantener la lista entera da un ${nu(f.r[2] - fl)} % al año`} style={{ ...td, color: fl == null ? G : color(fl) }}>{fl == null ? '—' : sg(fl)}</td><td data-frente-azar title={az == null ? (f.tipo === 'hoy' ? 'Con una lista hecha hoy no se calcula' : 'No se calcula, porque no gana al índice') : `La copia típica gana un ${nu(f.azar.mediana[2])} % al año. Gana al ${nu(f.azar.pct[2], 0)} % de las copias.`} style={{ ...td, color: az == null ? G : color(az) }}>{sg(az)}</td><td style={td}>−{nu(f.d[2], 0)} %</td>
                 <td title={`Calculada el ${dia(f.cuando)}, con precios de 2016 a 2025`} style={{ ...td, color: G }}>{dia(f.cuando).slice(0, 5)}</td>
@@ -231,7 +199,7 @@ export default function Buscador({ estrategias = [], vistas: vistasLeidas = null
               {!visibles.length && <tr><td colSpan={11} style={{ ...td, textAlign: 'left', color: G }}>Ninguna combinación con ese filtro.</td></tr>}
             </tbody></table></div>
         </div>
-        {elegida && <div style={{ flex: '2 1 340px', minWidth: 0, maxHeight: '100%', overflow: 'auto', borderLeft: `1px solid ${BORDE}`, padding: 14 }}><Detalle f={elegida} estrategia={ests.find(e => e.id === elegida.estrategiaId)} antigua={antiguaDe(elegida)} onAbrir={onAbrir} mantener={filasBd[claveMantener(elegida.listaId)] || null} sinPasado={listas.find(l => l.id === elegida.listaId)?.sinPasado}/></div>}
+        {elegida && <div style={{ flex: '3 1 400px', minWidth: 0, maxHeight: '100%', overflow: 'auto', borderLeft: `1px solid ${BORDE}`, padding: 14 }}><DetalleSistema key={elegida.clave} f={elegida} filas={filasBd} estrategia={ests.find(e => e.id === elegida.estrategiaId)} antigua={antiguaDe(elegida)} onAbrir={onAbrir} lista={buscaLista(listas, elegida.listaId)} vistas={vistas} base={base} apiFetch={apiFetch} universos={universos} ocupado={!!marcha} onGuarda={guardaFila}/></div>}
       </div>}
   </div>
 }

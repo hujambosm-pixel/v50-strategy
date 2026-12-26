@@ -31,7 +31,7 @@ Solo recomienda otros números si:
 
 Si lo mejor queda en un borde del mapa, antes calcula más números por ese lado.
 
-OJO: se elige mirando el pasado, así que sus cifras salen algo optimistas. «Recomendada» no quiere decir «Demostrada».`
+OJO: se elige mirando el pasado, así que sus cifras salen algo optimistas. «Recomendada» no quiere decir probada: guárdala y mira su conclusión en «¿Funciona en tus listas?».`
 const nu = (x, d = 1) => Number.isFinite(x) ? x.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—'
 // Del rojo (8 puntos por debajo del S&P 500) al verde (8 por encima), pasando por crema. Con texto oscuro en los dos tonos.
 export const colorCasilla = (v, sp) => { const t = Math.max(-1, Math.min(1, (v - sp) / 8)); return t < 0 ? `rgb(240,${Math.round(225 + 85 * t)},${Math.round(190 + 40 * t)})` : `rgb(${Math.round(232 - 132 * t)},${Math.round(228 - 8 * t)},${Math.round(190 - 40 * t)})` }

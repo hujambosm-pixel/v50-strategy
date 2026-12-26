@@ -5132,3 +5132,22 @@ Con el sí de Sergi (26/12), después de ver la «Optimización» nueva (§447).
 - Borrados: OptimizacionPanel, EditorPanel, DiagramaEditor, ConditionEditorPanel y ConditionsManager (estos dos no se usaban), /api/optimiza, lib/optimizacion, lib/conclusiones, lib/edge, lib/rejillaParametros y lib/editor/exporta. De lib/azar se queda lo que usan Backtesting y «Mejores combinaciones»; la mediana, la media y el percentil pasan a lib/estadistica.
 - Borrada la estrategia «R-V50 EMA10/11 (SP500 over EMA)», de formato antiguo (copia en backups/rv50_antigua_borrada_20261226.json).
 - Ninguna cifra cambia. Prueba: `aspecto.js`.
+
+## §451 — Validar el sistema entero: la lista, la estrategia y el filtro de mercado
+
+Decidido por Sergi (26/12, boceto `bocetos/validar-sistema.html`, con sus seis recomendaciones). El detalle de una combinación
+(`components/backtesting/DetalleSistema.js`, en «Validar» y en «Mejores combinaciones») responde a tres preguntas y da una CONCLUSIÓN que
+sustituye en toda la app a «Demostrada / Prometedora / No gana al índice». La regla, pura, en `juicioDe` (`lib/buscador.js`):
+
+- **¿Aporta la lista?** Mantenerla frente a mantener TODO el screener sin elegir (`TODO`, vista:0: tiene la misma ventaja de «empresas que siguen
+  existiendo») y frente al S&P 500. En los dos periodos, sí; solo en los 10 años, no está claro. El Nasdaq-100, solo frente al S&P 500.
+- **¿Aporta la estrategia?** En los 10 años gana a mantener la lista y al S&P 500; para el sí, además a la lista en los dos periodos y al 95 % de
+  las copias al azar en los dos.
+- **¿Aporta el filtro de mercado?** Siempre el mismo: no comprar con el SPY bajo su media de 200 sesiones (40 semanas). Sí = gana al menos un 10 %
+  más por punto de caída sin costar más de 1 punto al año. Se calcula con un botón (`calculaFiltro`) y se guarda en la fila (`filtro`); al
+  recalcular la fila se pierde.
+- Estrategia sí: «Úsala» (o «Busca otra lista» si la lista no aporta). Estrategia dudosa: «No está claro». Estrategia no: según la lista, «Mejor
+  mantén la lista», «No está claro» o «Descártala». Listas hechas hoy: «No cuenta como prueba». Sin sus referencias: «Falta la referencia».
+
+`conReferencias` (`lib/calculaCombinaciones.js`) añade delante las referencias que falten o ya no valgan. Encima de las cifras, «CAGR» y «Peor
+caída»; la barra más larga es el CAGR más alto del panel y las demás van en proporción (pedido por Sergi). Ninguna cifra cambia. Sin cambios en la base.

@@ -15,10 +15,23 @@ const txt = JSON.stringify, cerca = (a, b, e = 0.005) => Math.abs(a - b) < e
   ok(cerca(c.r[0], 18.92) && cerca(c.r[1], -15.91) && cerca(c.r[2], 0) && txt(c.d.map(Math.round)) === '[0,50,50]', `a mano: ${c.r.map(x => x.toFixed(2)).join(' / ')} % · caídas ${c.d.join(' / ')} %`)
   const solo2 = B.cifrasDe(cur.slice(2)); ok(solo2.r[0] === null && solo2.r[1] !== null, 'si empieza en 2021, la primera mitad queda sin dato')
   // 2 · Los resultados
-  const f = (tipo, r, pct) => ({ tipo, r, sp: { r: [10, 10, 10] }, azar: pct ? { pct } : null })
-  const casos = [['dem', f('limpia', [11, 12, 11], [95, 96, 99])], ['pro', f('casi', [11, 12, 11], [99, 99, 99])], ['pro', f('limpia', [9, 20, 14], [99, 99, 99])], ['pro', f('limpia', [11, 12, 11], [94.9, 99, 99])],
-    ['pro', f('limpia', [11, 12, 11], null)], ['no', f('limpia', [15, 5, 10], [99, 99, 99])], ['info', f('hoy', [40, 40, 40], null)]]
-  ok(casos.every(([q, x]) => B.resultadoDe(x) === q), `los resultados: ${casos.map(([, x]) => B.resultadoDe(x)).join(' ')}`)
+  // §451: las tres preguntas. S&P 500 = 10 / 10 / 10; todo el screener = 12 / 12 / 12; la lista, según el caso.
+  const f = (tipo, r, pct, m = {}) => ({ tipo, listaId: tipo === 'limpia' ? 'ndx_todo' : 'vista:3', estrategiaId: 'e1', r, d: [20, 20, 20], sp: { r: [10, 10, 10] }, azar: pct ? { pct } : null, ...m })
+  const refs = (lista, todo = [12, 12, 12]) => ({ 'buyhold|vista:3': { ...f('casi', lista), estrategiaId: 'buyhold' }, 'buyhold|ndx_todo': { ...f('limpia', lista), estrategiaId: 'buyhold' }, ...(todo ? { 'buyhold|vista:0': { ...f('casi', todo), estrategiaId: 'buyhold' } } : {}) })
+  const buena = [15, 15, 15], floja = [11, 11, 11], media = [20, 11, 15], si = [95, 96, 99]
+  const casos = [['usa', f('casi', [16, 17, 16], si), buena], ['duda', f('casi', [16, 17, 16], [94.9, 99, 99]), buena], ['duda', f('casi', [14, 20, 17], si), buena], ['duda', f('casi', [16, 17, 16], null), buena], ['otra', f('casi', [16, 17, 16], si), floja],
+    ['mant', f('casi', [14, 14, 14], si), buena], ['desc', f('casi', [10.5, 10.5, 10.5], si), floja], ['desc', f('casi', [9, 9, 9], si), [8, 8, 8]], ['duda', f('casi', [9, 9, 9], null), media], ['info', f('hoy', [40, 40, 40], null), buena],
+    ['usa', f('limpia', [12, 12, 12], si), floja], ['mant', f('limpia', [9, 9, 9], null), floja], ['ref', { ...f('casi', buena), estrategiaId: 'buyhold' }, buena]]
+  ok(casos.every(([q, x, l]) => B.resultadoDe(x, refs(l)) === q), `las conclusiones: ${casos.map(([q, x, l]) => (B.resultadoDe(x, refs(l)) === q ? '' : `(era ${q}) `) + B.resultadoDe(x, refs(l))).join(' ')}`)
+  ok(B.resultadoDe(casos[0][1], refs(buena, null)) === 'falta' && B.resultadoDe(casos[0][1], {}) === 'falta' && B.resultadoDe(f('limpia', [12, 12, 12], si), refs(floja, null)) === 'usa', 'sin su referencia no concluye; el Nasdaq-100 no necesita la de todo el screener')
+  // El filtro: 16 % con caída 20 (0,8 por punto). 15,2 con 15 (1,01) sí; 14,9 con 10 cuesta más de 1 punto: no; 16 con 19 (0,84) mejora poco: no.
+  const conF = (r, d) => B.juicioDe({ ...f('casi', [16, 16, 16], si), filtro: { r: [0, 0, r], d: [0, 0, d] } }, refs(buena)).filtro
+  ok(conF(15.2, 15) === 2 && conF(14.9, 10) === 0 && conF(16, 19) === 0 && B.juicioDe(f('casi', [16, 16, 16], si), refs(buena)).filtro === null, 'el filtro de mercado: aporta si cae bastante menos y no cuesta más de 1 punto')
+  const CF = B.conFiltroDeMercado({ definition: { a: 1 }, params: { intervalo: 'semanal' } }).definition.filtroMercado
+  ok(CF.ticker === 'SPY' && CF.si.p.periodo === 40 && B.conFiltroDeMercado({ definition: {}, params: {} }).definition.filtroMercado.si.p.periodo === 200 && B.conFiltroDeMercado({ definition: { filtroMercado: {} } }) === null, 'siempre el mismo filtro: 200 sesiones o 40 semanas; si ya lleva uno, nada')
+  // Las referencias que se piden solas
+  const CR = require(R + '/lib/calculaCombinaciones.js'), lV = { id: 'vista:3', tipo: 'casi' }, lN = { id: 'ndx_todo', tipo: 'limpia' }, eX = { id: 'e1' }, ped = (pares, filas = {}) => CR.conReferencias({ pares, filas, ajustes: null }).map(p => p.estrategia.id + '|' + p.lista.id).join(' ')
+  ok(ped([{ estrategia: eX, lista: lV }]) === 'buyhold|vista:3 buyhold|vista:0 e1|vista:3' && ped([{ estrategia: eX, lista: lN }]) === 'buyhold|ndx_todo e1|ndx_todo' && ped([{ estrategia: B.MANTENER, lista: lV }]) === 'buyhold|vista:0 buyhold|vista:3' && ped([{ estrategia: eX, lista: { id: 'lista:a', tipo: 'hoy' } }]) === 'buyhold|lista:a e1|lista:a', 'calcula solo las referencias que faltan')
   const wl = B.listasParaBuscar({ vistas: [{ id: 3, nombre: 'V' }], wlLists: [{ id: 'a', name: 'L' }, { id: 'b', name: 'Vacía' }], watchlist: [{ symbol: 'Z', list_ids: ['a'] }, { symbol: 'M', list_ids: ['a'] }, { symbol: 'Z', list_ids: ['a'] }] })
   ok(txt(wl.map(l => [l.id, l.tipo])) === '[["ndx_todo","limpia"],["vista:3","casi"],["lista:a","hoy"]]' && txt(wl[2].simbolos) === '["M","Z"]', 'las listas: Nasdaq-100, tus vistas y las tuyas con valores')
   const DEF = { tipo: 'editor', motor: 1, formato: 1, nombre: 'P', entrada: { orden: { tipo: 'apertura' }, senal: { c: 'precioVsMedia', p: { tipo: 'SMA', periodo: 3, lado: 'encima' } } }, stops: [{ id: 'inicial', tipo: 'porcentaje', pct: 5, motivo: 'stop' }],
@@ -46,7 +59,7 @@ const txt = JSON.stringify, cerca = (a, b, e = 0.005) => Math.abs(a - b) < e
   ok(txt((await pide({ buscador: { copias: 40, ordenes: 10, semilla: 'a' } })).j) === txt(fila), 'la misma semilla da lo mismo')
   E.estado.foto['^GSPC'] = serie(0.02); E.llenaCache('^GSPC', { desde: '2019-06-03' }); require(R + '/lib/cachePreciosServidor.js').vaciaMemoriaPrecios()
   const pierde = (await pide({ buscador: { copias: 40, ordenes: 10 } })).j
-  ok(pierde.r[2] < pierde.sp.r[2] && pierde.azar === null && B.resultadoDe({ ...pierde, tipo: 'limpia' }) === 'no', 'si no gana al índice, no gasta tiempo en copias')
+  ok(pierde.r[2] < pierde.sp.r[2] && pierde.azar === null && !(pierde.r[2] > pierde.sp.r[2]), 'si no gana al índice, no gasta tiempo en copias')
   // §426: con el final ya cubierto por lo guardado, no se pregunta a Yahoo y la fila es la misma.
   const C = require(R + '/lib/cachePreciosServidor.js'), ini = dias[620], fin = dias[780], conFin = async (m) => { C.vaciaMemoriaPrecios(); E.estado.yahoo.length = 0; const c = { ...cuerpo, ...m, cfg: { ...cuerpo.cfg, fromDate: ini, toDate: fin } }, r = await E.llama(H, c, { cache: true }); return { j: JSON.parse(r.cuerpo), y: [...E.estado.yahoo] } }
   const sinSaber = await conFin({ buscador: { copias: 0, ordenes: 0 } })   // las velas guardadas no llegan al principio pedido y no se sabe desde cuándo cotiza: se pregunta
@@ -114,12 +127,18 @@ const txt = JSON.stringify, cerca = (a, b, e = 0.005) => Math.abs(a - b) < e
   ok(ref0.buscador.mantener === true && ref0.strategyId === null && ref0.isNoStrategy === true && caja.conAtributo('data-fila')[0].getAttribute('data-fila') === 'buyhold|ndx_todo' && caja.conAtributo('data-en-hoy').length === 2, 'el Buy&Hold de la lista, arriba, sin estrategia ni interruptor')
   ok(caja.conAtributo('data-frente-lista').map(x => x.textContent).join() === '—,0,0,−' + (base.r[2] + 50).toFixed(1).replace('.', ','), 'frente a la lista: ' + caja.conAtributo('data-frente-lista').map(x => x.textContent).join(' '))
   ok(pedidas.length === 2 && pedidas[0].buscador.copias === B.COPIAS && pedidas[0].filtros.length === 0 && pedidas[0].cfg.fromDate === B.DESDE && pedidas[0].universo.regla === 'indice' && pedidas[0].comisiones.compra === 0.36, 'pide cada combinación con el cuerpo de «Comparar», sin filtros')
-  ok(caja.conAtributo('data-fila')[1].getAttribute('data-fila') === 'e1|ndx_todo' && caja.conAtributo('data-resultado', 'no').length === 1 && /comprar y mantener/.test(caja.textContent), 'la tabla: primero la que gana; la otra, «No gana al índice»')
+  ok(caja.conAtributo('data-fila')[1].getAttribute('data-fila') === 'e1|ndx_todo' && caja.conAtributo('data-resultado', 'mant').length + caja.conAtributo('data-resultado', 'desc').length >= 1 && /comprar y mantener/.test(caja.textContent), 'la tabla: primero la que gana; cada una con su conclusión')
   ok(Object.keys(BD).length === 3 && !JSON.parse(guardado[B.CLAVE_BUSCADOR] || '{"filas":{}}').filas['e1|ndx_todo'], 'lo calculado se guarda en la base, no en el navegador')
   D.pulsa(caja.conAtributo('data-buscar')[0]); await new Promise(r => setTimeout(r, 300)); await espera(() => caja.conAtributo('data-buscar')[0])
   ok(pedidas.length === 2, 'otra vez «Calcular»: lo ya calculado no se repite (está guardado)')
   D.pulsa(caja.conAtributo('data-fila')[2]); await espera(() => /Q/.test(caja.conAtributo('data-detalle-buscador')[0].textContent.slice(0, 3)))
-  ok(/No se calcula, porque no gana al índice/.test(caja.conAtributo('data-detalle-buscador')[0].textContent), 'pulsar una fila enseña su detalle')
+  ok(/El azar no se calcula, porque no gana al S&P 500/.test(caja.conAtributo('data-detalle-buscador')[0].textContent) && caja.conAtributo('data-pregunta').length === 3 && caja.conAtributo('data-conclusion').length === 1, 'pulsar una fila enseña su detalle: la conclusión y las tres preguntas')
+  const anchos = caja.conAtributo('data-barra').map(x => parseFloat(x.childNodes[1].style.width)), cab = caja.conAtributo('data-cabecera-cifras')
+  ok(cab.length >= 2 && cab.every(x => x.textContent === 'CAGRPeor caída') && Math.max(...anchos) === 100 && /La barra más larga es el CAGR más alto/.test(caja.conAtributo('data-nota-barras')[0].textContent), 'encima de las cifras, «CAGR» y «Peor caída»; la barra del CAGR más alto, entera')
+  const nPed = pedidas.length, antesF = BD['e2|ndx_todo'].fila; D.pulsa(caja.conAtributo('data-calcular-filtro')[0]); await espera(() => BD['e2|ndx_todo'].fila.filtro)
+  const pf = pedidas[nPed]; ok(pedidas.length === nPed + 1 && pf.strategyId === undefined && pf.definicionEditor.filtroMercado.ticker === 'SPY' && pf.buscador.copias === 0 && txt(BD['e2|ndx_todo'].fila.filtro.r) === txt(base.r) && BD['e2|ndx_todo'].fila.huella === antesF.huella, '«Calcular con el filtro»: la misma combinación con el filtro, guardada en su fila')
+  await espera(() => caja.conAtributo('data-pregunta', 'filtro')[0].conAtributo('data-barra').length === 2); pedidas.length = nPed
+  ok(caja.conAtributo('data-pregunta', 'filtro')[0].conAtributo('data-barra').length === 2, 'y sale en la tercera pregunta')
   D.pulsa(caja.conAtributo('data-abrir-comparar')[0]); ok(abiertas[0]?.clave === 'e2|ndx_todo' && abiertas[0].ajustes.posiciones === 10, '«Abrir en Comparar» manda la fila')
   D.pulsa(caja.conAtributo('data-en-hoy')[0]); await espera(() => BD['e1|ndx_todo'].en_hoy && caja.conAtributo('data-en-hoy', 'si').length)
   ok(BD['e1|ndx_todo'].en_hoy === true && BD['e2|ndx_todo'].en_hoy === false && caja.conAtributo('data-en-hoy', 'si').length === 1, 'el interruptor de «Para hoy» se guarda')

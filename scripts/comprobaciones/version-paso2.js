@@ -33,8 +33,9 @@ const EMA = { tipo: 'editor', motor: 1, formato: 1, nombre: 'EMA', stops: [{ id:
 
   const combi = { clave: 'e1|ndx_todo', en_hoy: false, fila: { clave: 'e1|ndx_todo', estrategiaId: 'e1', estrategia: 'Mi EMA', listaId: 'ndx_todo', lista: 'Nasdaq', tipo: 'limpia', regla: reglaDeEstrategia(fila), r: [12, 13, 14], d: [9, 9, 9], sp: { r: [10, 10, 10], d: [5, 5, 5] }, qqq: { r: [12, 12, 12], d: [5, 5, 5] }, azar: null } }
   // Junto a la versión, cómo le va en tus listas; sin resultados, «sin validar todavía»; si no se pueden leer, nada.
-  let b = base([combi]), api = servidor(), m = await montaEd(est(), api), l
-  ok(m.raiz.textContent.includes('Versión 1 · Prometedora en ') && !m.raiz.textContent.includes('sin probar'), 'junto a la versión, el resumen de tus listas'); m.quita(); await D.espera(5)
+  const refC = { clave: 'buyhold|ndx_todo', en_hoy: false, fila: { ...combi.fila, clave: 'buyhold|ndx_todo', estrategiaId: 'buyhold', r: [11, 11, 11] } }
+  let b = base([combi, refC]), api = servidor(), m = await montaEd(est(), api), l
+  ok(m.raiz.textContent.includes('Versión 1 · No está claro en ') && !m.raiz.textContent.includes('sin probar'), 'junto a la versión, el resumen de tus listas'); m.quita(); await D.espera(5)
   b = base(); m = await montaEd(est(), api); ok(m.raiz.textContent.includes('Versión 1 · sin validar todavía'), 'sin resultados: «sin validar todavía»'); m.quita(); await D.espera(5)
   b = base([], { falla: true }); m = await montaEd(est(), api); ok(m.raiz.textContent.includes('Versión 1') && !m.raiz.textContent.includes('sin validar todavía'), 'si no se pueden leer: solo la versión'); m.quita(); await D.espera(5)
 
