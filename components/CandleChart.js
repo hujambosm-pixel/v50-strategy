@@ -28,6 +28,8 @@ import { planDeclarado, planPaneles, flechasDeOperaciones, marcasRazonamiento, q
          etiquetasDeNiveles, altoPanelDe, ALTO_PANEL_MIN, ALTO_PANEL_MAX, coma, lineaOperacion, COLOR_GANA } from '../lib/graficoPaneles'
 // Dibujar sobre el gráfico (docs/builder.md §208): solo con la prop `dibujar`; sin ella, nada cambia.
 import DibujosGrafico from './DibujosGrafico'
+import useVelasMedias from './useVelasMedias'   // §458: medias con su propia temporalidad
+import { mediaEnOtrasVelas, modoDeMedia, temporalidadDe, etiquetaTemporalidad } from '../lib/mediasVelas'
 
 // ── Detección del indicador de una estrategia ─────────────────────────
 // INALCANZABLE HOY, A PROPÓSITO. Todo este bloque cuelga de la prop `definition`, y los dos únicos
@@ -139,8 +141,10 @@ const SOLIDO = 0         // LineStyle.Solid
 // En panel propio SIEMPRE continuo, elija lo que elija el usuario: ahí el color ya distingue y un
 // discontinuo sobre un oscilador se lee como puntos sueltos. Sobre el precio manda su preferencia, que
 // arranca en discontinuo porque es donde conviven con los de la estrategia.
+// §458: cada media elige su trazo (los valores de LineStyle de lightweight-charts 4); sin elegir, manda `discontinuo` como siempre.
+const TRAZOS = { continua: 0, puntos: 1, discontinua: 2, rayas: 3 }
 const estiloDeTrazo = (destino, ind) =>
-  destino === 'precio' ? (ind?.discontinuo === false ? SOLIDO : DASH_USUARIO) : SOLIDO
+  destino === 'precio' ? (TRAZOS[ind?.trazo] ?? (ind?.discontinuo === false ? SOLIDO : DASH_USUARIO)) : SOLIDO
 
 // Escala FIJA de 0 a 100 para el RSI.
 //
@@ -182,21 +186,26 @@ const TIPOS_INDICADOR = {
   // UN indicador, hasta cinco líneas. Cada media lleva su tipo, su periodo, su color, su grosor, su
   // trazo y si sale en la barra superior, así que la línea trae todo eso y el constructor de opciones de
   // más abajo lo respeta por encima de lo que diga el indicador.
-  medias: { destino: 'precio', calcula: (data, ind, cierres) => {
+  medias: { destino: 'precio', calcula: (data, ind, cierres, ctx) => {
     const lista = Array.isArray(ind.medias) ? ind.medias : []
-    const out = []
+    const out = [], ivGrafico = temporalidadDe(data)
     for (const m of lista) {
       if (!m?.activa) continue
       const periodo = Number(m.periodo) || 20
-      const valores = (m.tipoMA === 'sma') ? calcSMA(cierres, periodo) : calcEMA(cierres, periodo)
+      const modo = modoDeMedia(m.velas, ivGrafico)   // §458
+      if (modo === 'no') continue
+      const valores = modo === 'otra' ? mediaEnOtrasVelas(data, ctx?.velasTF?.[m.velas], m.velas, m.tipoMA, periodo)
+        : (m.tipoMA === 'sma') ? calcSMA(cierres, periodo) : calcEMA(cierres, periodo)
+      const sufijo = m.velas ? ` ${etiquetaTemporalidad(m.velas)}` : ''
       out.push({
         tipo: 'linea',
         color: m.color || ind.color,
         lineWidth: Number(m.grosor) || 2,
         discontinuo: m.discontinuo !== false,
+        trazo: m.trazo,
         // Cada media pide su sitio en la barra superior por separado, con su propio rótulo: "EMA20" y
         // "SMA200" son dos cosas distintas y agruparlas bajo "Medias" no diría nada.
-        rotuloLeyenda: m.enLeyenda !== false ? `${(m.tipoMA || 'ema').toUpperCase()}${periodo}` : null,
+        rotuloLeyenda: m.enLeyenda !== false ? `${(m.tipoMA || 'ema').toUpperCase()}${periodo}${sufijo}` : null,
         puntos: aPuntos(valores, data),
       })
     }
@@ -356,7 +365,7 @@ function calculaIndicadoresUsuario(data, lista, ctx = {}) {
             // El grosor propio de la línea manda sobre el del indicador: la banda central de Bollinger
             // va siempre más fina que las exteriores.
             lineWidth: linea.lineWidth ?? ind.grosor ?? 2,
-            lineStyle: estiloDeTrazo(tipo.destino, linea.discontinuo !== undefined ? linea : ind),
+            lineStyle: estiloDeTrazo(tipo.destino, linea.discontinuo !== undefined || linea.trazo ? linea : ind),
             lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false,
             ...(linea.opcionesExtra || {}),
           },
@@ -674,10 +683,11 @@ function CandleChartBase({ lineasFijas=false, data, emaRPeriod, emaLPeriod, trad
     ()=>quitaDuplicados(indicadoresUsuario,grafico,data),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [data,firmaIndicadores,grafico])
+  const velasMedias=useVelasMedias(simbolo,indicadoresUsuario,data)   // §458
   const indicadoresCalculados=useMemo(
-    ()=>calculaIndicadoresUsuario(data,duplicados.lista,{diarias:diariasPatrones}),   // §400
+    ()=>calculaIndicadoresUsuario(data,duplicados.lista,{diarias:diariasPatrones,velasTF:velasMedias?.velas}),   // §400
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [data,firmaIndicadores,duplicados,diariasPatrones])
+    [data,firmaIndicadores,duplicados,diariasPatrones,velasMedias])
   // Series que declara la estrategia en `grafico`, ya repartidas por panel (ver lib/graficoPaneles.js).
   // `grafico` llega con el resultado y no cambia de identidad mientras no cambie el resultado. Sin él, el
   // plan sale vacío y nada de lo que sigue cambia.
@@ -2135,7 +2145,7 @@ function CandleChartBase({ lineasFijas=false, data, emaRPeriod, emaLPeriod, trad
     // recalculaba, pero este efecto —el que crea las series— no dependía de él, así que las líneas
     // seguían siendo las de antes hasta que cambiaba `data`, es decir, hasta cambiar de activo.
     // Rehacer el chart no pierde el zoom: savedRangeRef guarda el rango visible y se restaura al crearlo.
-  },[data,emaRPeriod,emaLPeriod,trades,labelMode,definition,isBareChart,firmaIndicadores,planGrafico,marcasRazon])
+  },[data,emaRPeriod,emaLPeriod,trades,labelMode,definition,isBareChart,firmaIndicadores,planGrafico,marcasRazon,velasMedias])
 
   // ── isBareChart: ajustar altura al resize de ventana ──
   const updateHeightRef=useRef(null)

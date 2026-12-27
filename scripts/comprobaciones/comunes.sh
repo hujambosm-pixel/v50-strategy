@@ -205,6 +205,7 @@ paso plan-ocioso-regla-pantalla node "$DIR/plan-ocioso-regla-pantalla.js" < /dev
 tail -1 "$SAL/plan-ocioso-regla-pantalla.txt"
 paso dibujos node "$DIR/dibujos.js" < /dev/null
 paso vela-viva node "$DIR/vela-viva.js" < /dev/null
+paso medias-velas node "$DIR/medias-velas.js" < /dev/null
 tail -1 "$SAL/dibujos.txt"
 paso dibujos-pantalla node "$DIR/dibujos-pantalla.js" < /dev/null
 tail -1 "$SAL/dibujos-pantalla.txt"

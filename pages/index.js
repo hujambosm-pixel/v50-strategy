@@ -23,6 +23,7 @@ import VentanaIndicadores from '../components/VentanaIndicadores'
 import BotonCondiciones from '../components/BotonCondiciones'   // §445
 import { BotonReplay, BotonDiana, VentanaReplay, BarraReplay, VentanaSenal, VentanaCambioVelas } from '../components/Replay'   // §226: modo Replay del gráfico grande
 import { FilaVelas, BotonBarra, DesplegableBuscador, SOLO_VER } from '../components/BarraGrafico'
+import { TEMPORALIDADES } from '../lib/mediasVelas'   // §458
 import { velasParaVer } from '../lib/velasHoras'   // §413: ver el gráfico con velas de 15m, 1h, 4h y mensuales   // §395: la barra de arriba con color; §396: la estrategia activa con buscador
 import { recortaVelas, desplazaRango, vecina, rangoVer, historiaReplay, velaDeInicio as velaDeInicioReplay } from '../lib/replay/grafico'
 import { esDeVer, historiaVer, inicioConHistoria, serieDeVer, graficoDias, fechaAlCambiar, velasGrafico as velasGraficoVer, tradesGrafico, marcasGrafico, cajasGrafico } from '../lib/replay/horas'   // §416: el Replay con velas de horas y mensuales
@@ -57,7 +58,7 @@ import { listasParaBuscar, reglasDeReparto, intervaloDe, DESDE as BUSCAR_DESDE, 
 import { esUniversoBt, cargaUniversoBt, estadoUniversoBt, esUniversoConLista } from '../lib/universoBacktesting'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1530'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1531'.replace('Trading Simulator ','')
 import { curvasVelaAVela, caidaMaxima } from '../lib/ddVelaAVela'
 import { colorSigno, colorWinRate, colorFactor, COLOR_DRAWDOWN, COLOR_OPERACIONES, COLOR_TIEMPO, AYUDA_MAX_DD, STRAT_COMPARE_COLORS } from '../lib/coloresCifras'
 import PanelAsignacion from '../components/backtesting/PanelAsignacion'
@@ -4777,7 +4778,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1530</title>
+        <title>Trading Simulator V9.1531</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -4866,7 +4867,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1530
+            <span className="dot"/>Trading Simulator V9.1531
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}
@@ -8964,7 +8965,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
         <div style={{position:'fixed',inset:0,background:'rgba(0,0,0,0.75)',zIndex:ventanaInd?(replayVarios?9600:1300):300,display:'flex',alignItems:'center',justifyContent:'center'}}
           onClick={e=>{if(e.target===e.currentTarget){setIndEditando(null);setIndError('')}}}>
           <div style={{background:'#0d1824',border:'1px solid #1e3a52',borderRadius:8,padding:24,
-            width:cat.params.some(p=>p.tipo==='medias')?400:360,
+            width:cat.params.some(p=>p.tipo==='medias')?560:360,maxWidth:'96vw',boxSizing:'border-box',
             display:'flex',flexDirection:'column',gap:14,fontFamily:MONO,fontSize:13,boxShadow:'0 8px 48px rgba(0,0,0,0.8)'}}>
             <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
               <span style={{fontWeight:700,color:'#c8dff5',fontSize:14}}>
@@ -8983,7 +8984,8 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                 <div key={par.clave} style={{display:'flex',flexDirection:'column',gap:5}}>
                   <div style={{display:'flex',gap:6,fontSize:9,color:'#31506e',paddingLeft:22}}>
                     <span style={{width:52}}>tipo</span><span style={{width:56}}>periodo</span>
-                    <span style={{width:46}}>grosor</span><span style={{width:32}}>color</span>
+                    <span style={{width:70}} title="En qué velas se calcula la media. «Gráfico» = las que estés viendo. Si eliges una (p. ej. D), se mantiene en esas velas al mirar otras más pequeñas; en velas más grandes que la suya no se dibuja.">velas ⓘ</span>
+                    <span style={{width:46}}>grosor</span><span style={{width:92}}>línea</span><span style={{width:32}}>color</span>
                     <span>barra</span>
                   </div>
                   {(indEditando.medias||[]).map((m,k)=>{
@@ -9005,10 +9007,21 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                           onChange={e=>ponM('periodo',e.target.value===''?'':Number(e.target.value))}
                           style={{width:56,padding:'4px 5px',background:'#080c14',border:'1px solid #1a2d45',
                             borderRadius:4,color:'#eef5ff',fontSize:11,fontFamily:MONO,boxSizing:'border-box'}}/>
+                        <select data-media-velas={k} value={m.velas||''} onChange={e=>ponM('velas',e.target.value)}
+                          style={{width:70,padding:'4px 3px',background:'#080c14',border:'1px solid #1a2d45',
+                            borderRadius:4,color:'#eef5ff',fontSize:11,fontFamily:MONO,cursor:'pointer'}}>
+                          {TEMPORALIDADES.map(([v,n])=><option key={v} value={v}>{n}</option>)}
+                        </select>
                         <input type="number" value={m.grosor??2} min={1} max={4}
                           onChange={e=>ponM('grosor',Number(e.target.value))}
                           style={{width:46,padding:'4px 5px',background:'#080c14',border:'1px solid #1a2d45',
                             borderRadius:4,color:'#eef5ff',fontSize:11,fontFamily:MONO,boxSizing:'border-box'}}/>
+                        <select data-media-trazo={k} value={m.trazo||(m.discontinuo===false?'continua':'discontinua')} onChange={e=>ponM('trazo',e.target.value)}
+                          style={{width:92,padding:'4px 3px',background:'#080c14',border:'1px solid #1a2d45',
+                            borderRadius:4,color:'#eef5ff',fontSize:11,fontFamily:MONO,cursor:'pointer'}}>
+                          <option value="continua">───</option><option value="discontinua">- - - -</option>
+                          <option value="puntos">· · · · ·</option><option value="rayas">── ──</option>
+                        </select>
                         <input type="color" value={m.color||'#00d4ff'} onChange={e=>ponM('color',e.target.value)}
                           style={{width:32,height:24,border:'1px solid #1a2d45',borderRadius:4,background:'transparent',cursor:'pointer',padding:1}}/>
                         <input type="checkbox" checked={m.enLeyenda!==false} onChange={e=>ponM('enLeyenda',e.target.checked)}
