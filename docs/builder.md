@@ -5200,3 +5200,7 @@ dinero, compra solo lo que entra. Antes compraba solo hasta «máx. N» posicion
 - El mantenimiento se queda con: símbolo, nombre, tipo, listas (añadir, quitar, crear, renombrar, borrar, mover varios), buscador, «Analizar» candidatos, editar y eliminar. Se abre por símbolo.
 - El selector de valores de Backtesting y planes ordena por nombre. Borrar una estrategia ya no toca `ranking_results` (vacía; copia de sus filas en backups/).
 - Los ajustes del ranking (`settings.ranking`) se quitan al leer los ajustes y desaparecen de la base con el siguiente guardado.
+
+## §457 — Borrada la tabla vacía `ranking_results`
+
+- Con el sí de Sergi (26/12), tras el §456. Tenía 0 filas y nada dependía de ella; ningún código la lee ni la escribe. `sql/ranking_results_borrar.sql` (con REVERSIÓN: estructura, índices, política y permisos), aplicado en la base local el 27/12.
