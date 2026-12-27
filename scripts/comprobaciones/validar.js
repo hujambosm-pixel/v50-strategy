@@ -47,6 +47,11 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
   ok(!c.conAtributo('data-prueba-antigua').length, '§430: sin restos de la prueba con un solo valor'); D.pulsa(c.conAtributo('data-ir-combinaciones')[0]); ok(idas.join() === 'combinaciones', 'el enlace a «Mejores combinaciones»')
   const c2 = await monta({ estrategias: [{ ...e1, definition: { ...DEF, stops: [] } }] }); await espera(() => c2.conAtributo('data-boton', 'calcular-listas').length && c2.conAtributo('data-antigua').length === 2)
   ok(c2.conAtributo('data-antigua').length === 2 && !c2.conAtributo('data-resumen-listas').length && /Calcular 2 listas/.test(c2.textContent), 'si la regla cambia: las dos con ⚠, sin resumen, y se pueden rehacer')
+  // §462: aviso arriba y «Volver a calcular» en cada fila vieja; al pulsarlo, solo esa, con la regla de ahora.
+  ok(c2.conAtributo('data-aviso-antiguas').length === 1 && /ha cambiado/.test(c2.conAtributo('data-aviso-antiguas')[0].textContent) && c2.conAtributo('data-recalcular-una').length === 2 && !/Todavía no se ha calculado/.test(c2.conAtributo('data-frase')[0].textContent) && !c.conAtributo('data-aviso-antiguas').length && !c.conAtributo('data-recalcular-una').length, 'si la regla cambia, lo avisa arriba y cada fila lleva su botón; si no cambia, ni aviso ni botón')
+  const BD0 = { ...BD }, nP = pedidas.length; D.pulsa(c2.conAtributo('data-recalcular-una', 'ndx_todo')[0]); await espera(() => c2.conAtributo('data-recalcular-una').length === 1 && !c2.conAtributo('data-parar').length)
+  ok(pedidas.length === nP + 1 && BD['e1|ndx_todo'].regla !== B.reglaDeEstrategia(e1) && c2.conAtributo('data-recalcular-una')[0]?.getAttribute('data-recalcular-una') === 'vista:7', '«Volver a calcular» rehace solo esa lista y deja de estar marcada')
+  BD = BD0
   delete BD['e1|ndx_todo']; const c4 = await monta(); await espera(() => c4.conAtributo('data-calcular-una').length); const antes = pedidas.length
   D.pulsa(c4.conAtributo('data-calcular-una', 'ndx_todo')[0]); await espera(() => BD['e1|ndx_todo'])
   ok(pedidas.length === antes + 1 && !!BD['e1|ndx_todo'], 'cada lista sin calcular tiene su «Calcular»')

@@ -5222,3 +5222,7 @@ dinero, compra solo lo que entra. Antes compraba solo hasta «máx. N» posicion
 
 - Pedida por Sergi (27/12) para tener una estrategia que compre y venda por sorteo y compararla con las suyas. En «Calendario»: una de cada N velas de media, con número de sorteo.
 - El sorteo sale de la fecha, el número y cierre ÷ apertura de la vela (no cambia con los splits): se repite igual siempre, es distinto en cada valor y no mira el futuro. Prueba: `al-azar.js`. Ninguna cifra guardada cambia.
+
+## §462 — «Validar»: volver a calcular cuando la estrategia ha cambiado
+
+- Visto por Sergi (27/12): al cambiar la regla, la fila calculada solo llevaba un ⚠ y ya no tenía botón. Ahora hay un aviso arriba con «↻ Volver a calcular», otro en cada fila vieja y sus cifras salen atenuadas. No se recalcula solo (tarda cerca de un minuto por lista). Lo mismo si cambian los filtros de la vista o los ajustes. Ninguna cifra cambia.
