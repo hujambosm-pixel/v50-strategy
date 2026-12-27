@@ -5213,3 +5213,7 @@ dinero, compra solo lo que entra. Antes compraba solo hasta «máx. N» posicion
 ## §459 — Condición «Vela pequeña»
 
 - Pedida por Sergi (27/12): recorrido (máximo − mínimo) de la vela ≤ 1/n del de la anterior (3 = un tercio). En «Rupturas» del catálogo. Prueba: `vela-pequena.js`.
+
+## §460 — Condición «Falsa ruptura del mínimo»
+
+- Pedida por Sergi (27/12, de un vídeo): la vela baja del último mínimo de swing confirmado (2/2), hecho hace más de 3 velas, y cierra por encima; solo la primera que lo pierde. En «Rupturas». Prueba: `falsa-ruptura.js`.

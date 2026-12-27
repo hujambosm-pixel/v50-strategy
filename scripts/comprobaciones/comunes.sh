@@ -207,6 +207,7 @@ paso dibujos node "$DIR/dibujos.js" < /dev/null
 paso vela-viva node "$DIR/vela-viva.js" < /dev/null
 paso medias-velas node "$DIR/medias-velas.js" < /dev/null
 paso vela-pequena node "$DIR/vela-pequena.js" < /dev/null
+paso falsa-ruptura node "$DIR/falsa-ruptura.js" < /dev/null
 tail -1 "$SAL/dibujos.txt"
 paso dibujos-pantalla node "$DIR/dibujos-pantalla.js" < /dev/null
 tail -1 "$SAL/dibujos-pantalla.txt"
