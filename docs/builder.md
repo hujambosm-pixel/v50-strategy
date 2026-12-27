@@ -5209,3 +5209,7 @@ dinero, compra solo lo que entra. Antes compraba solo hasta «máx. N» posicion
 
 - Pedido por Sergi (27/12) para operar pullbacks en velas pequeñas viendo medias diarias. En «Medias móviles», cada media tiene «velas» (Gráfico, 15m, 1h, 4h, D, W, M) y «línea» (continua, discontinua, puntos, rayas). El nombre lleva la temporalidad («EMA20 D»). Sirve en el gráfico grande y en el Replay (uno o varios valores).
 - `lib/mediasVelas.js` (puro) y `components/useVelasMedias.js`. Sobre velas más pequeñas que las de la media, cada vela usa las grandes YA CERRADAS más el precio de esa vela: sin futuro, y al cerrar coincide con la media de esa temporalidad. Sobre velas más grandes, no se dibuja. Con 15m la media solo tiene los ~60 días que da Yahoo. Ninguna cifra cambia. Prueba: `medias-velas.js`.
+
+## §459 — Condición «Vela pequeña»
+
+- Pedida por Sergi (27/12): recorrido (máximo − mínimo) de la vela ≤ 1/n del de la anterior (3 = un tercio). En «Rupturas» del catálogo. Prueba: `vela-pequena.js`.
