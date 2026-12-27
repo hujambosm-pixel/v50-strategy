@@ -5217,3 +5217,8 @@ dinero, compra solo lo que entra. Antes compraba solo hasta «máx. N» posicion
 ## §460 — Condición «Falsa ruptura del mínimo»
 
 - Pedida por Sergi (27/12, de un vídeo): la vela baja del último mínimo de swing confirmado (2/2), hecho hace más de 3 velas, y cierra por encima; solo la primera que lo pierde. En «Rupturas». Prueba: `falsa-ruptura.js`.
+
+## §461 — Condición «Al azar»
+
+- Pedida por Sergi (27/12) para tener una estrategia que compre y venda por sorteo y compararla con las suyas. En «Calendario»: una de cada N velas de media, con número de sorteo.
+- El sorteo sale de la fecha, el número y cierre ÷ apertura de la vela (no cambia con los splits): se repite igual siempre, es distinto en cada valor y no mira el futuro. Prueba: `al-azar.js`. Ninguna cifra guardada cambia.
