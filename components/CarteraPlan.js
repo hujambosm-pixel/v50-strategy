@@ -31,7 +31,7 @@ import { RESULTADOS } from '../lib/buscador'
 import { mantieneLista } from '../lib/planes/estrategia'
 import { AYUDA_PLAN, OCIOSOS_FIJOS, esSemanal, sinVelasDe, velasDeEstrategia, velasDelPlan, estrategiaBloque, euros } from '../lib/builder/planPantalla'
 import { ETIQUETA_BORRADA } from '../lib/builder/planesGuardados'
-import { UNIVERSO_NDX, NOMBRE_NDX, esUniversoConLista, universoNdx } from '../lib/universoBacktesting'
+import { INDICES_BT, esIndiceBt, esUniversoConLista, universoNdx } from '../lib/universoBacktesting'
 import { DesplegableBuscador } from './BarraGrafico'
 import { esUniversoVista, universoDeVista } from '../lib/planes/vistaUniverso'
 import { AYUDA_VISTA, avisoVista, cuentaVista, lineaFiltros, textoCuenta } from '../lib/builder/vistaPlan'
@@ -111,7 +111,7 @@ export default function CarteraPlan({ c, onCambia, capital = 0, conAportaciones 
     // §275: una vista del screener como valores (solo con «Capital concentrado», como el Nasdaq-100); «Ninguna» vuelve a los marcados. En un solo cambio.
     const esVista = esUniversoVista(Lp.universo), datosVista = esVista ? vistaLista.universoDatos?.[Lp.universo] : null
     const cuentaV = datosVista && !datosVista.error ? cuentaVista(datosVista.semanas, periodo?.desde || '', periodo?.hasta || '9999-12-31') : null, pegVista = avisoVista(datosVista)
-    const conLista = esUniversoConLista(Lp.universo), esNdx = Lp.universo === UNIVERSO_NDX, datosNdx = esNdx ? vistaLista.universoDatos?.[UNIVERSO_NDX] : null   // §453: el Nasdaq-100 entero
+    const conLista = esUniversoConLista(Lp.universo), esNdx = esIndiceBt(Lp.universo), datosNdx = esNdx ? vistaLista.universoDatos?.[Lp.universo] : null   // §453: el Nasdaq-100 entero
     const ndx = datosNdx && !datosNdx.error && periodo?.desde ? universoNdx(datosNdx.miembros, new Set(datosNdx.conPrecios), periodo.desde, periodo.hasta || '9999-12-31') : null
     const eligeVista = (u) => pon(p.id, x => {
       const l0 = x.donde === 'lista' ? x.lista : listaDeAccion(x), l = { ...l0, universo: u || 'manual', ...(u ? { modo: 'concentrado' } : {}) }
@@ -166,8 +166,8 @@ export default function CarteraPlan({ c, onCambia, capital = 0, conAportaciones 
             {abiertoV && <div data-lista="valores" className="bp-mc" style={{ marginTop: 6 }}>
               {vistas && <div data-vista-plan style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 8px', borderBottom: `1px solid ${B.borde}` }}>
                 <span style={{ ...S.secundario, fontSize: 13, flex: 'none' }}>Lista</span>
-                <DesplegableBuscador data="vista-plan" tipo="lista" ancho={360} elegida={conLista ? Lp.universo : ''} etiqueta={esNdx ? NOMBRE_NDX : esVista ? `Vista «${nombreVista ? nombreVista(Lp.universo) : Lp.universo}»` : 'La que marques abajo'} title="De dónde salen los valores" onElige={eligeVista}
-                  opciones={[{ valor: '', texto: 'La que marques abajo' }, { valor: UNIVERSO_NDX, texto: NOMBRE_NDX, grupo: 'Los valores de cada momento' }, ...vistas.map(v => ({ valor: universoDeVista(v.id), texto: `Vista «${v.nombre}»`, grupo: 'Los valores de cada momento' }))]}/>
+                <DesplegableBuscador data="vista-plan" tipo="lista" ancho={360} elegida={conLista ? Lp.universo : ''} etiqueta={esNdx ? INDICES_BT[Lp.universo].nombre : esVista ? `Vista «${nombreVista ? nombreVista(Lp.universo) : Lp.universo}»` : 'La que marques abajo'} title="De dónde salen los valores" onElige={eligeVista}
+                  opciones={[{ valor: '', texto: 'La que marques abajo' }, ...Object.entries(INDICES_BT).map(([valor, x]) => ({ valor, texto: x.nombre, grupo: 'Los valores de cada momento' })), ...vistas.map(v => ({ valor: universoDeVista(v.id), texto: `Vista «${v.nombre}»`, grupo: 'Los valores de cada momento' }))]}/>
               </div>}
               {!conLista && <>
               <PanelUniverso mcUniverso={Lp.universo} mcUniversoDatos={vistaLista.universoDatos} setMcUniverso={ponValores('universo')} setMcUniversoDatos={ponVista('universoDatos')}/>

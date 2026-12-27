@@ -61,7 +61,7 @@ import { CLAVE_COMPARAR, REFS_COMPARAR, TEXTO_SIN_PLANES, alterna, copiaDeAhora,
 import MenuCompararEstrategias from './MenuCompararEstrategias'
 import { cargaUniversoMc, nDeUniverso, reglaDeUniverso } from '../lib/universoMc'
 import { listarVistas as listarVistasScreener } from '../lib/screener/vistasBase'
-import { UNIVERSO_NDX, NOMBRE_NDX, cargaUniversoBt } from '../lib/universoBacktesting'
+import { INDICES_BT, esIndiceBt, cargaUniversoBt } from '../lib/universoBacktesting'
 import { MAX_VALORES_PLAN_VISTA, esUniversoVista, idDeVista } from '../lib/planes/vistaUniverso'
 import { mergeLista } from '../lib/planes/lista'
 import { AYUDA_BH_VISTA, AYUDA_REVES, DESDE_FOTOS, cuentaVista, filtrosParaReves, nombreReves, textoCuenta } from '../lib/builder/vistaPlan'
@@ -509,13 +509,13 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
   const universoLista = enLista ? (p1.lista?.universo || 'manual') : 'manual'
   const universoDatos = vistaLista.universoDatos
   const universosEst = ests.filter(p => p.donde === 'lista').map(p => p.lista?.universo || 'manual')
-  const universoPendiente = universosEst.find(u => (nDeUniverso(u) || u === UNIVERSO_NDX) && !(universoDatos[u] && !universoDatos[u].error)) || null
+  const universoPendiente = universosEst.find(u => (nDeUniverso(u) || esIndiceBt(u)) && !(universoDatos[u] && !universoDatos[u].error)) || null
   useEffect(() => {
     const u = universoPendiente, n = u ? nDeUniverso(u) : null
     if (!u || !ctx) return
     let v = true
     const c = { url: ctx.url, headers: ctx.headers, fetch: ctx.fetch }
-    ;(u === UNIVERSO_NDX ? cargaUniversoBt(u, c) : cargaUniversoMc(n, { ...c, regla: reglaDeUniverso(u) }))   // §453
+    ;(esIndiceBt(u) ? cargaUniversoBt(u, c) : cargaUniversoMc(n, { ...c, regla: reglaDeUniverso(u) }))   // §453
       .then(d => { if (v) setVistaLista(x => ({ ...x, universoDatos: { ...x.universoDatos, [u]: d } })) })
       .catch(e => { if (v) setVistaLista(x => ({ ...x, universoDatos: { ...x.universoDatos, [u]: { error: e.message || 'No se pudo leer el universo.' } } })) })
     return () => { v = false }
@@ -546,7 +546,7 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
   }
   const vistasPendientes = universosEst.filter(u => esUniversoVista(u) && !universoDatos[u]).join(',')
   useEffect(() => { if (vistasPendientes) vistasPendientes.split(',').forEach(cargaVista) }, [vistasPendientes, vistasScr])
-  const nombreVistaDe = (u) => u === UNIVERSO_NDX ? NOMBRE_NDX : universoDatos[u]?.nombre || vistasScr?.find(x => String(x.id) === String(idDeVista(u)))?.nombre || '…'
+  const nombreVistaDe = (u) => esIndiceBt(u) ? INDICES_BT[u].nombre : universoDatos[u]?.nombre || vistasScr?.find(x => String(x.id) === String(idDeVista(u)))?.nombre || '…'
   // §335: lo que se pide (con listas, la petición de candidatos de cada pieza; motivo: por qué todavía no se puede pedir).
   const pet = useMemo(() => peticionesCartera({ a, estrategiaDe, universoDatos }), [a, estrategiaDe, universoDatos])
   const motivoCalc = pet.motivo
@@ -891,10 +891,10 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
   }
   const filasComp = useMemo(() => comparando && comp.elegidos && planes ? comp.elegidos.map(id => todosComp.find(p => mismoId(p.id, id))).filter(Boolean) : [], [comparando, comp.elegidos, planes, todosComp])
   // Con el Nasdaq-100, su universo se lee de la base, como en la pestaña (una vez por universo).
-  const universosComp = [...new Set(filasComp.map(f => piezaDe(f.plan)).filter(x => x?.donde === 'lista' && (nDeUniverso(x.lista?.universo || 'manual') || x.lista?.universo === UNIVERSO_NDX)).map(x => x.lista.universo))].filter(u => !universoDatos[u]).join()
+  const universosComp = [...new Set(filasComp.map(f => piezaDe(f.plan)).filter(x => x?.donde === 'lista' && (nDeUniverso(x.lista?.universo || 'manual') || esIndiceBt(x.lista?.universo))).map(x => x.lista.universo))].filter(u => !universoDatos[u]).join()
   useEffect(() => {
     if (!universosComp || !ctx) return
-    universosComp.split(',').forEach(u => (u === UNIVERSO_NDX ? cargaUniversoBt(u, { url: ctx.url, headers: ctx.headers, fetch: ctx.fetch }) : cargaUniversoMc(nDeUniverso(u), { url: ctx.url, headers: ctx.headers, fetch: ctx.fetch, regla: reglaDeUniverso(u) }))
+    universosComp.split(',').forEach(u => (esIndiceBt(u) ? cargaUniversoBt(u, { url: ctx.url, headers: ctx.headers, fetch: ctx.fetch }) : cargaUniversoMc(nDeUniverso(u), { url: ctx.url, headers: ctx.headers, fetch: ctx.fetch, regla: reglaDeUniverso(u) }))
       .then(d => { if (vivo.current) setVistaLista(x => ({ ...x, universoDatos: { ...x.universoDatos, [u]: d } })) })
       .catch(e => { if (vivo.current) setVistaLista(x => ({ ...x, universoDatos: { ...x.universoDatos, [u]: { error: e.message || 'No se pudo leer el universo.' } } })) }))
   }, [universosComp, ctx])

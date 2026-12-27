@@ -58,7 +58,7 @@ import { listasParaBuscar, reglasDeReparto, intervaloDe, DESDE as BUSCAR_DESDE, 
 import { esUniversoBt, cargaUniversoBt, estadoUniversoBt, esUniversoConLista } from '../lib/universoBacktesting'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1535'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1536'.replace('Trading Simulator ','')
 import { curvasVelaAVela, caidaMaxima } from '../lib/ddVelaAVela'
 import { colorSigno, colorWinRate, colorFactor, COLOR_DRAWDOWN, COLOR_OPERACIONES, COLOR_TIEMPO, AYUDA_MAX_DD, STRAT_COMPARE_COLORS } from '../lib/coloresCifras'
 import PanelAsignacion from '../components/backtesting/PanelAsignacion'
@@ -1149,7 +1149,7 @@ export default function Home() {
   // en el mismo orden, para que el plan los use con su propio resultado. Aquí llegan con el mismo nombre que tenían.
   // §296: los valores del buscador de la ventana del Replay: los que tienen precios guardados, la Watchlist y el Nasdaq-100 (con su nombre).
   const cargaValoresReplay=useCallback(async()=>{ const lee=async q=>{ try{ const r=await fetch(`${getSupaUrl()}/rest/v1/${q}`,{headers:getSupaH()}); return r.ok?await r.json():[] }catch(_){ return [] } }
-    const [ss,wl,un]=await Promise.all([lee('precios_simbolos?select=simbolo&order=simbolo.asc'),lee('watchlist?select=symbol,name'),lee('universo_miembros?select=simbolo_yahoo,nombre')])
+    const [ss,wl,un]=await Promise.all([lee('precios_simbolos?select=simbolo&velas=gt.0&order=simbolo.asc'),lee('watchlist?select=symbol,name'),lee('universo_miembros?indice=eq.NDX&select=simbolo_yahoo,nombre')])
     return conNombresReplay([...new Set([...wl.map(w=>w?.symbol),...ss.map(x=>x.simbolo),...un.map(u=>u?.simbolo_yahoo)].filter(Boolean))],wl,un) },[])
   const {mcTradeFilter,setMcTradeFilter,mcEquityH,setMcEquityH,mcEquityContainerRef,mcHeaderRef,mcArribaRef,mcEquityPrevRef,mcPanelVelasRef,mcPanelCurvaRef,mcPanelSyncRef,mcHistStratId,setMcHistStratId,mcShowSimple,setMcShowSimple,mcShowCompound,setMcShowCompound,mcShowBH,setMcShowBH,mcShowSP500,setMcShowSP500,showMultiFloat,setShowMultiFloat,mcShowAfterTax,setMcShowAfterTax,mcChartsStratVisible,setMcChartsStratVisible,mcShowQQQ,setMcShowQQQ,mcShowBHUniv,setMcShowBHUniv,mcChartApiRef,mcAxisW,setMcAxisW,mcDisplayResults,avisoHistoricoMc,mcCurvasUniverso,mcResumenUniverso,mcSingleStratName,mcStratVisible,setMcStratVisible,mcPorActivo,setMcPorActivo,mcActivoVisible,setMcActivoVisible,mcAssetOpen,setMcAssetOpen,mcActivoSel,setMcActivoSel,mcDetalleActivo,setMcDetalleActivo,mcVerIndicadores,setMcVerIndicadores,mcVerFranjas,setMcVerFranjas,mcVerEtiquetas,setMcVerEtiquetas,mcResOpTodas,setMcResOpTodas,mcPantallaCompleta,setMcPantallaCompleta,mcDetallePedidoRef,mcShowBHCompare,setMcShowBHCompare,mcHistSel,mcHistIdPorDefecto,mcHistIdVigente,mcTodasStrats,mcPrimeraStrat,mcPonerEstrategia,mcHistUnoId,mcHistUno,mcSeriesActivos,mcCurvasActivos,mcCurvaActivoSel,mcPanelActivo,mcNombreStratSel,mcRangoBacktest,mcTradesActivoSel,mcSoloActivoSel,mcEsStratActiva,mcCapitalDeOperacion,mcSignalsActivoSel,mcIdStratDetalle,mcIndicadoresActivo,mcZonasActivo,mcAjustaRangoPanel,mcProveedores,mcRefEquity,mcAfterTax,fmtDDPct,mcAniosVelas,mcAniosDeCurva,mcInicioReal,mcTaxSummaryFor,renderTaxBlock,fmtTaxLine,mcShowMaxDD,setMcShowMaxDD,mcChartsOpen,setMcChartsOpen,mcExporting,setMcExporting,mcShowGantt,setMcShowGantt,ganttDiscarded,setGanttDiscarded,ganttLoadingDisc,setGanttLoadingDisc,mcChartsSyncRef,mcChartRefsMap}=useCarteraPorDentro({capitalIni,currentStratId,filtrosBackend,mcCapitalIni,mcComisiones,mcFromDate,mcIntervalo,mcIsModoCompare,mcMultiResults,mcPeriodMode,mcResult,mcStratSelected,mcToDate,mcYears,strategies})
   // §294: la estrategia del valor elegido de «La cartera por dentro» (sus indicadores en su gráfico), solo con «Indicadores» encendido y si es de tarjetas.
@@ -4778,7 +4778,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1535</title>
+        <title>Trading Simulator V9.1536</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -4867,7 +4867,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1535
+            <span className="dot"/>Trading Simulator V9.1536
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}

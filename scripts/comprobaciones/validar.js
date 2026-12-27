@@ -25,6 +25,7 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
   ok(con.listas.clave === 'duda' && con.toca.texto === 'Usar en un plan' && sin.listas === null && sin.toca.texto === 'Validarla' && nose.listas === undefined, 'la lista de Estrategias: con resultado, usarla en un plan; sin él, validarla; si la base falla, no dice «sin calcular»')
 
   // 2 · La pantalla
+  B.INDICES_LISTA.length = 1   // §463: la pantalla se comprueba con una sola lista de índice
   let BD = { ...Object.fromEntries(RF.filter(x => x.listaId !== 'ndx_todo').map(x => [x.clave, { ...x, ajustes: { ...aj, posiciones: null }, reglaLista: x.listaId === 'vista:0' ? B.TODO.regla : B.reglaDeVista(vista) }])), 'e1|vista:7': { ...pro, reglaLista: B.reglaDeVista(vista) }, 'e2|ndx_todo': fila(e2, 'ndx_todo', 'limpia', [5, 5, 5]) }, falla = false
   const pedidas = [], base = () => ({ url: 'u', headers: {}, fetch: async (u, o = {}) => {
     const J = (x) => ({ ok: true, status: 200, json: async () => x })

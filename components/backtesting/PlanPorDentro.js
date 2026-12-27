@@ -24,7 +24,7 @@ import { cfgBaseMc, cuerpoMc, pesosNormalizadosMc } from '../../lib/peticionMc'
 import { leeRespuestaMc } from '../../lib/respuestaMc'
 import { mergeLista } from '../../lib/planes/lista'
 import { estadoUniversoMc, nDeUniverso, nombreUniverso, reglaDeUniverso } from '../../lib/universoMc'
-import { UNIVERSO_NDX, estadoUniversoBt } from '../../lib/universoBacktesting'
+import { INDICES_BT, esIndiceBt, estadoUniversoBt } from '../../lib/universoBacktesting'
 import { esUniversoVista, estadoUniversoVista, idDeVista } from '../../lib/planes/vistaUniverso'
 import { costesDe, creaCalculador, fechasDe, filtrosDelPlan, textoComision, velasDelPlan } from '../../lib/builder/planPantalla'
 import { fotoDe } from '../../lib/fotoEstrategia'
@@ -50,11 +50,11 @@ export function estadoUniversoPlan({ a, estrategia, universoDatos = {} }) {
     const per = fechasDe(a || {}), d = universoDatos?.[l.universo]
     return estadoUniversoVista({ datos: d, nombre: d?.nombre || 'la vista', desde: per?.desde || null, hasta: per?.hasta || null, conEstrategia: !!estrategia?.id })
   }
-  if (l.universo === UNIVERSO_NDX) {   // §453: el Nasdaq-100 entero, cada empresa mientras está en el índice (el del Backtesting)
-    const per = fechasDe(a || {}), d = universoDatos?.[UNIVERSO_NDX]
-    if (!d || d.error || !per?.desde || !per?.hasta) return { activo: false, motivo: d?.error || (!d ? 'Leyendo el Nasdaq-100…' : 'Elige el periodo en «Tu dinero».'), universo: null }
-    const e = estadoUniversoBt({ universo: UNIVERSO_NDX, datos: d, fromDate: per.desde, toDate: per.hasta, estrategias: estrategia?.id ? [estrategia.id] : [] })
-    return e.activo ? e : { ...e, motivo: `Con el Nasdaq-100 no se calcula: ${e.motivo}.` }
+  if (esIndiceBt(l.universo)) {   // §453: el Nasdaq-100 entero, cada empresa mientras está en el índice (el del Backtesting)
+    const per = fechasDe(a || {}), d = universoDatos?.[l.universo], corto = INDICES_BT[l.universo].corto
+    if (!d || d.error || !per?.desde || !per?.hasta) return { activo: false, motivo: d?.error || (!d ? `Leyendo el ${corto}…` : 'Elige el periodo en «Tu dinero».'), universo: null }
+    const e = estadoUniversoBt({ universo: l.universo, datos: d, fromDate: per.desde, toDate: per.hasta, estrategias: estrategia?.id ? [estrategia.id] : [] })
+    return e.activo ? e : { ...e, motivo: `Con el ${corto} no se calcula: ${e.motivo}.` }
   }
   if (!nDeUniverso(l.universo)) return null
   const per = fechasDe(a || {})
@@ -84,7 +84,7 @@ export function peticionPorDentro({ a, estrategia, universoDatos = {} }) {
   if (estU) {   // §111: el cuerpo del universo dinámico de runBacktesting, con las claves en su orden
     const u = estU.universo
     return { ...conFiltros(cuerpoMc({ symbols: u.simbolos, modoAsig: 'concentrado', weights: {}, cfg, strategyId: estrategia.id, isNoStrategy, filtros: l.filtros, intervalo, comisiones })),
-      universo: l.universo === UNIVERSO_NDX ? { regla: 'indice', n: null, mascara: u.mascara, elegidos: {} } : esUniversoVista(l.universo) ? { regla: 'vista', n: idDeVista(l.universo), mascara: u.mascara, elegidos: {} }
+      universo: esIndiceBt(l.universo) ? { regla: 'indice', n: null, mascara: u.mascara, elegidos: {} } : esUniversoVista(l.universo) ? { regla: 'vista', n: idDeVista(l.universo), mascara: u.mascara, elegidos: {} }
         : { regla: reglaDeUniverso(l.universo), n: nDeUniverso(l.universo), mascara: u.mascara, elegidos: u.elegidos } }
   }
   return conFiltros(cuerpoMc({ symbols: l.simbolos, modoAsig: l.modo, weights: pesosNormalizadosMc(l.modo, l.simbolos, l.pesos), cfg, strategyId: estrategia.id,
@@ -95,7 +95,7 @@ export function motivoSinPeticion({ a, estrategia, universoDatos = {} }) {
   const l = mergeLista(a?.lista), per = fechasDe(a || {})
   if (!estrategia?.id) return 'Elige una estrategia de tarjetas.'
   const estU = estadoUniversoPlan({ a, estrategia, universoDatos })
-  if (estU && !estU.activo && l.universo === UNIVERSO_NDX) return estU.motivo
+  if (estU && !estU.activo && esIndiceBt(l.universo)) return estU.motivo
   if (estU && !estU.activo && esUniversoVista(l.universo)) return /^[a-zñ]/.test(estU.motivo) ? `Con la vista del screener no se calcula: ${estU.motivo}` : estU.motivo
   if (estU && !estU.activo) {
     const datos = universoDatos?.[l.universo]

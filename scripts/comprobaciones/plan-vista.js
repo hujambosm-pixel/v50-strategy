@@ -71,7 +71,7 @@ const txt = (x) => JSON.stringify(x)
 
   // ── 3 · La lista guardada en el plan ──
   ok(Li.mergeLista({ universo: 'vista:7' }).universo === 'vista:7' && Li.mergeLista({ universo: 'vista:x' }).universo === 'manual', 'mergeLista guarda «vista:7» y descarta lo que no vale')
-  ok(txt(Li.validaLista(Li.mergeLista({ universo: 'vista:7', modo: 'concentrado' }))) === '[]' && Li.validaLista(Li.mergeLista({ universo: 'vista:7', modo: 'compartido' })).some(x => x.includes('con una vista del screener o el Nasdaq-100 entero, el reparto tiene que ser «Capital concentrado»')),
+  ok(txt(Li.validaLista(Li.mergeLista({ universo: 'vista:7', modo: 'concentrado' }))) === '[]' && Li.validaLista(Li.mergeLista({ universo: 'vista:7', modo: 'compartido' })).some(x => x.includes('con una vista del screener o un índice entero, el reparto tiene que ser «Capital concentrado»')),
     'con una vista: solo «Capital concentrado» (los demás, más adelante)')
   ok(Li.validaLista(Li.mergeLista({ universo: 'ndx_vol_10', modo: 'compartido' })).includes('con el Nasdaq-100, el reparto tiene que ser «Capital concentrado».'), 'el Nasdaq-100 dice lo de siempre')
 
@@ -123,7 +123,7 @@ const txt = (x) => JSON.stringify(x)
   const elige = async (v) => { D.pulsa(m.raiz.conAtributo('data-boton-desplegable', 'vista-plan')[0]); await hasta(() => document.body.conAtributo('data-opcion').length); const o = document.body.conAtributo('data-opcion'), t = o.map(x => x.textContent).join('|'); D.pulsa(o.find(x => x.getAttribute('data-opcion') === v)); return t }
   const opsLista = await elige(''); await hasta(() => !tx().includes('la vista «'))
   ok(!tx().includes('la vista «') && !m.raiz.busca(n => n.hasAttribute && n.hasAttribute('data-info-vista')), '«Ninguna»: vuelve a los valores de siempre')
-  ok(/Nasdaq-100 entero/.test(opsLista) && /Vista «Poca deuda»/.test(opsLista) && /Vista «Crecer barato»/.test(opsLista), '§453: el desplegable: el Nasdaq-100 entero y tus vistas')
+  ok(/Nasdaq-100 entero/.test(opsLista) && /S&P 500 entero/.test(opsLista) && /Vista «Poca deuda»/.test(opsLista) && /Vista «Crecer barato»/.test(opsLista), '§453: el desplegable: el Nasdaq-100 entero y tus vistas')
   await elige('vista:6'); await hasta(() => tx().includes('la vista «Crecer barato»') && pedidas.length === 2)
   ok(tx().includes('la vista «Crecer barato»') && pedidas.length === 2 && JSON.stringify(pedidas[1]) === JSON.stringify(vistas[1].vista), 'elegir otra vista: la nombra y pide su lista')
   m.quita(); await D.espera(5)

@@ -40,10 +40,23 @@ const txt = JSON.stringify
   const e = await B.cargaUniversoBt('vista:8', { url: 'u', headers: {}, vistas: [], pideApi: null }).catch(x => x.message)
   ok(d.nombre === 'Buenas' && txt(pedidas) === '[["/api/replay-vista","2011-01-03"]]' && /ya no existe/.test(e), `lee la vista de cada lunes; si se borró: «${e}»`)
 
+  // §463: el S&P 500 entero, igual que el Nasdaq-100 y desde 2010. Más de 1.000 filas: se leen todas, por páginas.
+  const s1 = B.estadoUniversoBt({ universo: 'sp500_todo', datos, fromDate: '2012-01-01', toDate: '2021-12-31', estrategias: ['1'] }), pag = []
+  ok(s1.activo && s1.peticion.regla === 'indice' && s1.peticion.n === null && /S&P 500 entero/.test(s1.peticion.nombre) && /01\/01\/2010/.test(B.estadoUniversoBt({ universo: 'sp500_todo', datos, fromDate: '2009-01-01', toDate: '2021-12-31', estrategias: ['1'] }).motivo), 'el S&P 500 entero: su petición y desde cuándo hay miembros')
+  const R1 = B.universoNdx([{ simbolo_yahoo: 'D', nombre: 'Vieja', desde: '2010-01-01', hasta: '2013-01-01', excluido_motivo: 'sin precios: de otra' }, { simbolo_yahoo: 'D', nombre: 'Nueva', desde: '2020-01-01', hasta: null }, { simbolo_yahoo: 'Q', nombre: 'Q', desde: '2010-01-01', hasta: null, excluido_motivo: 'sin precios: 1 de 900' }], new Set(['D', 'Q']), '2012-01-01', '2021-12-31')
+  ok(txt(R1.mascara) === '{"D":[["2020-01-01","9999-12-31"]]}' && R1.sinPrecios.join() === 'Q' && R1.total === 2, 'un símbolo con los precios de otra empresa no se compra en ese tramo, y cuenta como que falta')
+  const Sp = require(R + '/scripts/universoSp500.js'), mo = (velas, m = {}) => Sp.motivoSinPrecios({ simbolo: 'X', desde: '2010-01-01', velas, sesiones: 1000, ...m })
+  ok(mo(1000) === null && mo(600) === null && /599 de 1000/.test(mo(599)) && /otra empresa/.test(mo(1000, { simbolo: 'EP' })), 'los precios valen si cubren el 60 % de su paso por el índice')
+  const cw = Sp.leeCambiosSp('{| id="changes"\n|-\n! a\n|-\n| May 3, 2021\n|| {{NyseSymbol|AAA}} <!-- no tocar -->\n|| [[Alfa]]\n|BBB\n|[[Beta]]\n|Market cap.<ref>x</ref>\n|-\n|May 1, 2020||BRK-B||[[C]]|| || ||Alta\n|}').cambios
+  ok(cw.length === 2 && cw[0].fecha === '2021-05-03' && cw[0].alta === 'AAA' && cw[0].baja === 'BBB' && cw[1].alta === 'BRK.B' && cw[1].baja === null, 'lee la tabla de cambios de Wikipedia en sus dos formatos')
+  const mil = Array.from({ length: 1003 }, (_, i) => ({ simbolo: 'S' + i })), cs = await B.cargaUniversoBt('sp500_todo', { url: 'u', headers: {}, fetch: async u => { const [, l, o] = u.match(/limit=(\d+)&offset=(\d+)/).map(Number); if (/miembros/.test(u)) pag.push(u.match(/indice=eq\.(\w+)/)[1] + o); return { ok: true, json: async () => mil.slice(o, o + l) } } })
+  ok(cs.miembros.length === 1003 && cs.conPrecios.length === 1003 && pag.join() === 'SP5000,SP5001000', 'lee sus miembros enteros, en dos páginas: ' + pag.join())
+  const cae = await B.cargaUniversoBt('sp500_todo', { url: 'u', headers: {}, fetch: async () => ({ ok: false }) }).catch(x => x.message); ok(/No se pudo leer/.test(cae), 'si la base falla, lo dice')
+
   // El panel: sin `vistas` (el plan), el selector de siempre; con ellas, las opciones nuevas y cuántas empresas faltan.
   const React = require('react'), { renderToString } = require('react-dom/server'), PU = require(R + '/components/backtesting/PanelUniverso.js'), pinta = (p) => renderToString(React.createElement(PU.default, { mcUniversoDatos: { ndx_todo: datos }, setMcUniverso() {}, setMcUniversoDatos() {}, ...p }))
   const h = pinta({ mcUniverso: 'ndx_todo', vistas: [{ id: 7, nombre: 'Buenas' }], estado: e1 }).replace(/<!-- -->/g, '')
-  ok(/Faltan los precios de 1 de las 6 empresas/.test(h) && h.includes(B.NOMBRE_NDX) && !h.includes('<select') && pinta({ mcUniverso: 'manual' }).includes('<select') && !pinta({ mcUniverso: 'manual' }).includes('entero') && PU.opcionesUniverso([{ id: 7, nombre: 'Buenas' }]).some(o => o.valor === 'vista:7' && o.texto === 'Vista «Buenas»'), 'el selector del Backtesting lleva lo nuevo; el del plan sigue igual')
+  ok(/Faltan los precios de 1 de las 6 empresas/.test(h) && h.includes(B.INDICES_BT.ndx_todo.nombre) && !h.includes('<select') && pinta({ mcUniverso: 'manual' }).includes('<select') && !pinta({ mcUniverso: 'manual' }).includes('entero') && PU.opcionesUniverso([{ id: 7, nombre: 'Buenas' }]).some(o => o.valor === 'vista:7' && o.texto === 'Vista «Buenas»'), 'el selector del Backtesting lleva lo nuevo; el del plan sigue igual')
 
   // El servidor: velas inventadas, la estrategia compra con el cierre sobre su media de 3 (de estado) y no vende hasta el final.
   const dias = []; for (let k = 0, x = Date.parse('2020-01-01T00:00:00Z'); dias.length < 330; k++, x += 86400000) { const w = new Date(x).getUTCDay(); if (w && w < 6) dias.push(new Date(x).toISOString().slice(0, 10)) }

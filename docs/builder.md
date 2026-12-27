@@ -5226,3 +5226,21 @@ dinero, compra solo lo que entra. Antes compraba solo hasta «máx. N» posicion
 ## §462 — «Validar»: volver a calcular cuando la estrategia ha cambiado
 
 - Visto por Sergi (27/12): al cambiar la regla, la fila calculada solo llevaba un ⚠ y ya no tenía botón. Ahora hay un aviso arriba con «↻ Volver a calcular», otro en cada fila vieja y sus cifras salen atenuadas. No se recalcula solo (tarda cerca de un minuto por lista). Lo mismo si cambian los filtros de la vista o los ajustes. Ninguna cifra cambia.
+
+## §463 · El S&P 500 con las empresas de cada momento
+
+Las vistas del screener parten de las empresas de HOY: las que se hundieron o fueron compradas no están, y eso favorece cualquier prueba. El
+Nasdaq-100 entero (§423) ya usaba las de cada fecha; ahora también el S&P 500 («S&P 500 de cada momento», `sp500_todo`), en «Validar»,
+«Mejores combinaciones», «Comparar» y los planes.
+
+- **Miembros:** `node scripts/universoSp500.js --guardar` los reconstruye desde Wikipedia (la lista de hoy, deshaciendo la tabla de cambios) y los
+  guarda en `universo_miembros` con indice «SP500», desde 2010. Contraste con la lista del artículo a cada 1 de enero: idéntica en 2018, 2024 y
+  2025; 2–5 diferencias en 2014–2017; peor antes de 2012. De 2019 a 2023 el artículo no trae la lista legible entera. No cambia la estructura de la base.
+- **Precios:** `node scripts/llenaCachePrecios.js --universo SP500 --desde 2005-01-01` y después `node scripts/universoSp500.js --revisa`: Yahoo
+  da a veces, con el símbolo de una empresa desaparecida, los de OTRA (Dell, EMC, Sandisk…). Un tramo vale si sus precios cubren el 60 % de su
+  paso por el índice; si no, `excluido_motivo` = «sin precios: …»: no se compra y cuenta entre los que faltan.
+- **Código:** `INDICES_BT` y `esIndiceBt` (lib/universoBacktesting.js) sustituyen a las comparaciones con el Nasdaq-100. La base da 1.000 filas por
+  lectura: los miembros y los símbolos se leen por páginas.
+- **Límite:** siguen faltando los precios de casi todas las desaparecidas: el resultado puede salir mejor de lo real, y la pantalla dice cuántas son.
+
+REVERSIÓN: `DELETE FROM public.universo_miembros WHERE indice = 'SP500';`

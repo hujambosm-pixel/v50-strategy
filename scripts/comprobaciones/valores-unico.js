@@ -9,7 +9,7 @@ let mal = 0; const ok = (b, t) => { if (!b) mal++; console.log((b ? 'OK   ' : 'M
   const React = require('react'), cliente = require('react-dom/client'), PV = require(R + '/components/backtesting/PanelValores.js')
   const W = [['AAPL', [1]], ['MSFT', [1, 2]], ['NVDA', [2]], ['TSLA', []]].map(([symbol, list_ids]) => ({ symbol, name: symbol, list_ids })), L = [{ id: 1, name: 'Grandes' }, { id: 2, name: 'Chips' }, { id: 3, name: 'Vacía' }]
   const ops = PV.opcionesValores(W, L, [{ id: 7, nombre: 'Buenas' }])
-  ok(ops[0].valor === 'manual' && ops.filter(o => /Tus listas/.test(o.grupo)).map(o => o.texto + ' ' + o.nota).join() === 'Grandes 2 valores,Chips 2 valores' && ops.some(o => o.valor === 'vista:7' && /cada semana/.test(o.grupo)) && ops.filter(o => o.grupo === 'Nasdaq-100').length === 7, 'los cuatro grupos, sin las listas vacías')
+  ok(ops[0].valor === 'manual' && ops.filter(o => /Tus listas/.test(o.grupo)).map(o => o.texto + ' ' + o.nota).join() === 'Grandes 2 valores,Chips 2 valores' && ops.some(o => o.valor === 'vista:7' && /cada semana/.test(o.grupo)) && ops.filter(o => o.grupo === 'Nasdaq-100 y S&P 500').length === 8, 'los cuatro grupos, sin las listas vacías')
   let st, pon
   const Prueba = () => {
     const [u, setU] = React.useState('manual'), [l, setL] = React.useState(''), [s, setS] = React.useState([]), [b, setB] = React.useState(''), [f, setF] = React.useState(false)

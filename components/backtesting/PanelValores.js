@@ -25,7 +25,7 @@ export const opcionesValores = (watchlist, wlLists, vistas) => {
     ...(wlLists || []).map(l => ({ valor: `lista:${l.name}`, texto: l.name, grupo: G_LISTAS, n: valoresDeLista(l.name, watchlist, wlLists).length }))
       .filter(o => o.n).map(({ n, ...o }) => ({ ...o, nota: `${n} ${n === 1 ? 'valor' : 'valores'}` })),
     ...resto.filter(deVista).map(o => ({ ...o, grupo: 'Vistas del screener, como estaban cada semana' })),
-    ...resto.filter(o => !deVista(o)).map(o => ({ ...o, grupo: 'Nasdaq-100' })),
+    ...resto.filter(o => !deVista(o)).map(o => ({ ...o, grupo: 'Nasdaq-100 y S&P 500' })),
   ]
 }
 const AYUDA = `De dónde salen los valores de la prueba.
@@ -34,11 +34,11 @@ const AYUDA = `De dónde salen los valores de la prueba.
 
 «Vistas del screener»: cada lunes, las empresas que pasaban la vista esa semana. Ejemplo: si una empresa la pasa desde marzo de 2020, antes no se compra.
 
-«Nasdaq-100»: las empresas que estaban en el índice en cada momento, o unas pocas de ellas elegidas cada año.
+«Nasdaq-100 y S&P 500»: las empresas que estaban en el índice en cada momento, o unas pocas del Nasdaq-100 elegidas cada año.
 
 «Marcarlos a mano»: los que marques abajo. Con «＋ Lista» sumas los de una lista a los que ya tienes.
 
-En las vistas y en el Nasdaq-100, lo comprado sigue hasta que lo vende la estrategia, aunque el valor salga de la lista.`
+En las vistas y en los índices, lo comprado sigue hasta que lo vende la estrategia, aunque el valor salga de la lista.`
 
 export default function PanelValores(p) {
   const { mcListFilter, mcSelected, mcUniverso, mcUniversoDatos, setMcListFilter, setMcOnlyFavs, setMcSearch, setMcSelected, setMcUniverso, setMcUniversoDatos, watchlist, wlLists, vistas = [], estado = null } = p

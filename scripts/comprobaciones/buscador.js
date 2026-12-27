@@ -33,7 +33,7 @@ const txt = JSON.stringify, cerca = (a, b, e = 0.005) => Math.abs(a - b) < e
   const CR = require(R + '/lib/calculaCombinaciones.js'), lV = { id: 'vista:3', tipo: 'casi' }, lN = { id: 'ndx_todo', tipo: 'limpia' }, eX = { id: 'e1' }, ped = (pares, filas = {}) => CR.conReferencias({ pares, filas, ajustes: null }).map(p => p.estrategia.id + '|' + p.lista.id).join(' ')
   ok(ped([{ estrategia: eX, lista: lV }]) === 'buyhold|vista:3 buyhold|vista:0 e1|vista:3' && ped([{ estrategia: eX, lista: lN }]) === 'buyhold|ndx_todo e1|ndx_todo' && ped([{ estrategia: B.MANTENER, lista: lV }]) === 'buyhold|vista:0 buyhold|vista:3' && ped([{ estrategia: eX, lista: { id: 'lista:a', tipo: 'hoy' } }]) === 'buyhold|lista:a e1|lista:a', 'calcula solo las referencias que faltan')
   const wl = B.listasParaBuscar({ vistas: [{ id: 3, nombre: 'V' }], wlLists: [{ id: 'a', name: 'L' }, { id: 'b', name: 'Vacía' }], watchlist: [{ symbol: 'Z', list_ids: ['a'] }, { symbol: 'M', list_ids: ['a'] }, { symbol: 'Z', list_ids: ['a'] }] })
-  ok(txt(wl.map(l => [l.id, l.tipo])) === '[["ndx_todo","limpia"],["vista:3","casi"],["lista:a","hoy"]]' && txt(wl[2].simbolos) === '["M","Z"]', 'las listas: Nasdaq-100, tus vistas y las tuyas con valores')
+  ok(txt(wl.map(l => [l.id, l.tipo])) === '[["ndx_todo","limpia"],["sp500_todo","limpia"],["vista:3","casi"],["lista:a","hoy"]]' && txt(wl[3].simbolos) === '["M","Z"]', 'las listas: Nasdaq-100, S&P 500, tus vistas y las tuyas con valores')
   const DEF = { tipo: 'editor', motor: 1, formato: 1, nombre: 'P', entrada: { orden: { tipo: 'apertura' }, senal: { c: 'precioVsMedia', p: { tipo: 'SMA', periodo: 3, lado: 'encima' } } }, stops: [{ id: 'inicial', tipo: 'porcentaje', pct: 5, motivo: 'stop' }],
     salidas: [{ id: 'media', tipo: 'condicion', si: { c: 'precioVsMedia', p: { tipo: 'SMA', periodo: 3, lado: 'debajo' } }, precio: 'apertura', motivo: 'media' }], parametros: { version: 1, lista: [] } }
   const aj = { posiciones: 2, capital: 10000, comisiones: { compra: 1, venta: 1, porcentaje: 0 } }, est = { id: 'e1', name: 'P', definition: DEF, params: {} }
@@ -104,6 +104,7 @@ const txt = JSON.stringify, cerca = (a, b, e = 0.005) => Math.abs(a - b) < e
   ok(rm.status === 200 && cerca(jm.final, libre, 1e-6) && jm.azar === null && jm.mayor?.peso > 0 && Number.isFinite(jm.mayor.sin) && jm.sp && B.resultadoDe({ ...jm, estrategiaId: 'buyhold' }) === 'ref', `y por el servidor, sin estrategia: ${jm.final?.toFixed(2)} €${jm.error || ''}`)
 
   // 5 · La pantalla
+  B.INDICES_LISTA.length = 1   // §463: la pantalla se comprueba con una sola lista de índice
   const React = require('react'), { createRoot } = require('react-dom/client'), Pan = require(R + '/components/backtesting/Buscador.js'), espera = async (g) => { for (let k = 0; k < 400; k++) { const x = g(); if (x) return x; await new Promise(r => setTimeout(r, 50)) } return null }
   const caja = document.createElement('div'); document.body.appendChild(caja)
   const guardado = {}, BD = {}, llamadas = [], alm = { getItem: k => guardado[k] ?? null, setItem: (k, v) => { guardado[k] = v } }, pedidas = [], abiertas = []

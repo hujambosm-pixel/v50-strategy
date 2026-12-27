@@ -256,7 +256,7 @@ function PanelDelBuilder({ ajustesCombi = null, onCombinaciones = null, estrateg
   // V9.1058: con su nombre (de la lista de seguimiento o del universo), para buscarlos también por nombre; sin nombres, solo el ticker.
   const leeSimbolos = useCallback(async (soloCache) => {
     const lee = async (q) => { try { const r = await fetch(`${getSupaUrl()}/rest/v1/${q}`, { headers: getSupaH() }); return r.ok ? await r.json() : [] } catch (_) { return [] } }
-    const [ss, wl, un] = await Promise.all([lee('precios_simbolos?select=simbolo&order=simbolo.asc'), lee('watchlist?select=symbol,name'), lee('universo_miembros?select=simbolo_yahoo,nombre')])
+    const [ss, wl, un] = await Promise.all([lee('precios_simbolos?select=simbolo&velas=gt.0&order=simbolo.asc'), lee('watchlist?select=symbol,name'), lee('universo_miembros?indice=eq.NDX&select=simbolo_yahoo,nombre')])
     // V9.1071: también los de la lista de seguimiento y del universo aunque no estén en la caché: /api/velas los descarga. §48: el
     // paso 3 (/api/plan) lee solo la caché, así que allí solo salen los de la caché (con su nombre, si lo hay).
     return conNombres([...new Set([...ss.map(x => x.simbolo), ...(soloCache ? [] : [...wl.map(w => w?.symbol), ...un.map(u => u?.simbolo_yahoo)])].filter(Boolean))].sort(), wl, un)

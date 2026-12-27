@@ -6,12 +6,12 @@ import { MONO } from '../../lib/utils'
 import { reglaDeUniverso, FRASE_REGLA } from '../../lib/universoMc'
 import { DesplegableBuscador } from '../BarraGrafico'
 import BuilderAyuda from '../BuilderAyuda'
-import { UNIVERSO_NDX, esUniversoConLista, NOMBRE_NDX } from '../../lib/universoBacktesting'
+import { INDICES_BT, esIndiceBt, esUniversoConLista } from '../../lib/universoBacktesting'
 
 // §423: las opciones con los valores de cada momento, solo en el Backtesting (le llegan las vistas; el plan tiene su propio selector).
 export const opcionesUniverso = (vistas) => [
   { valor: 'manual', texto: 'Lista manual' },
-  { valor: UNIVERSO_NDX, texto: NOMBRE_NDX, grupo: 'Los valores de cada momento' },
+  ...Object.entries(INDICES_BT).map(([valor, x]) => ({ valor, texto: x.nombre, grupo: 'Los valores de cada momento' })),
   ...(vistas || []).map(v => ({ valor: `vista:${v.id}`, texto: `Vista «${v.nombre}»`, grupo: 'Los valores de cada momento' })),
   ...[10, 20, 30].map(n => ({ valor: `ndx_vol_${n}`, texto: `Nasdaq-100 · ${n} más volátiles`, grupo: 'Unos pocos del Nasdaq-100, cada año' })),
   ...[10, 20, 30].map(n => ({ valor: `ndx_mom_${n}`, texto: `Nasdaq-100 · ${n} con más momentum`, grupo: 'Unos pocos del Nasdaq-100, cada año' })),
@@ -20,7 +20,7 @@ const AYUDA_UNIVERSO = `De dónde salen los valores.
 
 «Lista manual»: los que marcas abajo. Si la lista la has hecho hoy, ya sabes cuáles han subido, y el resultado sale mejor de lo que habría sido de verdad.
 
-«Los valores de cada momento»: el Nasdaq-100 con las empresas que tenía ese día, o una vista del screener con las que la pasaban esa semana. Ejemplo: si una empresa entró en el índice en 2020, antes de 2020 no se compra.
+«Los valores de cada momento»: el Nasdaq-100 o el S&P 500 con las empresas que tenía ese día, o una vista del screener con las que la pasaban esa semana. Ejemplo: si una empresa entró en el índice en 2020, antes de 2020 no se compra.
 
 Lo comprado sigue hasta que lo vende la estrategia, aunque el valor salga de la lista.`
 
@@ -50,7 +50,7 @@ export default function PanelUniverso({ mcUniverso, mcUniversoDatos, setMcUniver
         <div data-universo-lista="" style={{fontSize:12,color:'#a8ccdf',lineHeight:1.45}}>
           {d?.error?<span style={{color:'#ff8fa0'}}>{d.error}</span>
             :!d?'Leyendo la lista…'
-            :mcUniverso===UNIVERSO_NDX?'Cada valor se puede comprar solo mientras está en el índice. Desde 2016.'
+            :esIndiceBt(mcUniverso)?`Cada valor se puede comprar solo mientras está en el índice. Desde ${INDICES_BT[mcUniverso].desde.slice(0,4)}.`
             :'Cada lunes, los que pasan la vista esa semana.'}
           {d&&!d.error&&<div style={{color:'#ffd166'}}>{faltan?`Faltan los precios de ${faltan} de las ${estado.universo.total} empresas del periodo (casi todas ya no cotizan)`:'Faltan empresas que ya no cotizan'}: el resultado puede salir mejor de lo real.</div>}
         </div>
