@@ -150,13 +150,13 @@ const txt = JSON.stringify, cerca = (a, b, e = 0.005) => Math.abs(a - b) < e
   const V = require(R + '/lib/screener/vista.js'), v1 = V.vistaNueva({ on: ['roce'] }), v2 = V.vistaNueva({ on: ['roce'], valores: { roce: 40 } })
   ok(B.reglaDeVista(v1) !== B.reglaDeVista(v2) && B.reglaDeVista(v1) === B.reglaDeVista({ ...v1, columnas: ['per'], pegRazonable: 3 }), 'la regla de una vista: sus filtros, no sus columnas')
   // §439: filtros que no se conocen en todo el pasado
-  const EF = require(R + '/lib/screener/enFecha.js'), FL = require(R + '/lib/screener/filtros.js').FILTROS_ACTIVOS.map(f => f.id), avisados = FL.filter(id => B.avisoDePasado(V.vistaNueva({ on: [id] })))
-  ok(txt(avisados.sort()) === txt(FL.filter(id => id === 'pegEsp' || !EF.CAMPOS_FOTO.includes(id)).sort()) && /17\/06\/2024/.test(B.avisoDePasado(V.vistaNueva({ on: ['pegEsp', 'roce'] }))) && B.avisoDePasado(v1) === null, 'avisa de los filtros que las fotos del pasado no tienen: ' + avisados.join(', '))
+  const EF = require(R + '/lib/screener/enFecha.js'), FL = require(R + '/lib/screener/filtros.js').FILTROS_ACTIVOS.map(f => f.id), sinL = (o) => ({ ...V.vistaNueva(o), universo: { sp500: true, ndx: true, listas: false } }), avisados = FL.filter(id => B.avisoDePasado(sinL({ on: [id] })))
+  ok(txt(avisados.sort()) === txt(FL.filter(id => id === 'pegEsp' || !EF.CAMPOS_FOTO.includes(id)).sort()) && /17\/06\/2024/.test(B.avisoDePasado(sinL({ on: ['pegEsp', 'roce'] }))) && B.avisoDePasado(sinL({ on: ['roce'] })) === null && /Tus listas/.test(B.avisoDePasado(v1)) && B.VISTA_DE_TODO.vista.universo.listas === false && B.VISTA_DE_TODO.vista.universo.sp500 === true, 'avisa de los filtros que las fotos del pasado no tienen: ' + avisados.join(', '))
   BD['e1|vista:7'] = { clave: 'e1|vista:7', en_hoy: true, fila: { ...BD['e1|ndx_todo'].fila, clave: 'e1|vista:7', listaId: 'vista:7', lista: 'Vista «W»', tipo: 'casi', reglaLista: B.reglaDeVista(v1) } }
   const monta = async (p) => { const c = document.createElement('div'); document.body.appendChild(c); createRoot(c).render(React.createElement(Pan.default, { ...props, ...p })); await espera(() => c.conAtributo('data-fila', 'e1|vista:7')[0]); return c }
   const con = (v) => [{ id: 7, nombre: 'W', vista: v }], a1 = await monta({ vistas: con(v1) }), a2 = await monta({ vistas: con(v2) }), a3 = await monta({ vistas: [] }), a4 = await monta({ vistas: null })
   const avisa = (x) => x.conAtributo('data-fila', 'e1|vista:7')[0].conAtributo('data-antigua').map(y => y.getAttribute('title')).join()
-  ok(avisa(a1) === '' && /Los filtros de esa vista han cambiado/.test(avisa(a2)) && /Esa vista del screener ya no existe/.test(avisa(a3)) && avisa(a4) === '', 'cambiar un filtro de la vista, o borrarla, lo avisa; mientras se leen, no')
+  ok(avisa(a1) === '' && /Los filtros de esa vista, o las empresas que mira en cada fecha, han cambiado/.test(avisa(a2)) && /Esa vista del screener ya no existe/.test(avisa(a3)) && avisa(a4) === '', 'cambiar un filtro de la vista, o borrarla, lo avisa; mientras se leen, no')
   D.pulsa(a1.conAtributo('data-borrar-fila', 'e1|vista:7')[0]); await espera(() => !BD['e1|vista:7'])
   ok(!BD['e1|vista:7'] && Object.keys(BD).length === 3, 'la papelera borra solo esa fila')
   // Lo de antes, guardado en el navegador: se sube una vez.

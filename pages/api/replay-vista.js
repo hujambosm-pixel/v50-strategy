@@ -8,7 +8,7 @@
 //   noSeAplican = los filtros encendidos que faltan en ALGUNA foto del tramo (el PEG esperado antes de junio de 2024);
 //   seAplicaDesde[id] = el lunes desde el que sí se aplica hasta el final (sin él: no se aplica en ninguna semana del final).
 import { exigeAuth } from '../../lib/verificaJwt'
-import { evaluaFoto } from '../../lib/screener/enFecha'
+import { evaluaFoto, miembrosDelDia } from '../../lib/screener/enFecha'
 import { normalizaVista } from '../../lib/screener/vista'
 
 export const config = { maxDuration: 60 }
@@ -56,6 +56,10 @@ export default async function handler(req, res) {
   try {
     const fichasL = await lee('screener_empresas?select=simbolo,sector,en_sp500,en_ndx,en_listas&limit=5000')
     const fichas = Object.fromEntries(fichasL.map(f => [f.simbolo, f]))
+    // §464: quién estaba en cada índice en cada fecha (por páginas: la base da 1.000 filas como mucho).
+    const tramos = []
+    for (let off = 0; ; off += 1000) { const p = await lee(`universo_miembros?indice=in.(NDX,SP500)&select=indice,simbolo_yahoo,desde,hasta,excluido_motivo&order=id&limit=1000&offset=${off}`); tramos.push(...p); if (p.length < 1000) break }
+    if (!tramos.some(t => t.indice === 'SP500')) return res.status(200).json({ error: 'Faltan los miembros del S&P 500 (node scripts/universoSp500.js --guardar).', semanas: [], noSeAplican: [], primera: null, ultima: null })
     const primera = (await lee('screener_fotos?select=fecha&order=fecha.asc&limit=1'))[0]?.fecha || null
     const ultima = (await lee('screener_fotos?select=fecha&order=fecha.desc&limit=1'))[0]?.fecha || null
     if (!primera) return res.status(200).json({ error: 'Aún no hay fotos del screener (node scripts/fotosScreener.js).', semanas: [], noSeAplican: [], primera, ultima })
@@ -67,7 +71,7 @@ export default async function handler(req, res) {
     const porSemana = []
     for (let off = 0; ; off += PAGINA) {
       const filas = await lee(`screener_fotos?select=fecha,campos,datos&fecha=gte.${desde}&order=fecha.asc&limit=${PAGINA}&offset=${off}`)
-      for (const f of filas) { const r = evaluaFoto(f, fichas, vista, { alReves: req.body.alReves || null }); semanas.push([f.fecha, r.pasan]); porSemana.push({ fecha: f.fecha, noSeAplican: r.noSeAplican }) }
+      for (const f of filas) { const r = evaluaFoto(f, fichas, vista, { alReves: req.body.alReves || null, miembros: miembrosDelDia(tramos, f.fecha) }); semanas.push([f.fecha, r.pasan]); porSemana.push({ fecha: f.fecha, noSeAplican: r.noSeAplican }) }
       if (filas.length < PAGINA) break
     }
     return res.status(200).json({ semanas, ...resumenNoSeAplican(porSemana), primera, ultima })

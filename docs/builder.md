@@ -5244,3 +5244,17 @@ Nasdaq-100 entero (§423) ya usaba las de cada fecha; ahora también el S&P 500 
 - **Límite:** siguen faltando los precios de casi todas las desaparecidas: el resultado puede salir mejor de lo real, y la pantalla dice cuántas son.
 
 REVERSIÓN: `DELETE FROM public.universo_miembros WHERE indice = 'SP500';`
+
+## §464 · Las vistas del screener, con las empresas que estaban en el índice en cada fecha
+
+Una vista aplicaba en el pasado los filtros con las cuentas de cada fecha, pero «S&P 500» y «Nasdaq-100» eran los miembros de HOY: de 511 empresas
+que ya cotizaban en 2016, 166 no estaban entonces en ninguno de los dos. Ahora /api/replay-vista (Replay, Backtesting, «Validar» y planes) usa los
+miembros de cada lunes (`miembrosDelDia`, lib/screener/enFecha.js, con `universo_miembros`). La pantalla del screener, que mira hoy, no cambia.
+
+- **Las que salieron:** `cargaScreener.js` baja también las cuentas de las que estuvieron en un índice desde 2011 y tienen precios. Entran en
+  `screener_empresas` sin ninguna marca: la pantalla no las lee, y no cuentan en el técnico ni en los percentiles de hoy. Tras la primera carga,
+  `fotosScreener.js --todas`. En las fotos sí cuentan (mediana del P/S del sector y percentil de fuerza), porque existían.
+- **«Tus listas»** siguen siendo las de hoy: una vista que las lleve avisa con ⚠ de que no es una prueba limpia. «Todo el screener», la referencia
+  de «Validar», ya no las cuenta.
+- **Cambian las cifras** de todo lo calculado con una vista (combinaciones, planes y Replays): las filas viejas avisan con ⚠. Límite de valores
+  distintos por vista: 900 (eran 600).

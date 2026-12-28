@@ -48,8 +48,8 @@ const txt = (x) => JSON.stringify(x)
   ok(e({ datos: undefined }).motivo === 'Leyendo la vista del screener «Poca deuda»…' && e({ datos: { error: 'Sin sesión' } }).motivo === 'Sin sesión', 'leyendo y error')
   ok(e({ desde: '2019-01-01' }).motivo === 'las fotos del screener empiezan el lunes 02/03/2020: empieza el plan ese día o después.', `antes de la primera foto: lo dice (${e({ desde: '2019-01-01' }).motivo})`)
   ok(e({ datos: { semanas: [['2020-03-02', []]] } }).motivo === 'ningún valor pasa la vista «Poca deuda» en ese periodo.', 'sin valores')
-  const muchas = [['2020-03-02', Array.from({ length: 601 }, (_, i) => `S${i}`)]]
-  ok(e({ datos: { semanas: muchas } }).motivo.startsWith('en ese periodo pasan la vista 601 valores distintos; como mucho, 600'), 'más de 600 valores distintos: lo dice')
+  const muchas = [['2020-03-02', Array.from({ length: 901 }, (_, i) => `S${i}`)]]
+  ok(e({ datos: { semanas: muchas } }).motivo.startsWith('en ese periodo pasan la vista 901 valores distintos; como mucho, 900'), 'más de 900 valores distintos: lo dice')
   ok(e({ conEstrategia: false }).activo === false && e({}).activo === true && txt(e({}).universo.simbolos) === '["A","B"]', 'con todo: activo, con sus valores')
 
   // ── 2 · La lista en la señal ──
@@ -134,13 +134,13 @@ const txt = (x) => JSON.stringify(x)
 
   // ── 5b · Un filtro de la vista AL REVÉS (§278) ──
   //   Precios planos y sin operaciones: tu plan y «al revés» acaban igual; lo que se comprueba es que se pide la lista al revés, que se
-  //   calcula con sus valores (3, otra petición) y que la fila sale con su nombre y su cuenta. Con más de 600 valores, lo dice.
+  //   calcula con sus valores (3, otra petición) y que la fila sale con su nombre y su cuenta. Con más de 900 valores, lo dice.
   {
     const vistaR2 = Sv.vistaNueva({ on: ['roce', 'per'] }), vistas2 = [{ id: 5, nombre: 'Poca deuda', vista: vistaR2 }]
     const op = VP.filtrosParaReves(vistaR2, { noSeAplican: [] })
     ok(op.length === 2 && op[0].id === 'roce' && op[0].texto.startsWith('ROCE ≥ 25') && VP.nombreReves(op[0].texto) === `Tu plan con «${op[0].texto}» al revés`, `§278: los filtros que se pueden poner al revés (${op.map(o => o.texto).join(' · ')})`)
     ok(VP.filtrosParaReves(vistaR2, { noSeAplican: ['per'] }).length === 1 && VP.filtrosParaReves(vistaR2, { noSeAplican: ['per'], seAplicaDesde: { per: '2024-06-17' } }).length === 2, '§278: uno que no se aplica nunca no se ofrece; uno que se aplica desde una fecha, sí')
-    const sem3 = semanas.map(([l]) => [l, ['R1', 'R2', 'R3']]), sem200 = semanas.map(([l], k) => [l, Array.from({ length: 70 }, (_, j) => `Z${(k * 70 + j) % 700}`)])
+    const sem3 = semanas.map(([l]) => [l, ['R1', 'R2', 'R3']]), sem200 = semanas.map(([l], k) => [l, Array.from({ length: 150 }, (_, j) => `Z${(k * 150 + j) % 1000}`)])
     const datosRev = { semanas: sem3, noSeAplican: [], primera: semanas[0][0], ultima: semanas[semanas.length - 1][0] }
     const datosNorm = { ...datosSem, noSeAplican: [] }
     const Ev = require(R + '/lib/planes/evalua.js')
@@ -168,7 +168,7 @@ const txt = (x) => JSON.stringify(x)
     D.escribe(selR(), 'per')
     const estR = () => m3.raiz.busca(n => n.hasAttribute && n.hasAttribute('data-estado-reves'))
     await hasta(() => estR() && estR().textContent.includes('como mucho'))
-    ok(!!estR() && estR().textContent.includes('No se calcula: con ese filtro al revés pasan 700 valores distintos en el periodo y como mucho caben 600.') && cuerpos2.length === 2, `§278: con más de 600 valores, la fila lo dice y no calcula (${estR() && estR().textContent})`)
+    ok(!!estR() && estR().textContent.includes('No se calcula: con ese filtro al revés pasan 1000 valores distintos en el periodo y como mucho caben 900.') && cuerpos2.length === 2, `§278: con más de 900 valores, la fila lo dice y no calcula (${estR() && estR().textContent})`)
     m3.quita(); await D.espera(5)
   }
 

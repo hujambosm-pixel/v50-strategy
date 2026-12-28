@@ -214,7 +214,7 @@ async function recalculaMetricas(metricasDe, simbolos = null) {
 // La columna `tecnico` (lib/screener/tecnico.js) con las velas de la caché: la MISMA ventana que la ruta /api/screener-tecnico
 // (desde el mismo día de hace ANIOS_TECNICO años, UTC) y los precios exactos (extra_float_digits = 1). Por tandas de 20.
 async function recalculaTecnico({ tecnicoDe, picoMercado, ANIOS_TECNICO }, simbolos = null) {
-  const empresas = (await consulta(`SELECT simbolo FROM public.screener_empresas${simbolos ? ` WHERE simbolo IN (${simbolos.map(lit).join(', ')})` : ''} ORDER BY simbolo;`)).map(e => e.simbolo)
+  const empresas = (await consulta(`SELECT simbolo FROM public.screener_empresas WHERE ${simbolos ? `simbolo IN (${simbolos.map(lit).join(', ')})` : '(en_sp500 OR en_ndx OR en_listas)'} ORDER BY simbolo;`)).map(e => e.simbolo)
   const hoy = new Date().toISOString().slice(0, 10)
   const [y, m, d] = hoy.split('-').map(Number)
   const inicio = new Date(Date.UTC(y - ANIOS_TECNICO, m - 1, d)).toISOString().slice(0, 10)
@@ -288,8 +288,11 @@ if (require.main === module) (async () => {
   if (sp500.length < 480) throw new Error(`la lista del S&P 500 de Wikipedia trae ${sp500.length} filas (se esperaban ~503): ¿ha cambiado la página?`)
   const ndx = await consulta(`SELECT simbolo_yahoo, nombre FROM public.universo_miembros WHERE indice = 'NDX' AND hasta IS NULL AND simbolo_yahoo IS NOT NULL;`)
   const listas = (await consulta(`SELECT DISTINCT w.symbol FROM public.watchlist w JOIN public.watchlist_list_members m ON m.watchlist_id = w.id;`)).map(r => r.symbol)
+  // §464: las que estuvieron en un índice desde 2011 y tienen precios (para las vistas en el pasado).
+  const antiguas = await consulta(`SELECT DISTINCT ON (m.simbolo_yahoo) m.simbolo_yahoo, m.nombre FROM public.universo_miembros m JOIN public.precios_simbolos p ON p.simbolo = m.simbolo_yahoo AND p.velas > 0
+    WHERE m.excluido_motivo IS NULL AND (m.hasta IS NULL OR m.hasta > '2011-01-01');`)
   const tickersSec = JSON.parse(await pide('https://www.sec.gov/files/company_tickers.json', sec))
-  const { empresas: todas, sinCik } = universoDe({ sp500, ndx, listas, tickersSec })
+  const { empresas: todas, sinCik } = universoDe({ sp500, ndx, listas, antiguas, tickersSec })
   const empresas = SOLO ? todas.filter(e => SOLO.includes(e.simbolo)) : todas
   console.log(`Universo: ${todas.length} empresas (S&P 500 ${todas.filter(e => e.en_sp500).length} · Nasdaq-100 ${todas.filter(e => e.en_ndx).length} · listas ${todas.filter(e => e.en_listas).length}) · sin CIK de la SEC: ${sinCik.length}${sinCik.length ? ' (' + sinCik.join(', ') + ')' : ''}`)
   if (SOLO) console.log(`--solo: ${empresas.length} de ${SOLO.length} pedidas`)

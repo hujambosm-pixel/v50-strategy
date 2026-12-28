@@ -232,7 +232,7 @@ if (require.main === module) (async () => {
   let activos
   if (SIMBOLO) activos = [SIMBOLO]
   else if (SCREENER) {
-    const [r] = await lee(`SELECT coalesce(json_agg(simbolo ORDER BY simbolo), '[]') AS d FROM screener_empresas;`)
+    const [r] = await lee(`SELECT coalesce(json_agg(simbolo ORDER BY simbolo), '[]') AS d FROM screener_empresas WHERE en_sp500 OR en_ndx OR en_listas;`)
     const { REFERENCIAS_TECNICO } = require(path.join(RAIZ, 'lib', 'screener', 'tecnico.js'))
     activos = [...new Set([...r.d, ...REFERENCIAS_TECNICO])]
     if (!r.d.length) { console.error('El screener no tiene empresas.'); process.exit(1) }
