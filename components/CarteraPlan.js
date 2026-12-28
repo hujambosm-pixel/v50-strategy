@@ -34,7 +34,7 @@ import { ETIQUETA_BORRADA } from '../lib/builder/planesGuardados'
 import { INDICES_BT, esIndiceBt, esUniversoConLista, universoNdx } from '../lib/universoBacktesting'
 import { DesplegableBuscador } from './BarraGrafico'
 import { esUniversoVista, universoDeVista } from '../lib/planes/vistaUniverso'
-import { AYUDA_VISTA, avisoVista, cuentaVista, lineaFiltros, textoCuenta } from '../lib/builder/vistaPlan'
+import { AYUDA_VISTA, avisoVista, cuentaVista, lineaFiltros, notaListas, textoCuenta } from '../lib/builder/vistaPlan'
 import { reglaOciosoNueva, AYUDA_OCIOSO_REGLA } from '../lib/builder/ociosoReglaPantalla'
 import { EJEMPLOS_NORMAS } from '../lib/builder/normasPesos'
 import { entraSale } from '../lib/builder/entraSale'
@@ -158,6 +158,7 @@ export default function CarteraPlan({ c, onCambia, capital = 0, conAportaciones 
               {!datosVista ? <div style={S.secundario}>Leyendo la vista del screener…</div> : datosVista.error ? <div data-aviso-vista style={{ color: AMARILLO }}>{datosVista.error}</div> : <>
                 <div data-filtros-vista title={lineaFiltros(datosVista.vista)} style={{ ...S.secundario, display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 }}><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>Filtros: {lineaFiltros(datosVista.vista)}</span><Ayuda texto={AYUDA_VISTA} etiqueta="Una vista del screener como valores"/></div>
                 {cuentaV?.semanas ? <div data-cuenta-vista style={S.secundario}>{textoCuenta(cuentaV)}</div> : null}
+                {notaListas(datosVista.vista) && <div data-sin-listas style={S.secundario}>{notaListas(datosVista.vista)}</div>}
                 {pegVista && <div data-aviso-vista style={{ color: AMARILLO }}>{pegVista}</div>}
               </>}
             </div>}

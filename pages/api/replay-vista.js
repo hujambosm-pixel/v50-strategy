@@ -14,6 +14,7 @@ import { normalizaVista } from '../../lib/screener/vista'
 export const config = { maxDuration: 60 }
 const FECHA = /^\d{4}-\d{2}-\d{2}$/
 const PAGINA = 100
+export const SOLO_LISTAS = 'Esta vista solo mira «Tus listas», que en el pasado no cuentan porque las hiciste sabiendo cuáles subieron. Marca también «S&P 500» o «Nasdaq-100» en el screener.'
 
 export function erroresPeticion(b) {
   const e = []
@@ -67,6 +68,8 @@ export default async function handler(req, res) {
     if (desde < primera) return res.status(200).json({ error: `Las fotos del screener empiezan el lunes ${primera.split('-').reverse().join('/')}: empieza ese día o después.`, semanas: [], noSeAplican: [], primera, ultima })
     // La vista completada como la pantalla del screener (las vistas viejas guardan menos campos).
     const vista = normalizaVista(req.body.vista)
+    // §465: en el pasado, «Tus listas» no cuentan (evaluaFoto): una vista que solo las mire a ellas se queda sin empresas.
+    if (!vista.universo.sp500 && !vista.universo.ndx) return res.status(200).json({ error: SOLO_LISTAS, semanas: [], noSeAplican: [], primera, ultima })
     const semanas = []
     const porSemana = []
     for (let off = 0; ; off += PAGINA) {

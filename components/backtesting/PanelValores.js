@@ -32,7 +32,7 @@ const AYUDA = `De dónde salen los valores de la prueba.
 
 «Tus listas»: los valores que tiene hoy esa lista. Si la has hecho hoy, ya sabes cuáles han subido, y el resultado sale mejor de lo que habría sido de verdad.
 
-«Vistas del screener»: cada lunes, las empresas que pasaban la vista esa semana. Ejemplo: si una empresa la pasa desde marzo de 2020, antes no se compra.
+«Vistas del screener»: cada lunes, las empresas que pasaban la vista esa semana, de las que estaban entonces en el S&P 500 o el Nasdaq-100 («Tus listas» no cuentan en el pasado). Ejemplo: si una empresa la pasa desde marzo de 2020, antes no se compra.
 
 «Nasdaq-100 y S&P 500»: las empresas que estaban en el índice en cada momento, o unas pocas del Nasdaq-100 elegidas cada año.
 

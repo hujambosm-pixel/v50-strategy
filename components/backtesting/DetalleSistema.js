@@ -3,6 +3,7 @@
 //   f: la fila. filas: { clave: fila } (de ahí salen las referencias). lista: de listasParaBuscar (null si ya no existe). antigua: texto o null.
 //   onUsarLista(estrategiaId, listaId): abre un plan nuevo que compra esa lista y la mantiene (§452), con tu estrategia «Buy&Hold» (estrategias).
 //   onGuarda(fila): promesa; guarda la fila con su `filtro`. vistas, base, apiFetch, universos: para calcular el filtro (lib/calculaCombinaciones.js).
+import { SIN_TUS_LISTAS } from '../../lib/builder/vistaPlan'
 import { useState, useRef, useEffect } from 'react'
 import { DESDE, HASTA, PERIODOS, LISTON_AZAR, RESULTADOS, TODO, juicioDe, intervaloDe } from '../../lib/buscador'
 import { esCompraYMantiene } from '../../lib/operacionesPorFiltro'
@@ -64,6 +65,7 @@ export function DetalleSistema({ f, filas = {}, estrategia, lista = null, antigu
     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 2 }}><b style={{ fontSize: 15 }}>{f.estrategia}</b>{man && <Etiqueta r="ref"/>}</div>
     <div style={{ color: G, marginBottom: 8 }}>{f.lista} · {f.valores} valores · {man ? 'toda la lista, a partes iguales' : <>{f.ajustes.posiciones} posiciones · {estrategia && intervaloDe(estrategia) === 'semanal' ? 'velas semanales' : 'velas diarias'}</>} · calculada el {dia(f.cuando)}</div>
     {antigua && <div style={{ color: AM, marginBottom: 8 }}>⚠ {antigua}</div>}
+    {lista?.sinListas && <div data-sin-listas style={{ color: G, marginBottom: 8 }}>{SIN_TUS_LISTAS}</div>}
     {sinPasado && <div data-sin-pasado style={{ color: AM, marginBottom: 8 }}>⚠ Ojo: {sinPasado}.</div>}
     {!man && <div data-conclusion={J.clave} style={{ border: `1px solid ${R.color}`, background: `${R.color}18`, borderRadius: 9, padding: '10px 14px', margin: '0 0 10px' }}><b style={{ fontSize: 17, display: 'block', color: R.color }}>{R.nombre}</b>
       {J.clave === 'duda' ? (J.estrategia === 1 ? 'Gana más que mantener la lista, pero falla en alguno de los dos periodos o frente a comprar al azar. No la des por buena.' : 'La estrategia no mejora a mantener la lista, y la lista solo destaca en el conjunto de los 10 años, no en los dos periodos.') : R.frase}{J.filtro === 2 && J.clave !== 'desc' ? ' Si la usas, con el filtro de mercado cae menos.' : ''}</div>}

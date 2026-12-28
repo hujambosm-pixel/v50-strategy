@@ -71,6 +71,9 @@ const cerca = (a, b) => a != null && b != null && Math.abs(a - b) < 1e-9 * Math.
   const tram = [{ indice: 'SP500', simbolo_yahoo: 'AAA', desde: '2020-01-06', hasta: null }, { indice: 'SP500', simbolo_yahoo: 'BBB', desde: '2010-01-01', hasta: '2020-01-06' }, { indice: 'NDX', simbolo_yahoo: 'CCC', desde: '2010-01-01', hasta: '2021-01-01' }, { indice: 'SP500', simbolo_yahoo: 'CCC', desde: '2010-01-01', hasta: null, excluido_motivo: 'sin precios: x' }]
   const el = (dia, u) => F.evaluaFoto(foto, fichas, vista({}, { universo: { sp500: true, ndx: true, listas: false, ...u } }), { miembros: F.miembrosDelDia(tram, dia) }).pasan.join()
   ok(el('2019-12-30') === 'BBB,CCC' && el('2020-01-06') === 'AAA,CCC' && el('2019-12-30', { ndx: false }) === 'BBB' && el('2021-01-04') === 'AAA', '§464: cada lunes, los que estaban en el índice ese día: ' + el('2019-12-30') + ' / ' + el('2020-01-06') + ' / ' + el('2021-01-04'))
+  // §465: CCC está en las listas de hoy: con los miembros de cada fecha no cuenta; sin ellos (mirar hoy), sí.
+  const fL = { ...fichas, CCC: { ...ccc, en_sp500: false, en_ndx: false, en_listas: true } }, uL = vista({}, { universo: { sp500: true, ndx: false, listas: true } })
+  ok(F.evaluaFoto(foto, fL, uL, { miembros: F.miembrosDelDia(tram, '2021-01-04') }).pasan.join() === 'AAA' && F.evaluaFoto(foto, fL, uL).pasan.includes('CCC'), '§465: en el pasado, «Tus listas» no cuentan; al mirar hoy, sí')
   const pg = F.evaluaFoto(foto, fichas, vista({ pegEsp: { on: true, op: '≤', valor: 1.5 }, per: { on: true, op: '≤', valor: 60 } }))
   ok(pg.pasan.length === 3 && JSON.stringify(pg.noSeAplican) === '["pegEsp"]', 'PEG esperado encendido: no se aplica en el pasado y lo dice')
   ok(F.evaluaFoto(foto, fichas, vista({ cajaCubre: { on: true, op: '≥', valor: 1 } })).pasan.length === 0, 'un dato que falta no pasa')

@@ -5258,3 +5258,13 @@ miembros de cada lunes (`miembrosDelDia`, lib/screener/enFecha.js, con `universo
   de «Validar», ya no las cuenta.
 - **Cambian las cifras** de todo lo calculado con una vista (combinaciones, planes y Replays): las filas viejas avisan con ⚠. Límite de valores
   distintos por vista: 900 (eran 600).
+
+## §465 · En el pasado, «Tus listas» no cuentan
+
+Sergi usa sus listas para operar hoy y las quiere en sus vistas, pero en un cálculo del pasado son trampa: las hizo sabiendo cuáles subieron. Con los
+miembros de cada fecha, `evaluaFoto` (lib/screener/enFecha.js) ya no mira `en_listas`: vale para todo lo que pide /api/replay-vista (Replay,
+Backtesting, «Validar», «Mejores combinaciones» y planes). El screener, la Watchlist y «Para hoy» usan `evaluaVista` y siguen contándolas.
+
+- **En pantalla:** una línea en el plan y en el detalle de «Mejores combinaciones» (`SIN_TUS_LISTAS`, lib/builder/vistaPlan.js); se va el ⚠ de §464.
+- **Una vista que solo mire «Tus listas»** da un error que lo explica. Una lista concreta se puede seguir probando aparte.
+- **Cambian las cifras** de las vistas que las llevaban: sus filas avisan con ⚠ y hay que volver a calcularlas; las que no, siguen al día.
