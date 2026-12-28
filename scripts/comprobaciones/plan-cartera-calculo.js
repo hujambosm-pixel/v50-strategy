@@ -66,6 +66,10 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
     const solo = async (e, l) => { const a = { ...sinCostes, capital: 5000, lista: Li.mergeLista(l) }; const r = await pide({ plan: Pl.planListaCalculable(Pa.planDe(a, e)).plan, cuerpoLista: PD.peticionPorDentro({ a, estrategia: e }) }); return r.j?.evaluacion?.plan?.medidas?.valorNeto }
     const vE = await solo(est, lE), vS = await solo(ST, lS), v2 = r2.j?.evaluacion?.plan?.medidas?.valorNeto
     ok(r2.status === 200 && Math.abs(v2 - (vE + vS)) < 0.01, `cada una con su dinero: la cartera = las dos por separado con 5.000 € (${v2?.toFixed(2) ?? r2.status + ' ' + r2.j?.error} € = ${vE?.toFixed(2)} + ${vS?.toFixed(2)})`)
+    // §467: la parte en valores del plan entero = la media de las dos, cada una pesada por su dinero de ese día (nunca más del 100 %).
+    const c2 = Pa.cifrasPlan(r2.j, n2.plan), rep = r2.j.evaluacion.plan.ejecucion.libro.reparto, k9 = Math.floor(rep.length / 2)
+    ok(c2.enOcioso >= 0 && c2.enOcioso <= 1 && c2.curva.dentro.every(x => x >= 0 && x <= 1 + 1e-9) && Math.abs(c2.curva.dentro[k9] - rep[k9].valores / r2.j.evaluacion.plan.ejecucion.serie[k9].patrimonio) < 1e-9 && c2.anios.every(x => x.enOcioso >= 0 && x.enOcioso <= 1),
+      `dos estrategias con lista: «En el ocioso» entre 0 y 100 % (${(c2.enOcioso * 100).toFixed(1)} %)`)
     const a3 = { ...aBase, cartera: { piezas: [CP.piezaActivoNueva('a1', 40, 'MSFT'), fx('e1', est, lE, 60)], aportaciones: 'partida', normas: [] } }
     const n3 = PD.peticionesCartera({ a: a3, estrategiaDe }), r3 = await pide({ plan: n3.plan, cuerposLista: n3.cuerposLista })
     ok(!n3.motivo && n3.cuerposLista?.e1?.cfg.capitalIni === 6000 && r3.status === 200 && r3.j.evaluacion.plan.medidas.valorNeto > 0,

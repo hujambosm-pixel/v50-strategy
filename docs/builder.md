@@ -5279,3 +5279,8 @@ de él sale ahora, en gris y con su explicación al pasar el ratón, la mayor ca
   calculaba) y las cifras de «Señales en el gráfico» (`caidaCerrada`, lib/ddVelaAVela.js). Buy&Hold no la lleva: solo tiene una operación.
 - **Manda la de siempre:** una estrategia que aguanta las pérdidas sin vender tendría aquí una caída pequeña. Ninguna cifra anterior cambia.
 - **Ejemplo comprobado con una cuenta aparte:** «23 EMA20 breakouts» en BTC-USD, 12/2016–12/2026. Semanal: −72,3 % (−30,1 %). Diaria: −54,5 % (−48,2 %).
+
+## §467 · «En el ocioso», con varias estrategias en la cartera
+
+Con dos estrategias con lista, «Tu dinero» decía «En el ocioso −71 % · en valores, el 171 %»: sumaba la parte invertida de cada estrategia, que es sobre
+SU dinero. Ahora `cifrasPlan` la saca del reparto diario del libro, como «Dinero en valores». Solo cambia esa cifra y la de cada año; el resto, igual.
