@@ -35,6 +35,7 @@ import { NOTA_LINEA_SWING, QUE_ES_LINEA_BAJISTA } from '../lib/builder/fichas'
 import { tramosLinea, lineaOperacion, COLOR_GANA, COLOR_PIERDE } from '../lib/graficoPaneles'
 import { colocaMarcas } from '../lib/builder/marcas'
 import { AYUDA_MAX_DD } from '../lib/coloresCifras'
+import CaidaCerrada from './CaidaCerrada'
 // §182: los colores de lib/coloresCifras.js, aquí con las variables del tono (mismas reglas; en oscuro, los mismos colores).
 const COLOR_SUBE = C.cifraSube, COLOR_BAJA = C.cifraBaja, COLOR_DRAWDOWN = COLOR_BAJA, COLOR_OPERACIONES = C.cifraCuenta, COLOR_TIEMPO = C.cifraCuenta
 const colorSigno = (v) => v >= 0 ? COLOR_SUBE : COLOR_BAJA, colorWinRate = (wr) => wr >= 50 ? COLOR_SUBE : COLOR_BAJA, colorFactor = (f) => f >= 1 ? COLOR_SUBE : COLOR_BAJA
@@ -383,7 +384,7 @@ export function TablaCifras({ c, simbolo }) {
   const nombreCrec = cr.corto ? <>Rentabilidad del periodo{aniosTxt}<Ayuda texto={AYUDA_PERIODO} etiqueta="Rentabilidad del periodo"/><div data-nota-periodo style={{ fontSize: 11, color: B.apagado }}>periodo de menos de un año: no se anualiza</div></> : `CAGR${aniosTxt}`
   const filas = [
     [nombreCrec, <span style={{ color: col || colorSigno(cr.regla), fontWeight: 700 }}>{signo(cr.regla)}</span>, signo(cr.bh), cr.corto ? 'Rentabilidad del periodo' : 'CAGR', cr.bh == null ? null : colorSigno(cr.bh)],
-    [<>Max Drawdown<Ayuda texto={AYUDA_MAX_DD} etiqueta="Max Drawdown"/></>, <span style={{ color: col || COLOR_DRAWDOWN, fontWeight: 700 }}>{signo(c.regla.maxDD == null ? null : -c.regla.maxDD)}</span>, signo(c.bh.maxDD == null ? null : -c.bh.maxDD), 'Max Drawdown', COLOR_DRAWDOWN],
+    [<>Max Drawdown<Ayuda texto={AYUDA_MAX_DD} etiqueta="Max Drawdown"/></>, <span style={{ color: col || COLOR_DRAWDOWN, fontWeight: 700 }}>{signo(c.regla.maxDD == null ? null : -c.regla.maxDD)}{c.regla.operaciones > 0 && <CaidaCerrada v={c.regla.maxDDCerrada}/>}</span>, signo(c.bh.maxDD == null ? null : -c.bh.maxDD), 'Max Drawdown', COLOR_DRAWDOWN],
     ['Win Rate', <strong style={{ color: col || (c.regla.winRate == null ? B.titulo : colorWinRate(c.regla.winRate)) }}>{c.regla.winRate == null ? '—' : `${fmt(c.regla.winRate, 1)} %`}</strong>, '—'],
     ['Factor de beneficio', <strong style={{ color: col || (c.regla.factor == null ? B.titulo : colorFactor(c.regla.factor)) }}>{c.regla.factor == null ? '—' : fmt(c.regla.factor, 2)}</strong>, '—'],
     ['Operaciones', <strong style={{ color: col || COLOR_OPERACIONES }}>{c.regla.operaciones}</strong>, '1', null, COLOR_OPERACIONES],

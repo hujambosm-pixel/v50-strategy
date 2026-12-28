@@ -58,8 +58,9 @@ import { listasParaBuscar, reglasDeReparto, intervaloDe, DESDE as BUSCAR_DESDE, 
 import { esUniversoBt, cargaUniversoBt, estadoUniversoBt, esUniversoConLista } from '../lib/universoBacktesting'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1538'.replace('Trading Simulator ','')
-import { curvasVelaAVela, caidaMaxima } from '../lib/ddVelaAVela'
+const VERSION_APP='Trading Simulator V9.1539'.replace('Trading Simulator ','')
+import { curvasVelaAVela, caidaMaxima, caidaCerrada } from '../lib/ddVelaAVela'
+import CaidaCerrada from '../components/CaidaCerrada'
 import { colorSigno, colorWinRate, colorFactor, COLOR_DRAWDOWN, COLOR_OPERACIONES, COLOR_TIEMPO, AYUDA_MAX_DD, STRAT_COMPARE_COLORS } from '../lib/coloresCifras'
 import PanelAsignacion from '../components/backtesting/PanelAsignacion'
 import PanelEstrategias from '../components/backtesting/PanelEstrategias'
@@ -4255,9 +4256,9 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   // cuentas que buildTrades (lib/ddVelaAVela.js), igual que «Señales en el gráfico» del paso 1. No depende del interruptor
   // «Flotante» (que sigue mandando en el gráfico); sin operaciones, 0.
   const ddVelaAVela=useMemo(()=>{
-    if(!result?.chartData?.length||!result?.trades?.length) return {compound:0,simple:0}
+    if(!result?.chartData?.length||!result?.trades?.length) return {compound:0,simple:0,cerrada:null}
     const cap=Number(capitalIni),c=curvasVelaAVela(result.trades,result.chartData,cap,condBacktestRef.current)
-    return {compound:caidaMaxima(c.compuesta,cap).maxDD,simple:caidaMaxima(c.simple,cap).maxDD}
+    return {compound:caidaMaxima(c.compuesta,cap).maxDD,simple:caidaMaxima(c.simple,cap).maxDD,cerrada:caidaCerrada(result.trades,cap)}
   },[result,capitalIni])
   // Load settings from Supabase on mount (overrides localStorage if newer)
   // Also apply ui defaults from localStorage (safe: runs client-side only)
@@ -4431,7 +4432,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
       {label:'Ganancia (€)',          compound:v(fmt(m.ganComp,2,'€'),cC),  bh:v(fmt(m.ganBH,2,'€'),cBH), simple:v(fmt(m.ganSimple,2,'€'),cS)},
       {label:'Ganancia (%)',          compound:v(fmt(m.ganComp/Number(capitalIni)*100,2,'%'),cC), bh:v(fmt(m.ganBH/Number(capitalIni)*100,2,'%'),cBH), simple:v(fmt(m.ganTotalPct,2,'%'),cS)},
       {label:`CAGR (${fmt(m.anios,2)}a)`, compound:v(fmt(m.cagrC,2,'%'),colorSigno(m.cagrC)), bh:v(fmt(m.cagrBH,2,'%'),colorSigno(m.cagrBH)), simple:v(fmt(m.cagrS,2,'%'),colorSigno(m.cagrS))},
-      {label:'Max Drawdown', ayuda:AYUDA_MAX_DD, compound:v(fmt(ddVelaAVela.compound,2,'%'),COLOR_DRAWDOWN), bh:v(fmt(maxDDBH,2,'%'),COLOR_DRAWDOWN), simple:v(fmt(ddVelaAVela.simple,2,'%'),COLOR_DRAWDOWN)},
+      {label:'Max Drawdown', ayuda:AYUDA_MAX_DD, compound:v(<>{fmt(ddVelaAVela.compound,2,'%')}<CaidaCerrada v={ddVelaAVela.cerrada?.compuesta}/></>,COLOR_DRAWDOWN), bh:v(fmt(maxDDBH,2,'%'),COLOR_DRAWDOWN), simple:v(<>{fmt(ddVelaAVela.simple,2,'%')}<CaidaCerrada v={ddVelaAVela.cerrada?.simple}/></>,COLOR_DRAWDOWN)},
     ]
   }
 
@@ -4778,7 +4779,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1538</title>
+        <title>Trading Simulator V9.1539</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -4867,7 +4868,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1538
+            <span className="dot"/>Trading Simulator V9.1539
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}

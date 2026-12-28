@@ -5268,3 +5268,14 @@ Backtesting, «Validar», «Mejores combinaciones» y planes). El screener, la W
 - **En pantalla:** una línea en el plan y en el detalle de «Mejores combinaciones» (`SIN_TUS_LISTAS`, lib/builder/vistaPlan.js); se va el ⚠ de §464.
 - **Una vista que solo mire «Tus listas»** da un error que lo explica. Una lista concreta se puede seguir probando aparte.
 - **Cambian las cifras** de las vistas que las llevaban: sus filas avisan con ⚠ y hay que volver a calcularlas; las que no, siguen al día.
+
+## §466 · La caída con operaciones cerradas, entre paréntesis
+
+Pedido por Sergi: el Max Drawdown (vela a vela, desde el pico) mezcla dinero perdido con ganancias en pantalla que se devuelven antes de vender. Detrás
+de él sale ahora, en gris y con su explicación al pasar el ratón, la mayor caída del dinero contando solo las operaciones ya cerradas
+(`components/CaidaCerrada.js`, `textoCaidaCerrada`).
+
+- **Dónde:** «Resumen» de la Watchlist (Compuesta y Simple), la comparativa del Backtesting (fila de cada estrategia: `maxDDCompound`, que ya se
+  calculaba) y las cifras de «Señales en el gráfico» (`caidaCerrada`, lib/ddVelaAVela.js). Buy&Hold no la lleva: solo tiene una operación.
+- **Manda la de siempre:** una estrategia que aguanta las pérdidas sin vender tendría aquí una caída pequeña. Ninguna cifra anterior cambia.
+- **Ejemplo comprobado con una cuenta aparte:** «23 EMA20 breakouts» en BTC-USD, 12/2016–12/2026. Semanal: −72,3 % (−30,1 %). Diaria: −54,5 % (−48,2 %).

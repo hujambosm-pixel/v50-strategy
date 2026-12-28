@@ -24,7 +24,10 @@ const CAMBIOS = [
 ]
 //   §423 · el nombre del universo «de cada momento» y, con una vista, sin el botón «B&H universo».
 //   §440 · el texto de ayuda de «Cap.inv€» y «Cap.inv%»: lo que valen las posiciones, no lo que costaron.
+//   §466 · la caída con operaciones cerradas, entre paréntesis.
 const CAMBIOS_423 = [
+  { de: "{fmtDDPct(r.result.maxDDFloatCompound||r.result.maxDDCompound||0)}</td>", a: "{fmtDDPct(r.result.maxDDFloatCompound||r.result.maxDDCompound||0)}<CaidaCerrada v={r.result.maxDDCompound}/></td>" },
+  { de: "con el mismo cálculo que la estrategia.'}", a: "con el mismo cálculo que la estrategia. Entre paréntesis, la caída contando solo las operaciones ya cerradas.'}" },
   { de: 'del coste de las posiciones abiertas.', a: 'de lo que valían ese día las posiciones abiertas.' },
   { de: '100% = todo el capital invertido todos los días. En una fila', a: '100% = todo el capital invertido todos los días. Ejemplo: si compraste por 10.000 € y hoy vale 100.000 €, cuenta 100.000 €. En una fila' },
   { de: '{nombreUniverso(mcResult.universo.n,mcResult.universo.regla)}', a: '{nombreUniverso(mcResult.universo.n,mcResult.universo.regla,mcResult.universo.nombre)}' },

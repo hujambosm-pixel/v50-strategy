@@ -14,6 +14,7 @@ import { AYUDA_CAGR, MONO, fmt, fmtDate, huecoBarras } from '../../lib/utils'
 import AzarCarteraPanel, { peticionMcDe, pruebasCalculadas } from '../AzarCarteraPanel'
 import { AssetSignalChart, McOccupancyChart, MultiCartChart, StratCompareChart } from '../BacktestCharts'
 import BotonCopiar, { leeTabla } from '../BotonCopiar'
+import CaidaCerrada from '../CaidaCerrada'
 import GanttChart from '../GanttChart'
 import ConLimpiar from '../LimpiarBusqueda'
 import { rangoDePeriodo } from '../SelectorPeriodo'
@@ -187,7 +188,7 @@ export default function CarteraPorDentro({ ALTO_FRANJA_RENDIMIENTO, MC_TODAS, Mc
                       {h:'G.Comp%',t:'Ganancia compuesta sobre el CAPITAL INICIAL de la estrategia, la misma base en los cuatro modos de asignación. En una fila de activo es su contribución a la cartera, no el rendimiento del capital que se le asignó; por eso los porcentajes de los activos suman el de la estrategia.'},
                       {h:'Win%',t:'Porcentaje de operaciones cerradas con ganancia sobre el total'},
                       {h:'Profit Factor',t:'Factor de Beneficio: suma de ganancias / suma de pérdidas. Por encima de 1 la estrategia es rentable'},
-                      {h:'Max DD',t:'Máxima caída desde un pico hasta el valle siguiente, con P&L flotante y medida día a día sobre TODAS las barras del periodo, no sobre las fechas que se dibujan. En una fila de activo se mide sobre capital inicial + contribución de ese activo, con el mismo cálculo que la estrategia.'},
+                      {h:'Max DD',t:'Máxima caída desde un pico hasta el valle siguiente, con P&L flotante y medida día a día sobre TODAS las barras del periodo, no sobre las fechas que se dibujan. En una fila de activo se mide sobre capital inicial + contribución de ese activo, con el mismo cálculo que la estrategia. Entre paréntesis, la caída contando solo las operaciones ya cerradas.'},
                       {h:'Max DD €',t:'Importe en euros de la máxima caída: patrimonio en el valle − patrimonio en el pico (los mismos dos días que el Max DD %). Siempre negativo.'},
                       {h:'Cap.inv€',t:'Capital medio invertido en euros: media, sobre todos los días del periodo, de lo que valían ese día las posiciones abiertas. Los días sin posición cuentan como cero. La suma de las filas de activo da la de su estrategia.'},
                       {h:'Cap.inv%',t:'El mismo capital medio invertido, como porcentaje del patrimonio de la cartera día a día. 100% = todo el capital invertido todos los días. Ejemplo: si compraste por 10.000 € y hoy vale 100.000 €, cuenta 100.000 €. En una fila de activo el denominador sigue siendo el patrimonio de la ESTRATEGIA, así que los porcentajes de los activos suman el de su estrategia.'},
@@ -317,7 +318,7 @@ export default function CarteraPorDentro({ ALTO_FRANJA_RENDIMIENTO, MC_TODAS, Mc
                           <td style={{padding:'5px 6px',color:profitPct>=0?'#00e5a0':'#ff4d6d',fontWeight:600}}>{fmt(profitPct,1,'%')}</td>
                           <td style={{padding:'5px 6px',color:winRate>=50?'#00e5a0':'#ff4d6d',fontWeight:600}}>{fmt(winRate,1,'%')}</td>
                           <td style={{padding:'5px 6px',color:pf>=1.5?'#00e5a0':pf>=1?'#ffd166':'#ff4d6d',fontWeight:600}}>{fmt(pf,2,'x')}</td>
-                          <td style={{padding:'5px 6px',color:'#ff4d6d',fontWeight:600}}>{fmtDDPct(r.result.maxDDFloatCompound||r.result.maxDDCompound||0)}</td>
+                          <td style={{padding:'5px 6px',color:'#ff4d6d',fontWeight:600}}>{fmtDDPct(r.result.maxDDFloatCompound||r.result.maxDDCompound||0)}<CaidaCerrada v={r.result.maxDDCompound}/></td>
                           <td style={{padding:'5px 6px',color:'#ff4d6d',fontWeight:600}}>{(()=>{const e=r.result.maxDDFloatCompound?r.result.maxDDFloatCompoundEur:r.result.maxDDCompound?r.result.maxDDCompoundEur:0;return e?'-€'+Math.round(Math.abs(e)).toLocaleString('es-ES'):'€0'})()}</td>
                           <td style={{padding:'5px 6px',color:'#7ab3cc',fontWeight:600}}>{r.result.avgCapOccupancyEur!=null?fmt(r.result.avgCapOccupancyEur,0,'€'):'—'}</td>
                           <td style={{padding:'5px 6px',color:'#00d4ff',fontWeight:600}}>{fmt(avgCapInv,1,'%')}</td>

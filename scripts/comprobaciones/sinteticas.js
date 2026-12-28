@@ -43,7 +43,7 @@ const velas = (xs) => xs.map(([open, high, low, close], i) => ({ date: new Date(
     const { cifrasRegla } = require(path.join(C0.RAIZ, 'lib/builder/ensayo.js'))
     const { normalizaPeriodo } = require(path.join(C0.RAIZ, 'lib/periodo.js'))
     const { calcMetrics, metricasSinOperaciones } = require(path.join(C0.RAIZ, 'lib/utils.js'))
-    const { curvasVelaAVela, caidaMaxima } = require(path.join(C0.RAIZ, 'lib/ddVelaAVela.js'))
+    const { curvasVelaAVela, caidaMaxima, caidaCerrada } = require(path.join(C0.RAIZ, 'lib/ddVelaAVela.js'))
     const { normalizaComisiones } = require(path.join(C0.RAIZ, 'lib/comisiones.js'))
     const hoy = new Date().toISOString().slice(0, 10), xs = []
     for (let d = Date.UTC(2012, 0, 2), k = 0; new Date(d).toISOString().slice(0, 10) < hoy; d += 864e5) {
@@ -71,6 +71,10 @@ const velas = (xs) => xs.map(([open, high, low, close], i) => ({ date: new Date(
     ok(p1.desde === primera && b.data[0].date === primera && p1.hasta === xs[xs.length - 1].date && b.data[b.data.length - 1].date === xs[xs.length - 1].date, `primera vela ${primera} y última ${xs[xs.length - 1].date} en las dos`)
     ok(m.n > 0 && p1.regla.operaciones === m.n && p1.regla.cagr === m.cagrC && p1.regla.maxDD === ddBV, `mismas operaciones (${m.n}), mismo CAGR y mismo Max Drawdown`)
     ok(p1.bh.cagr === m.cagrBH, 'comprar y mantener el mismo valor: el mismo CAGR')
+    // §466, a mano: 10.000 → 12.000 → 9.000 → 13.500 al cerrar: la mayor caída es de 12.000 a 9.000 = 25 % (compuesta). Simple: +2.000, −2.500, +5.000 → 12.000 a 9.500 = 20,83 %.
+    const cer = caidaCerrada([['2020-01-10', 12000, 2000], ['2020-03-10', 13500, 5000], ['2020-02-10', 9000, -2500]].map(([exitDate, capitalTras, pnlSimple]) => ({ exitDate, capitalTras, pnlSimple })), 10000)
+    ok(Math.abs(cer.compuesta - 25) < 1e-9 && Math.abs(cer.simple - 2500 / 120) < 1e-9, 'la caída con operaciones cerradas, a mano: 25 % y 20,83 %')
+    ok(caidaCerrada([], 10000).compuesta === 0 && p1.regla.maxDDCerrada <= p1.regla.maxDD + 1e-9, 'sin operaciones, 0; y nunca mayor que la de vela a vela')
     // Comprar y mantener del paso 1 con comisión (V9.1131), a mano: 10.000 € que se duplican.
     //   0,1 %: compra 10 → 9.990 → 19.980; venta 19,98 → 19.960,02. 0,36 € por compra: 9.999,64 × 2 = 19.999,28.
     const { buyHoldConComisiones: bhc } = require(path.join(C0.RAIZ, 'lib/builder/ensayo.js'))
