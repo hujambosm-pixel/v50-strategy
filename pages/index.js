@@ -34,7 +34,7 @@ import { marcasDe as replayMarcas, nuevaAccion as nuevaAccionReplay, tradesDe as
 import { atr as atrReplayDe } from '../lib/condiciones/indicadores'   // §252: el ATR (14) de hoy, para el stop por ATR del Replay
 import { PanelOperar, recuerdaAjustesReplay, textoAjuste as textoAjusteReplay, PanelGrafico, ResultadosReplay } from '../components/PanelReplay'   // §228: operar en el Replay · §250: panel dentro del gráfico
 import { FORM_INICIAL as FORM_REPLAY, hayBorrador as hayBorradorReplay, conClic as clicBorrador, dobleClic as dobleClicBorrador, empiezaMarca as empiezaMarcaReplay, enCasilla as enCasillaReplay, ladoDe as ladoBorrador, mueveBorrador as mueveBorradorReplay, deMercado as deMercadoReplay, redondea as redondeaReplay, lineasDe as lineasReplayDe, cajasDe as cajasReplayDe, accionMover as accionMoverReplay, anade as anadeAccionReplay, ordenDeMarca as ordenDeMarcaReplay, quitaOperacion as quitaOperacionReplay } from '../lib/replay/borrador'   // §229: marcar en el gráfico
-import { senalesCondicion, entradasYSalidasEstrategia, fechasDeSalto, siguienteSenal, anteriorSenal, marcasSenal, marcasSalida, simbolosSenal, graficoSenal } from '../lib/replay/senales'   // §231: saltar a la señal
+import { senalesCondicion, entradasYSalidasEstrategia, fechasDeSalto, cuantasVan, siguienteSenal, anteriorSenal, marcasSenal, marcasSalida, simbolosSenal, graficoSenal } from '../lib/replay/senales'   // §231: saltar a la señal
 import { senalesConPasos } from '../lib/condiciones/conPasos'   // §244: la «Condición con pasos» como señal del Replay
 import { textoCortoConPasos } from '../lib/replay/conPasosPantalla'
 import { fraseFilasRegla as fraseFilasReplay } from '../lib/builder/reglasPesos'   // §234: el selector de señal dice qué condición es
@@ -59,7 +59,7 @@ import { listasParaBuscar, reglasDeReparto, intervaloDe, DESDE as BUSCAR_DESDE, 
 import { esUniversoBt, cargaUniversoBt, estadoUniversoBt, esUniversoConLista } from '../lib/universoBacktesting'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1549'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1550'.replace('Trading Simulator ','')
 import { curvasVelaAVela, caidaMaxima, caidaCerrada } from '../lib/ddVelaAVela'
 import CaidaCerrada from '../components/CaidaCerrada'
 import { colorSigno, colorWinRate, colorFactor, COLOR_DRAWDOWN, COLOR_OPERACIONES, COLOR_TIEMPO, AYUDA_MAX_DD, STRAT_COMPARE_COLORS } from '../lib/coloresCifras'
@@ -1824,8 +1824,8 @@ export default function Home() {
     return { elegida:senalReplay?(cond?'cond':'e:'+senalReplay.id):'', onElige:eligeSenalReplay, onSiguiente:()=>saltaSenalReplay(1), onAnterior:()=>saltaSenalReplay(-1),
       opciones:[...(cond?[{valor:'cond',texto:senalReplay.tipo==='pasos'?`Con pasos: ${textoCortoConPasos(senalReplay.def)}`:`Condición: ${fraseFilasReplay(senalReplay.filas||[])}`},{valor:'cond-nueva',texto:'Cambiar la condición…'}]:[{valor:'cond',texto:'Una condición (del catálogo o con pasos)…'}]),
         ...estrategiasSenalReplay.map(x=>({valor:'e:'+x.id,texto:`Estrategia «${x.name}»`}))],
-      ...(resSenalReplay&&resSenalReplay.entradas?{ tipos:{ valor:tipoSaltoReplay, onCambia:setTipoSaltoReplay }, textoN:`${resSenalReplay.entradas.length} entradas · ${resSenalReplay.salidas.length} salidas` }:{}),
-      estado:!senalReplay?'sin':err?'error':Array.isArray(ff)?'lista':'cargando', n:Array.isArray(ff)?ff.length:0, aviso:err?`No se pueden buscar las señales: ${err}`:avisoSenalReplay } })()
+      ...(resSenalReplay&&resSenalReplay.entradas?{ tipos:{ valor:tipoSaltoReplay, onCambia:setTipoSaltoReplay }, textoN:`${cuantasVan(resSenalReplay.entradas,replay.desde,replay.hoy)} entradas · ${cuantasVan(resSenalReplay.salidas,replay.desde,replay.hoy)} salidas` }:{}),
+      estado:!senalReplay?'sin':err?'error':Array.isArray(ff)?'lista':'cargando', n:Array.isArray(ff)&&replay?cuantasVan(ff,replay.desde,replay.hoy):0, aviso:err?`No se pueden buscar las señales: ${err}`:avisoSenalReplay } })()
   const cambiaVerReplay=(v)=>{ setReplayVer(v); if(v>0) anchoReplayRef.current=v; const _r=replay&&v?rangoVer(baseReplay,replay.hoy,v):null; if(!_r) return
     savedRangeRef.current=_r; chartApiRef.current?.verVelas?.(v); chartApiFullscreenRef.current?.verVelas?.(v) }
   // §228: el motor recalcula la simulación desde el principio en cada cambio (acciones o vela de hoy).
@@ -4780,7 +4780,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1549</title>
+        <title>Trading Simulator V9.1550</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -4869,7 +4869,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1549
+            <span className="dot"/>Trading Simulator V9.1550
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}

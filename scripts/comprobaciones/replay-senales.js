@@ -44,6 +44,12 @@ const F = (k) => VELAS[PRE + k].date
   // Sin mirar el futuro: con las velas solo hasta la 20, las señales hasta la 20 son las mismas.
   ok(igual(S.senalesEstrategia({ def, velas: VELAS.slice(0, PRE + 21) }), [F(10)]), 'cortando las velas en la 20, la señal de la 10 sale igual (no depende de lo que viene)')
 
+  // §477: con la orden en el máximo de la vela de la señal, ▲ donde COMPRA y no donde la orden espera: la 10 da la señal (orden en 106);
+  // la 11 llega a 101 (espera); la 12 abre a 105 y llega a 111 → compra a 106. La 30 pone otra orden en 106 que nunca se toca: sin ▲.
+  const sp = S.entradasYSalidasEstrategia({ def: { ...def, entrada: { ...def.entrada, orden: { tipo: 'stop', nivel: { campo: 'high', velas: 1 } } } }, velas: VELAS })
+  ok(igual(sp.entradas, [F(12)]) && sp.operaciones[0].entrada === F(12) && sp.operaciones[0].pEntrada === 106, `§477: orden en el máximo: ▲ en la vela en que compra, la 12 a 106 (${JSON.stringify([sp.entradas, sp.operaciones[0]])})`)
+  ok(S.cuantasVan([F(5), F(10), F(14), F(30)], F(10), F(20)) === 2, '§477: «cuántas van» = de la vela en que empezó el Replay a hoy: la 10 y la 14')
+
   // ── Condición del catálogo: el cierre cruza por encima de nada… «nuevo máximo de 2 velas» como condición de un momento ──
   const fila = (si) => [{ quien: 'A', velas: 'diarias', si }]
   const velasDe = (q) => (q === 'A' ? VELAS : [])
@@ -161,6 +167,12 @@ const F = (k) => VELAS[PRE + k].date
       '§394: de semanas a días: cada día, la última semana CERRADA (el viernes, la suya; el último día visible, la anterior)')
     ok(igual(S.proyectaSeries({ series: [{ clave: 'x', valores: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }] }, dias.slice(0, 10).map(b => b.date), [dia(0, 0), dia(1, 0)], 'diario').series[0].valores, [5, 10]),
       '§394: de días a semanas: cada semana, lo de su último día')
+    // §477: el dibujo de una estrategia SEMANAL en un Replay semanal lleva la media SEMANAL. SMA 3 al cierre de W: (100 + 100 + 105) ÷ 3 =
+    // 101,67; la diaria de ese viernes (lo que se dibujaba) sería 105.
+    const defM = { ...def, entrada: { ...def.entrada, senal: { c: 'precioVsMedia', p: { lado: 'encima', tipo: 'SMA', periodo: 3 } } } }
+    const gS = S.graficoSenal({ tipo: 'estrategia', def: defM, params: pS }, sem.slice(0, W + 1), 'A', {}, { intervalo: 'semanal', diarias: dias.slice(0, (W + 1) * 5) })
+    const m3 = gS?.series.find(x => /SMA/.test(x.nombre || ''))?.valores
+    ok(m3 && Math.abs(m3[W] - 305 / 3) < 1e-9, `§477: en semanal se dibuja la media semanal: 101,67 (${m3 && m3[W]})`)
   }
 
   console.log(fallos ? `\n${fallos} FALLOS` : '\nTodo en verde')

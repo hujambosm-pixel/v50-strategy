@@ -14,7 +14,7 @@ import { calcula, cifras, irA, VERSION } from '../lib/replay/motor'
 import { nuevaAccion, configAuto, marcasDe, tradesDe } from '../lib/replay/orden'
 import { FORM_INICIAL, conClic, dobleClic, empiezaMarca, deMercado, redondea, accionMover, anade, ordenDeMarca, quitaOperacion, mueveBorrador, lineasDe, cajasDe } from '../lib/replay/borrador'
 import { ordenRejilla, conSenalHoy, siguienteSenalVarios, anteriorSenalVarios, aCadaValor, deCadaValor, simbolosSenalVarios, senalesVarios } from '../lib/replay/varios'
-import { entradasYSalidasEstrategia, senalesCondicion, graficoSenal, marcasSenal, marcasSalida } from '../lib/replay/senales'
+import { entradasYSalidasEstrategia, senalesCondicion, cuantasVan, graficoSenal, marcasSenal, marcasSalida } from '../lib/replay/senales'
 import { senalesConPasos } from '../lib/condiciones/conPasos'
 import { textoCortoConPasos } from '../lib/replay/conPasosPantalla'
 import { fraseFilasRegla } from '../lib/builder/reglasPesos'
@@ -246,7 +246,7 @@ export default function ReplayVarios({ inicial, cargaVelas, estrategias = [], ti
   const ir = (n) => { if (!estado || estado.terminada) return false; const d = vecina(calendario, estado.desde, estado.hoy, n); if (!d) return false; limpia(); setEstado(e => irA(e, d)); return true }
   const saltaSenal = (dir) => { const d = dir > 0 ? siguienteSenalVarios(senales, estado.hoy) : anteriorSenalVarios(senales, estado.hoy, estado.desde)
     if (!d) { setAviso(dir > 0 ? 'No hay más señales desde aquí hasta el final de los datos.' : 'Desde que empezó el Replay no se dio esa señal.'); return } setAviso(''); limpia(); setEstado(e => irA(e, d)) }
-  const nSen = senales ? Object.values(senales).reduce((a, x) => a + (x.entradas || []).length, 0) : 0
+  const nSen = senales ? Object.values(senales).reduce((a, x) => a + cuantasVan(x.entradas, estado.desde, estado.hoy), 0) : 0
   // §260: como en el de un valor: «Una condición (del catálogo o con pasos)…» abre la ventana; luego sale su frase y «Cambiar la condición…».
   const cond = senal?.tipo === 'condicion' || senal?.tipo === 'pasos'
   const primero = estado?.valores?.[0] || ''

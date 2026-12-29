@@ -5424,3 +5424,14 @@ solo su periodo o las 250 velas de siempre. Ahora también 3 × (`velasFilasExtr
 
 Pruebas: filtros-extra.js (velas que carga cada fila) y filtros-backtest.js (panel = fila de plan, cada uno con su propia carga).
 De paso: el botón «Después de impuestos (cálculo 2)» de Comparar pasa a «Después de impuestos».
+
+## §477 · Replay: la media y las ▲ de la estrategia, bien puestas
+
+Dos fallos vistos por Sergi en ^GSPC semanal con «23.6 EMA20 breakouts…» (29/12). Solo el dibujo: las operaciones ya se calculaban bien.
+
+- **La media.** `graficoSenal` leía el intervalo de `valoresDe`, que solo devuelve los parámetros de la lista: salía siempre «diario» y en un Replay
+  semanal dibujaba la EMA 20 DIARIA (22/10/2018: 2.779; la semanal, 2.805). Ahora lo lee de los parámetros guardados.
+- **Las ▲.** Con una orden «stop» (en el máximo de la vela de la señal: las 23, V50, SMA225 + EMA20) la ▲ salía en las velas en que la orden ESPERABA:
+  280 ▲ para 140 compras, ninguna en su vela. Ahora sale en la vela en que COMPRA (`ESPERAN_PRECIO`, lib/replay/senales.js). «Señal ⏭» salta a esas
+  velas. `ORDENES_NIVEL` (alertas, «Para hoy», screener) no cambia. Con orden a la apertura siguiente, la ▲ sigue en la vela de la señal.
+- **El recuento** junto a la señal: las que han salido desde que empezó el Replay hasta hoy (antes, las de toda la historia, también las futuras).

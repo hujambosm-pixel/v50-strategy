@@ -88,7 +88,7 @@ const VELAS = F.map((date, i) => ({ date, open: 10 + i, high: 11 + i, low: 9 + i
   ok(ts && tipo === 'salidas' && /2 entradas · 2 salidas/.test(m.raiz.busca(n => n.hasAttribute('data-n-senales')).textContent), 'con una estrategia: «a qué salta» (elige «salidas») y «2 entradas · 2 salidas»')
   m.quita()
   m = D.monta(React.createElement(RP.BarraReplay, { velas: VELAS, estado: { ...e0, hoy: F[4] }, onIr() {}, onSalir() {}, senal: { ...senalE, tipos: undefined, textoN: undefined, n: 3 } }), RDC); await D.espera(20)
-  ok(!m.raiz.busca(n => n.hasAttribute('data-tipo-salto')) && /3 señales en total/.test(m.raiz.busca(n => n.hasAttribute('data-n-senales')).textContent), 'con una condición: sin ese selector y «3 señales en total»')
+  ok(!m.raiz.busca(n => n.hasAttribute('data-tipo-salto')) && /3 señales/.test(m.raiz.busca(n => n.hasAttribute('data-n-senales')).textContent), 'con una condición: sin ese selector y «3 señales en total»')
   m.quita()
 
   // ── La ventana de empezar ──
