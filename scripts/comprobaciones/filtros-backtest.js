@@ -41,8 +41,9 @@ const txt = JSON.stringify
   const sobre = (periodo, lado = 'encima') => ({ c: 'precioVsMedia', p: { tipo: 'EMA', periodo, lado } })
   const DEF = { tipo: 'editor', motor: 1, formato: 1, nombre: 'P', entrada: { orden: { tipo: 'apertura' }, senal: sobre(10) }, stops: [], salidas: [{ tipo: 'condicion', si: sobre(10, 'debajo'), motivo: 'media', precio: 'apertura' }], parametros: { version: 1, lista: [], restricciones: [] } }
   const ini = largos[2800], fin = largos.at(-1), FETCH = require(R + '/pages/api/datos.js').fetchAV
-  const pide = async (q, filtros, def = DEF, cal = null) => { const r = await E.llama(H, { symbols: [q], modoAsig: 'slots', weights: {}, cfg: { capitalIni: 10000, years: null, fromDate: ini, toDate: fin }, definicionEditor: def, paramsEditor: {}, filtros, intervalo: 'diario', ...(cal ? { calentamiento: cal } : {}) }); return JSON.parse(r.cuerpo) }
-  const uno = async (q, filtros) => (await backtestActivo({ simbolo: q, codeJs: { definicion: DEF }, stratParams: '{}', stratName: 'P', capital_ini: 10000, years: null, allocation_pct: 100, filtros, intervalo: 'diario', fromDate: ini, toDate: fin, comisiones: null }, { fetchAV: FETCH, grafico: false }))._nucleo.trades
+  const pide = async (q, filtros, def = DEF, cal = null, desde = ini) => { const r = await E.llama(H, { symbols: [q], modoAsig: 'slots', weights: {}, cfg: { capitalIni: 10000, years: null, fromDate: desde, toDate: fin }, definicionEditor: def, paramsEditor: {}, filtros, intervalo: 'diario', ...(cal ? { calentamiento: cal } : {}) }); return JSON.parse(r.cuerpo) }
+  const unoTodo = async (q, filtros) => (await backtestActivo({ simbolo: q, codeJs: { definicion: DEF }, stratParams: '{}', stratName: 'P', capital_ini: 10000, years: null, allocation_pct: 100, filtros, intervalo: 'diario', fromDate: ini, toDate: fin, comisiones: null }, { fetchAV: FETCH, grafico: false }))
+  const uno = async (q, filtros) => (await unoTodo(q, filtros))._nucleo.trades
   const ops = (l) => txt(l.map(t => [t.entryDate, t.exitDate]).sort())
   const CASOS = { 'índice > EMA 200': [f('indiceEma', 'mercado', { ticker: '^GSPC', periodo: 200 })], 'valor > EMA 200': [f('indiceEma', 'activo', { periodo: 200 })], 'valor > EMA 200 semanal': [f('indiceEma', 'activo', { periodo: 200, intervalo: 'semanal' })], 'índice > EMA 100 semanal': [f('indiceEma', 'mercado', { ticker: '^GSPC', periodo: 100, intervalo: 'semanal' })] }
   for (const [n, fs] of Object.entries(CASOS)) for (const q of ['VIEJO', 'JOVEN']) {
@@ -70,6 +71,22 @@ const txt = JSON.stringify
     const a = (await pide('VIEJO', CASOS[n], d, 1000)).allTrades || [], b = (await pide('VIEJO', [], { ...d, filtrosExtra: [fila[n]] }, 1000)).allTrades || []
     ok(a.length > 3 && ops(a) === ops(b), `ORO · ${ne}, ${n}: el panel da las mismas ${a.length} operaciones que la fila de un plan`)
   }
+
+  // ── 5 · Aviso: ¿desde cuándo es justa la comparación con Buy&Hold? (§475) ──
+  // A mano: JOVEN cotiza desde su vela 1; su EMA 200 nace en la 200 y, con ese cierre, puede comprar a la apertura de la 201 (índice 200).
+  const j1 = (await pide('JOVEN', CASOS['valor > EMA 200'])).avisosFiltros, esp = [{ symbol: 'JOVEN', desde: joven[0], justa: joven[200], filtros: ['Activo > EMA200'] }]
+  ok(txt(j1) === txt({ sinMedia: esp }), `EMA 200 de una empresa joven: justa desde su vela 201 (${txt(j1)})`)
+  ok(txt((await unoTodo('JOVEN', CASOS['valor > EMA 200'])).sinMedia) === txt(esp), 'el gráfico de un valor avisa de lo mismo')
+  ok((await pide('JOVEN', CASOS['valor > EMA 200'], DEF, null, joven[200])).avisosFiltros === undefined, 'poniendo esa fecha de inicio, el aviso desaparece')
+  ok((await pide('JOVEN', CASOS['valor > EMA 200'], DEF, null, joven[199])).avisosFiltros === undefined, 'un día antes: retraso de un día, no se avisa (hasta 10 días se dejan pasar)')
+  ok((await pide('VIEJO', CASOS['valor > EMA 200'])).avisosFiltros === undefined && (await pide('JOVEN', CASOS['índice > EMA 200'])).avisosFiltros === undefined && (await pide('JOVEN', [])).avisosFiltros === undefined, 'empresa con historia, filtro del índice o sin filtros: sin aviso')
+  const jn = (await pide('JOVEN', CASOS['valor > EMA 200 semanal'])).avisosFiltros?.sinMedia
+  ok(jn?.length === 1 && jn[0].justa === null, 'EMA 200 semanal con 140 semanas de vida: no llega a tener media')
+  const AC = require(R + '/components/AvisoComparacion.js'), a1 = { avisosFiltros: { sinMedia: [{ symbol: 'NUEVA', desde: '2020-09-30', justa: '2021-07-19', filtros: ['Activo > EMA200'] }] } }, a2 = { avisosFiltros: { sinMedia: [{ symbol: 'OTRA', desde: '2021-04-14', justa: '2022-01-31', filtros: ['Activo > EMA200'] }, { symbol: 'CORTA', desde: '2025-06-02', justa: null, filtros: ['Activo > EMA200'] }] } }
+  const r1 = AC.resumenComparacion([a1, null]), r2 = AC.resumenComparacion([a1, a2, a1])
+  ok(AC.textoComparacion(r1) === 'Comparación justa con Buy&Hold desde el 19/07/2021: antes, NUEVA no tiene datos para el filtro', AC.textoComparacion(r1))
+  ok(r2.fecha === '2022-01-31' && AC.textoComparacion(r2) === 'Comparación justa con Buy&Hold desde el 31/01/2022: antes, NUEVA y OTRA no tienen datos para el filtro · CORTA: sin datos para el filtro en todo el periodo', AC.textoComparacion(r2))
+  ok(/pon el 31\/01\/2022 como fecha de inicio y quita CORTA/.test(AC.ayudaComparacion(r2)) && AC.resumenComparacion([{}, null]) === null, 'el «?» dice qué fecha poner y qué quitar; sin avisos, nada')
 
   console.log(fallos ? `filtros-backtest: ${fallos} FALLOS` : 'filtros-backtest: todo bien')
   process.exit(fallos ? 1 : 0)

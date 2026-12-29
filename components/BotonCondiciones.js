@@ -51,7 +51,7 @@ export default function BotonCondiciones({ condiciones, filtros, setFiltros, avi
         </div>
         <div style={{ zoom: 1.15 }}>
           <CondicionesSimulacion variant="panel" siempreAbierto {...condiciones}/>
-          <div data-ayuda-filtros style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '6px 10px 2px', fontSize: 11, color: '#c8dff5' }}>Los filtros no forman parte de la estrategia<Ayuda texto={TIP_DATA.filtrosBacktest.text} etiqueta="Cómo funcionan los filtros" zIndex={3100}/></div>
+          <div data-ayuda-filtros style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '6px 10px 2px', fontSize: 11, color: '#c8dff5' }}>Los filtros no forman parte de la estrategia<Ayuda texto={TIP_DATA.filtrosBacktest.text} etiqueta="Cómo funcionan los filtros" zIndice={3100}/></div>
           <FiltrosPanel ambito="mercado" titulo="FILTROS DE MERCADO" filtros={filtros} setFiltros={setFiltros} forzarSemanal={semanal} open={mercado} setOpen={setMercado} variant="panel"/>
           <FiltrosPanel ambito="activo" titulo="FILTROS DEL ACTIVO" filtros={filtros} setFiltros={setFiltros} aviso={avisoFiltros} forzarSemanal={semanal} open={activo} setOpen={setActivo} variant="panel"/>
         </div>

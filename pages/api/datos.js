@@ -249,7 +249,7 @@ async function handlerDatos(req, res) {
   try {
     // Periodo, calentamiento, descargas, filtros, compilar el code_js y el núcleo: lib/backtestActivo.js,
     // de lib/backtestActivo.js. Aquí se construye la respuesta con lo que devuelve.
-    const { desde, hasta, modo, nCal, data, _corte, anyFiltroOn, filterZonesFromFiltros, sinSerieSemanal, _nucleo, avisoFuerzaRelativa } =
+    const { desde, hasta, modo, nCal, data, _corte, anyFiltroOn, filterZonesFromFiltros, sinSerieSemanal, sinMedia, _nucleo, avisoFuerzaRelativa } =
       await backtestActivo({ simbolo, codeJs, stratParams, stratName, capital_ini, years, allocation_pct, filtros,
         intervalo, fromDate, toDate, comisiones: _com, params, calentamiento }, { fetchAV, grafico: true, fuerzaRelativa: proveedorFuerzaRelativa(req) })
     const _result = _nucleo.resultado
@@ -350,7 +350,7 @@ async function handlerDatos(req, res) {
       filterZones: anyFiltroOn ? filterZonesFromFiltros : marcasDelPeriodo(rawFilterZones, desde, hasta),
       // Solo presente si hay algo que avisar: símbolos cuya serie semanal no se pudo descargar y
       // que por tanto no compraron: el filtro de activo en semanal no se pudo mirar (§473).
-      ...(sinSerieSemanal.length ? { avisosFiltros: { sinSerieSemanal } } : {}),
+      ...(sinSerieSemanal.length || sinMedia.length ? { avisosFiltros: { ...(sinSerieSemanal.length ? { sinSerieSemanal } : {}), ...(sinMedia.length ? { sinMedia } : {}) } } : {}),   // sinMedia: §475
       ...(avisoFuerzaRelativa ? { avisoFuerzaRelativa } : {}),
       // Del PERIODO: la estrategia tambien ha mirado las velas de calentamiento, y sus cruces y
       // marcadores existen de verdad, pero no son del backtest y el grafico no los puede pintar.

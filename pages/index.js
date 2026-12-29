@@ -21,6 +21,7 @@ import { fetchConditions, lsGetConds, lsSaveConds, COND_LS_KEY } from '../lib/co
 import CandleChart from '../components/CandleChart'
 import VentanaIndicadores from '../components/VentanaIndicadores'
 import BotonCondiciones from '../components/BotonCondiciones'   // §445
+import AvisoComparacion from '../components/AvisoComparacion'   // §475
 import { BotonReplay, BotonDiana, VentanaReplay, BarraReplay, VentanaSenal, VentanaCambioVelas } from '../components/Replay'   // §226: modo Replay del gráfico grande
 import { FilaVelas, BotonBarra, DesplegableBuscador, SOLO_VER } from '../components/BarraGrafico'
 import { TEMPORALIDADES } from '../lib/mediasVelas'   // §458
@@ -58,7 +59,7 @@ import { listasParaBuscar, reglasDeReparto, intervaloDe, DESDE as BUSCAR_DESDE, 
 import { esUniversoBt, cargaUniversoBt, estadoUniversoBt, esUniversoConLista } from '../lib/universoBacktesting'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1547'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1548'.replace('Trading Simulator ','')
 import { curvasVelaAVela, caidaMaxima, caidaCerrada } from '../lib/ddVelaAVela'
 import CaidaCerrada from '../components/CaidaCerrada'
 import { colorSigno, colorWinRate, colorFactor, COLOR_DRAWDOWN, COLOR_OPERACIONES, COLOR_TIEMPO, AYUDA_MAX_DD, STRAT_COMPARE_COLORS } from '../lib/coloresCifras'
@@ -4779,7 +4780,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1547</title>
+        <title>Trading Simulator V9.1548</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -4868,7 +4869,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1547
+            <span className="dot"/>Trading Simulator V9.1548
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}
@@ -6659,6 +6660,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                           {metricsView==='multi'?'⊟ 1col':'⊞ 3col'}
                         </button>
                       </div>
+                      <AvisoComparacion respuestas={[result]}/>
                       {/* Aviso de cobertura del backtest individual (ver avisoHistoricoIndiv): mismo chip ámbar */}
                       {avisoHistoricoIndiv&&<div title={`Se pidió desde ${fmtDate(avisoHistoricoIndiv.solicitadoDesde)}, pero ${result?.meta?.simbolo||simbolo} solo tiene datos desde el ${fmtDate(avisoHistoricoIndiv.realDesde)}: el backtest cubre menos años de los pedidos.\n\nCausas posibles: el activo empezó a cotizar más tarde, o la fuente de datos no tiene más histórico de ese activo. Con los datos disponibles no se puede distinguir cuál de las dos.\nLas métricas ya se calculan sobre el periodo realmente simulado.`}
                         style={{fontFamily:MONO,fontSize:10,background:'rgba(255,209,102,0.12)',color:'#ffd166',padding:'3px 10px',cursor:'help',borderBottom:'1px solid var(--border)'}}>
@@ -6886,6 +6888,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                     {pesDer==='alertas'&&<PanelAlertas simbolo={simbolo} ahora={ultimoPrecio} estado={alertasN} onNueva={()=>abreNuevaAlerta(null)} onEditar={a=>setVentanaAlerta({inicial:a})} elegida={alertaElegida} estiloLineas={estiloLineas} onEstiloLineas={setEstiloLineas} onElegir={eligeAlertaLista} onElegirSalto={eligeSalto}/>}
                     {pesDer==='ficha'&&<FichaValor simbolo={simMay} nombre={watchlist.find(w=>(w.symbol||'').toUpperCase()===simMay)?.name||''} estado={paraHoy} estrategias={strategies} arriesgo={arriesgoValor()} capital={capitalValor()} onAlerta={p=>abreNuevaAlerta(p)} activa={currentStratId} onUsar={s=>loadStrategy(s)}/>}
                     {pesDer==='resumen'&&<>
+                    <AvisoComparacion respuestas={[result]}/>
                     {/* Aviso de cobertura del backtest individual (ver avisoHistoricoIndiv): mismo chip ámbar */}
                     {avisoHistoricoIndiv&&<div title={`Se pidió desde ${fmtDate(avisoHistoricoIndiv.solicitadoDesde)}, pero ${result?.meta?.simbolo||simbolo} solo tiene datos desde el ${fmtDate(avisoHistoricoIndiv.realDesde)}: el backtest cubre menos años de los pedidos.\n\nCausas posibles: el activo empezó a cotizar más tarde, o la fuente de datos no tiene más histórico de ese activo. Con los datos disponibles no se puede distinguir cuál de las dos.\nLas métricas ya se calculan sobre el periodo realmente simulado.`}
                       style={{fontFamily:MONO,fontSize:10,background:'rgba(255,209,102,0.12)',color:'#ffd166',padding:'3px 10px',cursor:'help',borderBottom:'1px solid var(--border)'}}>

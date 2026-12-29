@@ -25,7 +25,9 @@ const CAMBIOS = [
 //   §423 · el nombre del universo «de cada momento» y, con una vista, sin el botón «B&H universo».
 //   §440 · el texto de ayuda de «Cap.inv€» y «Cap.inv%»: lo que valen las posiciones, no lo que costaron.
 //   §466 · la caída con operaciones cerradas, entre paréntesis.
+//   §475 · el aviso de los valores que empiezan sin la media del filtro.
 const CAMBIOS_423 = [
+  { de: "        {avisoHistoricoMc?.recorteRango&&(()=>{", a: "        <AvisoComparacion respuestas={[mcResult,...mcMultiResults.map(r=>r?.result)]}/>\n        {avisoHistoricoMc?.recorteRango&&(()=>{" },
   { de: "{fmtDDPct(r.result.maxDDFloatCompound||r.result.maxDDCompound||0)}</td>", a: "{fmtDDPct(r.result.maxDDFloatCompound||r.result.maxDDCompound||0)}<CaidaCerrada v={r.result.maxDDCompound}/></td>" },
   { de: "con el mismo cálculo que la estrategia.'}", a: "con el mismo cálculo que la estrategia. Entre paréntesis, la caída contando solo las operaciones ya cerradas.'}" },
   { de: 'del coste de las posiciones abiertas.', a: 'de lo que valían ese día las posiciones abiertas.' },

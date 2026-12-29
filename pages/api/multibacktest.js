@@ -3,7 +3,7 @@
 
 import { calcEMA as _libEMA, calcSMA, calcRSI, calcATR as _libATR, calcMACD } from '../../lib/backtester'
 import { normalizaFiltrosEntrada, hayFiltrosActivos, clavesAuxiliares, construirFiltroActivoMap, filtrosActivos,
-         requiereSemanalDelActivo, proyectarSemanal, fuerzaFiltrosSemanales, filtroDeSenal } from '../../lib/filtros'
+         requiereSemanalDelActivo, proyectarSemanal, fuerzaFiltrosSemanales, filtroDeSenal, comparacionJusta } from '../../lib/filtros'
 import { fetchAV, fetchAVDetalle, llamadasYahoo } from './datos'
 import { exigeAuth } from '../../lib/verificaJwt'
 import { conCachePrecios } from '../../lib/cachePreciosServidor'
@@ -1401,12 +1401,21 @@ async function rsPercentilDe(fr, ticker, barras, semanal) {
 // §474: ¿el filtro forma parte de la señal? En las estrategias de tarjetas, sí; «Buy&Hold» entra y sale con él (operacionesPorFiltro).
 const filtroEnSenal = (codeJs) => esFuenteEditor(codeJs) && !esCompraYMantiene(codeJs.definicion)
 // (símbolo, velas con calentamiento) → { fecha: ¿dejan comprar los filtros? }, con las series ya descargadas.
-const mapaDeFiltros = ({ filtrosLista, assetInterval, sp500Data, filterAuxData, semanalPorSimbolo }) => (sym, barras) => {
+// justa(símbolo, velas, primer día del periodo): §475, el aviso de los valores que empiezan sin la media del filtro.
+const mapaDeFiltros = ({ filtrosLista, assetInterval, sp500Data, filterAuxData, semanalPorSimbolo }) => {
   const serie = (ticker, iv) => (ticker === '^GSPC' && iv !== '1wk') ? sp500Data : (filterAuxData[`${ticker}:${iv}`] ?? sp500Data)   // ^GSPC diario ya está descargado
-  return construirFiltroActivoMap(filtrosLista, {
+  const opciones = (sym, barras) => ({
     assetBars: barras, assetDates: barras.map(d => d.date), assetSymbol: sym, assetInterval: assetInterval === '1wk' ? 'semanal' : 'diario',
     resolveMercado: (ticker, semanal) => serie(ticker, semanal ? '1wk' : '1d'), resolveSemanalActivo: (x) => semanalPorSimbolo[x] ?? null,
   })
+  const mapa = (sym, barras) => construirFiltroActivoMap(filtrosLista, opciones(sym, barras))
+  mapa.justa = (sym, barras, desde) => comparacionJusta(filtrosLista, opciones(sym, barras), desde)
+  return mapa
+}
+const sinMediaDe = (mapa, assetResults) => {
+  const out = new Map()
+  if (mapa) for (const ar of assetResults) { const s = ar._realSymbol ?? ar.symbol; if (out.has(s) || !ar.data?.length) continue; const j = mapa.justa(s, ar.dataCal ?? ar.data, ar.data[0].date); out.set(s, j && { symbol: s, ...j }) }
+  return [...out.values()].filter(Boolean)
 }
 
 // ── runCodeJsAsset: ejecuta code_js de una estrategia sobre un activo ──
@@ -2102,7 +2111,7 @@ async function handlePortfolioMode(req, res) {
     )
 
     // Cobertura del periodo pedido (ver _coberturaHistorico). Clave por símbolo real, como assetStats aquí.
-    const cobertura = _coberturaHistorico(assetResults, curves, cfg, _activosExcluidos(allTickers, descargas))
+    const cobertura = _coberturaHistorico(assetResults, curves, cfg, _activosExcluidos(allTickers, descargas)), sinMedia = sinMediaDe(_mapaFiltro, assetResults)
 
     return res.status(200).json({
       ...curves,
@@ -2113,7 +2122,7 @@ async function handlePortfolioMode(req, res) {
       sp500BHCurve,
       // Solo presente si hay algo que avisar: símbolos cuya serie semanal no se pudo descargar y
       // que por tanto no compraron: el filtro de activo en semanal no se pudo mirar (§473).
-      ...(sinSerieSemanal.length ? { avisosFiltros: { sinSerieSemanal } } : {}),
+      ...(sinSerieSemanal.length || sinMedia.length ? { avisosFiltros: { ...(sinSerieSemanal.length ? { sinSerieSemanal } : {}), ...(sinMedia.length ? { sinMedia } : {}) } } : {}),   // sinMedia: §475
       // Solo presente si algo no cubre el periodo pedido: activos cortos y/o recorte del modo rango.
       ...(cobertura.avisos ? { avisosHistorico: cobertura.avisos } : {}),
       assetStats: assetStats.map(a => ({ ...a, primeraFecha: cobertura.primera[a.symbol] ?? null })),
@@ -2576,7 +2585,8 @@ async function handlerMultibacktest(req, res) {
     }
 
     // Cobertura del periodo pedido (ver _coberturaHistorico)
-    const cobertura = _coberturaHistorico(assetResults, curves, cfg, _activosExcluidos(symbols, descargas))
+    // §475: con una vista o un índice de cada momento no se avisa: su referencia es la lista entera, no cada valor desde su primer día.
+    const cobertura = _coberturaHistorico(assetResults, curves, cfg, _activosExcluidos(symbols, descargas)), sinMedia = _univ?.universo ? [] : sinMediaDe(_mapaFiltro, assetResults)
 
     res.status(200).json({
       ...curves,
@@ -2587,7 +2597,7 @@ async function handlerMultibacktest(req, res) {
       sp500BHCurve,
       // Solo presente si hay algo que avisar: símbolos cuya serie semanal no se pudo descargar y
       // que por tanto no compraron: el filtro de activo en semanal no se pudo mirar (§473).
-      ...(sinSerieSemanal.length ? { avisosFiltros: { sinSerieSemanal } } : {}),
+      ...(sinSerieSemanal.length || sinMedia.length ? { avisosFiltros: { ...(sinSerieSemanal.length ? { sinSerieSemanal } : {}), ...(sinMedia.length ? { sinMedia } : {}) } } : {}),   // sinMedia: §475
       // Solo presente si algo no cubre el periodo pedido: activos cortos y/o recorte del modo rango.
       ...(cobertura.avisos ? { avisosHistorico: cobertura.avisos } : {}),
       assetStats: assetStats.map(a => ({ ...a, primeraFecha: cobertura.primera[a.symbol] ?? null })),

@@ -14,6 +14,7 @@ import { AYUDA_CAGR, MONO, fmt, fmtDate, huecoBarras } from '../../lib/utils'
 import AzarCarteraPanel, { peticionMcDe, pruebasCalculadas } from '../AzarCarteraPanel'
 import { AssetSignalChart, McOccupancyChart, MultiCartChart, StratCompareChart } from '../BacktestCharts'
 import BotonCopiar, { leeTabla } from '../BotonCopiar'
+import AvisoComparacion from '../AvisoComparacion'
 import CaidaCerrada from '../CaidaCerrada'
 import GanttChart from '../GanttChart'
 import ConLimpiar from '../LimpiarBusqueda'
@@ -131,6 +132,7 @@ export default function CarteraPorDentro({ ALTO_FRANJA_RENDIMIENTO, MC_TODAS, Mc
             ⚠ {n} {n===1?'activo corto':'activos cortos'} · arranca {fmtDate(a.realDesde)}
           </span>
         })()}
+        <AvisoComparacion respuestas={[mcResult,...mcMultiResults.map(r=>r?.result)]}/>
         {avisoHistoricoMc?.recorteRango&&(()=>{
           const r=avisoHistoricoMc.recorteRango
           const tip=[

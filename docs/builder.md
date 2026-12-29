@@ -5384,3 +5384,17 @@ una señal «de estado» compra cuando el filtro vuelve a dejar; una «de un mom
 **Diferencia que queda, medida**: para una EMA 200 el panel carga 800 velas previas (4 × periodo, lib/periodo.js) y la fila de un plan 250 (lib/editor/historia.js). Con 250 la
 media aún no se ha asentado: la R3 como plan da 21.617,62 € y con 400 o más velas, 21.769,29 €, lo mismo que el panel. Igualarlo cambiaría cifras de planes: sin hacer.
 Prueba: scripts/comprobaciones/filtros-backtest.js (incluye panel = fila de plan con la misma historia).
+
+## §475 · Aviso: la comparación con Buy&Hold no es justa mientras el filtro no tiene datos
+
+Pedido por Sergi (29/12). Una empresa que acaba de salir a bolsa no tiene aún la media del filtro: la estrategia no puede comprar y «Buy&Hold» sí. Se avisa en una
+línea, con la fecha desde la que la comparación sería justa y un «?» con el ejemplo y el detalle por valor, en los resultados del Backtesting y en «Resumen» del gráfico.
+
+- Fecha justa = la vela siguiente a la primera en la que TODOS los filtros encendidos tienen dato (`comparacionJusta`, lib/filtros.js); con varios valores, la del último.
+  Ejemplo: cotiza desde su vela 1, EMA 200 en la 200 → puede comprar a la apertura de la 201. Poniendo esa fecha de inicio, el aviso desaparece.
+- Un valor que no llega a tener dato en todo el periodo se dice aparte. Hasta 10 días de retraso no se avisa. Con una vista o un índice «de cada momento», tampoco.
+- Solo mira los FILTROS, no las medias de la propia estrategia.
+- Viaja en `avisosFiltros.sinMedia`; lo pinta components/AvisoComparacion.js. Prueba: filtros-backtest.js, parte 5.
+- De paso: el «?» de los filtros en ⚙ se abría detrás de su ventana (`zIndex` en vez de `zIndice`).
+
+(El commit de §474 salió con el título de §473 por error: V9.1547 es «los filtros forman parte de la señal».)
