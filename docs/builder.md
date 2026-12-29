@@ -5289,3 +5289,18 @@ SU dinero. Ahora `cifrasPlan` la saca del reparto diario del libro, como «Diner
 
 Sergi las probó y no le merecieron la pena. No las usaba ninguna estrategia, plan, alerta, señal, vista, replay ni tesis. Se van con sus fichas, su cálculo
 (`falsaRupturaDe`) y sus pruebas. Ninguna cifra cambia. Para recuperarlas: commits 0c773d7 (§459) y 7f0a155 (§460).
+
+## §469 · El motor no compra con la venta ya cumplida
+
+Norma de fidelidad: si al cierre de la señal ya se sabe que habría que vender, no se compra. Son dos casos (`ventaCumplida`, lib/editor/interprete.js):
+
+- **La condición de venta ya se cumple** al cierre de la vela de la señal.
+- **El stop ya está por encima de ese cierre** (nivel de la vela, mínimo de velas, swing, SuperTrend o patrón). Ejemplo: cierra a 100 con el stop en 104.
+
+Forma parte de la señal, como los filtros: vale para el Backtesting, «Validar», planes, Replay, alertas, «Para hoy» y el screener. Una señal de un momento se
+pierde; una de estado compra cuando la venta deja de cumplirse. **No se aplica** a las órdenes en un nivel (compran más tarde, a otro precio: §376) ni a la
+entrada forzada de las copias al azar. Un hueco que abre por debajo del stop no se sabe la víspera: esa compra y su venta en la misma apertura siguen.
+
+**Cifras** (612 empresas, 2016–2025): solo cambian 3 de las 34 estrategias. «Azar» en el Nasdaq-100 11,85 → 11,93 y en el S&P 500 9,16 → 6,02; «24 Ruptura con
+volumen» 7,31 → 7,36 y 4,03 → 2,69; «Fuerza de seis meses, sale en mínimo de 100», 4 de 2.456 operaciones y la misma cartera. Por eso NO se sube `MOTOR`
+(lib/buscador.js): se recalculan solo las filas de esas estrategias. Prueba: scripts/comprobaciones/venta-cumplida.js.
