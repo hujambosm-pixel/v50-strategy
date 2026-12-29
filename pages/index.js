@@ -22,7 +22,7 @@ import CandleChart from '../components/CandleChart'
 import VentanaIndicadores from '../components/VentanaIndicadores'
 import BotonCondiciones from '../components/BotonCondiciones'   // §445
 import AvisoComparacion from '../components/AvisoComparacion'   // §475
-import { BotonReplay, BotonDiana, VentanaReplay, BarraReplay, VentanaSenal, VentanaCambioVelas } from '../components/Replay'   // §226: modo Replay del gráfico grande
+import { BotonReplay, BotonDiana, VentanaReplay, BarraReplay, CabeceraReplay, VentanaSenal, VentanaCambioVelas } from '../components/Replay'   // §226: modo Replay del gráfico grande
 import { FilaVelas, BotonBarra, DesplegableBuscador, SOLO_VER } from '../components/BarraGrafico'
 import { TEMPORALIDADES } from '../lib/mediasVelas'   // §458
 import { velasParaVer } from '../lib/velasHoras'   // §413: ver el gráfico con velas de 15m, 1h, 4h y mensuales   // §395: la barra de arriba con color; §396: la estrategia activa con buscador
@@ -59,7 +59,7 @@ import { listasParaBuscar, reglasDeReparto, intervaloDe, DESDE as BUSCAR_DESDE, 
 import { esUniversoBt, cargaUniversoBt, estadoUniversoBt, esUniversoConLista } from '../lib/universoBacktesting'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1551'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1552'.replace('Trading Simulator ','')
 import { curvasVelaAVela, caidaMaxima, caidaCerrada } from '../lib/ddVelaAVela'
 import CaidaCerrada from '../components/CaidaCerrada'
 import { colorSigno, colorWinRate, colorFactor, COLOR_DRAWDOWN, COLOR_OPERACIONES, COLOR_TIEMPO, AYUDA_MAX_DD, STRAT_COMPARE_COLORS } from '../lib/coloresCifras'
@@ -1669,6 +1669,8 @@ export default function Home() {
     return()=>clearTimeout(t)
   },[sidePanel])   // eslint-disable-line react-hooks/exhaustive-deps
   const [ventanaReplay,setVentanaReplay]=useState(false)
+  const [vistaReplay,setVistaReplay]=useState('graficos')   // §479: pestañas de la cabecera del Replay: 'graficos' | 'ops' | 'curva'
+  const [listaEnReplay,setListaEnReplay]=useState(false)     // §479: la Watchlist se oculta en el Replay (enseña datos de hoy); «☰ Watchlist» la saca
   const [guardadosReplay,setGuardadosReplay]=useState(null)   // §239: los replays guardados, para «Seguir con uno guardado» en la ventana de empezar
   const [replayVer,setReplayVer]=useState(120)   // velas a la vista en el Replay (0 = libre)
   // §235: cuántas velas se ven en el Replay (las de «Ver» o las que dejes con la rueda); el gráfico lo respeta al rehacerse en cada vela.
@@ -1772,7 +1774,7 @@ export default function Home() {
   useEffect(()=>{ setFormReplay(f=>f.atrHoy===atrHoyReplay?f:{...f,atrHoy:atrHoyReplay}) },[atrHoyReplay])
   const terminadaReplayRef=useRef(false); terminadaReplayRef.current=!!replay?.terminada
   const limpiaMarcaReplay=()=>{ setCapturaReplay(null); setFormReplay(f=>({...f,mercado:true,entrada:'',stop:'',objetivo:''})) }
-  const reiniciaMarcaReplay=()=>{ if(replayVer>0) anchoReplayRef.current=replayVer; setFormReplay(f=>({...FORM_REPLAY,...AJUSTES_ORDEN_REPLAY.reduce((o,k)=>({...o,[k]:f[k]}),{})})); setCapturaReplay(null); setCapturaLineaReplay(null); setLineaElegidaReplay(null); setAvisoLineaReplay(''); setAvisoSenalReplay('') }
+  const reiniciaMarcaReplay=()=>{ setVistaReplay('graficos'); setListaEnReplay(false); if(replayVer>0) anchoReplayRef.current=replayVer; setFormReplay(f=>({...FORM_REPLAY,...AJUSTES_ORDEN_REPLAY.reduce((o,k)=>({...o,[k]:f[k]}),{})})); setCapturaReplay(null); setCapturaLineaReplay(null); setLineaElegidaReplay(null); setAvisoLineaReplay(''); setAvisoSenalReplay('') }
   const empiezaReplay=(desde,aj={})=>{ reiniciaMarcaReplay(); nuevaSesionReplay(null,nombreReplayDe({valores:[simbolo],desde,intervalo:ivRep})); setVentanaReplay(false); const _r=rangoVer(baseReplay,desde,replayVer); if(_r){ savedRangeRef.current=_r; isNewResultRef.current=false } else isNewResultRef.current=true; setReplay({version:1,valores:[simbolo],intervalo:ivRep,desde,hoy:desde,capitalInicial:10000,comision:0,ejecucion:'apertura',...aj,acciones:[],retrocesos:0,terminada:false}) }
   const saleReplay=()=>{ guardaReplay(replay,calcReplay); reiniciaMarcaReplay(); setReplay(null); isNewResultRef.current=true }
   // §263: cambiar de velas dentro del Replay. Se guarda y se cierra el de ahora (con sus velas), se cambian las velas y, cuando llegan,
@@ -1826,6 +1828,15 @@ export default function Home() {
         ...estrategiasSenalReplay.map(x=>({valor:'e:'+x.id,texto:`Estrategia «${x.name}»`}))],
       ...(resSenalReplay&&resSenalReplay.entradas?{ tipos:{ valor:tipoSaltoReplay, onCambia:setTipoSaltoReplay }, textoN:`${cuantasVan(resSenalReplay.entradas,replay.desde,replay.hoy)} entradas · ${cuantasVan(resSenalReplay.salidas,replay.desde,replay.hoy)} salidas` }:{}),
       estado:!senalReplay?'sin':err?'error':Array.isArray(ff)?'lista':'cargando', n:Array.isArray(ff)&&replay?cuantasVan(ff,replay.desde,replay.hoy):0, aviso:err?`No se pueden buscar las señales: ${err}`:avisoSenalReplay } })()
+  // §479: la cabecera del Replay (la misma que con varios valores), encima de todo; en pantalla completa, también arriba.
+  const cabeceraReplay=()=>{ const s=resSenalReplay, f=replay.hoy, e=s&&!s.error?(Array.isArray(s)?s:s.entradas||[]).includes(f):false, x=s&&s.salidas?s.salidas.includes(f):false
+    return <CabeceraReplay titulo={replay.valores[0]} onSalir={()=>saleReplay()} velas={{valor:ivRep,porDefecto:velasBarra.porDefecto,onElige:cambiaVelasBarra}} vista={vistaReplay} onVista={setVistaReplay}
+      senalHoy={s&&!s.error?(e&&x?'▲▼ entrada y salida hoy':e?'▲ señal hoy':x?'▼ salida hoy':'hoy, ninguna señal'):''}
+      pestanas={[['graficos','Gráfico'],['ops',`Operaciones · ${calcReplay?.operaciones?.length||0}`],['curva','Curva del capital']]}
+      extra={chartFullscreen?null:<button data-lista-en-replay="" onClick={()=>setListaEnReplay(v=>!v)} title="La Watchlist enseña datos de HOY (fuerza, señales), no los del día del Replay. Elegir otro valor en ella sale de este Replay." style={{background:'#353945',color:listaEnReplay?'#58a6ff':'#a9adb8',border:`1px solid ${listaEnReplay?'#58a6ff':'#4c5263'}`,borderRadius:5,padding:'4px 9px',fontSize:13,cursor:'pointer',marginLeft:8}}>☰ {listaEnReplay?'Ocultar':'Ver'} Watchlist</button>}/> }
+  const resultadosReplay=()=>vistaReplay!=='graficos'&&calcReplay?<div data-pestana-replay={vistaReplay} style={{position:'absolute',inset:0,zIndex:13,background:'#22262f',overflowY:'auto',paddingBottom:90}}>
+    <ResultadosReplay estado={replay} r={calcReplay} cif={cifReplay} velas={baseReplay} simbolo={replay.valores[0]} vista={vistaReplay} onVista={setVistaReplay} sinPestanas altoCurva={Math.max(300,window.innerHeight-(chartFullscreen?250:310))}
+      onQuitar={op=>{ const n=quitaOperacionReplay(replay,op); if(n) setReplay(n) }}/></div>:null
   const cambiaVerReplay=(v)=>{ setReplayVer(v); if(v>0) anchoReplayRef.current=v; const _r=replay&&v?rangoVer(baseReplay,replay.hoy,v):null; if(!_r) return
     savedRangeRef.current=_r; chartApiRef.current?.verVelas?.(v); chartApiFullscreenRef.current?.verVelas?.(v) }
   // §228: el motor recalcula la simulación desde el principio en cada cambio (acciones o vela de hoy).
@@ -4781,7 +4792,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1551</title>
+        <title>Trading Simulator V9.1552</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -4870,7 +4881,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1551
+            <span className="dot"/>Trading Simulator V9.1552
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}
@@ -4970,6 +4981,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
         )}
 
 
+        {replay&&sidePanel==='watchlist'&&!chartFullscreen&&cabeceraReplay()}
         <div className="main">
           {/* ── VERTICAL NAV ── */}
           <nav
@@ -5018,7 +5030,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
           </nav>
 
           {/* ── SIDEBAR ── */}
-          <aside className="sidebar" style={{padding:0,gap:0,position:'relative',width:(sidePanel==='tradelog'&&tlTab==='dashboard')||sidePanel==='builder'||sidePanel==='tesis'||sidePanel==='screener'||mcBuscar?0:sidebarW,overflow:'hidden',flexShrink:0,flexGrow:0,transition:'width 0.3s ease'}} onContextMenu={e=>openCtx(e,'sidebar')}
+          <aside className="sidebar" style={{padding:0,gap:0,position:'relative',width:(sidePanel==='tradelog'&&tlTab==='dashboard')||sidePanel==='builder'||sidePanel==='tesis'||sidePanel==='screener'||mcBuscar||(replay&&!listaEnReplay)?0:sidebarW,overflow:'hidden',flexShrink:0,flexGrow:0,transition:'width 0.3s ease'}} onContextMenu={e=>openCtx(e,'sidebar')}
             onWheel={e=>{if(e.ctrlKey){e.preventDefault();handlePanelScaleWheel(sidePanel,e)}}}>
             {/* Resize handle — right edge */}
             <div onMouseDown={e=>{sidebarResizing.current=true;sidebarStartX.current=e.clientX;sidebarStartW.current=sidebarW;document.body.style.cursor='col-resize';document.body.style.userSelect='none'}}
@@ -6315,7 +6327,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                               cursor:'pointer',lineHeight:'18px',flexShrink:0,height:18}}>+</button>
                         )}
                         {/* §395: las velas (★ = las de la estrategia activa por defecto; ámbar = otras) y los botones con color, como TradingView */}
-                        <FilaVelas valor={ivRep} enReplay={!!replay} porDefecto={velasBarra.porDefecto} nombre={velasBarra.nombre} onCambia={cambiaVelasBarra} soloVer={listaSoloVer}/>
+                        {!replay&&<FilaVelas valor={ivRep} enReplay={false} porDefecto={velasBarra.porDefecto} nombre={velasBarra.nombre} onCambia={cambiaVelasBarra} soloVer={listaSoloVer}/>}
                         {!replay&&<DesplegableBuscador tipo="est" data="estrategia-activa" opciones={opcionesEstrategiaActiva} elegida={currentStratId||''} etiqueta={_estrActiva?.name||stratName} vacio="Sin estrategia"
                           title="Estrategia activa: la que se dibuja en el gráfico y ordena la Watchlist. Pulsa para cambiarla (puedes escribir para buscar)" placeholder="Escribe para buscar una estrategia…"
                           onElige={id=>{ if(!id){ if(currentStratId) sinEstrategia(); return } if(String(id)===String(currentStratId)) return /* §444: ya está puesta; volver a cargarla vaciaba el gráfico */; const s=(strategies||[]).find(x=>String(x.id)===String(id)); if(s) loadStrategy(s) }}/>}
@@ -6325,7 +6337,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                           title="Añadir indicadores al gráfico (medias, Bollinger, RSI, MACD, volumen)">Indicadores</BotonBarra>
                         <BotonBarra tipo="ale" onClick={()=>abreNuevaAlerta(null)} data-boton-alerta=""
                           title={`Crear una alerta en ${simbolo}`}>Alerta</BotonBarra>
-                        {sidePanel==='watchlist'&&<BotonReplay activo={!!replay} onClick={()=>replay?saleReplay():abreVentanaReplay()}/>}
+                        {sidePanel==='watchlist'&&!replay&&<BotonReplay activo={false} onClick={()=>abreVentanaReplay()}/>}
                         {sidePanel==='watchlist'&&replay&&!replay.terminada&&<BotonDiana activo={!!capturaReplay} onClick={()=>capturaReplay?limpiaMarcaReplay():marcaReplay()}/>}
                         {/* §396: las cifras de la vela van dentro del gráfico, arriba a la izquierda (CandleChart, sin externalLegendRef). */}
                         <span style={{flex:1,minWidth:0}}/>
@@ -6507,7 +6519,8 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                       {avisoVer}
                       {tarjetaAlerta}
                       {!replay&&lineaVivo}
-                      {replay&&!chartFullscreen&&<BarraReplay velas={baseReplay} estado={replay} onIr={vaReplay} onSalir={saleReplay} ver={replayVer} onVer={cambiaVerReplay} senal={barraSenalReplay} conSalir={pesDer!=='replay'||!calcReplay}/>}
+                      {replay&&!chartFullscreen&&resultadosReplay()}
+                      {replay&&!chartFullscreen&&<div style={{position:'relative',zIndex:14,flexShrink:0}}><BarraReplay velas={baseReplay} estado={replay} onIr={vaReplay} onSalir={saleReplay} ver={replayVer} onVer={cambiaVerReplay} senal={barraSenalReplay} conSalir={false}/></div>}
                     </div>
                   </div>
 
@@ -6515,6 +6528,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                   {chartFullscreen&&(
                     <div style={{position:'fixed',top:0,left:0,right:0,bottom:0,zIndex:9999,
                       background:'var(--bg)',display:'flex',flexDirection:'column',height:'100dvh'}}>
+                      {replay&&cabeceraReplay()}
                       {/* Barra superior — misma estructura que la del chart normal */}
                       <div style={{height:30,display:'flex',alignItems:'center',gap:5,padding:'0 8px',
                         background:'rgba(8,12,20,0.92)',backdropFilter:'blur(4px)',
@@ -6536,7 +6550,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                           {displayedSimbolo||simbolo}
                         </span>
                         {/* §395: las velas (★ = las de la estrategia activa por defecto; ámbar = otras) y los botones con color, como TradingView */}
-                        <FilaVelas valor={ivRep} enReplay={!!replay} porDefecto={velasBarra.porDefecto} nombre={velasBarra.nombre} onCambia={cambiaVelasBarra} soloVer={listaSoloVer}/>
+                        {!replay&&<FilaVelas valor={ivRep} enReplay={false} porDefecto={velasBarra.porDefecto} nombre={velasBarra.nombre} onCambia={cambiaVelasBarra} soloVer={listaSoloVer}/>}
                         {!replay&&<DesplegableBuscador tipo="est" data="estrategia-activa" opciones={opcionesEstrategiaActiva} elegida={currentStratId||''} etiqueta={_estrActiva?.name||stratName} vacio="Sin estrategia"
                           title="Estrategia activa: la que se dibuja en el gráfico y ordena la Watchlist. Pulsa para cambiarla (puedes escribir para buscar)" placeholder="Escribe para buscar una estrategia…"
                           onElige={id=>{ if(!id){ if(currentStratId) sinEstrategia(); return } if(String(id)===String(currentStratId)) return /* §444: ya está puesta; volver a cargarla vaciaba el gráfico */; const s=(strategies||[]).find(x=>String(x.id)===String(id)); if(s) loadStrategy(s) }}/>}
@@ -6546,7 +6560,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                           title="Añadir indicadores al gráfico (medias, Bollinger, RSI, MACD, volumen)">Indicadores</BotonBarra>
                         <BotonBarra tipo="ale" onClick={()=>abreNuevaAlerta(null)} data-boton-alerta=""
                           title={`Crear una alerta en ${simbolo}`}>Alerta</BotonBarra>
-                        {sidePanel==='watchlist'&&<BotonReplay activo={!!replay} onClick={()=>replay?saleReplay():abreVentanaReplay()}/>}
+                        {sidePanel==='watchlist'&&!replay&&<BotonReplay activo={false} onClick={()=>abreVentanaReplay()}/>}
                         {sidePanel==='watchlist'&&replay&&!replay.terminada&&<BotonDiana activo={!!capturaReplay} onClick={()=>capturaReplay?limpiaMarcaReplay():marcaReplay()}/>}
                         <span style={{flex:1,minWidth:0}}/>
                         {rulerOn&&<span style={{fontSize:9,color:'#ffd166',flexShrink:0}}>Ctrl=imán · dbl=borrar</span>}
@@ -6616,7 +6630,8 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                         </button>
                       </div>
                       {/* Gráfico */}
-                      <div style={{flex:1,minHeight:0,position:'relative'}}>
+                      <div style={{flex:1,minHeight:0,position:'relative',display:'flex',flexDirection:'column'}}>{/* §479: columna, para que el gráfico (fillHeight) llene el alto */}
+                        {replay&&resultadosReplay()}
                         {replay&&calcReplay&&<PanelGrafico movil estado={replay} simbolo={replay.valores[0]} r={calcReplay} ahora={ahoraReplay} total={cifReplay?.final} form={formReplay} captura={capturaReplay==='listo'?null:capturaReplay} capturaLinea={capturaLineaReplay} onMarcar={marcaReplay} onMarcarLinea={marcaLineaReplay} onCancelaMarca={limpiaMarcaReplay} onAccion={accionReplay} formMercado={formMercadoReplay} onMover={moverReplay} arrastre={arrastreReplay} onCfg={v=>setCfgReplay(v)} cfgAbierta={cfgReplay} autoActivo={autoActivoReplay} aviso={avisoLineaReplay} style={{position:'absolute',top:6,right:72,zIndex:12}}/>}
                         <CandleChart
                           data={dataGrafico||result.chartData} vistaVivaRef={vistaVivaRef} emaRPeriod={emaR} emaLPeriod={emaL} definition={null} diariasPatrones={diariasPatrones}
@@ -6647,7 +6662,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                           {...propsVer}
                         />
                       </div>
-                      {replay&&<BarraReplay velas={baseReplay} estado={replay} onIr={vaReplay} onSalir={saleReplay} ver={replayVer} onVer={cambiaVerReplay} senal={barraSenalReplay}/>}
+                      {replay&&<BarraReplay velas={baseReplay} estado={replay} onIr={vaReplay} onSalir={saleReplay} ver={replayVer} onVer={cambiaVerReplay} senal={barraSenalReplay} conSalir={false}/>}
                     </div>
                   )}
 
@@ -6675,8 +6690,6 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                     </div>
                   )}
 
-                  {/* §228: en el Replay, sus operaciones y su curva del capital */}
-                  {replay&&calcReplay&&<ResultadosReplay estado={replay} r={calcReplay} cif={cifReplay} velas={baseReplay} simbolo={replay.valores[0]} onQuitar={op=>{ const n=quitaOperacionReplay(replay,op); if(n) setReplay(n) }}/>}
                   {/* Equity + Barras + Historial — ocultos en Risk Management, bare chart y Replay (§226: dirían el futuro) */}
                   {!result.isBareChart&&sidePanel!=='risk'&&!replay&&<>
                   <div className="equity-section" onContextMenu={e=>openCtx(e,'equity')}>
@@ -6883,7 +6896,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                     </div>
                     {/* §421: las pestañas de arriba no se mueven; se desplaza esto (en «Alertas», su lista) */}
                     <div key={pesDer} data-cuerpo-der style={{flex:1,minHeight:0,overflowY:pesDer==='alertas'?'hidden':'auto'}}>
-                    {pesDer==='replay'&&calcReplay&&<PanelOperar onSalir={saleReplay} onAjustes={c=>{ recuerdaAjustesReplay({...replay,...c}); if((replay.acciones||[]).length) setAvisoLineaReplay(`Recalculado desde el principio con ${textoAjusteReplay(c)}.`); setReplay(r=>r?{...r,...c}:r) }} estado={replay} simbolo={replay.valores[0]} r={calcReplay} cif={cifReplay} onTerminar={v=>{ if(v) limpiaMarcaReplay(); terminaReplay(v) }}
+                    {pesDer==='replay'&&calcReplay&&<PanelOperar onAjustes={c=>{ recuerdaAjustesReplay({...replay,...c}); if((replay.acciones||[]).length) setAvisoLineaReplay(`Recalculado desde el principio con ${textoAjusteReplay(c)}.`); setReplay(r=>r?{...r,...c}:r) }} estado={replay} simbolo={replay.valores[0]} r={calcReplay} cif={cifReplay} onTerminar={v=>{ if(v) limpiaMarcaReplay(); terminaReplay(v) }}
                       form={formReplay} onForm={setFormReplay} cfg={cfgReplay} onCfg={setCfgReplay} auto={autoPanelReplay}
                       nombre={replayGuardado.nombre||nombreReplayDe(replay)} onNombre={nombraReplay} guardado={replayGuardado.estado} onMisReplays={abreMisReplays}/>}
                     {pesDer==='alertas'&&<PanelAlertas simbolo={simbolo} ahora={ultimoPrecio} estado={alertasN} onNueva={()=>abreNuevaAlerta(null)} onEditar={a=>setVentanaAlerta({inicial:a})} elegida={alertaElegida} estiloLineas={estiloLineas} onEstiloLineas={setEstiloLineas} onElegir={eligeAlertaLista} onElegirSalto={eligeSalto}/>}

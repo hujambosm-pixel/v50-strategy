@@ -11,7 +11,8 @@ export default function EquityChart({
   maxDDStrategyDate,maxDDBHDate,maxDDSP500Date,maxDDCompoundDate,
   capitalIni,showStrategy,showBH,showSP500,showCompound,
   floatCurve,floatCompoundCurve,showFloat,maxDDFloat,maxDDFloatDate,maxDDFloatCompound,maxDDFloatCompoundDate,
-  syncRef,chartHeight=260,onAxisWidth
+  syncRef,chartHeight=260,onAxisWidth,
+  nombres=null,conFecha=false   // §479 (Replay): { st, bh, sp } = cómo se llaman en el recuadro del ratón; conFecha = la fecha arriba
 }) {
   const ref=useRef(null),chartRef=useRef(null),equityTooltipRef=useRef(null),roRef=useRef(null)
   useEffect(()=>{
@@ -26,7 +27,7 @@ export default function EquityChart({
         grid:{vertLines:{color:'#0d1520'},horzLines:{color:'#0d1520'}},
         crosshair:{mode:CrosshairMode.Normal},
         rightPriceScale:{borderColor:'#1a2d45'},
-        timeScale:{borderColor:'#1a2d45',timeVisible:false},
+        timeScale:{borderColor:'#1a2d45',timeVisible:typeof strategyCurve?.[0]?.date==='number'},   // con velas de horas (Replay), también la hora
       })
       ruedaTrasClic(chart)   // §362: la rueda, solo tras un clic en el gráfico
       chartRef.current=chart
@@ -114,11 +115,13 @@ export default function EquityChart({
         if(!d){tt.style.display='none';return}
         const rows=[]
         const MONO2='"JetBrains Mono",monospace'
-        if(d.st!=null) rows.push(`<div style="display:flex;justify-content:space-between;gap:20px"><span style="color:#00d4ff">Simple</span><b style="color:#00d4ff">€${d.st.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})}</b></div>`)
+        if(conFecha){ const t=param.time, f=typeof t==='number'?new Date(t*1000).toISOString().slice(0,16):String(t); rows.push(`<div style="color:#7a9bc0;margin-bottom:3px">${f.slice(8,10)}/${f.slice(5,7)}/${f.slice(0,4)}${f.length>10?' '+f.slice(11):''}</div>`) }
+        const nRows=rows.length
+        if(d.st!=null) rows.push(`<div style="display:flex;justify-content:space-between;gap:20px"><span style="color:#00d4ff">${nombres?.st||'Simple'}</span><b style="color:#00d4ff">€${d.st.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})}</b></div>`)
         if(d.co!=null) rows.push(`<div style="display:flex;justify-content:space-between;gap:20px"><span style="color:#00e5a0">Compuesta</span><b style="color:#00e5a0">€${d.co.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})}</b></div>`)
-        if(d.bh!=null) rows.push(`<div style="display:flex;justify-content:space-between;gap:20px"><span style="color:#ffd166">B&H Activo</span><b style="color:#ffd166">€${d.bh.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})}</b></div>`)
-        if(d.sp!=null) rows.push(`<div style="display:flex;justify-content:space-between;gap:20px"><span style="color:#9b72ff">B&H SP500</span><b style="color:#9b72ff">€${d.sp.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})}</b></div>`)
-        if(!rows.length){tt.style.display='none';return}
+        if(d.bh!=null) rows.push(`<div style="display:flex;justify-content:space-between;gap:20px"><span style="color:#ffd166">${nombres?.bh||'B&H Activo'}</span><b style="color:#ffd166">€${d.bh.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})}</b></div>`)
+        if(d.sp!=null) rows.push(`<div style="display:flex;justify-content:space-between;gap:20px"><span style="color:#9b72ff">${nombres?.sp||'B&H SP500'}</span><b style="color:#9b72ff">€${d.sp.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})}</b></div>`)
+        if(rows.length<=nRows){tt.style.display='none';return}
         const cw=ref.current?.clientWidth||600
         tt.style.display='block'
         tt.style.left=((param.point.x+200>cw)?param.point.x-210:param.point.x+14)+'px'
@@ -139,7 +142,7 @@ export default function EquityChart({
       if(roRef.current){try{roRef.current.disconnect()}catch(_){};roRef.current=null}
       if(chartRef.current){try{chartRef.current.__syncCleanup?.()}catch(_){};try{chartRef.current.remove()}catch(_){};chartRef.current=null}
     }
-  },[strategyCurve,bhCurve,sp500BHCurve,compoundCurve,maxDDStrategy,maxDDBH,maxDDSP500,maxDDCompound,maxDDStrategyDate,maxDDBHDate,maxDDSP500Date,maxDDCompoundDate,capitalIni,showStrategy,showBH,showSP500,showCompound,floatCurve,floatCompoundCurve,showFloat,maxDDFloat,maxDDFloatDate,maxDDFloatCompound,maxDDFloatCompoundDate])
+  },[strategyCurve,bhCurve,sp500BHCurve,compoundCurve,maxDDStrategy,maxDDBH,maxDDSP500,maxDDCompound,maxDDStrategyDate,maxDDBHDate,maxDDSP500Date,maxDDCompoundDate,capitalIni,showStrategy,showBH,showSP500,showCompound,floatCurve,floatCompoundCurve,showFloat,maxDDFloat,maxDDFloatDate,maxDDFloatCompound,maxDDFloatCompoundDate,nombres,conFecha])
 
   useEffect(()=>{
     if(chartRef.current) try{chartRef.current.applyOptions({height:chartHeight})}catch(_){}

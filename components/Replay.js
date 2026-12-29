@@ -305,6 +305,28 @@ export function VentanaSenal({ simbolo, senal = null, onAceptar, onCancelar, vel
     </div>)
 }
 
+// §479: la CABECERA del Replay, la misma con un valor y con varios (pedido por Sergi el 29/12): de lado a lado, arriba; velas, señal de hoy,
+// pestañas (gráfico, operaciones, curva) y, siempre en la misma esquina, «✕ Salir del Replay» en rojo.
+// velas = { valor, porDefecto (★, las de la estrategia de la señal), onElige(k) }. despues = lo que vaya junto al título; extra = tras las pestañas.
+const VELAS_CABECERA = [['15m', '15m'], ['1h', '1h'], ['4h', '4h'], ['diario', 'D'], ['semanal', 'W'], ['mensual', 'M']]
+const azul = (on) => (on ? { background: 'rgba(88,166,255,0.22)', borderColor: BZ.azul } : {})
+export function CabeceraReplay({ titulo, ayuda, despues = null, velas = null, senalHoy = '', pestanas = [], vista, onVista, extra = null, onSalir }) {
+  return (
+    <div data-cabecera-replay="" style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', background: BZ.fondo, borderBottom: `1px solid ${BZ.borde}`, flexWrap: 'wrap', font: `13px/1.45 ${LETRA}`, color: BZ.texto }}>
+      <b style={{ color: '#ffd166' }}>⏪ REPLAY · {titulo}</b><Ayuda texto={ayuda || AYUDA_REPLAY} etiqueta="Qué es el Replay" />
+      {despues}
+      {velas?.onElige && <span data-velas-varios="" title="Velas del Replay. Cambiarlas empieza un Replay nuevo." style={{ display: 'inline-flex', gap: 2 }}>
+        {VELAS_CABECERA.map(([k, t]) => <button key={k} data-velas={k} title={`Velas ${NOMBRE_VELAS[k]}${velas.porDefecto === k ? ' (★ las de la estrategia de la señal)' : ''}`} onClick={() => { if (k !== velas.valor) velas.onElige(k) }} style={{ ...bz(), ...azul(velas.valor === k), padding: '1px 7px' }}>{t}{velas.porDefecto === k ? <span style={{ color: '#ffd166', fontSize: 10 }}> ★</span> : null}</button>)}</span>}
+      {velas && velas.valor !== 'diario' && <span style={{ color: BZ.gris, fontSize: 12 }}>velas {NOMBRE_VELAS[velas.valor]}</span>}
+      {senalHoy && <span data-senal-hoy="" style={{ color: '#bc8cff', fontSize: 12 }}>{senalHoy}</span>}
+      <span style={{ marginLeft: 12 }} />
+      {pestanas.map(([k, t]) => <button key={k} data-vista-varios={k} onClick={() => onVista(k)} style={{ ...bz(), ...azul(vista === k) }}>{t}</button>)}
+      {extra}
+      <span style={{ marginLeft: 'auto' }} />
+      <BotonSalirReplay onSalir={onSalir} />
+    </div>)
+}
+
 export function BarraReplay({ velas, estado, onIr, onSalir, onIndicadores, ver = 120, onVer, senal = null, conSalir = true }) {
   const [jugando, setJugando] = useState(false)
   const [vel, setVel] = useState(2)   // velas por segundo

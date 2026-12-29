@@ -8,9 +8,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Ayuda from './BuilderAyuda'
 import CandleChart from './CandleChart'
-import { BarraReplay, BotonSalirReplay, VentanaSenal, VentanaCambioVelas, AYUDA_VISTA_REPLAY } from './Replay'
+import { BarraReplay, CabeceraReplay, VentanaSenal, VentanaCambioVelas, AYUDA_VISTA_REPLAY } from './Replay'
 import { PanelOperar, PanelGrafico, ResultadosReplay, recuerdaAjustesReplay, textoAjuste } from './PanelReplay'
-import { calcula, cifras, irA, VERSION } from '../lib/replay/motor'
+import { calcula, cifras, irA, VERSION, buyHoldLista } from '../lib/replay/motor'
 import { nuevaAccion, configAuto, marcasDe, tradesDe } from '../lib/replay/orden'
 import { FORM_INICIAL, conClic, dobleClic, empiezaMarca, deMercado, redondea, accionMover, anade, ordenDeMarca, quitaOperacion, mueveBorrador, lineasDe, cajasDe, teclaLinea, lineaDeOrden } from '../lib/replay/borrador'
 import { ordenRejilla, conSenalHoy, siguienteSenalVarios, anteriorSenalVarios, aCadaValor, deCadaValor, simbolosSenalVarios, senalesVarios } from '../lib/replay/varios'
@@ -26,6 +26,7 @@ import { FILTRO } from '../lib/screener/filtros'
 import { esDeVer, inicioConHistoria, serieDeVer, graficoDias, fechaAlCambiar, velasGrafico, tradesGrafico, marcasGrafico, cajasGrafico, NOMBRE_VELAS } from '../lib/replay/horas'   // §417
 import { filasCatalogoConPasos } from '../lib/replay/conPasosPantalla'
 import { SOLO_VER } from './BarraGrafico'
+import { velasPorDefecto } from '../lib/condicionesSimulacion'
 
 const BZ = { fondo: '#22262f', panel: '#2c303b', caja: '#353945', borde: '#4c5263', texto: '#f3f3f5', gris: '#a9adb8', verde: '#3fb950', rojo: '#f85149', ambar: '#d29922', azul: '#58a6ff', morado: '#bc8cff' }
 const LETRA = 'system-ui, "Segoe UI", sans-serif'
@@ -265,12 +266,13 @@ export default function ReplayVarios({ inicial, cargaVelas, estrategias = [], ti
 
   if (!estado || !velas) return (
     <div data-replay-varios="" style={{ position: 'fixed', inset: 0, zIndex: 9000, background: BZ.fondo, color: BZ.texto, font: `14px ${LETRA}`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 10 }}>
-      <div>{aviso || 'Cargando las velas de los valores…'}</div><button onClick={onSalir} style={btn()}>Salir</button>
+      <div>{aviso || 'Cargando las velas de los valores…'}</div><button onClick={onSalir} style={btn()}>✕ Salir del Replay</button>
     </div>)
   const hoySen = conSenalHoy(senales, estado.hoy)
   const esVista = estado.fuente?.tipo === 'vista'
   const lista = ordenRejilla(visiblesVista(estado.fuente, estado.hoy, r, estado.valores), r, hoySen, orden)
   const R = REJILLA[tam]
+  const curvaIndice = vista === 'curva' && (velas[INDICE] || []).length ? buyHoldLista(estado, velas, [INDICE])?.curva : null   // §479
   const indiceBH = (velas[INDICE] || []).length ? (() => { const vs = velas[INDICE].filter(v => v.date >= estado.desde && v.date <= estado.hoy); if (!vs.length) return null; const q = Math.floor((estado.capitalInicial - (estado.comision || 0)) / vs[0].close); return q > 0 ? estado.capitalInicial - q * vs[0].close - 2 * (estado.comision || 0) + q * vs[vs.length - 1].close : null })() : null
   // El panel de operar de un valor (§258: en la rejilla, en la cabecera; ampliado, encima del gráfico como en el de un valor).
   const panel = (s, extra) => <PanelGrafico estado={estado} simbolo={s} r={r} ahora={ahoraDe(s)} total={cif?.final} form={form} captura={captura && captura.s === s ? captura.campo : null} capturaLinea={capturaLinea}
@@ -293,39 +295,35 @@ export default function ReplayVarios({ inicial, cargaVelas, estrategias = [], ti
     </div>
   }
   return (
-    <div data-replay-varios="" style={{ position: 'fixed', inset: 0, zIndex: 9000, background: BZ.fondo, color: BZ.texto, font: `13px/1.45 ${LETRA}`, display: 'flex' }}>
+    <div data-replay-varios="" style={{ position: 'fixed', inset: 0, zIndex: 9000, background: BZ.fondo, color: BZ.texto, font: `13px/1.45 ${LETRA}`, display: 'flex', flexDirection: 'column' }}>
       {/* §417: en los gráficos estrechos, la cabecera suelta primero el 🎯 y después el precio, para que Compra, Venta, ⚙ y ⤢ se vean enteros. */}
       <style>{'@container (max-width: 300px) { .rv-diana { display: none } } @container (max-width: 200px) { .rv-precio { display: none } }'}</style>
-      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', borderBottom: `1px solid ${BZ.borde}`, flexWrap: 'wrap' }}>
-          <b style={{ color: '#ffd166' }}>⏪ REPLAY · {esVista ? `${lista.length} de ${estado.valores.length} valores` : `${estado.valores.length} valores`}</b><Ayuda texto={AYUDA_VARIOS} etiqueta="Replay con varios valores" />
-          {esVista && <span data-vista-varios-texto="" style={{ color: BZ.azul, fontSize: 12 }}>{textoVista(estado.fuente, estado.hoy)}{avisoNoSeAplica(estado.fuente.noSeAplican, estado.fuente.seAplicaDesde, id => FILTRO[id]?.nombre || id, estado.hoy) ? <span style={{ color: BZ.ambar }} data-no-se-aplica-varios=""> · ⚠ {avisoNoSeAplica(estado.fuente.noSeAplican, estado.fuente.seAplicaDesde, id => FILTRO[id]?.nombre || id, estado.hoy)}</span> : null} <Ayuda texto={AYUDA_VISTA_REPLAY} etiqueta="Vista del screener" /></span>}
-          {onReiniciar && <span data-velas-varios="" title="Velas del Replay. Cambiarlas empieza un Replay nuevo (el de ahora se queda guardado)." style={{ display: 'inline-flex', gap: 2 }}>
-            {[['15m', '15m'], ['1h', '1h'], ['4h', '4h'], ['diario', 'D'], ['semanal', 'W'], ['mensual', 'M']].map(([k, t]) => <button key={k} data-velas={k} onClick={() => { if (k !== intervalo) setCambioVelas(k) }} style={{ ...btn(intervalo === k), padding: '1px 7px' }}>{t}</button>)}</span>}
-          {intervalo !== 'diario' && <span style={{ color: BZ.gris, fontSize: 12 }}>velas {NOMBRE_VELAS[intervalo]}</span>}
-          {senales && <span style={{ color: BZ.morado, fontSize: 12 }}>{hoySen.size ? `▲ señal hoy en ${hoySen.size}` : 'hoy, ninguna señal'}</span>}
-          <span style={{ marginLeft: 12 }} />
-          {[['graficos', 'Gráficos'], ['ops', `Operaciones · ${r?.operaciones?.length || 0}`], ['valor', 'Por valor'], ['curva', 'Curva del capital']].map(([k, t]) =>
-            <button key={k} data-vista-varios={k} onClick={() => setVista(k)} style={btn(vista === k)}>{t}</button>)}
-          {vista === 'graficos' && <>
+      <CabeceraReplay titulo={esVista ? `${lista.length} de ${estado.valores.length} valores` : estado.valores.length === 1 ? estado.valores[0] : `${estado.valores.length} valores`} ayuda={AYUDA_VARIOS} onSalir={onSalir}
+        despues={esVista && <span data-vista-varios-texto="" style={{ color: BZ.azul, fontSize: 12 }}>{textoVista(estado.fuente, estado.hoy)}{avisoNoSeAplica(estado.fuente.noSeAplican, estado.fuente.seAplicaDesde, id => FILTRO[id]?.nombre || id, estado.hoy) ? <span style={{ color: BZ.ambar }} data-no-se-aplica-varios=""> · ⚠ {avisoNoSeAplica(estado.fuente.noSeAplican, estado.fuente.seAplicaDesde, id => FILTRO[id]?.nombre || id, estado.hoy)}</span> : null} <Ayuda texto={AYUDA_VISTA_REPLAY} etiqueta="Vista del screener" /></span>}
+        velas={{ valor: intervalo, porDefecto: est ? velasPorDefecto(est) : null, onElige: onReiniciar ? setCambioVelas : null }}
+        senalHoy={senales ? (hoySen.size ? `▲ señal hoy en ${hoySen.size}` : 'hoy, ninguna señal') : ''}
+        pestanas={[['graficos', 'Gráficos'], ['ops', `Operaciones · ${r?.operaciones?.length || 0}`], ['valor', 'Por valor'], ['curva', 'Curva del capital']]} vista={vista} onVista={setVista}
+        extra={vista === 'graficos' && <>
             <span style={{ marginLeft: 12, color: BZ.gris }}>Por fila:</span>
             {['g2', 'g4', 'g6'].map(k => <button key={k} data-tam-varios={k} onClick={() => setTam(k)} title={`${REJILLA[k].porFila} gráficos por fila`} style={btn(tam === k)}>{REJILLA[k].porFila}</button>)}
             <select data-orden-varios="" value={orden} onChange={e => setOrden(e.target.value)} style={{ ...casilla, width: 'auto' }}><option value="importante">Primero con señal, posición u orden</option><option value="alfa">Alfabético</option></select>
-          </>}
-        </div>
+          </>} />
+      <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
         {aviso && <div data-aviso-varios="" style={{ color: BZ.ambar, padding: '4px 10px' }}>⚠ {aviso}</div>}
         <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 6 }}>
           {vista !== 'graficos'
-            ? <ResultadosReplay estado={estado} r={r} cif={cif} velas={null} simbolo={null} varios onQuitar={op => { const n = quitaOperacion(estado, op); if (n) setEstado(n) }} indice={indiceBH} vista={vista} onVista={setVista} sinPestanas />
+            ? <ResultadosReplay estado={estado} r={r} cif={cif} velas={null} simbolo={null} varios onQuitar={op => { const n = quitaOperacion(estado, op); if (n) setEstado(n) }} indice={indiceBH} curvaIndice={curvaIndice} altoCurva={Math.max(300, (typeof window !== 'undefined' ? window.innerHeight : 800) - 260)} vista={vista} onVista={setVista} sinPestanas />
             : ampliado ? celda(ampliado, true)
             : <div data-rejilla-varios={tam} style={{ display: 'grid', gridTemplateColumns: `repeat(${R.porFila}, minmax(0, 1fr))`, gap: 6 }}>{lista.map(s => celda(s, false))}</div>}
         </div>
         <BarraReplay velas={calendario} estado={estado} onIr={ir} onSalir={onSalir} onIndicadores={onIndicadores} ver={ver} onVer={setVer} senal={barraSenal} conSalir={false} />
       </div>
       <div data-panel-derecho-varios="" style={{ width: 330, flexShrink: 0, borderLeft: `1px solid ${BZ.borde}`, background: BZ.panel, overflowY: 'auto' }}>
-        <PanelOperar onSalir={onSalir} onAjustes={c => { recuerdaAjustesReplay({ ...estado, ...c }); if ((estado.acciones || []).length) setAviso(`Recalculado desde el principio con ${textoAjuste(c)}.`); setEstado(e => ({ ...e, ...c })) }} estado={estado} simbolo={`${estado.valores.length} valores`} r={r} cif={cif} onTerminar={v => { limpia(); setEstado(e => ({ ...e, terminada: v })) }}
+        <PanelOperar onAjustes={c => { recuerdaAjustesReplay({ ...estado, ...c }); if ((estado.acciones || []).length) setAviso(`Recalculado desde el principio con ${textoAjuste(c)}.`); setEstado(e => ({ ...e, ...c })) }} estado={estado} simbolo={`${estado.valores.length} valores`} r={r} cif={cif} onTerminar={v => { limpia(); setEstado(e => ({ ...e, terminada: v })) }}
           nombre={guardado.nombre || nombreDe(estado)} onNombre={nombra} guardado={guardado.estado} form={form} onForm={setForm} cfg={cfg} onCfg={setCfg} indice={indiceBH} aviso={aviso}
           auto={{ activo: autoActivo, puede: !!senalesMotor, esEstrategia: senalDef?.tipo === 'estrategia', onCambia: ponAuto, senal: textoSenal }} />
+      </div>
       </div>
       {cambioVelas && <VentanaCambioVelas a={cambioVelas} desde={estado.desde} hoy={estado.hoy} onCancelar={() => setCambioVelas(null)}
         onElige={m => { setCambioVelas(null); onReiniciar({ valores: estado.valores, fecha: fechaAlCambiar(m === 'inicio' ? estado.desde : estado.hoy, intervalo, cambioVelas, calendario), ...(deVer || esDeVer(cambioVelas) ? { hasta: true } : {}), capitalInicial: estado.capitalInicial, comision: estado.comision, ejecucion: estado.ejecucion, intervalo: cambioVelas, ...(estado.fuente ? { fuente: estado.fuente } : {}) }) }} />}

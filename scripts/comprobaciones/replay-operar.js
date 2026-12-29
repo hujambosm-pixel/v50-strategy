@@ -12,6 +12,7 @@ const VELAS = { A: [v(D6[0], 100, 102, 99, 100), v(D6[1], 101, 105, 100, 104), v
 ;(async () => {
   D.pon()
   await C0.prepara(); C0.registra(R)
+  let eq = null; { const k = require.resolve(R + '/components/EquityChart.js'); require.cache[k] = { id: k, filename: k, loaded: true, exports: { __esModule: true, default: (p) => { eq = p; return null } } } }   // §479
   const O = require(R + '/lib/replay/orden.js'), M = require(R + '/lib/replay/motor.js')
   const F = (o) => ({ lado: 1, mercado: true, entrada: '', stop: '', objetivo: '', modo: 'invertir', pct: 20, ...o })
 
@@ -113,13 +114,15 @@ const VELAS = { A: [v(D6[0], 100, 102, 99, 100), v(D6[1], 101, 105, 100, 104), v
   ok(/Reabrir/.test(txt('data-terminar')), 'terminada: el botón de la derecha dice «Reabrir»')
   m.quita()
 
-  // ── Debajo del gráfico ──
+  // ── Operaciones y curva ── (§479: la curva es EquityChart, el de Backtesting; aquí, uno de mentira que guarda lo que recibe)
   m = D.monta(React.createElement(P.ResultadosReplay, { estado: conOrden, r, cif: M.cifras(conOrden, VELAS, r), velas: VELAS.A, simbolo: 'A' }), RDC); await D.espera(20)
   const res = () => m.raiz.busca(n => n.hasAttribute('data-resultados-replay')).textContent
   ok(/Operaciones · 1/.test(res()) && /−149,00 €/.test(res()) && /stop/.test(res()) && /2 órdenes, 2,00 € de comisiones/.test(res()), `operaciones: #1 −149,00 € por stop; 2 órdenes, 2,00 € de comisiones (${res().slice(0, 200)})`)
   D.pulsa(m.raiz.busca(n => n.getAttribute('data-vista-replay') === 'curva')); await D.espera(10)
   // Curva: 10.000 · 10.146 · 9.851 ×4 → peor caída 9.851 / 10.146 − 1 = −2,9 % (−295 €) el 04/01.
   ok(/Peor caída −2,9 %/.test(res()) && /295 €/.test(res()) && /04\/01\/2024/.test(res()), `curva: peor caída −2,9 % (−295 €) el 04/01/2024 (${(m.raiz.busca(n => n.hasAttribute('data-caida-replay')) || {}).textContent})`)
+  ok(eq && eq.strategyCurve.length === 6 && eq.strategyCurve[1].value === 10146 && eq.strategyCurve[0].date === '2024-01-02' && eq.maxDDStrategyDate === '2024-01-04' && Math.abs(eq.maxDDStrategy - (1 - 9851 / 10146) * 100) < 1e-9 && eq.conFecha && eq.nombres.st === 'Tu dinero' && eq.nombres.bh === 'Buy&Hold A' && eq.capitalIni === conOrden.capitalInicial,
+    `§479: la curva al gráfico de Equity: 6 días, 10.146 € el 2.º, peor caída el 04/01 (${JSON.stringify(eq && [eq.strategyCurve.slice(0, 3), eq.maxDDStrategyDate, eq.nombres])})`)
   m.quita()
   // §251: la tabla, con la última arriba y ordenable. Tres operaciones inventadas: #1 −5 €, #2 +10 €, #3 +3 €.
   const tres = [{ num: 1, resultado: -5, simbolo: 'A' }, { num: 2, resultado: 10, simbolo: 'A' }, { num: 3, resultado: 3, simbolo: 'A' }]

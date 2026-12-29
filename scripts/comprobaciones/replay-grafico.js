@@ -127,10 +127,22 @@ const VELAS = F.map((date, i) => ({ date, open: 10 + i, high: 11 + i, low: 9 + i
   const RDS = require(R + '/node_modules/react-dom/server')
   ok(/>Replay</.test(RDS.renderToString(React.createElement(RP.BotonReplay, { activo: false, onClick() {} }))) && /Salir del Replay/.test(RDS.renderToString(React.createElement(RP.BotonReplay, { activo: true, onClick() {} }))), 'botón «⏪ Replay»; encendido, su ayuda dice «Salir del Replay»')
 
+  // §479: la cabecera común: velas (con ★ la de la estrategia), pestañas y «✕ Salir del Replay», el mismo con uno y con varios valores.
+  {
+    let fuera = 0, v = null, iv = null
+    const c = D.monta(React.createElement(RP.CabeceraReplay, { titulo: '^GSPC', velas: { valor: 'semanal', porDefecto: 'semanal', onElige: x => { iv = x } }, vista: 'graficos', onVista: x => { v = x }, pestanas: [['graficos', 'Gráfico'], ['curva', 'Curva del capital']], senalHoy: '▲ señal hoy', onSalir: () => fuera++ }), RDC); await D.espera(10)
+    const b = (a, x) => c.raiz.busca(n => n.getAttribute(a) === x)
+    D.pulsa(b('data-vista-varios', 'curva')); D.pulsa(b('data-velas', 'semanal')); const igualV = iv; D.pulsa(b('data-velas', 'diario')); const s = c.raiz.busca(n => n.hasAttribute('data-salir-replay')); D.pulsa(s)
+    ok(v === 'curva' && igualV === null && iv === 'diario' && fuera === 1 && s.textContent === '✕ Salir del Replay' && /REPLAY · \^GSPC/.test(c.raiz.textContent) && /W ★/.test(c.raiz.textContent), '§479: cabecera: pestañas, velas (la puesta no hace nada) y «✕ Salir del Replay»')
+    c.quita()
+    const fs = require('fs'), idx = fs.readFileSync(R + '/pages/index.js', 'utf8'), var_ = fs.readFileSync(R + '/components/ReplayVarios.js', 'utf8')
+    ok(/<CabeceraReplay /.test(idx) && /<CabeceraReplay /.test(var_) && !/<PanelOperar onSalir/.test(idx + var_) && /\(replay&&!listaEnReplay\)\?0:sidebarW/.test(idx), '§479: la misma cabecera en las dos pantallas, un solo botón de salir, y la Watchlist se oculta en el Replay')
+  }
+
   // §257: el Replay es de la Watchlist: sus botones solo allí (las dos barras del gráfico) y se cierra al ir a otra sección.
   {
     const idx = require('fs').readFileSync(R + '/pages/index.js', 'utf8')
-    ok(idx.split("{sidePanel==='watchlist'&&<BotonReplay").length - 1 === 2 && idx.split("{sidePanel==='watchlist'&&replay&&!replay.terminada&&<BotonDiana").length - 1 === 2 && !/[^']&&<BotonReplay|^\s*<BotonReplay/m.test(idx.replace(/sidePanel==='watchlist'&&<BotonReplay/g, '')),
+    ok(idx.split("{sidePanel==='watchlist'&&!replay&&<BotonReplay").length - 1 === 2 && idx.split("{sidePanel==='watchlist'&&replay&&!replay.terminada&&<BotonDiana").length - 1 === 2 && !/[^']&&<BotonReplay|^\s*<BotonReplay/m.test(idx.replace(/sidePanel==='watchlist'&&!replay&&<BotonReplay/g, '')),
       'los botones «⏪ Replay» y 🎯 solo salen en la Watchlist (no en Risk Mgmt ni Fundamentals; §413: ni con velas de horas o mensuales)')
     ok(/useEffect\(\(\)=>\{ if\(replay&&sidePanel!=='watchlist'\) saleReplay\(\)/.test(idx), 'al ir a otra sección con un Replay abierto, se guarda y se cierra')
   }

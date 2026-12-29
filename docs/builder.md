@@ -5446,3 +5446,17 @@ Pedido por Sergi el 29/12. Igual con un valor y con varios (lib/replay/borrador.
   114 / 132. Ya no existe el aviso «no puede pasar al otro lado de su stop».
 - El panel Compra / Venta / ⚙ se ARRASTRA (por ⠿ o por cualquier hueco) y recuerda el sitio (localStorage `replay.panel`); doble clic en ⠿: a su
   sitio. Se guarda la distancia al borde más cercano: abajo, crece hacia arriba. En la rejilla de varios valores va en la cabecera y no se mueve.
+
+## §479 · Replay: la misma cabecera con uno y con varios valores, curva como en Backtesting y Watchlist oculta
+
+Pedido por Sergi el 29/12.
+
+- `CabeceraReplay` (components/Replay.js), de lado a lado y también en pantalla completa: título, «?», velas (★ = las de la estrategia de la
+  señal), señal de hoy, pestañas (Gráfico · Operaciones · Curva del capital; con varios, además «Por valor», «Por fila» y el orden) y, siempre
+  arriba a la derecha, «✕ Salir del Replay» en rojo relleno. Es el ÚNICO botón de salir: fuera los del panel, la barra de abajo y «⏪ Replay»
+  encendido. La fila de velas de la barra del gráfico no sale en el Replay (está en la cabecera).
+- La WATCHLIST se oculta al empezar un Replay de un valor (enseña datos de HOY). «☰ Ver Watchlist» la saca; al salir, vuelve sola.
+- La CURVA es `components/EquityChart.js` (el de Backtesting): ejes, zoom, fecha y valores al pasar el ratón, peor caída marcada; líneas que se
+  encienden y apagan. Con varios valores, también el Buy&Hold del S&P 500. EquityChart gana dos opciones, `nombres` y `conFecha`; sin ellas, igual
+  que antes. `curvaGrafico` (lib/replay/horas.js) pasa las horas a segundos.
+- De paso: en pantalla completa el gráfico no llenaba el alto (quedaba una franja vacía); arreglado.

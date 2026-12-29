@@ -5,7 +5,8 @@
 // Todo sale de lib/replay/motor.js (calcula y cifras); esto solo pinta y avisa (onAccion, onTerminar).
 // §229: el formulario puede venir de fuera (form + onForm, lo lleva pages/index.js para que el gráfico lo rellene con 🎯 / doble clic y
 // arrastrando las líneas); sin ellos, el panel guarda el suyo. §233: sin «Enviar orden» para las de un precio: lo marcado en el gráfico ES la orden.
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useMemo } from 'react'
+import EquityChart from './EquityChart'
 import Ayuda from './BuilderAyuda'
 import { compruebaOrden, nuevaAccion, textoOrden, MODOS_REPARTO } from '../lib/replay/orden'
 import { TIPOS_SIGUE, tramoAuto } from '../lib/replay/motor'
@@ -13,6 +14,7 @@ import { porValor } from '../lib/replay/varios'
 import { estima, pctFrente, redondea, deMercado, modoStop, modoObjetivo } from '../lib/replay/borrador'
 import { Papelera } from './VentanaPregunta'
 import { fmtFecha } from '../lib/replay/grafico'
+import { curvaGrafico } from '../lib/replay/horas'
 
 const BZ = { fondo: '#22262f', panel: '#2c303b', caja: '#353945', borde: '#4c5263', texto: '#f3f3f5', gris: '#a9adb8', verde: '#3fb950', rojo: '#f85149', ambar: '#d29922', azul: '#58a6ff' }
 const LETRA = 'system-ui, "Segoe UI", sans-serif'
@@ -184,16 +186,15 @@ export function TarjetaDefecto({ form, onForm, estado, onCerrar, auto = null, on
     </div>)
 }
 
-// §303 (pedido por Sergi el 01/12): «✕ Salir» arriba a la derecha, en la cabecera del panel, en rojo y visible. La barra de abajo ya
-// no lo lleva cuando el que la usa lo pone arriba (conSalir = false).
+// §303, §479: «✕ Salir del Replay», arriba a la derecha de la pantalla (CabeceraReplay), rojo relleno, igual con uno y con varios valores.
 export function BotonSalirReplay({ onSalir }) {
-  return <button onClick={onSalir} data-salir-replay="" title="Salir del Replay (se queda guardado; vuelve el gráfico de siempre)"
-    style={{ background: 'rgba(255,77,109,0.12)', border: '1px solid #ff4d6d', color: '#ff4d6d', borderRadius: 5, padding: '3px 10px', fontWeight: 700, fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap' }}>✕ Salir</button>
+  return <button onClick={onSalir} data-salir-replay="" title="Salir del Replay (vuelve el gráfico de siempre)"
+    style={{ background: '#d9304f', border: '1px solid #ff4d6d', color: '#ffffff', borderRadius: 5, padding: '5px 14px', fontWeight: 700, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap' }}>✕ Salir del Replay</button>
 }
 
 // §250: el panel de la DERECHA: el nombre, las cifras de tu cuenta (o, con ⚙, los valores por defecto), avisos y Terminar.
 // Operar (botones, órdenes vivas, la posición) va en el panel de dentro del gráfico (PanelGrafico).
-export function PanelOperar({ estado, simbolo, r, cif, onTerminar, aviso = '', nombre = null, onNombre, guardado = '', onMisReplays, cfg = false, form = null, onForm, onCfg, auto = null, indice = null, onAjustes = null, onSalir = null }) {
+export function PanelOperar({ estado, simbolo, r, cif, onTerminar, aviso = '', nombre = null, onNombre, guardado = '', onMisReplays, cfg = false, form = null, onForm, onCfg, auto = null, indice = null, onAjustes = null }) {
   const terminada = !!estado.terminada
   const g = (x) => (x == null ? '—' : pc(x))
   const pf = cif.factorBeneficio == null ? '—' : cif.factorBeneficio === Infinity ? '∞' : loc(cif.factorBeneficio, 2)
@@ -202,7 +203,6 @@ export function PanelOperar({ estado, simbolo, r, cif, onTerminar, aviso = '', n
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
         <b style={{ color: '#ffd166' }}>⏪ REPLAY · {simbolo}</b>
         <span style={{ marginLeft: 'auto', color: BZ.gris, fontSize: 12 }}>{estado.comision ? `${com(estado.comision)} € por orden` : 'sin comisión'}</span>
-        {onSalir && <BotonSalirReplay onSalir={onSalir} />}
       </div>
       {nombre != null && <NombreReplay nombre={nombre} onNombre={onNombre} guardado={guardado} onMisReplays={onMisReplays} />}
       {cfg && form && onForm
@@ -399,23 +399,28 @@ export function PanelGrafico({ movil = false, estado, simbolo, r, ahora, total, 
 }
 
 // ── Debajo del gráfico ──
-function Curva({ curva, buyHold, cif, nombreBH = 'Buy&Hold', indice = null }) {
-  const W = 900, H = 200, P = 34
+// §479: el mismo gráfico de Equity del Backtesting (components/EquityChart.js): ejes de fechas y euros, zoom, la fecha y los valores al pasar
+// el ratón y la peor caída marcada. Las curvas van memorizadas: si cambiaran en cada pintado, el gráfico se reharía sin parar.
+function Curva({ curva, buyHold, cif, capital, nombreBH = 'Buy&Hold', indice = null, curvaIndice = null, alto = 460 }) {
+  const [ver, setVer] = useState({ yo: true, bh: true, sp: true })
+  const firma = (c) => (c?.length ? `${c.length}|${c[0].fecha}|${c[c.length - 1].fecha}|${c.reduce((a, x) => a + x.valor, 0)}` : '')
+  const yo = useMemo(() => curvaGrafico(curva), [firma(curva)]), bh = useMemo(() => curvaGrafico(buyHold), [firma(buyHold)]), sp = useMemo(() => curvaGrafico(curvaIndice), [firma(curvaIndice)])   // eslint-disable-line
+  const nombres = useMemo(() => ({ st: 'Tu dinero', bh: nombreBH, sp: 'Buy&Hold S&P 500' }), [nombreBH])
   if (curva.length < 2) return <div style={{ color: BZ.gris, padding: 10 }}>Avanza alguna vela para ver la curva.</div>
-  const todos = [...curva.map(c => c.valor), ...buyHold.map(b => b.valor)]
-  const lo = Math.min(...todos), hi = Math.max(...todos), y = v => H - P / 2 - (v - lo) / (hi - lo || 1) * (H - P), x = i => P + i * (W - P - 8) / (curva.length - 1)
-  const linea = (s) => s.map((c, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(c.valor).toFixed(1)}`).join('')
+  const diaCaida = cif.peorCaida < 0 ? curvaGrafico([{ fecha: cif.fechaPeorCaida, valor: 0 }])[0].date : null
+  const chip = (k, texto, col) => <button key={k} data-chip-curva={k} title={ver[k] ? 'Ocultar esta línea' : 'Mostrar esta línea'} onClick={() => setVer(v => ({ ...v, [k]: !v[k] }))} style={{ ...btn(), padding: '2px 9px', fontSize: 12, borderColor: ver[k] ? col : BZ.borde, color: ver[k] ? col : BZ.gris }}>{texto}</button>
   return (
     <div data-curva-replay="">
-      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 200, display: 'block' }}>
-        <text x={4} y={12} fill={BZ.gris} fontSize="11">{eur(hi)}</text><text x={4} y={H - 4} fill={BZ.gris} fontSize="11">{eur(lo)}</text>
-        {buyHold.length > 1 && <path d={linea(buyHold)} fill="none" stroke={BZ.ambar} strokeWidth="1.2" strokeDasharray="4 3" />}
-        <path d={linea(curva)} fill="none" stroke={BZ.azul} strokeWidth="1.8" />
-      </svg>
-      <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', color: BZ.gris, fontSize: 12 }}>
-        <span><span style={{ color: BZ.azul }}>━</span> Tu dinero</span><span><span style={{ color: BZ.ambar }}>┅</span> {nombreBH}</span>{indice != null && <span>S&P 500 hoy: {eur(indice)}</span>}
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 6 }}>
+        {chip('yo', 'Tu dinero', '#00d4ff')}{bh.length > 1 && chip('bh', nombreBH, '#ffd166')}{sp.length > 1 && chip('sp', 'Buy&Hold S&P 500', '#9b72ff')}
+        <span style={{ color: BZ.gris, fontSize: 12 }}>La línea de puntos es el dinero inicial.</span>
+      </div>
+      <EquityChart strategyCurve={yo} bhCurve={bh} sp500BHCurve={sp} capitalIni={capital} showStrategy={ver.yo} showBH={ver.bh && bh.length > 1} showSP500={ver.sp && sp.length > 1}
+        maxDDStrategy={Math.abs(cif.peorCaida || 0)} maxDDStrategyDate={diaCaida} nombres={nombres} conFecha chartHeight={alto} />
+      <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', color: BZ.gris, fontSize: 12, marginTop: 6 }}>
+        {indice != null && !(sp.length > 1) && <span>S&P 500 hoy: {eur(indice)}</span>}
         <span data-caida-replay="">Peor caída <b style={{ color: BZ.rojo }}>{pc(cif.peorCaida)}</b> ({signo(cif.peorCaidaEur)}{eur(Math.abs(cif.peorCaidaEur))}) el {fmt(cif.fechaPeorCaida)}</span>
-        <span>Caída más larga: {cif.caidaMasLarga} velas sin volver al máximo</span>
+        <span>Caída más larga: {cif.caidaMasLarga} {cif.caidaMasLarga === 1 ? 'vela' : 'velas'} sin volver al máximo</span>
         <span>Factor de beneficio {cif.factorBeneficio == null ? '—' : cif.factorBeneficio === Infinity ? '∞' : pr(cif.factorBeneficio)}</span>
       </div>
     </div>)
@@ -437,7 +442,7 @@ export function ordenaOps(ops, orden) {
 }
 // §254: varios = Replay con varios valores: todas las posiciones abiertas, pestaña «Por valor» y la curva del Buy&Hold de la lista (cif.buyHold.curva).
 // §259: vista / onVista / sinPestanas: la pestaña la puede llevar quien lo usa (el Replay con varios valores pone las pestañas arriba).
-export function ResultadosReplay({ estado, r, cif, velas, simbolo, onQuitar = null, varios = false, indice = null, vista: vistaFuera = null, onVista = null, sinPestanas = false }) {
+export function ResultadosReplay({ altoCurva = 460, curvaIndice = null, estado, r, cif, velas, simbolo, onQuitar = null, varios = false, indice = null, vista: vistaFuera = null, onVista = null, sinPestanas = false }) {
   const [vista0, setVista0] = useState('ops')
   const vista = vistaFuera || vista0, setVista = onVista || setVista0
   const [orden, setOrden] = useState({ col: 'num', dir: 'desc' })
@@ -481,7 +486,7 @@ export function ResultadosReplay({ estado, r, cif, velas, simbolo, onQuitar = nu
           <thead><tr>{['Valor', 'Operaciones', 'Ganadoras', 'Resultado (con comisiones)', 'Abierta, ahora'].map(h => <th key={h} style={{ ...th, textAlign: 'center' }}>{h}</th>)}</tr></thead>
           <tbody>{resumen.map(x => <tr key={x.simbolo} data-fila-valor={x.simbolo}><td style={tdc}><b>{x.simbolo}</b></td><td style={tdc}>{x.operaciones}</td><td style={tdc}>{x.operaciones ? pc(x.ganadoras / x.operaciones * 100, 0) : '—'}</td>
             <td style={{ ...tdc, color: color(x.resultado) }}>{x.operaciones ? `${signo(x.resultado)}${eur(Math.abs(x.resultado), 2)}` : '—'}</td><td style={{ ...tdc, color: x.abierta == null ? BZ.gris : color(x.abierta) }}>{x.abierta == null ? '—' : `${signo(x.abierta)}${eur(Math.abs(x.abierta), 2)}`}</td></tr>)}</tbody></table>
-          : <Curva curva={r.curva} buyHold={bh} cif={cif} nombreBH={varios ? 'Buy&Hold de la lista' : 'Buy&Hold'} indice={indice} />}
+          : <Curva curva={r.curva} buyHold={bh} cif={cif} capital={estado.capitalInicial} nombreBH={varios ? 'Buy&Hold de la lista' : `Buy&Hold ${simbolo || ''}`.trim()} indice={indice} curvaIndice={curvaIndice} alto={altoCurva} />}
       </div>
     </div>)
 }
