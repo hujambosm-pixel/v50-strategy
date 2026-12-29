@@ -5304,3 +5304,20 @@ entrada forzada de las copias al azar. Un hueco que abre por debajo del stop no 
 **Cifras** (612 empresas, 2016–2025): solo cambian 3 de las 34 estrategias. «Azar» en el Nasdaq-100 11,85 → 11,93 y en el S&P 500 9,16 → 6,02; «24 Ruptura con
 volumen» 7,31 → 7,36 y 4,03 → 2,69; «Fuerza de seis meses, sale en mínimo de 100», 4 de 2.456 operaciones y la misma cartera. Por eso NO se sube `MOTOR`
 (lib/buscador.js): se recalculan solo las filas de esas estrategias. Prueba: scripts/comprobaciones/venta-cumplida.js.
+
+## §470 · «Cómo vendo»
+
+Tarjeta nueva del creador, entre «Vendo cuando…» y «Protección»: «Cómo compro» al revés. Dos formas, una para todas las condiciones de venta:
+
+- **A la apertura de la vela siguiente a la señal** (lo normal, como siempre). La definición no cambia: sin `def.ordenVenta`.
+- **Con una orden en el mínimo de la vela de la señal** (`ordenVenta: { tipo: 'minimo', ajuste: 'fijo' | 'soloSube', cancelar? }`). Rige desde la vela
+  siguiente; vende si el precio baja hasta ahí (si abre por debajo, a la apertura). Ejemplo: mínimo en 97 → baja a 96, vende a 97; abre a 93, vende a 93; no
+  baja de 98, no vende.
+
+Reglas: la orden nunca baja; otra señal con el mínimo más alto la sube; con «Cancelar la orden si…» se quita al cierre en que se cumple. Con un stop vende el
+que esté más alto. El tope de velas y un objetivo que abre ya por encima van antes (venden a la apertura). El mínimo de N velas, el de swing, el SuperTrend y
+el stop del patrón no están aquí porque ya son stops de «Protección». «Al cierre» se descartó: Sergi vende a mercado con la vela cerrada, y medido no da ventaja.
+
+La alerta de salida avisa al poner o subir la orden (`senalVenta.tipo = 'orden'`) y al vender. Las órdenes de venta no cuentan en el embudo de señales.
+**Ninguna cifra cambia** en lo guardado. Prueba: scripts/comprobaciones/como-vendo.js (con la condición «cierra bajo la EMA», las mismas operaciones que el
+stop `emaMinimo`).

@@ -241,6 +241,7 @@ paso con-pasos node "$DIR/con-pasos.js" < /dev/null
 paso con-pasos-pantalla node "$DIR/con-pasos-pantalla.js" < /dev/null
 paso con-pasos-grafico node "$DIR/con-pasos-grafico.js" < /dev/null
 paso venta-cumplida node "$DIR/venta-cumplida.js" < /dev/null
+paso como-vendo node "$DIR/como-vendo.js" < /dev/null
 tail -1 "$SAL/alertas.txt"
 echo "comparado con $REF · salidas en scripts/comprobaciones/salida/ · fallos: $fallos"
 exit $([ $fallos -eq 0 ] && echo 0 || echo 1)

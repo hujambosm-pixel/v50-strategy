@@ -22,7 +22,7 @@ import { B, C, S } from '../lib/builder/estilo'
 import { CabeceraPasos } from './BuilderPanel'
 import { validaDefinicion, valoresDe, esquemaDe } from '../lib/editor/definicion'
 import { GRUPOS, buscaCatalogo, nombreCond, explicacionCond, filaNueva, soloDelValor, leeCompra, escribeCompra, leeFiltro, escribeFiltro, cambiaIndice, INDICES, nombreQuien,
-  leeVenta, escribeVenta, leeProteccion, leeOrden, ponModoOrden, ponAjuste, ponVelasOrden, CANCELAR_DEFECTO, ponCancelar, vigilaDesdeLaCompra, ponVigilancia, AJUSTES, fraseCompra, TIPOS_STOP, CAMPOS_STOP_TARJETA, numeroStop, anadeStopDef, cambiaTipoStopDef, quitaStopDef, ponNumeroStop, ponSalida, DEFECTO_PROTECCION,
+  leeVenta, escribeVenta, leeProteccion, leeOrden, ponModoOrden, ponAjuste, ponVelasOrden, CANCELAR_DEFECTO, ponCancelar, TIPOS_VENTA, VENTA_EN_PROTECCION, AJUSTES_VENTA, CANCELAR_VENTA_DEFECTO, leeOrdenVenta, ponModoVenta, ponAjusteVenta, ponCancelarVenta, vendeConOrden, vigilaDesdeLaCompra, ponVigilancia, AJUSTES, fraseCompra, TIPOS_STOP, CAMPOS_STOP_TARJETA, numeroStop, anadeStopDef, cambiaTipoStopDef, quitaStopDef, ponNumeroStop, ponSalida, DEFECTO_PROTECCION,
   opcionesClasico, frasesClasico, fraseStopTarjeta, erroresFila, erroresProteccion, cuentaErroresProteccion, fraseRegla, faltaPatronOrden,
   datosSuficientes, aTexto, mueve, ORDEN_IGUAL, ORDEN_VENTA, ORDEN_STOPS, ORDEN_STOPS_MAS_ALTO, AYUDA_MODO_STOPS, leeModoStops, ponModoStops, PIEZAS, TIPOS_ORDEN, ponNivelOrden, avisoIndices, COMO_FILTRAR_INDICE, combinacionesImposibles, emaDelNivel, ponEmaNivel, trailingDe, ponDesdeAtr, trailingClasico, condTrailing, ponCondTrailing, TRAILING_CLASICO, ponRetira, ponSinPerdidas, limpiaRetira, camposStop, AYUDA_EMA_NIVEL, AYUDA_RETIRA, AYUDA_SIN_PERDIDAS } from '../lib/builder/tarjetas'
 import { partesNombre, planGuardado } from '../lib/builder/versiones'
@@ -47,8 +47,8 @@ const AZUL = C.azul, NARANJA = C.naranja, MORADO = C.moradoCaja, ROJO = C.rojo, 
 // V9.1049: Protección con su color, un verde azulado (ni el rojo de los errores ni el amarillo de los avisos; contraste alto sobre el
 // fondo oscuro), y Cómo compro en gris. Los colores de cada bloque de «La regla, en una frase».
 export const VERDE_AZULADO = C.verdeAzulado, GRIS = C.grisSuave
-export const COLOR_BLOQUE = Object.freeze({ filtro: MORADO, compra: AZUL, orden: GRIS, venta: NARANJA, proteccion: VERDE_AZULADO })
-const TITULO_BLOQUE = Object.freeze({ filtro: 'Solo opero cuando…', compra: 'Compro cuando…', orden: 'Cómo compro', venta: 'Vendo cuando…', proteccion: 'Protección' })
+export const COLOR_BLOQUE = Object.freeze({ filtro: MORADO, compra: AZUL, orden: GRIS, venta: NARANJA, ordenVenta: GRIS, proteccion: VERDE_AZULADO })
+const TITULO_BLOQUE = Object.freeze({ filtro: 'Solo opero cuando…', compra: 'Compro cuando…', orden: 'Cómo compro', venta: 'Vendo cuando…', ordenVenta: 'Cómo vendo', proteccion: 'Protección' })
 // La regla por bloques: un párrafo por bloque con la marca de su color (la usan el editor y «Mis estrategias»).
 export function ReglaPorBloques({ partes, tamano = 14 }) {
   return (
@@ -74,7 +74,7 @@ const AYUDA_FILTRO = 'Cada fila dice de quién es: un índice (QQQ, SPY…) o «
 // §403: la orden en la entrada del patrón.
 export const AYUDA_ORDEN_PATRON = 'Compra el mismo día en que rompe el patrón que pusiste en «Compro cuando…», como una orden puesta de antemano en su nivel: el techo de la base ajustada, el asa de la taza, la línea de arriba de la bandera el máximo de la vela de la señal de «Rompe el retroceso» o la orden del triángulo, la cuña, el cambio de estructura, la base plana larga o el VCP (en el máximo de la vela que cerró sobre su línea de arriba, sobre el último máximo más bajo, sobre el techo de la base o sobre el pivote del VCP, y que baja con cada vela de máximo más bajo). Si ese día la vela abre ya por encima, compras a la apertura. Las demás condiciones de «Compro cuando…» (y los filtros) se miran al cierre del día anterior. El pivote episódico compra al cierre del día del hueco. Son los mismos días que «Han roto hoy» del screener. Ejemplo: base con techo en 108 € y suelo en 100 €, lista al cierre del lunes; el martes abre a 107,50 € y sube a 110 € → compras a 108 €; con el stop del patrón, en 100 € (arriesgas 8 ÷ 108 = 7,4 %). Si el martes abriera a 109 €, comprarías a 109 €. Con «a la apertura de la vela siguiente» comprarías el miércoles, más tarde y normalmente más caro.'
 export const AYUDA_ORDEN_ST = 'Con el SuperTrend bajista, su línea va POR ENCIMA del precio (la roja). Esta orden compra en cuanto el máximo de una vela toca esa línea, sin esperar al cierre: a ese precio, o a la apertura si la vela abre ya por encima. Con el SuperTrend alcista no hay orden (su línea va por debajo). Ejemplo: con SuperTrend (10, 3), la línea roja al cierre de ayer está en 105 €; hoy el precio sube a 105,30 € → compro a 105 €; si hoy abre a 106 €, compro a 106 €. Las filas de «Compro cuando…» pasan a ser opcionales.'
-export const lineaEjecucion = (def) => `La señal se mira al cierre de cada vela. ${leeOrden(def).modo === 'maximo' ? 'Se compra con la orden en el máximo de «Cómo compro»' : leeOrden(def).modo === 'ruptura' ? 'Se compra en cuanto el precio supera el nivel de ruptura de «Cómo compro» (sin esperar al cierre)' : leeOrden(def).modo === 'swing' ? 'Se compra en cuanto el precio supera el último máximo de swing confirmado de «Cómo compro» (sin esperar al cierre)' : leeOrden(def).modo === 'supertrend' ? 'Se compra en cuanto el precio toca la línea del SuperTrend de «Cómo compro» (sin esperar al cierre)' : leeOrden(def).modo === 'lineaBajista' ? 'Se compra en cuanto el precio supera la línea de tendencia bajista de «Cómo compro» (sin esperar al cierre)' : leeOrden(def).modo === 'patron' ? 'Se compra el día en que rompe el patrón de «Compro cuando…», a su nivel (sin esperar al cierre)' : 'Se compra a la apertura de la vela siguiente'} y se vende a la apertura de la vela siguiente a la señal de venta (los stops y el objetivo, en cuanto el precio llega). Los stops y las salidas se vigilan ${vigilaDesdeLaCompra(def) ? 'ya en la vela de la compra' : 'desde la vela siguiente a la compra'}.`
+export const lineaEjecucion = (def) => `La señal se mira al cierre de cada vela. ${leeOrden(def).modo === 'maximo' ? 'Se compra con la orden en el máximo de «Cómo compro»' : leeOrden(def).modo === 'ruptura' ? 'Se compra en cuanto el precio supera el nivel de ruptura de «Cómo compro» (sin esperar al cierre)' : leeOrden(def).modo === 'swing' ? 'Se compra en cuanto el precio supera el último máximo de swing confirmado de «Cómo compro» (sin esperar al cierre)' : leeOrden(def).modo === 'supertrend' ? 'Se compra en cuanto el precio toca la línea del SuperTrend de «Cómo compro» (sin esperar al cierre)' : leeOrden(def).modo === 'lineaBajista' ? 'Se compra en cuanto el precio supera la línea de tendencia bajista de «Cómo compro» (sin esperar al cierre)' : leeOrden(def).modo === 'patron' ? 'Se compra el día en que rompe el patrón de «Compro cuando…», a su nivel (sin esperar al cierre)' : 'Se compra a la apertura de la vela siguiente'} y se vende ${vendeConOrden(def) ? 'con la orden en el mínimo de «Cómo vendo»' : 'a la apertura de la vela siguiente a la señal de venta'} (los stops y el objetivo, en cuanto el precio llega). Los stops y las salidas se vigilan ${vigilaDesdeLaCompra(def) ? 'ya en la vela de la compra' : 'desde la vela siguiente a la compra'}.`
 const AYUDA_VIGILANCIA = '«Ya en la vela de la compra»: si el mismo día de la compra el precio toca el stop o se cumple una salida, se vende ese día. «Desde la vela siguiente a la compra»: el día de la compra no se mira nada; los stops y las salidas cuentan a partir del día siguiente.'
 // V9.1129: los «?» de los desplegables de «Cómo compro» y de «Stop de pérdidas»: todas sus opciones, cada una con una línea y un ejemplo.
 const minuscula = (t) => t.charAt(0).toLowerCase() + t.slice(1)
@@ -82,6 +82,8 @@ const listaOpciones = (dato, opciones) => <span {...{ [dato]: '' }} style={{ dis
   <span key={k} style={{ display: 'block', marginTop: k ? 8 : 0 }}><strong style={{ color: B.titulo }}>{o.nombre}.</strong> {o.linea} Ejemplo: {minuscula(o.ejemplo)}</span>
 ))}</span>
 export const AYUDA_OPCIONES_ORDEN = listaOpciones('data-ayuda-opciones-orden', TIPOS_ORDEN)
+export const AYUDA_OPCIONES_VENTA = listaOpciones('data-ayuda-opciones-venta', TIPOS_VENTA)   // §470
+const AYUDA_ORDEN_VENTA = 'La orden se pone al cierre de la vela de la señal de venta, en su mínimo, y rige desde la vela siguiente. Nunca baja: si hay otra señal de venta con el mínimo más alto, sube a ese. Si también hay un stop, vende el que esté más alto, porque el precio llega antes a él. Ejemplo: orden en 48 € y stop en 45 € → si el precio baja a 44 €, vendes a 48 €.'
 export const AYUDA_OPCIONES_STOP = listaOpciones('data-ayuda-opciones-stop', TIPOS_STOP)
 const AYUDA_ORDEN = 'La orden de compra se pone en el máximo de la vela de la señal: compra si en las velas siguientes el precio llega ahí (si una vela abre ya por encima, a la apertura). Cada vela que pasa sin comprar puede: no moverse, bajar al máximo de la última vela si es más bajo, o subir si es más alto. Ejemplo: la vela de la señal tiene máximo en 52 € → orden en 52 €. Al día siguiente el máximo es 51 € y no llega → con «no se mueve» sigue en 52 €; con «baja…» pasa a 51 €. Al otro día sube a 53 € → compra a 52 € o a 51 € según lo elegido. Si se cumple la condición de cancelar (p. ej., el cierre queda bajo su EMA 20), la orden se quita sin comprar.'
 
@@ -178,6 +180,7 @@ export default function BuilderEditor({ fila, estrategias = [], apiFetch, enlace
   const enl = useMemo(() => { try { return estadoEnlaces(def, valoresEf, sueltos) } catch (_) { return {} } }, [def, valoresEf, sueltos])
   const boton = (id) => <BotonEnlace estado={enl[id]} onClick={() => tocaEnlace(id, enl[id])}/>
   const orden = leeOrden(def), errCancelar = orden.cancelar ? erroresFila(orden.cancelar, valoresEf, esquema) : {}
+  const ordenV = leeOrdenVenta(def), conVentas = !venta.ok || venta.filas.length > 0, errCancelarV = ordenV.cancelar && conVentas ? erroresFila(ordenV.cancelar, valoresEf, esquema) : {}   // §470
   const velasOrdenEf = typeof orden.velas === 'string' && orden.velas.startsWith('$') ? valoresEf[orden.velas.slice(1)] : orden.velas   // §375
   const errVelasOrden = orden.modo === 'maximo' || orden.modo === 'ruptura' ? (v => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 250 ? null : 'El número de velas tiene que ser un número entero de 1 a 250 (por ejemplo, 1).')(typeof orden.velas === 'string' && orden.velas.startsWith('$') ? valoresEf[orden.velas.slice(1)] : orden.velas) : null
   const validacion = useMemo(() => { try { return validaDefinicion(def, valores) } catch (e) { return [`La definición no se puede leer: ${e.message}`] } }, [def, valores])
@@ -191,15 +194,15 @@ export default function BuilderEditor({ fila, estrategias = [], apiFetch, enlace
   const sinCompra = orden.modo === 'ruptura' || orden.modo === 'swing' || orden.modo === 'supertrend' || orden.modo === 'lineaBajista' ? false : !def.entrada?.senal || (compra.ok && !compra.filas.length), sinSalida = !(def.stops || []).length && !(def.salidas || []).length
   const errNombre = !est.nombre.trim() ? 'Ponle un nombre a la estrategia (por ejemplo, «Retrocesos con RSI»).' : null
   const n = (xs) => xs.reduce((a, e) => a + Object.keys(e).length, 0)
-  const nFiltro = n(errFiltro), nCompra = n(errCompra) + (sinCompra ? 1 : 0), nVenta = n(errVenta), nProt = cuentaErroresProteccion(errProt) + (sinSalida ? 1 : 0), nOrden = n([errCancelar]) + (errVelasOrden ? 1 : 0) + Object.values(errSwingOrden).filter(Boolean).length + (faltaPatronOrden(def) ? 1 : 0)
+  const nFiltro = n(errFiltro), nCompra = n(errCompra) + (sinCompra ? 1 : 0), nVenta = n(errVenta), nOrdenV = n([errCancelarV]), nProt = cuentaErroresProteccion(errProt) + (sinSalida ? 1 : 0), nOrden = n([errCancelar]) + (errVelasOrden ? 1 : 0) + Object.values(errSwingOrden).filter(Boolean).length + (faltaPatronOrden(def) ? 1 : 0)
   // Lo que la validación de siempre ve y las tarjetas no explican (una opción del Editor clásico): cuenta como error de allí.
-  const errClasico = nFiltro + nCompra + nVenta + nProt + nOrden ? [] : validacion
-  const zonas = [['«Solo opero cuando…»', nFiltro], ['«Compro cuando…»', nCompra], ['«Vendo cuando…»', nVenta], ['«Cómo compro»', nOrden], ['«Protección»', nProt], ['lo que las tarjetas no enseñan', errClasico.length], ['el nombre', errNombre ? 1 : 0]].filter(([, k]) => k)
+  const errClasico = nFiltro + nCompra + nVenta + nProt + nOrden + nOrdenV ? [] : validacion
+  const zonas = [['«Solo opero cuando…»', nFiltro], ['«Compro cuando…»', nCompra], ['«Vendo cuando…»', nVenta], ['«Cómo compro»', nOrden], ['«Cómo vendo»', nOrdenV], ['«Protección»', nProt], ['lo que las tarjetas no enseñan', errClasico.length], ['el nombre', errNombre ? 1 : 0]].filter(([, k]) => k)
   const nErrores = zonas.reduce((a, [, k]) => a + k, 0)
   const hayErrores = nErrores > 0 || validacion.length > 0
   const malos = (es) => es.map(e => Object.fromEntries(Object.keys(e).map(k => [k, true])))
   const regla = fraseRegla({ def, filtro, compra: { ...compra, modo: modoC }, venta: { ...venta, modo: modoV }, prot, valores: valoresEf, malosFiltro: malos(errFiltro), malosCompra: malos(errCompra), malosVenta: malos(errVenta),
-    malosProt: { ...errProt, stops: malos(errProt.stops) }, malosCancelar: malos([errCancelar])[0], ...frasesClasico(def, valoresEf, compra, filtro) })
+    malosProt: { ...errProt, stops: malos(errProt.stops) }, malosCancelar: malos([errCancelar])[0], malosCancelarVenta: malos([errCancelarV])[0], ...frasesClasico(def, valoresEf, compra, filtro) })
   const datos = useMemo(() => { try { return datosSuficientes(def, valoresEf, intervalo, PERIODOS_DEFECTO[0].desde) } catch (_) { return null } }, [def, valoresEf, intervalo])
   // V9.1069: las filas que, con esta forma de comprar, nunca (o casi nunca) dejan comprar: junto a la fila y en «Comprobación».
   const imposibles = useMemo(() => { try { return combinacionesImposibles(def, valoresEf) } catch (_) { return [] } }, [def, valoresEf])
@@ -579,6 +582,27 @@ export default function BuilderEditor({ fila, estrategias = [], apiFetch, enlace
               {!venta.filas.length && vacia('Sin condiciones de venta: sale solo por la protección de abajo. Añádelas desde el catálogo con «+» o arrastrándolas aquí.')}
               {venta.filas.length > 1 && <div data-orden style={{ ...S.apagado, marginTop: 8 }}>{ORDEN_VENTA}</div>}
             </> : <div style={{ color: AMARILLO }}>Las condiciones de venta se ven y se cambian en el Editor clásico.</div>}
+          </Tarjeta>
+
+          {/* §470: «Cómo vendo», como «Cómo compro»; las otras formas de vender en un nivel ya son stops de «Protección» */}
+          <Tarjeta titulo="Cómo vendo" datos={{ 'data-tarjeta': 'ordenVenta' }}>
+            {!conVentas ? <div style={S.apagado}>Sin condiciones de venta: vendes solo por la protección de abajo.</div> : ordenV.ok ? <>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <select style={mini} aria-label="Cómo vendo" value={ordenV.modo} onChange={e => setDef(d => ponModoVenta(d, e.target.value))}>
+                  {TIPOS_VENTA.map(t => <option key={t.modo} value={t.modo}>{t.nombre}{t.modo === 'apertura' ? ' (lo normal)' : ''}</option>)}
+                </select>
+                <Ayuda texto={AYUDA_OPCIONES_VENTA} etiqueta="Opciones de «Cómo vendo»"/>
+              </div>
+              {ordenV.modo === 'minimo' && <div data-orden-minimo style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div style={linea}>La orden va en el mínimo de la vela de la señal y vende si el precio llega ahí. Cada vela que pasa sin vender, la orden <select style={mini} aria-label="Si no llega (venta)" value={ordenV.ajuste} onChange={e => setDef(d => ponAjusteVenta(d, e.target.value))}>{AJUSTES_VENTA.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select><Ayuda texto={AYUDA_ORDEN_VENTA} etiqueta="Orden en el mínimo de la vela de la señal"/></div>
+                <div>
+                  <label style={{ ...etiquetaCampo, fontWeight: 400, gap: 6 }}><input type="checkbox" style={{ width: 'auto' }} checked={!!ordenV.cancelar} onChange={e => setDef(d => ponCancelarVenta(d, e.target.checked ? { cond: copia(CANCELAR_VENTA_DEFECTO), env: null } : null))}/> Cancelar la orden si…</label>
+                  {ordenV.cancelar && <Fila f={ordenV.cancelar} errores={errCancelarV} valores={valoresEf} tarjeta="cancelar" color={NARANJA} intervalo={intervalo} onValor={ponValor} onCambia={g => setDef(d => ponCancelarVenta(d, g))} onQuita={() => setDef(d => ponCancelarVenta(d, null))}/>}
+                </div>
+                <div style={S.apagado}>Ejemplo: la vela de la señal tiene mínimo en 48 €: vendo si en las velas siguientes baja a 48 €.</div>
+              </div>}
+              <div data-venta-proteccion style={{ ...S.apagado, marginTop: 8 }}>{VENTA_EN_PROTECCION}</div>
+            </> : <div style={{ color: AMARILLO }}>La orden de venta usa una cancelación que las tarjetas no pueden enseñar. Se conserva tal cual.</div>}
           </Tarjeta>
 
           <Tarjeta titulo="Protección" color={VERDE_AZULADO} datos={{ 'data-tarjeta': 'proteccion' }} soltar={arrastre?.tipo === 'stop' ? soltarEn('proteccion') : null}>
