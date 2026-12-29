@@ -61,9 +61,26 @@ const VELAS = { A: [v(D6[0], 100, 102, 99, 100), v(D6[1], 101, 105, 100, 104), v
   const r3 = M.calcula(viva, VELAS)
   ok(igual(B.lineasDe(r3, 'A', B.FORM_INICIAL, 99).map(l => [l.id, l.texto]), [['viva:7:entrada', 'Compra límite ⇕'], ['viva:7:stop', 'Stop −5,6 % ⇕']]), 'orden viva: su entrada y su stop (85 frente a 90: −5,6 %), arrastrables')
   const mv2 = B.accionMover(viva, r3, 'viva:7:entrada', 97, 99)
-  ok(igual(mv2.accion, { fecha: D6[2], simbolo: 'A', tipo: 'mover', id: 7, entrada: 97, clase: 'limite' }) && B.accionMover(viva, r3, 'viva:7:entrada', 100, 99).accion.clase === 'stop',
-    'entrada a 97 (por debajo de 99): sigue siendo límite; a 100 pasaría a stop')
-  ok(/otro lado de su stop/.test(B.accionMover(viva, r3, 'viva:7:entrada', 84, 99).error), 'la entrada no puede pasar por debajo de su stop (85)')
+  ok(igual(mv2.accion, { fecha: D6[2], simbolo: 'A', tipo: 'mover', id: 7, entrada: 97, clase: 'limite', stop: 91.61 }) && B.accionMover(viva, r3, 'viva:7:entrada', 100, 99).accion.clase === 'stop',
+    'entrada a 97 (por debajo de 99): sigue siendo límite; a 100 pasaría a stop. §478: su stop la acompaña al mismo −5,6 %: 85 × 97 ÷ 90 = 91,61')
+  ok(B.accionMover(viva, r3, 'viva:7:entrada', 84, 99).accion.stop === 79.33, '§478: bajar la entrada a 84 (antes, prohibido por pasar su stop): el stop baja con ella a 85 × 84 ÷ 90 = 79,33')
+  const conObj = { ...viva, hoy: D6[0], acciones: [{ ...viva.acciones[0], entrada: 100, clase: 'stop', stop: 95, objetivo: 110 }] }
+  const mo = B.accionMover(conObj, M.calcula(conObj, VELAS), 'viva:7:entrada', 120, 99).accion
+  ok(mo?.stop === 114 && mo.objetivo === 132, `§478: 100 / 95 / 110 y la entrada a 120 → stop 114 y objetivo 132 (${JSON.stringify(mo)})`)
+  // ── §478: las teclas sobre la línea elegida ──
+  const T = (id, k, may = false, est = viva, rr = r3) => B.teclaLinea(est, rr, id, k, may, 99)
+  ok(B.lineaDeOrden(viva.acciones[0]) === 'viva:7:entrada' && B.lineaDeOrden(mv2.accion) === null && B.sigueElegida(r3, 'viva:7:entrada') && !B.sigueElegida(r3, 'viva:7:objetivo') && !B.sigueElegida(r3, 'viva:8:entrada'), '§478: la orden recién puesta elige su entrada; lo que ya no existe deja de estar elegido')
+  ok(T('viva:7:entrada', 'ArrowUp').accion.entrada === 90.09 && T('viva:7:entrada', 'ArrowDown', true).accion.entrada === 89.1 && T('viva:7:stop', 'ArrowUp').accion.stop === 85.09, '§478: ↑ 0,1 % (90 → 90,09); Mayús + ↓ 1 % (90 → 89,10); en el stop, solo el stop (85 → 85,09; 85,085 redondeado)')
+  ok(B.pasoPrecio(2, true) === 2.01 && B.pasoPrecio(2, false) === 1.99 && B.pasoPrecio(0.05, true) === 0.0501, '§478: en precios bajos, como poco un céntimo (2 → 2,01): el 0,1 % se quedaba en el mismo precio')
+  ok(igual(T('viva:7:entrada', 'Delete').accion, { fecha: D6[2], tipo: 'cancelar', id: 7 }) && T('viva:7:stop', 'Delete').accion.stop === null && T('viva:7:objetivo', 'Delete') === null, '§478: Supr en la entrada cancela la orden; en el stop lo quita; en un objetivo que no hay, nada')
+  const aMer = { ...viva, acciones: [{ ...viva.acciones[0], fecha: D6[2], entrada: null, clase: null }] }, rMer = M.calcula(aMer, VELAS)
+  ok(B.sigueElegida(rMer, 'viva:7:entrada') && T('viva:7:entrada', 'ArrowUp', false, aMer, rMer) === null && T('viva:7:entrada', 'Delete', false, aMer, rMer).accion.tipo === 'cancelar', '§478: una orden a mercado sigue elegida: ↑ no hace nada y Supr la cancela')
+  ok(T('pos:A:stop', 'ArrowUp', true, base, r1).accion.simbolo === 'A' && T('pos:A:medio', 'Delete', false, base, r1) === null, '§478: en la posición se mueve el stop; el precio medio, ni se mueve ni se borra')
+  // El panel que se arrastra: 200 × 60 en un gráfico de 1000 × 500.
+  { const { anclaPanel, estiloAncla } = require(R + '/components/PanelReplay.js')
+    ok(igual(anclaPanel({ x: 50, y: 30, w: 200, h: 60 }, 1000, 500), { izq: 50, arr: 30 }) && igual(anclaPanel({ x: 700, y: 400, w: 200, h: 60 }, 1000, 500), { der: 100, aba: 40 }) && igual(anclaPanel({ x: 2000, y: -80, w: 200, h: 60 }, 1000, 500), { der: 0, arr: 0 }),
+      '§478: el sitio del panel se guarda por el borde más cercano (700,400 → a 100 de la derecha y 40 de abajo) y no se sale del gráfico')
+    ok(estiloAncla({ der: 100, aba: 40 }).top === 'auto' && /^min\(100px/.test(estiloAncla({ der: 100, aba: 40 }).right) && igual(estiloAncla(null), {}) && igual(estiloAncla({ raro: 1 }), {}), '§478: sin sitio guardado (o mal guardado), el de siempre') }
   // El 05/01 el mínimo (95) llega a 97 y abre a 97 → compra a 97: 2.000 € ÷ 97 = 20,6 → 20 acciones.
   const r4 = M.calcula({ ...viva, hoy: D6[3], acciones: [...viva.acciones, mv2.accion] }, VELAS)
   ok(r4.posiciones.A && r4.posiciones.A.precioMedio === 97 && r4.posiciones.A.acciones === 20 && r4.posiciones.A.fecha === D6[3], `la orden movida se cumple el 05/01 a 97 con 20 acciones (${JSON.stringify(r4.posiciones.A)})`)

@@ -2535,7 +2535,8 @@ function CandleChartBase({ lineasFijas=false, data, emaRPeriod, emaLPeriod, trad
         if(i1<0) continue
         const x1=ts.logicalToCoordinate(i1), x2=c.hasta?ts.logicalToCoordinate(i2):xFin
         if(x1==null||x2==null) continue
-        const e=precio(c.lineas.entrada,c.entrada), s=precio(c.lineas.stop,c.stop), o=precio(c.lineas.objetivo,c.objetivo)
+        const e=precio(c.lineas.entrada,c.entrada), k=c.tipo==='viva'&&c.lineas.entrada&&c.entrada>0?e/c.entrada:1   // §478: al arrastrar la entrada de una orden, su stop y su objetivo van con ella
+        const sp=precio(c.lineas.stop,c.stop), op=precio(c.lineas.objetivo,c.objetivo), s=sp==null?sp:sp*k, o=op==null?op:op*k
         const y=p=>p==null?null:cs.priceToCoordinate(p)
         items.push({c,x1:Math.min(x1,x2),x2:Math.max(x1,x2)+(c.hasta?0:0),ye:y(e),ys:y(s),yo:y(o)})
       }

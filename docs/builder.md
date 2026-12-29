@@ -5435,3 +5435,14 @@ Dos fallos vistos por Sergi en ^GSPC semanal con «23.6 EMA20 breakouts…» (29
   280 ▲ para 140 compras, ninguna en su vela. Ahora sale en la vela en que COMPRA (`ESPERAN_PRECIO`, lib/replay/senales.js). «Señal ⏭» salta a esas
   velas. `ORDENES_NIVEL` (alertas, «Para hoy», screener) no cambia. Con orden a la apertura siguiente, la ▲ sigue en la vela de la señal.
 - **El recuento** junto a la señal: las que han salido desde que empezó el Replay hasta hoy (antes, las de toda la historia, también las futuras).
+
+## §478 · Replay: la orden recién puesta, elegida; flechas, Supr y panel que se mueve
+
+Pedido por Sergi el 29/12. Igual con un valor y con varios (lib/replay/borrador.js: `teclaLinea`, `pasoPrecio`, `sigueElegida`, `lineaDeOrden`).
+
+- Al poner una orden queda ELEGIDA su entrada. ↑ ↓: 0,1 % (Mayús, 1 %) y como poco un céntimo. SUPR: en la entrada cancela la orden; en el stop o
+  el objetivo, quita solo ese. Una orden a mercado también queda elegida (Supr la cancela). Esc o un clic fuera: deja de estarlo.
+- Al mover la ENTRADA (teclas, arrastrando o en su casilla), el stop y el objetivo la acompañan al mismo %. Ej.: 100 / 95 / 110 → entrada a 120:
+  114 / 132. Ya no existe el aviso «no puede pasar al otro lado de su stop».
+- El panel Compra / Venta / ⚙ se ARRASTRA (por ⠿ o por cualquier hueco) y recuerda el sitio (localStorage `replay.panel`); doble clic en ⠿: a su
+  sitio. Se guarda la distancia al borde más cercano: abajo, crece hacia arriba. En la rejilla de varios valores va en la cabecera y no se mueve.

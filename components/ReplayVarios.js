@@ -12,7 +12,7 @@ import { BarraReplay, BotonSalirReplay, VentanaSenal, VentanaCambioVelas, AYUDA_
 import { PanelOperar, PanelGrafico, ResultadosReplay, recuerdaAjustesReplay, textoAjuste } from './PanelReplay'
 import { calcula, cifras, irA, VERSION } from '../lib/replay/motor'
 import { nuevaAccion, configAuto, marcasDe, tradesDe } from '../lib/replay/orden'
-import { FORM_INICIAL, conClic, dobleClic, empiezaMarca, deMercado, redondea, accionMover, anade, ordenDeMarca, quitaOperacion, mueveBorrador, lineasDe, cajasDe } from '../lib/replay/borrador'
+import { FORM_INICIAL, conClic, dobleClic, empiezaMarca, deMercado, redondea, accionMover, anade, ordenDeMarca, quitaOperacion, mueveBorrador, lineasDe, cajasDe, teclaLinea, lineaDeOrden } from '../lib/replay/borrador'
 import { ordenRejilla, conSenalHoy, siguienteSenalVarios, anteriorSenalVarios, aCadaValor, deCadaValor, simbolosSenalVarios, senalesVarios } from '../lib/replay/varios'
 import { entradasYSalidasEstrategia, senalesCondicion, cuantasVan, graficoSenal, marcasSenal, marcasSalida } from '../lib/replay/senales'
 import { senalesConPasos } from '../lib/condiciones/conPasos'
@@ -214,7 +214,7 @@ export default function ReplayVarios({ inicial, cargaVelas, estrategias = [], ti
 
   // Operar (como en el de un valor): marcar con 🎯 o doble clic, lo marcado ES la orden; mover líneas y casillas.
   const limpia = () => { setCaptura(null); setCapturaLinea(null); setForm(f => ({ ...f, mercado: true, entrada: '', stop: '', objetivo: '' })) }
-  const accion = (a) => setEstado(e => ({ ...e, acciones: anade(e.acciones, a) }))
+  const accion = (a) => { setEstado(e => ({ ...e, acciones: anade(e.acciones, a) })); const l = lineaDeOrden(a); if (l) setElegida(l) }   // §478: la orden recién puesta queda elegida
   const pone = (s, f) => { const o = ordenDeMarca(f, ahoraDe(s)); limpia(); if (o.error) { setAviso(o.error); return } setAviso(o.aviso || ''); accion(nuevaAccion(estado, s, o.orden)) }
   const marca = (s, lado) => { if (estado.terminada) return; setCapturaLinea(null); const c = empiezaMarca({ ...form, atrHoy: atrHoyDe(s) }, lado); setForm(c.f); setCaptura({ s, campo: c.captura }) }
   const clic = (s, p) => {
@@ -232,14 +232,17 @@ export default function ReplayVarios({ inicial, cargaVelas, estrategias = [], ti
     if (k.startsWith('bor:')) { if (captura && captura.s === s) setForm(f => mueveBorrador(f, k.slice(4), p, ahoraDe(s))); return }
     if (!fin) { setArrastre({ id: k, precio: p }); return }
     setArrastre(null); mover(k, p) }
-  // Teclas: Esc deja de marcar (o cierra el gráfico ampliado); Enter pone lo marcado; ↑ ↓ mueven la línea elegida (0,1 %; Mayús 1 %).
-  const teclas = useRef({}); teclas.current = { captura, capturaLinea, ampliado, form, elegida, r, estado, pone, limpia, mover }
+  // Teclas: Esc deja de marcar (o cierra el gráfico ampliado); Enter pone lo marcado; ↑ ↓ mueven la línea elegida (0,1 %; Mayús 1 %); Supr la quita (§478).
+  const teclas = useRef({}); teclas.current = { captura, capturaLinea, ampliado, form, elegida, r, estado, pone, limpia, accion, ahoraDe }
   useEffect(() => { const t = (e) => { const k = teclas.current, tag = e.target?.tagName; if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
       if (e.key === 'Escape') { if (k.captura || k.capturaLinea) { e.preventDefault(); k.limpia(); return } if (k.elegida) { setElegida(null); return } if (k.ampliado) setAmpliado(null); return }
       if (e.key === 'Enter' && k.captura && k.form.entrada) { e.preventDefault(); k.pone(k.captura.s, k.form); return }
-      if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && k.elegida && !k.elegida.startsWith('bor:')) { e.preventDefault(); e.stopPropagation()
-        const [que, a, campo] = k.elegida.split(':'); const x = que === 'pos' ? k.r.posiciones[a] : k.r.ordenesVivas.find(o => String(o.id) === a); const v = x && x[campo === 'medio' ? 'precioMedio' : campo]
-        if (v > 0) k.mover(k.elegida, redondea(v * (1 + (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 0.01 : 0.001)))) } }
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
+      if (e.key === 'Delete' && k.captura) { e.preventDefault(); k.limpia(); return }
+      if ((e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'Delete') && k.elegida && !k.elegida.startsWith('bor:')) {
+        const [que, a] = k.elegida.split(':'), s = que === 'pos' ? a : (k.r.ordenesVivas.find(o => String(o.id) === a) || {}).simbolo, c = s ? teclaLinea(k.estado, k.r, k.elegida, e.key, e.shiftKey, k.ahoraDe(s)) : null
+        if (!c) return
+        e.preventDefault(); e.stopPropagation(); setAviso(c.error || ''); if (c.accion) k.accion(c.accion) } }
     window.addEventListener('keydown', t, true); return () => window.removeEventListener('keydown', t, true) }, [])   // eslint-disable-line
 
   // La barra de abajo (la misma del de un valor): avanzar / retroceder por el calendario común y saltar a la señal de cualquier valor.
@@ -285,7 +288,7 @@ export default function ReplayVarios({ inicial, cargaVelas, estrategias = [], ti
         <GraficoValor Grafico={Grafico} simbolo={s} velas={motorVelas[s]} dias={dias[s] || null} estado={estado} r={r} form={form} captura={captura && captura.s === s ? captura.campo : null} campoLinea={capturaLinea ? String(capturaLinea).split(':')[2] : null}
           ahora={ahoraDe(s)} senalDef={senalDef} referencias={referencias} senalS={senales?.[s]} indicadores={indicadores} onIndicadores={onIndicadores} alto={grande ? 600 : R.alto} ver={ver} elegida={elegida}
           onClicPrecio={p => clic(s, p)} onDobleClic={grande ? (p => doble(s, p)) : (() => setAmpliado(s))} onLinea={linea(s)} mini={!grande} />
-        {grande && panel(s, { style: { position: 'absolute', top: 6, right: 72, zIndex: 12 } })}
+        {grande && panel(s, { movil: true, style: { position: 'absolute', top: 6, right: 72, zIndex: 12 } })}
       </div>
     </div>
   }

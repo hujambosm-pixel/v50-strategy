@@ -33,7 +33,7 @@ import { irA as replayIrA, calcula as replayCalcula, cifras as replayCifras } fr
 import { marcasDe as replayMarcas, nuevaAccion as nuevaAccionReplay, tradesDe as tradesReplayDe, configAuto as configAutoReplay } from '../lib/replay/orden'
 import { atr as atrReplayDe } from '../lib/condiciones/indicadores'   // §252: el ATR (14) de hoy, para el stop por ATR del Replay
 import { PanelOperar, recuerdaAjustesReplay, textoAjuste as textoAjusteReplay, PanelGrafico, ResultadosReplay } from '../components/PanelReplay'   // §228: operar en el Replay · §250: panel dentro del gráfico
-import { FORM_INICIAL as FORM_REPLAY, hayBorrador as hayBorradorReplay, conClic as clicBorrador, dobleClic as dobleClicBorrador, empiezaMarca as empiezaMarcaReplay, enCasilla as enCasillaReplay, ladoDe as ladoBorrador, mueveBorrador as mueveBorradorReplay, deMercado as deMercadoReplay, redondea as redondeaReplay, lineasDe as lineasReplayDe, cajasDe as cajasReplayDe, accionMover as accionMoverReplay, anade as anadeAccionReplay, ordenDeMarca as ordenDeMarcaReplay, quitaOperacion as quitaOperacionReplay } from '../lib/replay/borrador'   // §229: marcar en el gráfico
+import { FORM_INICIAL as FORM_REPLAY, hayBorrador as hayBorradorReplay, conClic as clicBorrador, dobleClic as dobleClicBorrador, empiezaMarca as empiezaMarcaReplay, enCasilla as enCasillaReplay, ladoDe as ladoBorrador, mueveBorrador as mueveBorradorReplay, deMercado as deMercadoReplay, redondea as redondeaReplay, lineasDe as lineasReplayDe, cajasDe as cajasReplayDe, accionMover as accionMoverReplay, anade as anadeAccionReplay, ordenDeMarca as ordenDeMarcaReplay, quitaOperacion as quitaOperacionReplay, teclaLinea, pasoPrecio, sigueElegida, lineaDeOrden } from '../lib/replay/borrador'   // §229: marcar en el gráfico
 import { senalesCondicion, entradasYSalidasEstrategia, fechasDeSalto, cuantasVan, siguienteSenal, anteriorSenal, marcasSenal, marcasSalida, simbolosSenal, graficoSenal } from '../lib/replay/senales'   // §231: saltar a la señal
 import { senalesConPasos } from '../lib/condiciones/conPasos'   // §244: la «Condición con pasos» como señal del Replay
 import { textoCortoConPasos } from '../lib/replay/conPasosPantalla'
@@ -59,7 +59,7 @@ import { listasParaBuscar, reglasDeReparto, intervaloDe, DESDE as BUSCAR_DESDE, 
 import { esUniversoBt, cargaUniversoBt, estadoUniversoBt, esUniversoConLista } from '../lib/universoBacktesting'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1550'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1551'.replace('Trading Simulator ','')
 import { curvasVelaAVela, caidaMaxima, caidaCerrada } from '../lib/ddVelaAVela'
 import CaidaCerrada from '../components/CaidaCerrada'
 import { colorSigno, colorWinRate, colorFactor, COLOR_DRAWDOWN, COLOR_OPERACIONES, COLOR_TIEMPO, AYUDA_MAX_DD, STRAT_COMPARE_COLORS } from '../lib/coloresCifras'
@@ -1796,7 +1796,7 @@ export default function Home() {
   // el marcado se cancela. Retroceder también cancela el marcado.
   const accionDeMarcaReplay=(f)=>{ if(!replay||!f.entrada) return null; const c=ordenDeMarcaReplay(f,ahoraReplay)
     if(c.error){ setAvisoLineaReplay(c.error); return null } setAvisoLineaReplay(c.aviso||''); return nuevaAccionReplay(replay,replay.valores[0],c.orden) }
-  const conMarcaReplay=(est)=>{ if(!capturaReplay) return est; const a=formReplay.entrada?accionDeMarcaReplay(formReplay):null; limpiaMarcaReplay()
+  const conMarcaReplay=(est)=>{ if(!capturaReplay) return est; const a=formReplay.entrada?accionDeMarcaReplay(formReplay):null; limpiaMarcaReplay(); if(a) setLineaElegidaReplay(lineaDeOrden(a))
     return a?{...est,acciones:anadeAccionReplay(est.acciones,a)}:est }
   const vaReplay=(n)=>{ if(!replay||replay.terminada) return false
     return avanzaReplay(n>0?conMarcaReplay(replay):(limpiaMarcaReplay(),replay),n) }
@@ -1907,7 +1907,7 @@ export default function Home() {
   const marcasTodasReplay=useMemo(()=>{ const r=resSenalReplay, ent=r&&r.entradas?r.entradas:(Array.isArray(fechasSenalReplay)?fechasSenalReplay:[])
     const m=replay?[...marcasSenal(ent,replay.hoy),...marcasSalida(r&&r.salidas,replay.hoy)]:[]
     return marcasGrafico(m.length?[...marcasReplay,...m].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0):marcasReplay) },[marcasReplay,fechasSenalReplay,resSenalReplay,replay?.hoy])   // eslint-disable-line
-  const accionReplay=(a)=>setReplay(r=>r?{...r,acciones:anadeAccionReplay(r.acciones,a)}:r)
+  const accionReplay=(a)=>{ setReplay(r=>r?{...r,acciones:anadeAccionReplay(r.acciones,a)}:r); const l=lineaDeOrden(a); if(l) setLineaElegidaReplay(l) }   // §478: la orden recién puesta queda elegida
   // §229: 🎯 / doble clic / clics seguidos / arrastrar las líneas.
   const marcaReplay=(lado=null)=>{ if(!replay||replay.terminada) return; setCapturaLineaReplay(null); const c=empiezaMarcaReplay(formReplay,lado); setFormReplay(c.f); setCapturaReplay(c.captura); setAvisoLineaReplay('') }
   const marcaLineaReplay=(id)=>{ if(!replay||replay.terminada) return; if(capturaReplay) limpiaMarcaReplay(); setAvisoLineaReplay(''); setCapturaLineaReplay(id||null) }
@@ -1942,17 +1942,18 @@ export default function Home() {
     return L.map(l=>l.id===lineaElegidaReplay?{...l,grosor:(l.grosor||1)+2,soloEje:true}:{...l,grosor:1,soloEje:true}) },[calcReplay,formReplay,ahoraReplay,replay?.terminada,capturaReplay,vueltaLineasReplay,lineaElegidaReplay])   // eslint-disable-line
   // §236: las cajas como «Posición larga / corta»: cerradas (tenues), posición, órdenes sin ejecutar y la que se marca.
   const cajasReplay=useMemo(()=>replay&&calcReplay?cajasGrafico(cajasReplayDe(calcReplay,replay.valores[0],formReplay,ahoraReplay,replay.hoy,!!replay.terminada,!!capturaReplay)):null,[calcReplay,formReplay,ahoraReplay,replay?.hoy,replay?.terminada,capturaReplay])   // eslint-disable-line
-  // §234: con una línea elegida, ↑ ↓ la mueven un 0,1 % (con Mayús, un 1 %), como las alertas; Esc deja de elegirla.
+  // §234: con una línea elegida, ↑ ↓ la mueven un 0,1 % (con Mayús, un 1 %), como las alertas; Esc deja de elegirla. §478: Supr la quita (en la entrada, cancela la orden).
   useEffect(()=>{ if(!lineaElegidaReplay) return
-    const l=(lineasReplay||[]).find(x=>x.id===lineaElegidaReplay)
-    if(!l||!l.arrastrable){ setLineaElegidaReplay(null); return }
+    const l=(lineasReplay||[]).find(x=>x.id===lineaElegidaReplay), bor=lineaElegidaReplay.startsWith('bor:')
+    if(replay?.terminada||(bor?!l:!sigueElegida(calcReplay,lineaElegidaReplay))){ setLineaElegidaReplay(null); return }
     const t=e=>{ const tag=e.target?.tagName; if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||e.ctrlKey||e.metaKey||e.altKey) return
       if(e.key==='Escape'&&!capturaReplay){ e.preventDefault(); e.stopPropagation(); setLineaElegidaReplay(null); return }
-      if(e.key!=='ArrowUp'&&e.key!=='ArrowDown') return
-      e.preventDefault(); e.stopPropagation()
-      const p=redondeaReplay(l.precio*(1+(e.key==='ArrowUp'?1:-1)*(e.shiftKey?0.01:0.001))); if(!(p>0)||p===l.precio) return
-      if(l.id.startsWith('bor:')) setFormReplay(f=>mueveBorradorReplay(f,l.id.slice(4),p,ahoraReplay)); else moverReplay(l.id,p) }
-    window.addEventListener('keydown',t,true); return ()=>window.removeEventListener('keydown',t,true) },[lineaElegidaReplay,lineasReplay,capturaReplay])   // eslint-disable-line
+      if(e.defaultPrevented||(e.key!=='ArrowUp'&&e.key!=='ArrowDown'&&e.key!=='Delete')) return
+      if(bor){ e.preventDefault(); e.stopPropagation(); if(e.key==='Delete'){ limpiaMarcaReplay(); return }
+        setFormReplay(f=>mueveBorradorReplay(f,l.id.slice(4),pasoPrecio(l.precio,e.key==='ArrowUp',e.shiftKey),ahoraReplay)); return }
+      const c=teclaLinea(replay,calcReplay,lineaElegidaReplay,e.key,e.shiftKey,ahoraReplay); if(!c) return
+      e.preventDefault(); e.stopPropagation(); setAvisoLineaReplay(c.error||''); if(c.accion) accionReplay(c.accion) }
+    window.addEventListener('keydown',t,true); return ()=>window.removeEventListener('keydown',t,true) },[lineaElegidaReplay,lineasReplay,capturaReplay,calcReplay])   // eslint-disable-line
   useEffect(()=>{ if(!capturaReplay) return; const t=e=>{ if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); limpiaMarcaReplay() }
       else if(e.key==='Enter'&&formReplay.entrada){ e.preventDefault(); e.stopPropagation(); terminaMarcaReplay(formReplay) } }
     window.addEventListener('keydown',t,true); return ()=>window.removeEventListener('keydown',t,true) },[capturaReplay,formReplay])   // eslint-disable-line
@@ -4780,7 +4781,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1550</title>
+        <title>Trading Simulator V9.1551</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -4869,7 +4870,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1550
+            <span className="dot"/>Trading Simulator V9.1551
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}
@@ -6274,7 +6275,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
                     })()}
                     <div onMouseDownCapture={e=>{ if(replay&&cfgReplay&&!e.target.closest?.('[data-panel-grafico]')) setCfgReplay(false) }} style={{position:'relative',flex:1,minHeight:0,height:'100%',display:'flex',flexDirection:'column'}}>
                       {/* §250: el panel de operar del Replay, arriba a la derecha del gráfico */}
-                      {replay&&calcReplay&&!chartFullscreen&&<PanelGrafico estado={replay} simbolo={replay.valores[0]} r={calcReplay} ahora={ahoraReplay} total={cifReplay?.final} form={formReplay} captura={capturaReplay==='listo'?null:capturaReplay} capturaLinea={capturaLineaReplay} onMarcar={marcaReplay} onMarcarLinea={marcaLineaReplay} onCancelaMarca={limpiaMarcaReplay} onAccion={accionReplay} formMercado={formMercadoReplay} onMover={moverReplay} arrastre={arrastreReplay} onCfg={v=>setCfgReplay(v)} cfgAbierta={cfgReplay} autoActivo={autoActivoReplay} aviso={avisoLineaReplay} style={{position:'absolute',top:36,right:72,zIndex:12}}/>}
+                      {replay&&calcReplay&&!chartFullscreen&&<PanelGrafico movil estado={replay} simbolo={replay.valores[0]} r={calcReplay} ahora={ahoraReplay} total={cifReplay?.final} form={formReplay} captura={capturaReplay==='listo'?null:capturaReplay} capturaLinea={capturaLineaReplay} onMarcar={marcaReplay} onMarcarLinea={marcaLineaReplay} onCancelaMarca={limpiaMarcaReplay} onAccion={accionReplay} formMercado={formMercadoReplay} onMover={moverReplay} arrastre={arrastreReplay} onCfg={v=>setCfgReplay(v)} cfgAbierta={cfgReplay} autoActivo={autoActivoReplay} aviso={avisoLineaReplay} style={{position:'absolute',top:36,right:72,zIndex:12}}/>}
                       {/* ── Barra de info integrada — una sola fila sobre el gráfico ── */}
                       <div style={{position:'absolute',top:0,left:0,right:0,zIndex:11,height:30,
                         display:'flex',alignItems:'center',gap:5,padding:'0 8px',
@@ -6616,7 +6617,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                       </div>
                       {/* Gráfico */}
                       <div style={{flex:1,minHeight:0,position:'relative'}}>
-                        {replay&&calcReplay&&<PanelGrafico estado={replay} simbolo={replay.valores[0]} r={calcReplay} ahora={ahoraReplay} total={cifReplay?.final} form={formReplay} captura={capturaReplay==='listo'?null:capturaReplay} capturaLinea={capturaLineaReplay} onMarcar={marcaReplay} onMarcarLinea={marcaLineaReplay} onCancelaMarca={limpiaMarcaReplay} onAccion={accionReplay} formMercado={formMercadoReplay} onMover={moverReplay} arrastre={arrastreReplay} onCfg={v=>setCfgReplay(v)} cfgAbierta={cfgReplay} autoActivo={autoActivoReplay} aviso={avisoLineaReplay} style={{position:'absolute',top:6,right:72,zIndex:12}}/>}
+                        {replay&&calcReplay&&<PanelGrafico movil estado={replay} simbolo={replay.valores[0]} r={calcReplay} ahora={ahoraReplay} total={cifReplay?.final} form={formReplay} captura={capturaReplay==='listo'?null:capturaReplay} capturaLinea={capturaLineaReplay} onMarcar={marcaReplay} onMarcarLinea={marcaLineaReplay} onCancelaMarca={limpiaMarcaReplay} onAccion={accionReplay} formMercado={formMercadoReplay} onMover={moverReplay} arrastre={arrastreReplay} onCfg={v=>setCfgReplay(v)} cfgAbierta={cfgReplay} autoActivo={autoActivoReplay} aviso={avisoLineaReplay} style={{position:'absolute',top:6,right:72,zIndex:12}}/>}
                         <CandleChart
                           data={dataGrafico||result.chartData} vistaVivaRef={vistaVivaRef} emaRPeriod={emaR} emaLPeriod={emaL} definition={null} diariasPatrones={diariasPatrones}
                           indicadoresUsuario={indicadores} onIndicadores={ponIndicadores} onConfigurarIndicador={abrirIndicador}

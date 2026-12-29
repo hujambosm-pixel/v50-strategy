@@ -5,7 +5,7 @@
 // Todo sale de lib/replay/motor.js (calcula y cifras); esto solo pinta y avisa (onAccion, onTerminar).
 // §229: el formulario puede venir de fuera (form + onForm, lo lleva pages/index.js para que el gráfico lo rellene con 🎯 / doble clic y
 // arrastrando las líneas); sin ellos, el panel guarda el suyo. §233: sin «Enviar orden» para las de un precio: lo marcado en el gráfico ES la orden.
-import { useState } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import Ayuda from './BuilderAyuda'
 import { compruebaOrden, nuevaAccion, textoOrden, MODOS_REPARTO } from '../lib/replay/orden'
 import { TIPOS_SIGUE, tramoAuto } from '../lib/replay/motor'
@@ -254,8 +254,37 @@ export function lineaAuto(pos, tramo) {
   if (est) return `🤖 Sale con las salidas de la estrategia${sp ? ` (y con ${sp})` : ''}`
   return sp ? `🤖 Sale con el ${sp}` : '🤖 Sin stop ni objetivo: no venderá sola (ponlos en ⚙ o elige «Las salidas de la estrategia»)'
 }
-export function PanelGrafico({ estado, simbolo, r, ahora, total, form, captura = null, capturaLinea = null, onMarcar, onMarcarLinea, onCancelaMarca, onAccion, formMercado, onMover, arrastre = null, onCfg, cfgAbierta = false, aviso = '', style = null, autoActivo = false, compacto = false, cabecera = false, onEditar = null, editando = false, sinBotones = false }) {
+// §478: el panel se arrastra (por ⠿ o por cualquier hueco) y recuerda su sitio en el navegador (replay.panel). Se guarda la distancia al
+// borde más cercano de cada lado: así, si está abajo, crece hacia arriba al poner una orden, y no se sale al cambiar el ancho.
+export function anclaPanel({ x, y, w, h }, W, H) {
+  const X = Math.max(0, Math.min(x, W - w)), Y = Math.max(0, Math.min(y, H - h))
+  return { ...(X + w / 2 <= W / 2 ? { izq: Math.round(X) } : { der: Math.round(W - w - X) }), ...(Y + h / 2 <= H / 2 ? { arr: Math.round(Y) } : { aba: Math.round(H - h - Y) }) }
+}
+export function estiloAncla(a) {
+  if (!a || (a.izq == null) === (a.der == null) || (a.arr == null) === (a.aba == null)) return {}
+  const tope = (n, resto) => `min(${Math.max(0, Number(n) || 0)}px, calc(100% - ${resto}px))`
+  return { left: a.izq != null ? tope(a.izq, 150) : 'auto', right: a.der != null ? tope(a.der, 150) : 'auto', top: a.arr != null ? tope(a.arr, 40) : 'auto', bottom: a.aba != null ? tope(a.aba, 40) : 'auto' }
+}
+const leeAncla = () => { try { return JSON.parse(localStorage.getItem('replay.panel') || 'null') } catch (_) { return null } }
+const NO_ARRASTRA = 'button,input,select,span[title]'
+function useAncla(movil) {
+  const ref = useRef(null), [ancla, setAncla] = useState(null)
+  useEffect(() => { if (movil) setAncla(leeAncla()) }, [movil])
+  const guarda = (a) => { setAncla(a); try { if (a) localStorage.setItem('replay.panel', JSON.stringify(a)); else localStorage.removeItem('replay.panel') } catch (_) {} }
+  const baja = (e) => {
+    const p = ref.current, caja = p?.offsetParent
+    if (!movil || !caja || e.button !== 0 || (e.target.closest(NO_ARRASTRA) && !e.target.closest('[data-mueve-panel]'))) return
+    e.preventDefault()
+    const c = caja.getBoundingClientRect(), b = p.getBoundingClientRect(), dx = e.clientX - b.left, dy = e.clientY - b.top; let ult = null
+    const mueve = (ev) => { ult = anclaPanel({ x: ev.clientX - dx - c.left, y: ev.clientY - dy - c.top, w: b.width, h: b.height }, c.width, c.height); setAncla(ult) }
+    const suelta = () => { window.removeEventListener('pointermove', mueve); window.removeEventListener('pointerup', suelta); window.removeEventListener('pointercancel', suelta); if (ult) guarda(ult) }
+    window.addEventListener('pointermove', mueve); window.addEventListener('pointerup', suelta); window.addEventListener('pointercancel', suelta)
+  }
+  return { ref, estilo: movil ? estiloAncla(ancla) : {}, baja, vuelve: () => guarda(null) }
+}
+export function PanelGrafico({ movil = false, estado, simbolo, r, ahora, total, form, captura = null, capturaLinea = null, onMarcar, onMarcarLinea, onCancelaMarca, onAccion, formMercado, onMover, arrastre = null, onCfg, cfgAbierta = false, aviso = '', style = null, autoActivo = false, compacto = false, cabecera = false, onEditar = null, editando = false, sinBotones = false }) {
   const [error, setError] = useState('')
+  const ancla = useAncla(movil)
   const f = form
   const pos = r.posiciones[simbolo]
   const vivas = (r.ordenesVivas || []).filter(o => o.simbolo === simbolo)
@@ -315,9 +344,10 @@ export function PanelGrafico({ estado, simbolo, r, ahora, total, form, captura =
       </div>)
   }
   return (
-    <div data-panel-grafico="" style={{ background: 'rgba(44,48,59,0.92)', border: `1px solid ${BZ.borde}`, borderRadius: 7, padding: '3px 5px', font: `11px/1.35 ${LETRA}`, color: BZ.texto, maxWidth: 250, boxShadow: '0 4px 14px rgba(0,0,0,0.45)', ...(style || {}) }}
+    <div data-panel-grafico="" style={{ background: 'rgba(44,48,59,0.92)', border: `1px solid ${BZ.borde}`, borderRadius: 7, padding: '3px 5px', font: `11px/1.35 ${LETRA}`, color: BZ.texto, maxWidth: 250, boxShadow: '0 4px 14px rgba(0,0,0,0.45)', ...(style || {}), ...ancla.estilo }} ref={ancla.ref} onPointerDown={ancla.baja}
       onMouseDown={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()} onWheel={e => e.stopPropagation()}>
       {!sinBotones && <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
+        {movil && <span data-mueve-panel="" title="Arrástralo para mover este panel · doble clic: vuelve a su sitio" onDoubleClick={ancla.vuelve} style={{ cursor: 'move', color: BZ.gris, padding: '0 3px', fontSize: 14, userSelect: 'none', touchAction: 'none' }}>⠿</span>}
         {!terminada && !captura && (mercado
           ? <>
             <button data-enviar-orden="1" title={`Compra a mercado ${cuando}, con el stop y el objetivo de ⚙`} style={{ ...btn(), padding: '2px 8px', background: 'rgba(63,185,80,0.25)', borderColor: BZ.verde, fontWeight: 600 }} onClick={() => envia(1)}>Compra</button>
