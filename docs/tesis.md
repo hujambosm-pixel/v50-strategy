@@ -115,7 +115,7 @@ texto con visor a pantalla completa, más un botón para leerlos al lado del tex
 - **El tipo sale de la extensión**, no de lo que diga el navegador (en Windows, un csv puede llegar como Excel y un docx, vacío).
 - **El límite de 1 GB lo cuenta la pantalla** (`espacioUsado` + `cabe`), no la base: protege de llenar el espacio sin querer, no de alguien que
   use la API a mano con su propia cuenta. El de 50 MB sí lo imponen el bucket y la tabla.
-- **Copias**: `npm run backup` copia la tabla (descubre todas las de `public`), pero NO los archivos del bucket.
+- **Copias**: `npm run backup` copia la tabla (descubre todas las de `public`), pero NO los archivos del bucket. La copia diaria sí los lleva, y «Restaurar copia» repone sus permisos (builder.md §471).
 
 ### Imágenes dentro del texto
 

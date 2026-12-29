@@ -16,7 +16,7 @@
 // QUÉ SE RESTAURA (y qué no): todo el esquema public (estructura, datos, permisos, políticas,
 // funciones, disparadores y el disparador de eventos ensure_rls, §129), los datos de auth.users y
 // auth.identities (tu usuario y tu contraseña) y de storage.buckets y storage.objects (las filas de los
-// archivos), y los archivos subidos (carpeta almacenamiento). NO se tocan las piezas internas de
+// archivos), los permisos de esos archivos (§471) y los archivos subidos (carpeta almacenamiento). NO se tocan las piezas internas de
 // Supabase (sus esquemas, extensiones, migraciones), que crea el propio Supabase al arrancar. Las
 // sesiones abiertas se borran: hay que volver a iniciar sesión en la app.
 //
@@ -32,6 +32,10 @@ const C = require('./comun');
 const BASE_PRUEBA = 'restauracion_prueba';
 // Datos de fuera de public que se restauran (el resto de auth y storage es de Supabase).
 const DATOS_FUERA = ['auth.users', 'auth.identities', 'storage.buckets', 'storage.objects'];
+// Los permisos de los archivos de las tesis son políticas de storage.objects: ni son de public ni datos, así que
+// no salen del volcado. Se reponen siempre con su SQL (§471); sin ellos, los archivos ni se ven ni se suben.
+const SQL_PERMISOS_ARCHIVOS = path.join(C.REPO, 'sql', 'tesis_archivos_permisos.sql');
+const PERMISOS_ARCHIVOS = 'tesis_archivos_borrar:DELETE,tesis_archivos_leer:SELECT,tesis_archivos_subir:INSERT';
 
 const fb = (f) => (f || '').split('-').reverse().join('/'); // 2026-11-12 → 12/11/2026
 const miles = (n) => n.toLocaleString('es-ES');
@@ -60,6 +64,11 @@ function recuento(db) {
     out[t] = Number(n);
   }
   return out;
+}
+
+function compruebaPermisosArchivos(db) {
+  const hay = psql(db, "SELECT string_agg(policyname || ':' || cmd, ',' ORDER BY policyname) FROM pg_policies WHERE schemaname = 'storage' AND tablename = 'objects' AND policyname LIKE 'tesis_archivos_%'");
+  if (hay !== PERMISOS_ARCHIVOS) throw fallo(`faltan permisos de los archivos de las tesis (hay: ${hay || 'ninguno'}): no se podrían ver ni subir`);
 }
 
 // Compara filas con el manifiesto; «tablas» = cuáles mirar.
@@ -175,7 +184,7 @@ function procedimiento(db, dumpEnContenedor) {
   try {
     fs.writeFileSync(path.join(tmpHost, 'lista.txt'), lista.join('\n') + '\n');
     fs.writeFileSync(path.join(tmpHost, 'previo.sql'), SQL_PREVIO);
-    fs.writeFileSync(path.join(tmpHost, 'final.sql'), sqlEnsureRls(toc.salida, dumpEnContenedor));
+    fs.writeFileSync(path.join(tmpHost, 'final.sql'), sqlEnsureRls(toc.salida, dumpEnContenedor) + '\n' + fs.readFileSync(SQL_PERMISOS_ARCHIVOS, 'utf8'));
     for (const n of ['lista.txt', 'previo.sql', 'final.sql']) {
       const cp = C.docker(['cp', path.join(tmpHost, n), `${C.CONT_DB}:${pre}_${n}`]);
       if (cp.codigo !== 0) throw fallo(`docker cp falló: ${cp.error.trim()}`);
@@ -238,13 +247,14 @@ async function prueba(carpeta, manifiesto) {
     const malas2 = comparaFilas(manifiesto.filas, filas2, tablas);
     if (malas2.length) throw fallo(`tras «Restaurar», las filas NO cuadran: ${malas2.join('; ')}`);
     if (psql(BASE_PRUEBA, "SELECT count(*) FROM pg_event_trigger WHERE evtname = 'ensure_rls' AND evtenabled = 'O'") !== '1') throw fallo('tras «Restaurar», falta el disparador ensure_rls');
+    compruebaPermisosArchivos(BASE_PRUEBA);
     const despues = estructuraPublic(BASE_PRUEBA);
     if (antes !== despues) {
       const a = antes.split('\n'); const d = despues.split('\n');
       const i = a.findIndex((l, k) => l !== d[k]);
       throw fallo(`tras «Restaurar», la estructura de public cambia (línea ${i + 1}: «${a[i]}» → «${d[i]}»)`);
     }
-    paso(`   ✓ ${n} piezas recuperadas; ${tablas.length} tablas con las filas del manifiesto y la estructura de public idéntica`);
+    paso(`   ✓ ${n} piezas recuperadas; ${tablas.length} tablas con las filas del manifiesto y la estructura de public idéntica; permisos de los archivos de las tesis, puestos`);
     // Informativo: ¿la estructura restaurada es la de tu base de ahora? (si cambió algo después de la
     // copia, es normal que no).
     const ahora = estructuraPublic('postgres');
@@ -310,6 +320,7 @@ async function deVerdad(carpeta, manifiesto) {
   const tablas = [...tablasPublic(manifiesto), ...DATOS_FUERA];
   const malas = comparaFilas(manifiesto.filas, filas, tablas);
   if (malas.length) throw fallo(`restaurada, pero las filas NO cuadran con la copia: ${malas.join('; ')}.${antes ? ` Tienes cómo estaba en ${antes}` : ''}`);
+  compruebaPermisosArchivos('postgres');
   C.anotaRegistro(C.RAIZ_COPIAS, `RESTAURADA la copia ${carpeta} (${tablas.length} tablas iguales al manifiesto); ${antes ? `antes, en ${antes}` : 'la base estaba vacía'}`);
   return { tablas: tablas.length, antes };
 }

@@ -5321,3 +5321,13 @@ el stop del patrón no están aquí porque ya son stops de «Protección». «Al
 La alerta de salida avisa al poner o subir la orden (`senalVenta.tipo = 'orden'`) y al vender. Las órdenes de venta no cuentan en el embudo de señales.
 **Ninguna cifra cambia** en lo guardado. Prueba: scripts/comprobaciones/como-vendo.js (con la condición «cierra bajo la EMA», las mismas operaciones que el
 stop `emaMinimo`).
+
+## §471 · «Restaurar copia» repone los permisos de los archivos de las tesis
+
+Desde la restauración en el PC nuevo (09/12/2026) no se podía ver ni subir ninguna imagen ni adjunto de las tesis («new row violates row-level security
+policy», HTTP 400). Las tres políticas del bucket `tesis-archivos` son de `storage.objects`, y `restaurar.js` solo recupera de storage las FILAS.
+
+- Repuestas con `sql/tesis_archivos_permisos.sql` (las mismas de `sql/tesis_adjuntos.sql`; se puede repetir; lleva su reversión).
+- `restaurar.js` lanza ese mismo SQL al final de la restauración, en la misma transacción, vengan o no en la copia, y falla con un aviso claro si al acabar
+  no están las tres. `--prueba` también lo comprueba.
+- Si se añade otra política a `storage` o `auth`, hay que ponerla en ese SQL: del volcado no sale.
