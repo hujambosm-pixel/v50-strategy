@@ -22,7 +22,7 @@ import { normalizaPeriodo, velasCalentamiento, recortaConCalentamiento, recortaI
 import { COMISIONES_CERO, comisionDe, netoDeOperacion, normalizaComisiones,
          sinComisiones } from '../../lib/comisiones'
 import { admiteEntrada, bhUniverso } from '../../lib/universoDinamico'
-import { buildAlignedCloses, buildAlignedWeekly } from '../../lib/alineaSeries'
+import { buildAlignedCloses } from '../../lib/alineaSeries'
 import { usaFuerzaRelativa, percentilesParaBarras } from '../../lib/fuerzaRelativa'
 import { proveedorFuerzaRelativa } from '../../lib/fuerzaRelativaServidor'
 import { fuenteDeFila, esFuenteEditor, runDeEditor, tickersReferencia } from '../../lib/editor/fuente'
@@ -33,10 +33,10 @@ import { filaDelBuscador, filaDeMantener } from '../../lib/buscadorServidor'
 const SUPA_URL = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL
 const SUPA_KEY = process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 
-// calcEMA: la de lib/backtester.js (aquí había una copia idéntica); buildAlignedCloses y buildAlignedWeekly: lib/alineaSeries.js
+// calcEMA: la de lib/backtester.js (aquí había una copia idéntica); buildAlignedCloses: lib/alineaSeries.js
 // (V9.1008). Se siguen exportando desde aquí, que es de donde los importa pages/api/asset-detail.js.
 export const calcEMA = _libEMA
-export { buildAlignedCloses, buildAlignedWeekly }
+export { buildAlignedCloses }
 
 // ── Rebuild compound capitalTras after filtering trades ──
 // Se llama SOLO cuando un filtro de mercado ha eliminado operaciones, para recomponer la cadena
@@ -1944,7 +1944,7 @@ async function handlePortfolioMode(req, res) {
     //     `filtrosLista` y `anyFiltroOn` se calculan en el paso 2: sus periodos cuentan para el
     //     calentamiento, asi que hay que conocerlos antes de descargar.
     const semanalPorSimbolo = {}   // ticker → serie semanal, solo si algún filtro de activo la pide
-    const sinSerieSemanal = []     // tickers cuya serie semanal falló → operan sin ese filtro
+    const sinSerieSemanal = []     // tickers cuya serie semanal falló → el filtro no les deja comprar
     if (anyFiltroOn) {
       // Descargar UNA vez las series externas que piden los filtros de ámbito mercado. Los de
       // ámbito activo en DIARIO se evalúan sobre ar.data y no añaden ninguna petición.
@@ -1969,7 +1969,7 @@ async function handlePortfolioMode(req, res) {
           await Promise.all(chunk.map(async ticker => {
             const r = await fetchData(ticker, cfg.years ?? 5, cfg.fromDate ?? null, cfg.toDate ?? null, '1wk', _cal)
             if (r?.length) semanalPorSimbolo[ticker] = r
-            else sinSerieSemanal.push(ticker)   // fail-open: opera sin filtro, pero se avisa
+            else sinSerieSemanal.push(ticker)   // sin dato no se compra (§473), y se avisa
           }))
           if (i + BATCH < tickersEnBacktest.length) await pausaSiYahoo(_ya)
         }
@@ -1985,11 +1985,8 @@ async function handlePortfolioMode(req, res) {
         // primer dia del periodo, y asi la regla del «cierre anterior» tiene un cierre anterior de
         // verdad el primer dia, en vez de caer en el fail-open de la primera vela.
         const assetDates = (ar.dataCal ?? ar.data).map(d => d.date)
-        const alineado = (src, semanal, periodo) => semanal
-          ? buildAlignedWeekly(src, assetDates, periodo)
-          : (() => { const closes = buildAlignedCloses(src, assetDates); return { closes, ema: calcEMA(closes, periodo) } })()
         const filtroActivoMap = construirFiltroActivoMap(filtrosLista, {
-          assetBars: ar.dataCal ?? ar.data, assetDates, alineado,
+          assetBars: ar.dataCal ?? ar.data, assetDates,
           // Aquí ar.symbol es el símbolo SINTÉTICO (`ticker#orden`); el real es _realSymbol.
           assetSymbol: ar._realSymbol ?? ar.symbol,
           assetInterval: assetInterval === '1wk' ? 'semanal' : 'diario',
@@ -2115,7 +2112,7 @@ async function handlePortfolioMode(req, res) {
       cesiones: undefined,
       sp500BHCurve,
       // Solo presente si hay algo que avisar: símbolos cuya serie semanal no se pudo descargar y
-      // que por tanto operaron SIN el filtro de activo en semanal (fail-open silencioso de otro modo).
+      // que por tanto no compraron: el filtro de activo en semanal no se pudo mirar (§473).
       ...(sinSerieSemanal.length ? { avisosFiltros: { sinSerieSemanal } } : {}),
       // Solo presente si algo no cubre el periodo pedido: activos cortos y/o recorte del modo rango.
       ...(cobertura.avisos ? { avisosHistorico: cobertura.avisos } : {}),
@@ -2314,7 +2311,7 @@ async function handlerMultibacktest(req, res) {
     // calentamiento, asi que hay que conocerlos antes de pedir las velas.
     const filterAuxData = {} // key: `${ticker}:${iv}` → data
     const semanalPorSimbolo = {}   // símbolo → serie semanal, solo si algún filtro de activo la pide
-    const sinSerieSemanal = []     // símbolos cuya serie semanal falló → operan sin ese filtro
+    const sinSerieSemanal = []     // símbolos cuya serie semanal falló → el filtro no les deja comprar
     if (anyFiltroOn) {
       const filterFetchJobs = []
       // Solo las series externas de los filtros de ámbito mercado; los de ámbito activo en DIARIO
@@ -2342,7 +2339,7 @@ async function handlerMultibacktest(req, res) {
           await Promise.all(chunk.map(async sym => {
             const r = await fetchData(sym, cfg.years ?? 5, cfg.fromDate ?? null, cfg.toDate ?? null, '1wk', _cal)
             if (r?.length) semanalPorSimbolo[sym] = r
-            else sinSerieSemanal.push(sym)   // fail-open: opera sin filtro, pero se avisa
+            else sinSerieSemanal.push(sym)   // sin dato no se compra (§473), y se avisa
           }))
           if (i + BATCH < simbolosConDatos.length) await pausaSiYahoo(_ya)
         }
@@ -2403,12 +2400,9 @@ async function handlerMultibacktest(req, res) {
         const resolveFilterData = (ticker, iv) =>
           (ticker === '^GSPC' && iv !== '1wk') ? sp500Data : (filterAuxData[`${ticker}:${iv}`] ?? sp500Data)
 
-        const alineado = (src, semanal, periodo) => semanal
-          ? buildAlignedWeekly(src, assetDates, periodo)
-          : (() => { const closes = buildAlignedCloses(src, assetDates); return { closes, ema: calcEMA(closes, periodo) } })()
 
         const filtroActivoMap = construirFiltroActivoMap(filtrosLista, {
-          assetBars: ar.dataCal ?? ar.data, assetDates, alineado,
+          assetBars: ar.dataCal ?? ar.data, assetDates,
           assetSymbol: ar.symbol,
           assetInterval: assetInterval === '1wk' ? 'semanal' : 'diario',
           resolveMercado: (ticker, semanal) => resolveFilterData(ticker, semanal ? '1wk' : '1d'),
@@ -2605,7 +2599,7 @@ async function handlerMultibacktest(req, res) {
       cesiones: undefined,
       sp500BHCurve,
       // Solo presente si hay algo que avisar: símbolos cuya serie semanal no se pudo descargar y
-      // que por tanto operaron SIN el filtro de activo en semanal (fail-open silencioso de otro modo).
+      // que por tanto no compraron: el filtro de activo en semanal no se pudo mirar (§473).
       ...(sinSerieSemanal.length ? { avisosFiltros: { sinSerieSemanal } } : {}),
       // Solo presente si algo no cubre el periodo pedido: activos cortos y/o recorte del modo rango.
       ...(cobertura.avisos ? { avisosHistorico: cobertura.avisos } : {}),

@@ -325,6 +325,8 @@ condiciones que guarda el navegador (localStorage) no se han podido revisar. Los
 siguen con su código (no estaban mal). Siguiente: el 11, el editor visual. Se añade al final el 12: fuerza relativa por percentil (§3.1),
 mediano, cuando se decidan sus tres puntos.
 
+> §473 de docs/builder.md (29/12/2026): el cálculo 1 de los filtros ya no existe; el 2 es el único. Lo que sigue es historia.
+
 **Cierre del plan (V9.1029, 21/10/2026)**: hechos los commits 0–12 (el 11, el editor visual, en E1–E11 de
 docs/editor-visual.md) y la referencia en la cartera (V9.1018). Lo que faltaba de la decisión 4 era la versión del cálculo
 de los filtros del backtest: el commit 9 (V9.1009) solo llevó al catálogo su variante heredada. En V9.1029 cada filtro

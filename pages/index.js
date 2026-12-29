@@ -58,7 +58,7 @@ import { listasParaBuscar, reglasDeReparto, intervaloDe, DESDE as BUSCAR_DESDE, 
 import { esUniversoBt, cargaUniversoBt, estadoUniversoBt, esUniversoConLista } from '../lib/universoBacktesting'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1545'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1546'.replace('Trading Simulator ','')
 import { curvasVelaAVela, caidaMaxima, caidaCerrada } from '../lib/ddVelaAVela'
 import CaidaCerrada from '../components/CaidaCerrada'
 import { colorSigno, colorWinRate, colorFactor, COLOR_DRAWDOWN, COLOR_OPERACIONES, COLOR_TIEMPO, AYUDA_MAX_DD, STRAT_COMPARE_COLORS } from '../lib/coloresCifras'
@@ -646,7 +646,7 @@ export default function Home() {
   // Se auto-despliega solo el ámbito que traiga filtros activos de otra sesión: así no pasan
   // desapercibidos bajo una cabecera plegada. Con los defaults de fábrica siguen colapsados.
   const [result,setResult]=useState(null),[loading,setLoading]=useState(false),[error,setError]=useState(null)
-  // Símbolos que operaron SIN los filtros de ámbito activo porque su serie semanal no se pudo
+  // Símbolos que no compraron por los filtros de ámbito activo porque su serie semanal no se pudo
   // descargar. El backend lo manda en avisosFiltros y OMITE el campo cuando no hay nada que avisar,
   // así que no hace falta estado propio ni limpiarlo: se deriva de la respuesta vigente y desaparece
   // solo en cuanto llega una sin avisos.
@@ -4779,7 +4779,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1545</title>
+        <title>Trading Simulator V9.1546</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -4868,7 +4868,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1545
+            <span className="dot"/>Trading Simulator V9.1546
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}

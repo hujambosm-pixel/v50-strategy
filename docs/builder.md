@@ -5348,3 +5348,21 @@ Antes, desde «Validar», el plan salía sin lista, con máx. 4 posiciones y ord
 
 **Ninguna cifra cambia.** Pruebas: scripts/comprobaciones/validar.js. Contraste en la app (fuerza de seis meses, Nasdaq-100, 5 posiciones): «Validar», con 0,36 € por
 compra, 40,45 % y −39,63 %; el plan que sale del botón, sin comisión ni impuestos, 40,45 % y −39,63 %. Con los del plan (0,1 % y España), 35,4 %.
+
+## §473 · Fuera el «cálculo 1» de los filtros del Backtesting
+
+Los filtros del panel (Backtesting) y del botón ⚙ del gráfico tenían dos cálculos, C1 y C2. Queda uno, el que era C2, sin botones; el campo `calculo` de los
+filtros guardados en el navegador se ignora. Ningún plan, estrategia ni alerta de la base los usaba.
+
+- **Sin dato, no se compra.** El C1 dejaba comprar mientras la media no existía. Ejemplo: META cotiza desde mayo de 2012; con «valor > EMA 200» semanal, en
+  febrero de 2016 no tenía 200 semanas y el C1 la compraba. Vale también si no se pueden descargar las velas del filtro (antes operaba sin él): se avisa.
+- **El índice, con toda su historia.** El C1 calculaba la media del S&P solo desde el primer día del valor.
+- Comparaciones estrictas (>, no ≥).
+- En «un valor» (gráfico de la Watchlist, `lib/backtestActivo.js`) las series de los filtros llevan su propio calentamiento, como en el Backtesting: antes el
+  índice se recortaba al primer día del valor y las semanas se pedían cortas. Con «sin dato, no se compra» habría bloqueado compras válidas.
+
+La carga de velas anteriores al periodo (para que las medias lleguen dibujadas el primer día) no cambia.
+
+**Cifras** (lista Degiro, 2016–2025; 7 filtros × 8 estrategias): iguales en 55 de 56, R3 incluida (21.769,29 €); «23 EMA20 breakouts» con S&P y valor > EMA 200,
+84.091 → 78.935 €. En empresas jóvenes cambia más: cruce de EMA 20 con S&P > EMA 200, 31.508 → 24.506 €. Medido con bocetos/estudio-sistemas/c1-c2.js.
+Prueba: scripts/comprobaciones/filtros-backtest.js.

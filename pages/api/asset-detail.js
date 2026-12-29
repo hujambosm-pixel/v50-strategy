@@ -8,7 +8,7 @@
 // REGLA: este endpoint NO reimplementa el motor. Importa de multibacktest.js las mismas funciones que usa
 // el backtest —la descarga, el sandbox y los alineados—, de modo que no puede divergir de él. Si el motor
 // cambia, cambia para los dos a la vez.
-import { fetchData, fetchDataConMotivo, runCodeJsAsset, buildAlignedCloses, buildAlignedWeekly, calcEMA } from './multibacktest'
+import { fetchData, fetchDataConMotivo, runCodeJsAsset } from './multibacktest'
 import { usaFuerzaRelativa, percentilesParaBarras } from '../../lib/fuerzaRelativa'
 import { proveedorFuerzaRelativa } from '../../lib/fuerzaRelativaServidor'
 import { fuenteDeFila, tickersReferencia } from '../../lib/editor/fuente'
@@ -223,11 +223,8 @@ async function handlerAssetDetail(req, res) {
       }
       const resolveFilterData = (ticker, iv) =>
         (ticker === '^GSPC' && iv !== '1wk') ? sp500Data : (filterAuxData[`${ticker}:${iv}`] ?? sp500Data)
-      const alineado = (src, semanal, periodo) => semanal
-        ? buildAlignedWeekly(src, assetDates, periodo)
-        : (() => { const closes = buildAlignedCloses(src, assetDates); return { closes, ema: calcEMA(closes, periodo) } })()
       const optsFiltro = {
-        assetBars: barrasConCal, assetDates, alineado,
+        assetBars: barrasConCal, assetDates,
         assetSymbol: symbol,
         assetInterval: esSemanal ? 'semanal' : 'diario',
         resolveMercado: (ticker, semanal) => resolveFilterData(ticker, semanal ? '1wk' : '1d'),

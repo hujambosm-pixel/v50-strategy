@@ -349,7 +349,7 @@ async function handlerDatos(req, res) {
       trades,
       filterZones: anyFiltroOn ? filterZonesFromFiltros : marcasDelPeriodo(rawFilterZones, desde, hasta),
       // Solo presente si hay algo que avisar: símbolos cuya serie semanal no se pudo descargar y
-      // que por tanto operaron SIN el filtro de activo en semanal (fail-open silencioso de otro modo).
+      // que por tanto no compraron: el filtro de activo en semanal no se pudo mirar (§473).
       ...(sinSerieSemanal.length ? { avisosFiltros: { sinSerieSemanal } } : {}),
       ...(avisoFuerzaRelativa ? { avisoFuerzaRelativa } : {}),
       // Del PERIODO: la estrategia tambien ha mirado las velas de calentamiento, y sus cruces y

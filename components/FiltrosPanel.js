@@ -1,10 +1,7 @@
 import { T } from '../lib/tono'   // §435: el tono claro
 import { useState, useRef, useEffect } from 'react'
 import { MONO } from '../lib/utils'
-import { FILTROS_CATALOGO, defDe, nuevoFiltro, filtrosDe, cuentaActivos, tiposDisponibles, CALCULOS_FILTRO } from '../lib/filtros'
-
-// El cálculo del filtro (V9.1029): el 1 (heredado, el de siempre) o el 2 (las reglas del catálogo). Ver lib/filtros.js.
-const AYUDA_CALCULO = `Cálculo del filtro.\n\nC1 — ${CALCULOS_FILTRO[1]}: el de siempre; con él se hicieron todos los backtests guardados.\n\nC2 — ${CALCULOS_FILTRO[2]}: mientras el indicador no tiene valor (calentamiento) el filtro NO deja entrar, compara con «>» y la media se calcula en las velas del propio ticker y se usa el último valor ya cerrado. Puede dar resultados algo distintos.`
+import { FILTROS_CATALOGO, defDe, nuevoFiltro, filtrosDe, cuentaActivos, tiposDisponibles } from '../lib/filtros'
 
 // Cómo encaja la sección en su panel. Son las únicas diferencias reales entre los dos sitios donde
 // se pinta: en el panel de estrategias el contenedor cierra la sección con su propio borde y la
@@ -111,15 +108,15 @@ export default function FiltrosPanel({ ambito, titulo, filtros, setFiltros, open
   const onCnt = cuentaActivos(filtros, ambito)
   const anyOn = onCnt > 0
   const puedeAnadir = tiposDisponibles(filtros, ambito)
-  // Símbolos que operaron SIN los filtros de este ámbito porque no se pudo descargar su serie
-  // semanal. Es un fail-open: el backtest salió, pero para ellos el filtro no existió. Se avisa
+  // Símbolos que NO compraron porque no se pudo descargar su serie
+  // semanal: sin ella el filtro no se puede mirar y no deja comprar (§473). Se avisa
   // también en la CABECERA porque la sección puede estar plegada, que es justo cuando pasaría
   // desapercibido.
   const avisoSims = Array.isArray(aviso) ? aviso : []
   const avisoTexto = avisoSims.length
     ? `${avisoSims.slice(0, 3).join(', ')}${avisoSims.length > 3 ? ` y ${avisoSims.length - 3} más` : ''}`
     : ''
-  const avisoTitle = `No se pudo descargar la serie semanal de ${avisoSims.length === 1 ? 'este símbolo' : 'estos símbolos'}, así que operaron SIN los filtros de este ámbito:\n\n${avisoSims.join(', ')}\n\nEl resto de activos sí los aplicó. Vuelve a ejecutar para reintentar la descarga.`
+  const avisoTitle = `No se pudo descargar la serie semanal de ${avisoSims.length === 1 ? 'este símbolo' : 'estos símbolos'}, así que el filtro no se pudo mirar y no compraron nada:\n\n${avisoSims.join(', ')}\n\nEl resto de activos sí los aplicó. Vuelve a ejecutar para reintentar la descarga.`
 
   // Desplegable de añadir — mismo patrón que el "+ Añadir a lista" de WatchlistManager
   const [addOpen, setAddOpen] = useState(false)
@@ -143,8 +140,6 @@ export default function FiltrosPanel({ ambito, titulo, filtros, setFiltros, open
   const toggle = (id) => setFiltros(p => (p || []).map(f => f.id === id ? { ...f, activo: !f.activo } : f))
   const setParam = (id, campo, val) => setFiltros(p => (p || []).map(f =>
     f.id === id ? { ...f, params: { ...conDefaults(f), [campo]: val } } : f))
-  // Cambiar de cálculo: con el 1 se quita el campo (el filtro queda exactamente como los de siempre).
-  const setCalculo = (id, c) => setFiltros(p => (p || []).map(f => { if (f.id !== id) return f; const { calculo: _c, ...resto } = f; return c === 2 ? { ...resto, calculo: 2 } : resto }))
 
   return (
     <div style={V.wrap}>
@@ -243,10 +238,6 @@ export default function FiltrosPanel({ ambito, titulo, filtros, setFiltros, open
                              style={{...fInp,width:c.ancho}}/>}
                       </span>
                     ))}
-                    <span style={{display:'inline-flex',alignItems:'center',gap:3,flexShrink:0}} title={AYUDA_CALCULO}>
-                      <button style={ivBtn(f.calculo!==2,false,false)} onClick={()=>setCalculo(f.id,1)}>C1</button>
-                      <button style={ivBtn(f.calculo===2,true,false)} onClick={()=>setCalculo(f.id,2)}>C2</button>
-                    </span>
                     {def.intervaloConfigurable&&(
                       /* Con la estrategia en semanal el intervalo se muestra en S y bloqueado, pero
                          NO se escribe en el estado: así, al volver a diario, cada filtro recupera el
@@ -267,7 +258,7 @@ export default function FiltrosPanel({ ambito, titulo, filtros, setFiltros, open
 
           {avisoSims.length>0&&<div title={avisoTitle}
             style={{fontFamily:MONO,fontSize:9,color:'#ffd166',lineHeight:1.4,marginTop:1,cursor:'help'}}>
-            ⚠ {avisoTexto} {avisoSims.length===1?'operó':'operaron'} sin este filtro: no se pudo descargar su serie semanal.
+            ⚠ {avisoTexto} no {avisoSims.length===1?'compró':'compraron'}: no se pudo descargar su serie semanal para mirar el filtro.
           </div>}
 
         </div>
