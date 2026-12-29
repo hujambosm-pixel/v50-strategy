@@ -68,6 +68,33 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
     BD['buyhold|vista:0'] = { ...BD['buyhold|vista:0'], r: [9, 9, 9] }
     const c6 = await monta({ estrategias: [e1, e2, bh], estrategiaId: 'e2', onPaso3: (...x) => us.push(x) }); await espera(() => c6.conAtributo('data-lista-validar', 'vista:7').length); D.pulsa(c6.conAtributo('data-lista-validar', 'vista:7')[0]); await espera(() => /vista:7 ·/.test(c6.conAtributo('data-detalle-buscador')[0].textContent) && c6.conAtributo('data-usar-lista').length)
     ok(c6.conAtributo('data-conclusion')[0].getAttribute('data-conclusion') === 'mant', 'la conclusión: mejor mantén la lista'); D.pulsa(c6.conAtributo('data-usar-lista')[0]); ok(JSON.stringify(us) === '[["bh",{"nuevo":true,"lista":"vista:7"}]]', '«Mantener esta lista en un plan»: plan nuevo con «Buy&Hold» y esa vista') }
+  // §472: «Usar en un plan» con la lista, las posiciones y el criterio de «Validar», y otro número de posiciones sin pisar las de siempre
+  { const { mergeLista, validaLista } = require(R + '/lib/planes/lista.js'), { leerCombinaciones } = require(R + '/lib/combinaciones.js'), us = [], u = () => us[us.length - 1]
+    const l5 = mergeLista(B.listaParaPlan({ universo: 'vista:7' }, 5)), r5 = B.reglasDeReparto(5), tuya = mergeLista(B.listaParaPlan({ universo: 'manual', simbolos: ['AAA', 'BBB'] }, 3)), entera = B.listaParaPlan({ universo: 'ndx_todo' })
+    ok(l5.universo === 'vista:7' && l5.modo === 'concentrado' && Object.keys(r5).every(k => l5[k] === r5[k]) && l5.momentumN === 120 && l5.prioridad === 'momentum' && !validaLista(l5).length, 'la lista del plan lleva el MISMO reparto que «Validar» (concentrado, 5, momentum 120, desempate)')
+    ok(tuya.simbolos.join() === 'AAA,BBB' && tuya.maxPosiciones === 3 && JSON.stringify(entera) === '{"universo":"ndx_todo","modo":"concentrado"}', 'una lista tuya va con sus valores; «Buy&Hold», con la lista entera y sin posiciones')
+    ok(B.claveDe('e1', 'vista:7') === 'e1|vista:7' && B.claveDe('e1', 'vista:7', 5) === 'e1|vista:7|5' && !B.esVariante('e1|vista:7') && B.esVariante('e1|vista:7|5'), 'las claves de siempre no cambian; con otras posiciones, aparte')
+    const c7 = await monta({ onPaso3: (...x) => us.push(x) }); await espera(() => c7.conAtributo('data-lista-validar').length === 2 && !c7.conAtributo('data-boton', 'usar-en-plan')[0].disabled)
+    D.pulsa(c7.conAtributo('data-lista-validar', 'vista:7')[0]); await espera(() => c7.conAtributo('data-lista-validar', 'vista:7')[0].getAttribute('aria-selected') === 'true'); D.pulsa(c7.conAtributo('data-boton', 'usar-en-plan')[0]); await espera(() => us.length)
+    ok(u()[0] === 'e1' && u()[1].nuevo === true && u()[1].lista.universo === 'vista:7' && u()[1].lista.maxPosiciones === 10 && /Vista «W» · 10 posiciones/.test(c7.conAtributo('data-boton', 'usar-en-plan')[0].getAttribute('title')), '«Usar en un plan» lleva la lista de la fila elegida y las 10 posiciones, y lo dice')
+    const antes10 = JSON.stringify(BD['e1|ndx_todo']), nP7 = pedidas.length; D.escribe(c7.conAtributo('data-posiciones-validar')[0], '5'); await espera(() => c7.conAtributo('data-sin-calcular').length === 2)
+    ok(!c7.conAtributo('data-lista-validar').length && !c7.conAtributo('data-antigua').length && pedidas.length === nP7 && c7.conAtributo('data-posiciones-hechas').map(x => x.textContent).join() === '10', 'con 5 posiciones: todo «Sin calcular», no se calcula solo y se puede volver a las 10')
+    ok(/Vista «W» · 5 posiciones/.test(c7.conAtributo('data-boton', 'usar-en-plan')[0].getAttribute('title')), 'aunque con 5 no haya nada calculado, «Usar en un plan» sigue llevando la lista que estaba elegida')
+    D.pulsa(c7.conAtributo('data-calcular-una', 'ndx_todo')[0]); await espera(() => BD['e1|ndx_todo|5'] && !c7.conAtributo('data-parar').length); const pe = pedidas[pedidas.length - 1][1]
+    ok(pe.cfg.sizeRules.maxPosiciones === 5 && pe.buscador.semilla === 'e1|ndx_todo' && BD['e1|ndx_todo|5'].ajustes.posiciones === 5 && JSON.stringify(BD['e1|ndx_todo']) === antes10, 'calcula con 5, lo guarda aparte y las cifras de 10 siguen igual')
+    ok(pedidas.length === nP7 + 1, 'mantener la lista no depende de las posiciones: no se repite')
+    await espera(() => c7.conAtributo('data-lista-validar', 'ndx_todo').length); D.pulsa(c7.conAtributo('data-boton', 'usar-en-plan')[0]); await espera(() => us.length === 2)
+    ok(u()[1].lista.universo === 'ndx_todo' && u()[1].lista.maxPosiciones === 5, 'y «Usar en un plan» lleva las 5')
+    for (const mal of ['0', '21', '', '2.5']) { D.escribe(c7.conAtributo('data-posiciones-validar')[0], mal); await new Promise(r => setTimeout(r, 30)) }
+    ok(c7.conAtributo('data-lista-validar').length === 1 && !c7.conAtributo('data-lista-validar', 'vista:7').length, 'un número que no vale (0, 21, vacío, 2,5) no cambia nada')
+    D.pulsa(c7.conAtributo('data-posiciones-hechas', '10')[0]); await espera(() => c7.conAtributo('data-lista-validar').length === 2); ok(c7.conAtributo('data-lista-validar').length === 2 && c7.conAtributo('data-posiciones-hechas')[0].textContent === '5', 'se vuelve a las 10 de un clic')
+    const cx = base(), solo = await leerCombinaciones(cx), todas = await leerCombinaciones(cx, { variantes: true })
+    ok(!solo['e1|ndx_todo|5'] && !!todas['e1|ndx_todo|5'] && Object.keys(todas).length === Object.keys(solo).length + 1, 'las demás pantallas solo leen las de siempre')
+    delete BD['e1|ndx_todo|5']
+    const BPl = require(R + '/components/BuilderPlan.js').default, { renderToString } = require('react-dom/server')
+    const pinta = (p) => renderToString(React.createElement(BPl, { estrategias: [e1], estrategiaId: 'e1', apiFetch: async () => ({ ok: false, json: async () => ({}) }), nuevaCon: true, inicial: { planes: [], simbolos: [] }, ...p }))
+    const h = pinta({ listaInicial: B.listaParaPlan({ universo: 'ndx_todo' }, 5) }), h1 = pinta({ listaInicial: B.listaParaPlan({ universo: 'manual', simbolos: ['AAA'] }, 5) }), h0 = pinta({})
+    ok(/en el Nasdaq-100 entero/.test(h) && /en AAA/.test(h1) && !/Nasdaq-100 entero/.test(h0), 'el plan nuevo se abre con esa lista; con un solo valor, con ese valor; sin lista, como siempre') }
   falla = true; const c3 = await monta(); await espera(() => c3.conAtributo('data-fallo').length)
   ok(/caída/.test(c3.conAtributo('data-fallo')[0].textContent), 'si la base falla, lo dice')
   console.log(fallos ? `validar: ${fallos} FALLOS` : 'validar: todo bien')

@@ -116,7 +116,8 @@ function CeldaPlanes({ planes, onAbrir }) {
 export const PlanesUsarCtx = createContext([])
 // §285: «Usar en un plan ▾»: «Plan nuevo con esta estrategia» o «Añadir como parte a «X»» (uno por plan guardado). onUsar(destino):
 // { nuevo: true } o { planId }. Sin planes guardados, el botón hace directamente lo de «Plan nuevo».
-function BotonUsar({ usable, usarMotivo, onUsar }) {
+// con (§472, desde «Validar»): con qué lista y posiciones irá al plan, en texto.
+function BotonUsar({ usable, usarMotivo, onUsar, con = null }) {
   const planes = useContext(PlanesUsarCtx) || [], [abierto, setAbierto] = useState(false)
   const item = { display: 'block', width: '100%', textAlign: 'left', background: 'transparent', border: 'none', borderRadius: 4, padding: '7px 10px', cursor: 'pointer', fontFamily: B.letra, fontSize: 13, color: B.texto }
   const sobre = { onMouseEnter: e => { e.currentTarget.style.background = T(B.fondo) }, onMouseLeave: e => { e.currentTarget.style.background = 'transparent' } }
@@ -124,10 +125,11 @@ function BotonUsar({ usable, usarMotivo, onUsar }) {
     <span style={{ position: 'relative', display: 'inline-flex', marginLeft: 10 }}>
       <button data-boton="usar-en-plan" aria-expanded={abierto} style={{ ...(usable ? S.boton : S.botonDesactivado), padding: '4px 12px', fontSize: 13 }} disabled={!usable}
         onClick={usable ? () => { if (!planes.length) onUsar({ nuevo: true }); else setAbierto(x => !x) } : undefined}
-        title={usarMotivo || 'Prepara un plan nuevo con esta estrategia o la añade como parte a uno de tus planes (no se guarda hasta que tú lo digas)'}>Usar en un plan{planes.length ? ' ▾' : ''}</button>
+        title={usarMotivo || `Prepara un plan nuevo con esta estrategia o la añade como parte a uno de tus planes (no se guarda hasta que tú lo digas)${con ? `. Irá con: ${con}` : ''}`}>Usar en un plan{planes.length ? ' ▾' : ''}</button>
       {abierto && <>
         <div aria-hidden="true" onClick={() => setAbierto(false)} style={{ position: 'fixed', inset: 0, zIndex: 40 }}/>
         <div data-menu="usar-en-plan" role="menu" style={{ position: 'absolute', top: '100%', right: 0, marginTop: 4, zIndex: 41, minWidth: 280, maxWidth: 380, maxHeight: 360, overflowY: 'auto', background: B.tarjeta, border: `1px solid ${B.borde}`, borderRadius: B.radioBoton, boxShadow: '0 6px 18px rgba(0,0,0,.35)', padding: 4 }}>
+          {con && <div data-usar-con style={{ ...S.secundario, fontSize: 12.5, padding: '6px 10px', borderBottom: `1px solid ${B.borde}`, marginBottom: 4 }}>Irá con: {con}</div>}
           <button type="button" role="menuitem" data-usar="nuevo" style={{ ...item, fontWeight: 700, color: B.titulo }} {...sobre} onClick={() => { setAbierto(false); onUsar({ nuevo: true }) }}>Plan nuevo con esta estrategia</button>
           <div style={{ ...S.apagado, fontSize: 12, padding: '6px 10px 2px', borderTop: `1px solid ${B.borde}`, marginTop: 4 }}>Añadirla como parte a uno de tus planes</div>
           {planes.map(p => <button key={p.id} type="button" role="menuitem" data-usar={p.id} title={`Abre «${p.nombre}» con una parte nueva para esta estrategia (si ya la usa, solo lo abre). No se guarda hasta que tú lo digas.`} style={{ ...item, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} {...sobre} onClick={() => { setAbierto(false); onUsar({ planId: p.id }) }}>{p.nombre}</button>)}
@@ -136,7 +138,7 @@ function BotonUsar({ usable, usarMotivo, onUsar }) {
     </span>
   )
 }
-export function CabeceraPasos({ actual = 1, onPaso = null, desactivados = {}, hechos = {}, estrategia = null, onVolver = null, bloqueada = false, enlace = null, zona = 'estrategia', plan = null, onUsar = null, usarMotivo = null, extra = null }) {
+export function CabeceraPasos({ actual = 1, onPaso = null, desactivados = {}, hechos = {}, estrategia = null, onVolver = null, bloqueada = false, enlace = null, zona = 'estrategia', plan = null, onUsar = null, usarMotivo = null, usarCon = null, extra = null }) {
   const miga = { ...S.enlace, color: B.secundario, fontSize: 13 }, sep = <span aria-hidden="true" style={{ color: B.apagado }}>›</span>
   const enPlan = zona === 'plan', nombre = enPlan ? plan : estrategia, usable = !!onUsar && !usarMotivo && !bloqueada
   return (
@@ -162,7 +164,7 @@ export function CabeceraPasos({ actual = 1, onPaso = null, desactivados = {}, he
             </Caja>
           </span>)
         })}
-        {(onUsar || usarMotivo) && <BotonUsar usable={usable} usarMotivo={usarMotivo} onUsar={onUsar}/>}
+        {(onUsar || usarMotivo) && <BotonUsar usable={usable} usarMotivo={usarMotivo} onUsar={onUsar} con={usarCon}/>}
       </div></>}
     </div>
   )
@@ -311,7 +313,7 @@ function PanelDelBuilder({ ajustesCombi = null, onCombinaciones = null, estrateg
   const alVolver = (cierra, z) => (donde) => { cierra(); setZona(z); recarga(); if (donde === 'miTrabajo') setIrMiTrabajo(Date.now()) }
   const abreAzar = (estrategiaId) => setAzar({ estrategiaId, n: Date.now() })   // §429: «Validar»
   // §285: destino de «Usar en un plan ▾»: { nuevo: true } (plan nuevo con ella) o { planId } (añadirla como parte a ese plan).
-  const abrePlan = (estrategiaId, destino = null) => setPlan({ estrategiaId, n: Date.now(), ...(destino?.planId != null ? { planId: destino.planId, anadirParte: true } : destino?.nuevo ? { nuevaCon: true, lista: destino.lista || null } : {}) })   // §452: lista: 'vista:<id>'
+  const abrePlan = (estrategiaId, destino = null) => setPlan({ estrategiaId, n: Date.now(), ...(destino?.planId != null ? { planId: destino.planId, anadirParte: true, lista: destino.lista || null } : destino?.nuevo ? { nuevaCon: true, lista: destino.lista || null } : {}) })   // §452: lista: 'vista:<id>' o (§472) la lista entera con su reparto
   const planesUsar = useMemo(() => (datos.planes || []).map(p => ({ id: p.id, nombre: p.nombre })), [datos.planes])
   // «💡 …» de una estrategia o un plan (docs/tesis.md): solo enlaces directos, leídos de las tesis del usuario.
   // guardia (opcional): quien lo pinta pregunta antes si tiene cambios sin guardar; guardia(seguir).

@@ -5331,3 +5331,20 @@ policy», HTTP 400). Las tres políticas del bucket `tesis-archivos` son de `sto
 - `restaurar.js` lanza ese mismo SQL al final de la restauración, en la misma transacción, vengan o no en la copia, y falla con un aviso claro si al acabar
   no están las tres. `--prueba` también lo comprueba.
 - Si se añade otra política a `storage` o `auth`, hay que ponerla en ese SQL: del volcado no sale.
+
+## §472 · «Usar en un plan» lleva lo mismo que «Validar»
+
+Antes, desde «Validar», el plan salía sin lista, con máx. 4 posiciones y orden alfabético; «Validar» usa 10 y momentum 120, así que no daba lo mismo.
+
+- «Usar en un plan ▾» lleva la LISTA de la fila elegida (en «Optimización», la suya), las POSICIONES y el CRITERIO (`listaParaPlan`, lib/buscador.js, con el
+  mismo `reglasDeReparto` que el cálculo). Arriba del menú: «Irá con: Vista «X» · 10 posiciones · entra antes la que más ha subido». Vale para un plan nuevo y para
+  añadirla a uno guardado; si ese plan ya usa la estrategia, se abre sin cambiar nada y lo dice. «Buy&Hold» lleva la lista entera, sin posiciones. El dinero,
+  las comisiones y los impuestos son los del plan. Desde «Crear» no hay lista: la pieza sale como siempre.
+- «Posiciones» en «Validar» (1 a 20, el tope de un plan). No calcula nada solo: las listas salen «Sin calcular» hasta que se pide. «Ya calculadas: 5 · 10» cambia
+  de un número a otro. Vale también para «Optimización», cuyos mapas ya dependían de los ajustes.
+- Cada número guarda sus filas: las de siempre (el número de «Mejores combinaciones») conservan su clave; las demás, `estrategia|lista|5`. Solo las lee «Validar»
+  (`leerCombinaciones(ctx, { variantes: true })`): Estrategias, Planes, «Mejores combinaciones» y «Para hoy» siguen con las de siempre. Sin cambios en la base;
+  al borrar la estrategia se borran todas.
+
+**Ninguna cifra cambia.** Pruebas: scripts/comprobaciones/validar.js. Contraste en la app (fuerza de seis meses, Nasdaq-100, 5 posiciones): «Validar», con 0,36 € por
+compra, 40,45 % y −39,63 %; el plan que sale del botón, sin comisión ni impuestos, 40,45 % y −39,63 %. Con los del plan (0,1 % y España), 35,4 %.

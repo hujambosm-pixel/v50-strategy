@@ -378,14 +378,16 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
     return { ...AJUSTES_PLAN, ...x, cartera: carteraVacia() }
   }
   const deFila = (r) => ({ a: ajustesDeCartera(r.plan).a || { ...AJUSTES_PLAN, cartera: carteraVacia() }, estId: '', version: 'guardada' })
+  // §452 y §472: los valores con que llega una estrategia: 'vista:<id>' (solo la lista) o la lista de «Validar» con sus posiciones y su criterio (listaParaPlan, lib/buscador.js).
+  const conLista = (l) => !l ? {} : l.universo === 'manual' && l.simbolos?.length === 1 ? { donde: 'accion', activo: l.simbolos[0] } : { donde: 'lista', lista: mergeLista(typeof l === 'string' ? { universo: l, modo: 'concentrado' } : l) }
   // Un plan nuevo: con la estrategia pedida («Usar en un plan»), una pieza con ella al 100 %; si no (§335: «+ Nuevo plan»), la cartera vacía.
   const borrador = () => {
     if (inicial?.ajustes) return { a: aCartera(inicial.ajustes, (diarias.find(s => String(s.id) === String(estrategiaId)) || diarias[0])?.id), estId: '', version: 'actual' }
     const est = !nuevo ? diarias.find(s => String(s.id) === String(estrategiaId)) : null
-    return { a: { ...AJUSTES_PLAN, cartera: est ? { ...carteraVacia(), piezas: [{ ...piezaEstrategiaNueva('e1', 100, String(est.id)), ...(listaInicial ? { donde: 'lista', lista: mergeLista({ universo: listaInicial, modo: 'concentrado' }) } : {}) }] } : carteraVacia() }, estId: '', version: 'actual' }
+    return { a: { ...AJUSTES_PLAN, cartera: est ? { ...carteraVacia(), piezas: [{ ...piezaEstrategiaNueva('e1', 100, String(est.id)), ...conLista(listaInicial) }] } : carteraVacia() }, estId: '', version: 'actual' }
   }
   // §335: «Añadir como parte a «X»»: la estrategia como pieza nueva de su cartera (null si ya la tiene: solo se abre).
-  const conPieza = (d, id) => { const cc = d.a.cartera || carteraVacia(); return cc.piezas.some(p => p.tipo === 'estrategia' && String(p.estId) === String(id)) ? null : { ...d, a: { ...d.a, cartera: anadePieza(cc, 'estrategia', { estId: String(id) }) } } }
+  const conPieza = (d, id) => { const cc = d.a.cartera || carteraVacia(); return cc.piezas.some(p => p.tipo === 'estrategia' && String(p.estId) === String(id)) ? null : { ...d, a: { ...d.a, cartera: anadePieza(cc, 'estrategia', { estId: String(id), ...conLista(listaInicial) }) } } }
   const base = baseNueva   // lo que tenía un plan nuevo al crearlo (para saber si tiene cambios)
   const inicio = useMemo(() => {
     const r = inicial?.pestana && (inicial.planes || []).find(p => claveDe(p.id) === inicial.pestana)
@@ -653,7 +655,8 @@ export default function BuilderPlan({ estrategias = [], estrategiaId = null, pla
     if (e.nuevo) { const b = borrador(); setNuevas([{ clave: 'n1', nombre: 'Plan nuevo', base: base(b) }]); setOrden([...o, 'n1']); aplica(b); setActual('n1'); return }
     const r = e.clave && xs.find(p => claveDe(p.id) === e.clave)
     setOrden(r ? conPestana(o, e.clave) : o)
-    if (r) { const d = deFila(r), cp = anadirParte && estrategiaId != null && String(r.id) === String(planId) ? conPieza(d, estrategiaId) : null; aplica(cp || d); setActual(e.clave) }   // §285 (§335: pieza nueva)
+    if (r) { const d = deFila(r), cp = anadirParte && estrategiaId != null && String(r.id) === String(planId) ? conPieza(d, estrategiaId) : null; aplica(cp || d); setActual(e.clave)
+      if (anadirParte && listaInicial && !cp) setAvisoPlan('Este plan ya usa esa estrategia: se ha abierto sin cambiar nada. Si la quieres con otra lista u otras posiciones, cámbialo en su pieza.') }   // §285 (§335: pieza nueva)
   }
   useEffect(() => {
     if (inicial?.planes) return
