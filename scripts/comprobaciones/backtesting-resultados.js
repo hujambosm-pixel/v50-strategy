@@ -26,7 +26,10 @@ const CAMBIOS = [
 //   §440 · el texto de ayuda de «Cap.inv€» y «Cap.inv%»: lo que valen las posiciones, no lo que costaron.
 //   §466 · la caída con operaciones cerradas, entre paréntesis.
 //   §475 · el aviso de los valores que empiezan sin la media del filtro.
+//   §476 · el botón «Después de impuestos», sin «(cálculo 2)».
 const CAMBIOS_423 = [
+  { de: 'base del ahorro (cálculo 2). Estrategias', a: 'base del ahorro. Estrategias' },
+  { de: 'Después de impuestos (cálculo 2)\n', a: 'Después de impuestos\n' },
   { de: "        {avisoHistoricoMc?.recorteRango&&(()=>{", a: "        <AvisoComparacion respuestas={[mcResult,...mcMultiResults.map(r=>r?.result)]}/>\n        {avisoHistoricoMc?.recorteRango&&(()=>{" },
   { de: "{fmtDDPct(r.result.maxDDFloatCompound||r.result.maxDDCompound||0)}</td>", a: "{fmtDDPct(r.result.maxDDFloatCompound||r.result.maxDDCompound||0)}<CaidaCerrada v={r.result.maxDDCompound}/></td>" },
   { de: "con el mismo cálculo que la estrategia.'}", a: "con el mismo cálculo que la estrategia. Entre paréntesis, la caída contando solo las operaciones ya cerradas.'}" },

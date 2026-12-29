@@ -731,12 +731,12 @@ export default function CarteraPorDentro({ ALTO_FRANJA_RENDIMIENTO, MC_TODAS, Mc
             ))
           )}
           <button onClick={()=>setMcShowAfterTax(s=>!s)} disabled={mcPorActivo}
-            title={mcPorActivo?"El impuesto se simula sobre la curva de la estrategia, no sobre la contribución de cada activo":"Simula el IRPF de la base del ahorro (cálculo 2). Estrategias: el impuesto de cada año sobre las ganancias realizadas sale de la cartera el primer día del año siguiente (lo pagado deja de invertirse; aproximación proporcional). Buy&hold: impuesto único al final. Tramos progresivos 19%-28%. Las pérdidas compensan ganancias de los 4 años siguientes."}
+            title={mcPorActivo?"El impuesto se simula sobre la curva de la estrategia, no sobre la contribución de cada activo":"Simula el IRPF de la base del ahorro. Estrategias: el impuesto de cada año sobre las ganancias realizadas sale de la cartera el primer día del año siguiente (lo pagado deja de invertirse; aproximación proporcional). Buy&hold: impuesto único al final. Tramos progresivos 19%-28%. Las pérdidas compensan ganancias de los 4 años siguientes."}
             style={{fontFamily:MONO,fontSize:10,padding:'2px 7px',borderRadius:3,cursor:mcPorActivo?'not-allowed':'pointer',
               border:`1px solid ${mcPorActivo?'#24384d':(mcShowAfterTax?'#e0b341':'#3d5a7a')}`,
               background:(!mcPorActivo&&mcShowAfterTax)?'rgba(224,179,65,0.14)':'transparent',
               color:mcPorActivo?'#2b4257':(mcShowAfterTax?'#e0b341':'#3d5a7a')}}>
-            Después de impuestos (cálculo 2)
+            Después de impuestos
           </button>
           {/* Toggles de series del modo Activos, en la MISMA fila que los botones y detrás de
               un separador fino, porque son otra cosa: no cambian qué se calcula sino qué se ve.

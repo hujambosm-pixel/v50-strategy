@@ -63,12 +63,12 @@ const txt = JSON.stringify
   ok(corre(def({ c: 'cruza', de: sma })).ops.length === 0, 'señal de un momento: bloqueada, se pierde')
   const st = corre(def(sma, { tipo: 'stop', nivel: { campo: 'high', velas: 1 } })), bl = st.ordenes.filter(o => o.fin === 'bloqueada')
   ok(st.ops[0][0] === dias[14] && bl.length === 1 && bl[0].entryDate === dias[11] && bl[0].niveles[0].precio === 104 && bl[0].motivo === 'Filtro en rojo: Benchmark > EMA10', `con orden en el máximo: una sola marca ⊘, en d11 a 104, con su motivo (${txt(bl)})`)
-  // La prueba de oro: el filtro del panel = la misma fila puesta en la estrategia (lo que hacen los planes), con la misma historia: por su
-  // cuenta, el panel carga 4 × 200 velas para una EMA 200 y la fila del plan 250, y al principio del periodo la media sale algo distinta.
+  // La prueba de oro: el filtro del panel = la misma fila puesta en la estrategia (lo que hacen los planes). Cada uno carga
+  // su historia por su cuenta y es la misma desde §476: 3 × 200 velas para una EMA 200.
   const emaC = (periodo) => sobre(periodo), fila = { 'índice > EMA 200': { quien: '^GSPC', si: emaC(200) }, 'valor > EMA 200': { quien: 'valor', si: emaC(200) }, 'valor > EMA 200 semanal': { quien: 'valor', si: emaC(200), velas: 'semanal' }, 'índice > EMA 100 semanal': { quien: '^GSPC', si: emaC(100), velas: 'semanal' } }
   const ESTR = { 'de estado': DEF, 'de un momento': { ...DEF, entrada: { ...DEF.entrada, senal: { c: 'cruza', de: sobre(10) } } }, 'orden en el máximo': { ...DEF, entrada: { orden: { tipo: 'stop', nivel: { campo: 'high', velas: 1 }, ajuste: 'soloBaja' }, senal: sobre(10), cancelar: sobre(10, 'debajo') } } }
   for (const [ne, d] of Object.entries(ESTR)) for (const n of ['índice > EMA 200', 'valor > EMA 200', 'índice > EMA 100 semanal']) {
-    const a = (await pide('VIEJO', CASOS[n], d, 1000)).allTrades || [], b = (await pide('VIEJO', [], { ...d, filtrosExtra: [fila[n]] }, 1000)).allTrades || []
+    const a = (await pide('VIEJO', CASOS[n], d)).allTrades || [], b = (await pide('VIEJO', [], { ...d, filtrosExtra: [fila[n]] })).allTrades || []
     ok(a.length > 3 && ops(a) === ops(b), `ORO · ${ne}, ${n}: el panel da las mismas ${a.length} operaciones que la fila de un plan`)
   }
 

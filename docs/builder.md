@@ -5381,8 +5381,7 @@ una señal «de estado» compra cuando el filtro vuelve a dejar; una «de un mom
 **Cifras** (lista Degiro, 2016–2025, concentrado máx. 4): R1, R2 y R3, iguales (R3 compra en un cruce). «Fuerza de seis meses, sale en mínimo de 100» con S&P > EMA 10,
 60.695 → 208.930 €; SuperTrend 10/3 con S&P > EMA 10, 54.693 € igual.
 
-**Diferencia que queda, medida**: para una EMA 200 el panel carga 800 velas previas (4 × periodo, lib/periodo.js) y la fila de un plan 250 (lib/editor/historia.js). Con 250 la
-media aún no se ha asentado: la R3 como plan da 21.617,62 € y con 400 o más velas, 21.769,29 €, lo mismo que el panel. Igualarlo cambiaría cifras de planes: sin hacer.
+**Diferencia que quedaba**: para una EMA 200 el panel cargaba 600 velas previas y la fila de un plan 250 (la R3 como plan daba 21.617,62 € en vez de 21.769,29 €). Resuelta en §476.
 Prueba: scripts/comprobaciones/filtros-backtest.js (incluye panel = fila de plan con la misma historia).
 
 ## §475 · Aviso: la comparación con Buy&Hold no es justa mientras el filtro no tiene datos
@@ -5398,3 +5397,30 @@ línea, con la fecha desde la que la comparación sería justa y un «?» con el
 - De paso: el «?» de los filtros en ⚙ se abría detrás de su ventana (`zIndex` en vez de `zIndice`).
 
 (El commit de §474 salió con el título de §473 por error: V9.1547 es «los filtros forman parte de la señal».)
+
+## §476 · Los filtros de un plan cargan la misma historia que los del Backtesting
+
+Una EMA necesita unas 3 veces su periodo para asentarse. Los filtros del Backtesting ya cargaban 3 × periodo (lib/periodo.js); las filas de filtro de un plan (`filtrosExtra`),
+solo su periodo o las 250 velas de siempre. Ahora también 3 × (`velasFilasExtra`, lib/editor/historia.js); una fila semanal sobre velas diarias, × 5.
+
+- Ejemplo: EMA 200 → 600 velas (antes 250); EMA 50 semanal → 50 × 3 × 5 = 750 diarias (antes 286); EMA 50 diaria → 150, caben en las 250 de siempre: igual.
+- La condición que ya pide toda la historia (caída desde el máximo histórico) no se multiplica. Sin filas añadidas en el plan no cambia nada.
+- LÍMITE: un plan en velas diarias lee 6 años de antes del periodo (unas 1.500 velas): alcanza para una media de hasta 500.
+- Ningún plan guardado el 29/12 llevaba filas de filtro en sus estrategias: ninguno cambia.
+
+**Cifras** (Degiro, 2016–2025, concentrado máx. 4 salvo la EMA 20, en slots; 9 de 42 pruebas cambian y las 35 comparables quedan idénticas al panel):
+
+| Filtro | Estrategia | Antes | Ahora |
+|---|---|---|---|
+| S&P > EMA 200 | Fuerza de seis meses, sale en mínimo de 100 | 188.990 € | 177.559 € |
+| S&P > EMA 200 | Fuerza de un año | 139.847 € | 137.683 € |
+| Valor > EMA 200 | Fuerza de un año | 147.866 € | 147.155 € |
+| Valor > EMA 200 | EMA 20 de prueba | 28.952 € | 29.198 € |
+| S&P > EMA 50 semanal | RSI de 50 con volumen | 67.756 € | 109.908 € |
+| S&P > EMA 50 semanal | Fuerza de seis meses, sale en mínimo de 100 | 174.575 € | 164.016 € |
+| S&P > EMA 50 semanal | Fuerza de un año | 137.134 € | 135.016 € |
+| S&P > EMA 50 semanal | EMA 20 de prueba | 20.554 € | 21.547 € |
+| S&P > EMA 50 semanal | EMA 20 de prueba, solo TSLA | 39.083 € | 42.890 € |
+
+Pruebas: filtros-extra.js (velas que carga cada fila) y filtros-backtest.js (panel = fila de plan, cada uno con su propia carga).
+De paso: el botón «Después de impuestos (cálculo 2)» de Comparar pasa a «Después de impuestos».

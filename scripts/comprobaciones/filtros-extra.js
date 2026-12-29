@@ -78,6 +78,10 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
   ok(txt(Az.tickersDe(con(ESTADO, [fREF, fVal]))) === txt(['REF']), 'tickersDe (planes y paso 2) también los ve')
   const n0 = H.velasNecesarias(ESTADO), nD = H.velasNecesarias(con(ESTADO, [{ quien: 'REF', si: sobre(200) }])), nS = H.velasNecesarias(con(ESTADO, [{ quien: 'REF', si: sobre(200), velas: 'semanal' }]))
   ok(nD >= 200 && nD > n0 && nS === (nD + 2) * 5, `el calentamiento: una fila diaria de 200 pide ${nD} velas; la misma en semanas, (${nD} + 2) × 5 = ${nS}`)
+  // §476: lo que se CARGA es 3 × lo que pide la fila, como el Backtesting (200 → 600; en semanas, 200 × 3 × 5 = 3.000); 50 × 3 = 150 cabe en las 250 de siempre.
+  const carga = (n, ...x) => H.conHistoria(250, con(ESTADO, [{ quien: 'REF', si: sobre(n), ...(x[0] ? { velas: x[0] } : {}) }]))
+  ok(H.conHistoria(250, ESTADO) === 250 && carga(200) === 600 && carga(100) === 300 && carga(50) === 250 && carga(200, 'semanal') === 3000 && carga(50, 'semanal') === 750, `§476 · la historia de la fila: 200 → ${carga(200)}, 100 → ${carga(100)}, 50 → ${carga(50)}, 200 semanal → ${carga(200, 'semanal')}, 50 semanal → ${carga(50, 'semanal')}`)
+  ok(H.conHistoria(250, con(ESTADO, [{ quien: 'REF', si: { c: 'caidaDesdeMaximoHistorico', p: { pct: 40 } } }])) === H.margenHistoria(15000), '§476 · la que ya pide toda la historia no se multiplica')
   const frase = Df.fraseDefinicion(con(ESTADO, [fREF, fSem]))
   ok(frase.includes('Solo se entra si en REF ') && frase.includes('Solo se entra si en REFW (velas semanales) '), 'la regla en castellano nombra cada fila')
   ok(Df.huellaDefinicion && (await Df.huellaDefinicion(ESTADO)) !== (await Df.huellaDefinicion(con(ESTADO, [fREF]))), 'la huella de la regla cambia con una fila extra')
