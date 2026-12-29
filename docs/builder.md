@@ -5210,11 +5210,11 @@ dinero, compra solo lo que entra. Antes compraba solo hasta «máx. N» posicion
 - Pedido por Sergi (27/12) para operar pullbacks en velas pequeñas viendo medias diarias. En «Medias móviles», cada media tiene «velas» (Gráfico, 15m, 1h, 4h, D, W, M) y «línea» (continua, discontinua, puntos, rayas). El nombre lleva la temporalidad («EMA20 D»). Sirve en el gráfico grande y en el Replay (uno o varios valores).
 - `lib/mediasVelas.js` (puro) y `components/useVelasMedias.js`. Sobre velas más pequeñas que las de la media, cada vela usa las grandes YA CERRADAS más el precio de esa vela: sin futuro, y al cerrar coincide con la media de esa temporalidad. Sobre velas más grandes, no se dibuja. Con 15m la media solo tiene los ~60 días que da Yahoo. Ninguna cifra cambia. Prueba: `medias-velas.js`.
 
-## §459 — Condición «Vela pequeña»
+## §459 — Condición «Vela pequeña» (RETIRADA, §468)
 
 - Pedida por Sergi (27/12): recorrido (máximo − mínimo) de la vela ≤ 1/n del de la anterior (3 = un tercio). En «Rupturas» del catálogo. Prueba: `vela-pequena.js`.
 
-## §460 — Condición «Falsa ruptura del mínimo»
+## §460 — Condición «Falsa ruptura del mínimo» (RETIRADA, §468)
 
 - Pedida por Sergi (27/12, de un vídeo): la vela baja del último mínimo de swing confirmado (2/2), hecho hace más de 3 velas, y cierra por encima; solo la primera que lo pierde. En «Rupturas». Prueba: `falsa-ruptura.js`.
 
@@ -5284,3 +5284,8 @@ de él sale ahora, en gris y con su explicación al pasar el ratón, la mayor ca
 
 Con dos estrategias con lista, «Tu dinero» decía «En el ocioso −71 % · en valores, el 171 %»: sumaba la parte invertida de cada estrategia, que es sobre
 SU dinero. Ahora `cifrasPlan` la saca del reparto diario del libro, como «Dinero en valores». Solo cambia esa cifra y la de cada año; el resto, igual.
+
+## §468 · Fuera del catálogo «Vela pequeña» y «Falsa ruptura del mínimo»
+
+Sergi las probó y no le merecieron la pena. No las usaba ninguna estrategia, plan, alerta, señal, vista, replay ni tesis. Se van con sus fichas, su cálculo
+(`falsaRupturaDe`) y sus pruebas. Ninguna cifra cambia. Para recuperarlas: commits 0c773d7 (§459) y 7f0a155 (§460).
