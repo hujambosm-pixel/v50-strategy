@@ -13,7 +13,7 @@ const btn = { background: BZ.caja, color: BZ.texto, border: `1px solid ${BZ.bord
 const fmt = (f) => fmtFecha(f)
 const pc = (x) => (x == null || !Number.isFinite(x) ? '—' : `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`)
 
-export const AYUDA_MIS_REPLAYS = 'Cada Replay se guarda solo en cuanto avanzas alguna vela u operas, con todo lo que hiciste: órdenes, operaciones, retrocesos y la vela en la que ibas. ' +
+export const AYUDA_MIS_REPLAYS = 'Al salir de un Replay en el que has puesto órdenes, la app pregunta si lo guardas. Se guarda con todo lo que hiciste: órdenes, operaciones, retrocesos y la vela en la que ibas. ' +
   'El nombre se cambia con el ✎ del panel del Replay.\n\n' +
   '«Abrir» lleva al gráfico de su valor y sigue donde lo dejaste. La papelera lo borra para siempre (pregunta antes).\n\n' +
   'Ejemplo: empiezas un Replay de un valor el 02/01/2020, avanzas hasta el 15/03/2020 y haces 3 operaciones; sales. En «Mis replays» sale ' +
@@ -42,7 +42,7 @@ export default function MisReplays({ filas, cargando = false, error = '', abiert
         {error && <div style={{ color: BZ.rojo, marginBottom: 8 }}>⚠ {error}</div>}
         <div style={{ overflow: 'auto', flex: 1 }}>
           {cargando ? <div style={{ color: BZ.gris }}>Cargando…</div>
-            : !(filas || []).length ? <div data-sin-replays="" style={{ color: BZ.gris }}>Aún no tienes replays guardados. Empieza uno con «⏪ Replay» en el gráfico de un valor: se guarda solo en cuanto avanzas.</div>
+            : !(filas || []).length ? <div data-sin-replays="" style={{ color: BZ.gris }}>Aún no tienes replays guardados. Empieza uno con «⏪ Replay» en el gráfico de un valor: al salir te pregunta si lo guardas.</div>
             : !lista.length ? <div style={{ color: BZ.gris }}>Ninguno con «{q}».</div>
             : lista.map(x => {
               const e = x.estado || {}, r = e.resumen || {}, abierto = x.id === abiertoId

@@ -5460,3 +5460,16 @@ Pedido por Sergi el 29/12.
   encienden y apagan. Con varios valores, también el Buy&Hold del S&P 500. EquityChart gana dos opciones, `nombres` y `conFecha`; sin ellas, igual
   que antes. `curvaGrafico` (lib/replay/horas.js) pasa las horas a segundos.
 - De paso: en pantalla completa el gráfico no llenaba el alto (quedaba una franja vacía); arreglado.
+
+## §480 · Replay: preguntar si se guarda al salir
+
+Pedido por Sergi el 29/12 (la mayoría de sus Replays son pruebas y tenía 67 guardados). Igual con uno y con varios valores.
+
+- `sesionReplay(ctx, { id, nombre, estado }, avisa)` (lib/replay/guardados.js) lleva el guardado de un Replay abierto, con las peticiones EN COLA.
+  Mientras practicas se guarda una COPIA desde la primera orden (o «Ejecutar solo»), por si se cierra el navegador. Solo avanzar velas no guarda nada.
+- Al salir (`VentanaSalirReplay`): «Guardar» (con nombre) · «Salir sin guardar» · «Cancelar». Nuevo sin órdenes: sale sin preguntar. Uno ya guardado:
+  pregunta solo si ha cambiado (`huella`), y «Salir sin guardar» lo deja como estaba. El nuevo que no se guarda borra su copia.
+- También pregunta al cambiar de velas, abrir otro Replay, cambiar de valor o ir a otra sección (en estos dos ya se ha cerrado: «Cancelar» lo vuelve a
+  abrir donde estaba). Con la ventana abierta, ▶ se para y las teclas del Replay no actúan. Si la base falla, la ventana lo dice y sigue abierta.
+- Cambiar el nombre de uno guardado se guarda al momento. Los que ya había en «Mis replays» no se han tocado.
+- De paso: abrir un Replay guardado estando en Fundamentals o Risk Mgmt vuelve a la Watchlist (antes se abría sin verse).

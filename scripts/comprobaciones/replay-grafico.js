@@ -144,7 +144,7 @@ const VELAS = F.map((date, i) => ({ date, open: 10 + i, high: 11 + i, low: 9 + i
     const idx = require('fs').readFileSync(R + '/pages/index.js', 'utf8')
     ok(idx.split("{sidePanel==='watchlist'&&!replay&&<BotonReplay").length - 1 === 2 && idx.split("{sidePanel==='watchlist'&&replay&&!replay.terminada&&<BotonDiana").length - 1 === 2 && !/[^']&&<BotonReplay|^\s*<BotonReplay/m.test(idx.replace(/sidePanel==='watchlist'&&!replay&&<BotonReplay/g, '')),
       'los botones «⏪ Replay» y 🎯 solo salen en la Watchlist (no en Risk Mgmt ni Fundamentals; §413: ni con velas de horas o mensuales)')
-    ok(/useEffect\(\(\)=>\{ if\(replay&&sidePanel!=='watchlist'\) saleReplay\(\)/.test(idx), 'al ir a otra sección con un Replay abierto, se guarda y se cierra')
+    ok(/useEffect\(\(\)=>\{ if\(replay&&sidePanel!=='watchlist'\) pideSalirReplay\(null,true\)/.test(idx), 'al ir a otra sección con un Replay abierto, se cierra preguntando si se guarda (§480)')
   }
   console.log(fallos ? `\n${fallos} FALLOS` : '\nTodo en verde')
   process.exit(fallos ? 1 : 0)

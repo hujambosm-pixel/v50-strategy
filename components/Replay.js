@@ -230,7 +230,7 @@ export function VentanaReplay({ simbolo, velas, onEmpezar, onCancelar, onValorAz
 }
 
 // §263 (decidido por Sergi el 25/11): cada Replay tiene UNA temporalidad. Cambiar de velas (W / D) dentro del Replay empieza uno NUEVO;
-// el de ahora se queda guardado en «Mis replays». onElige('inicio' | 'hoy'): desde el mismo día de inicio o desde hoy en el replay.
+// si en el de ahora has operado, después se pregunta si se guarda (§480). onElige('inicio' | 'hoy'): desde el mismo día de inicio o desde hoy en el replay.
 export function VentanaCambioVelas({ a, desde, hoy, onElige, onCancelar }) {
   useEffect(() => { const t = (e) => { if (e.key === 'Escape') onCancelar() }; window.addEventListener('keydown', t); return () => window.removeEventListener('keydown', t) }, [onCancelar])
   const b = (modo, texto) => <button data-cambio-velas={modo} onClick={() => onElige(modo)} style={{ ...bz(), textAlign: 'left', borderColor: modo === 'inicio' ? BZ.azul : BZ.borde }}>{texto}</button>
@@ -239,7 +239,7 @@ export function VentanaCambioVelas({ a, desde, hoy, onElige, onCancelar }) {
       style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 10060, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
       <div style={{ background: BZ.fondo, border: `1px solid ${BZ.borde}`, borderRadius: 8, padding: 16, width: 460, maxWidth: '100%', font: `13px/1.5 ${LETRA}`, color: BZ.texto }}>
         <b style={{ fontSize: 14 }}>Cambiar a velas {NOMBRE_VELAS[a] || a}</b>
-        <div style={{ color: BZ.gris, margin: '8px 0 12px' }}>Cada Replay va con unas velas. Cambiarlas empieza un Replay <b style={{ color: BZ.texto }}>nuevo</b>, con el mismo dinero y la misma comisión; el de ahora se queda guardado en «Mis replays».{esDeVer(a) && a !== 'mensual' && <span data-aviso-historia=""> Las velas {NOMBRE_VELAS[a]} llegan {a === '15m' ? 'unos 2 meses' : 'unos 3 años'} atrás: si ese día es anterior, empieza poco después de la primera que haya.</span>}</div>
+        <div style={{ color: BZ.gris, margin: '8px 0 12px' }}>Cada Replay va con unas velas. Cambiarlas empieza un Replay <b style={{ color: BZ.texto }}>nuevo</b>, con el mismo dinero y la misma comisión; si en el de ahora has puesto órdenes, te preguntará si lo guardas.{esDeVer(a) && a !== 'mensual' && <span data-aviso-historia=""> Las velas {NOMBRE_VELAS[a]} llegan {a === '15m' ? 'unos 2 meses' : 'unos 3 años'} atrás: si ese día es anterior, empieza poco después de la primera que haya.</span>}</div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {b('inicio', <>Desde el mismo día de inicio <span style={{ color: BZ.gris }}>({diaSemana(desde)} {fmt(desde)})</span></>)}
           {b('hoy', <>Desde hoy en el replay <span style={{ color: BZ.gris }}>({diaSemana(hoy)} {fmt(hoy)})</span></>)}
@@ -250,7 +250,7 @@ export function VentanaCambioVelas({ a, desde, hoy, onElige, onCancelar }) {
 }
 
 // Colores y letra del boceto (bocetos/replay-simulacion.html), elegidos por Sergi el 21/11 frente a los de la barra del gráfico.
-const BZ = { fondo: '#2c303b', caja: '#353945', borde: '#4c5263', texto: '#f3f3f5', gris: '#a9adb8', ambar: '#d29922', azul: '#58a6ff' }
+const BZ = { panel: '#22262f', rojo: '#ff4d6d', verde: '#3fb950', fondo: '#2c303b', caja: '#353945', borde: '#4c5263', texto: '#f3f3f5', gris: '#a9adb8', ambar: '#d29922', azul: '#58a6ff' }
 const LETRA = 'system-ui, "Segoe UI", sans-serif'
 const bz = (activo = true) => ({ background: BZ.caja, color: BZ.texto, border: `1px solid ${BZ.borde}`, borderRadius: 5, padding: '4px 9px', font: `13px/1.3 ${LETRA}`,
   cursor: activo ? 'pointer' : 'default', opacity: activo ? 1 : 0.4, flexShrink: 0 })
@@ -305,6 +305,33 @@ export function VentanaSenal({ simbolo, senal = null, onAceptar, onCancelar, vel
     </div>)
 }
 
+// §480: al salir con algo hecho. onElige('guardar', nombre) puede fallar (promesa): se queda abierta y lo dice. nuevo = no estaba guardado.
+export function VentanaSalirReplay({ titulo, nombre, nuevo, resumen = '', onElige }) {
+  const [txt, setTxt] = useState(nombre || ''), [ocupado, setOcupado] = useState(false), [error, setError] = useState('')
+  const elige = async (q) => { if (ocupado) return; setOcupado(true); setError('')
+    try { await onElige(q, txt.trim() || nombre) } catch (e) { setError(String(e?.message || 'No se pudo guardar.')); setOcupado(false) } }
+  const ref = useRef(null); ref.current = elige
+  useEffect(() => { const t = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); ref.current('cancelar') } else { if (e.key === 'Enter' && e.target?.tagName === 'INPUT') { e.preventDefault(); ref.current('guardar') } e.stopPropagation() } }   // las teclas del Replay no llegan
+    window.addEventListener('keydown', t, true); return () => window.removeEventListener('keydown', t, true) }, [])
+  return (
+    <div data-ventana-salir-replay="" style={{ position: 'fixed', inset: 0, zIndex: 10050, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', font: `13px/1.45 ${LETRA}`, color: BZ.texto }}>
+      <div style={{ background: BZ.panel, border: `1px solid ${BZ.borde}`, borderRadius: 8, padding: 18, width: 460, maxWidth: '92vw' }}>
+        <b style={{ fontSize: 15 }}>¿Guardar el Replay de {titulo}?</b>
+        {resumen && <div data-resumen-salir="" style={{ color: BZ.gris, marginTop: 6 }}>{resumen}</div>}
+        <label style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 8, margin: '12px 0 4px' }}>Nombre
+          <input autoFocus data-nombre-salir="" value={txt} maxLength={120} disabled={ocupado} onChange={e => setTxt(e.target.value)}
+            style={{ flex: 1, background: BZ.fondo, border: `1px solid ${BZ.borde}`, borderRadius: 5, color: BZ.texto, padding: '5px 8px', fontSize: 13 }} /></label>
+        <div style={{ color: BZ.gris, fontSize: 12 }}>{nuevo ? '«Salir sin guardar» lo borra: no quedará en «Mis replays».' : '«Salir sin guardar» lo deja como estaba antes de abrirlo.'}</div>
+        {error && <div data-error-salir="" style={{ color: BZ.rojo, marginTop: 8 }}>⚠ {error}</div>}
+        <div style={{ display: 'flex', gap: 8, marginTop: 14, justifyContent: 'flex-end' }}>
+          <button data-salir-elige="cancelar" disabled={ocupado} onClick={() => elige('cancelar')} style={bz()}>Cancelar</button>
+          <button data-salir-elige="salir" disabled={ocupado} onClick={() => elige('salir')} style={{ ...bz(), borderColor: BZ.rojo, color: BZ.rojo }}>Salir sin guardar</button>
+          <button data-salir-elige="guardar" disabled={ocupado} onClick={() => elige('guardar')} style={{ ...bz(), borderColor: BZ.verde, color: BZ.verde, fontWeight: 700 }}>{ocupado ? 'Un momento…' : 'Guardar'}</button>
+        </div>
+      </div>
+    </div>)
+}
+
 // §479: la CABECERA del Replay, la misma con un valor y con varios (pedido por Sergi el 29/12): de lado a lado, arriba; velas, señal de hoy,
 // pestañas (gráfico, operaciones, curva) y, siempre en la misma esquina, «✕ Salir del Replay» en rojo.
 // velas = { valor, porDefecto (★, las de la estrategia de la señal), onElige(k) }. despues = lo que vaya junto al título; extra = tras las pestañas.
@@ -327,14 +354,14 @@ export function CabeceraReplay({ titulo, ayuda, despues = null, velas = null, se
     </div>)
 }
 
-export function BarraReplay({ velas, estado, onIr, onSalir, onIndicadores, ver = 120, onVer, senal = null, conSalir = true }) {
+export function BarraReplay({ velas, estado, onIr, onSalir, onIndicadores, ver = 120, onVer, senal = null, conSalir = true, parada = false }) {
   const [jugando, setJugando] = useState(false)
   const [vel, setVel] = useState(2)   // velas por segundo
   const [n, setN] = useState(5)       // cuántas avanza ▶▶ (y retrocede Mayús + ←)
   const p = posicion(velas, estado.desde, estado.hoy)
   const fin = p.quedan <= 0
-  const cb = useRef({}); cb.current = { onIr, fin, n }
-  useEffect(() => { if (fin) setJugando(false) }, [fin])
+  const cb = useRef({}); cb.current = { onIr, fin, n, parada }
+  useEffect(() => { if (fin || parada) setJugando(false) }, [fin, parada])   // §480: parada = la ventana de salir está abierta
   useEffect(() => {
     if (!jugando) return
     const t = setInterval(() => { if (cb.current.fin || cb.current.onIr(1) === false) setJugando(false) }, 1000 / vel)
@@ -343,6 +370,7 @@ export function BarraReplay({ velas, estado, onIr, onSalir, onIndicadores, ver =
   useEffect(() => {
     const tecla = (e) => {
       const t = e.target, tag = t?.tagName
+      if (cb.current.parada) return
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || t?.isContentEditable || e.ctrlKey || e.metaKey || e.altKey) return
       if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); setJugando(false); if (!cb.current.fin) cb.current.onIr(e.shiftKey ? cb.current.n : 1) }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); setJugando(false); cb.current.onIr(e.shiftKey ? -cb.current.n : -1) }

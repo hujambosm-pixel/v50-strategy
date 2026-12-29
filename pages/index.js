@@ -22,7 +22,7 @@ import CandleChart from '../components/CandleChart'
 import VentanaIndicadores from '../components/VentanaIndicadores'
 import BotonCondiciones from '../components/BotonCondiciones'   // §445
 import AvisoComparacion from '../components/AvisoComparacion'   // §475
-import { BotonReplay, BotonDiana, VentanaReplay, BarraReplay, CabeceraReplay, VentanaSenal, VentanaCambioVelas } from '../components/Replay'   // §226: modo Replay del gráfico grande
+import { BotonReplay, BotonDiana, VentanaReplay, BarraReplay, CabeceraReplay, VentanaSalirReplay, VentanaSenal, VentanaCambioVelas } from '../components/Replay'   // §226: modo Replay del gráfico grande
 import { FilaVelas, BotonBarra, DesplegableBuscador, SOLO_VER } from '../components/BarraGrafico'
 import { TEMPORALIDADES } from '../lib/mediasVelas'   // §458
 import { velasParaVer } from '../lib/velasHoras'   // §413: ver el gráfico con velas de 15m, 1h, 4h y mensuales   // §395: la barra de arriba con color; §396: la estrategia activa con buscador
@@ -39,7 +39,7 @@ import { senalesConPasos } from '../lib/condiciones/conPasos'   // §244: la «C
 import { textoCortoConPasos } from '../lib/replay/conPasosPantalla'
 import { fraseFilasRegla as fraseFilasReplay } from '../lib/builder/reglasPesos'   // §234: el selector de señal dice qué condición es
 import { tickersDe as tickersDeReplay } from '../lib/fotoEstrategia'
-import { nombreDe as nombreReplayDe, hayQueGuardar as hayQueGuardarReplay, paraGuardar as paraGuardarReplay, deGuardado as deGuardadoReplay, leerSimulaciones, crearSimulacion, guardarSimulacion, borrarSimulacion } from '../lib/replay/guardados'   // §232: guardar y abrir
+import { nombreDe as nombreReplayDe, paraGuardar as paraGuardarReplay, deGuardado as deGuardadoReplay, leerSimulaciones, borrarSimulacion, sesionReplay, resumenSalida } from '../lib/replay/guardados'   // §232: guardar y abrir
 import MisReplays from '../components/MisReplays'
 import ReplayVarios from '../components/ReplayVarios'
 import { listarVistas as listarVistasScreener } from '../lib/screener/vistasBase'   // §270: «Vista del screener» como valores del Replay   // §254: el Replay con varios valores
@@ -59,7 +59,7 @@ import { listasParaBuscar, reglasDeReparto, intervaloDe, DESDE as BUSCAR_DESDE, 
 import { esUniversoBt, cargaUniversoBt, estadoUniversoBt, esUniversoConLista } from '../lib/universoBacktesting'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1552'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1553'.replace('Trading Simulator ','')
 import { curvasVelaAVela, caidaMaxima, caidaCerrada } from '../lib/ddVelaAVela'
 import CaidaCerrada from '../components/CaidaCerrada'
 import { colorSigno, colorWinRate, colorFactor, COLOR_DRAWDOWN, COLOR_OPERACIONES, COLOR_TIEMPO, AYUDA_MAX_DD, STRAT_COMPARE_COLORS } from '../lib/coloresCifras'
@@ -1676,7 +1676,7 @@ export default function Home() {
   // §235: cuántas velas se ven en el Replay (las de «Ver» o las que dejes con la rueda); el gráfico lo respeta al rehacerse en cada vela.
   const anchoReplayRef=useRef(120)
   const anchoReplayCambia=(w)=>setReplayVer(v=>v===w?v:0)   // un zoom tuyo distinto de «Ver N» pasa a «Libre» (y se queda tu zoom)
-  useEffect(()=>{ if(replay&&replay.valores[0]!==simbolo){ guardaReplay(replay,calcReplay); setReplay(null); isNewResultRef.current=true } },[simbolo])   // eslint-disable-line
+  useEffect(()=>{ if(replay&&replay.valores[0]!==simbolo)pideSalirReplay(null,true) },[simbolo])   // eslint-disable-line
   // §242: el Replay usa TODA la historia guardada del valor (/api/velas), no solo el periodo del gráfico; mientras llega, la del gráfico.
   const [historiaRep,setHistoriaRep]=useState(null)   // { sym, intervalo, velas, diarias } (§394: las diarias, para una estrategia diaria en un Replay semanal)
   const [nuevoTrasCambioVelas,setNuevoTrasCambioVelas]=useState(null)   // §263: { fecha, aj, intervalo } mientras llegan las velas nuevas
@@ -1775,19 +1775,31 @@ export default function Home() {
   const terminadaReplayRef=useRef(false); terminadaReplayRef.current=!!replay?.terminada
   const limpiaMarcaReplay=()=>{ setCapturaReplay(null); setFormReplay(f=>({...f,mercado:true,entrada:'',stop:'',objetivo:''})) }
   const reiniciaMarcaReplay=()=>{ setVistaReplay('graficos'); setListaEnReplay(false); if(replayVer>0) anchoReplayRef.current=replayVer; setFormReplay(f=>({...FORM_REPLAY,...AJUSTES_ORDEN_REPLAY.reduce((o,k)=>({...o,[k]:f[k]}),{})})); setCapturaReplay(null); setCapturaLineaReplay(null); setLineaElegidaReplay(null); setAvisoLineaReplay(''); setAvisoSenalReplay('') }
-  const empiezaReplay=(desde,aj={})=>{ reiniciaMarcaReplay(); nuevaSesionReplay(null,nombreReplayDe({valores:[simbolo],desde,intervalo:ivRep})); setVentanaReplay(false); const _r=rangoVer(baseReplay,desde,replayVer); if(_r){ savedRangeRef.current=_r; isNewResultRef.current=false } else isNewResultRef.current=true; setReplay({version:1,valores:[simbolo],intervalo:ivRep,desde,hoy:desde,capitalInicial:10000,comision:0,ejecucion:'apertura',...aj,acciones:[],retrocesos:0,terminada:false}) }
-  const saleReplay=()=>{ guardaReplay(replay,calcReplay); reiniciaMarcaReplay(); setReplay(null); isNewResultRef.current=true }
-  // §263: cambiar de velas dentro del Replay. Se guarda y se cierra el de ahora (con sus velas), se cambian las velas y, cuando llegan,
+  const empiezaReplay=(desde,aj={})=>{ reiniciaMarcaReplay(); nuevaSesionReplay({id:null,nombre:nombreReplayDe({valores:[simbolo],desde,intervalo:ivRep})}); setVentanaReplay(false); const _r=rangoVer(baseReplay,desde,replayVer); if(_r){ savedRangeRef.current=_r; isNewResultRef.current=false } else isNewResultRef.current=true; setReplay({version:1,valores:[simbolo],intervalo:ivRep,desde,hoy:desde,capitalInicial:10000,comision:0,ejecucion:'apertura',...aj,acciones:[],retrocesos:0,terminada:false}) }
+  const cierraReplay=()=>{ reiniciaMarcaReplay(); setReplay(null); isNewResultRef.current=true }
+  // §480: salir del Replay. Si hay algo que guardar, pregunta (VentanaSalirReplay) y después hace «sigue» (abrir otro, cambiar de velas…).
+  // yaCerrado: el valor o la sección ya han cambiado; se cierra y se pregunta igual, y «Cancelar» lo vuelve a abrir donde estaba.
+  const [salidaReplay,setSalidaReplay]=useState(null)   // { ses, est, datos, sigue, yaCerrado }
+  const pideSalirReplay=(sigue=null,yaCerrado=false)=>{ const ses=sesionReplayRef.current; if(!replay||!ses){ sigue?.(); return }
+    if(!ses.pregunta(replay)){ ses.descarta().catch(()=>{}); cierraReplay(); sigue?.(); return }
+    const est=replay, datos=paraGuardarReplay(est,{[est.valores[0]]:baseReplay},calcReplay)
+    ses.guarda(est,()=>datos).catch(()=>{}); if(yaCerrado) cierraReplay(); setSalidaReplay({ses,est,datos,sigue,yaCerrado}) }
+  const eligeSalidaReplay=async(q,nombre)=>{ const x=salidaReplay; if(!x) return
+    if(q==='cancelar'){ x.ses.reabre(); setSalidaReplay(null); if(x.yaCerrado) abreReplaySinPreguntar({id:x.ses.id,nombre:x.ses.nombre,estado:x.datos,sesion:x.ses}); return }
+    if(q==='guardar') await x.ses.confirma(x.est,()=>x.datos,nombre); else await x.ses.descarta()
+    setSalidaReplay(null); if(!x.yaCerrado) cierraReplay(); x.sigue?.() }
+  const saleReplay=()=>pideSalirReplay()
+  // §263: cambiar de velas dentro del Replay. Se cierra el de ahora (§480: preguntando si se guarda), se cambian las velas y, cuando llegan,
   // empieza uno nuevo con el mismo dinero, comisión y «a mercado», desde el mismo día de inicio o desde hoy en el replay.
   const [cambioVelasReplay,setCambioVelasReplay]=useState(null)   // las velas nuevas mientras se pregunta
   const eligeCambioVelasReplay=(modo)=>{ const a=cambioVelasReplay; setCambioVelasReplay(null); if(!replay||!a) return
-    setNuevoTrasCambioVelas({fecha:fechaAlCambiar(modo==='inicio'?replay.desde:replay.hoy,ivRep,a,baseReplay),aj:{capitalInicial:replay.capitalInicial,comision:replay.comision,ejecucion:replay.ejecucion},intervalo:a})
-    saleReplay(); if(esDeVer(a)) setVelasVer(a); else { setVelasVer(null); setEstrategiaIntervalo(a) } }
+    const nuevo={fecha:fechaAlCambiar(modo==='inicio'?replay.desde:replay.hoy,ivRep,a,baseReplay),aj:{capitalInicial:replay.capitalInicial,comision:replay.comision,ejecucion:replay.ejecucion},intervalo:a}
+    pideSalirReplay(()=>{ setNuevoTrasCambioVelas(nuevo); if(esDeVer(a)) setVelasVer(a); else { setVelasVer(null); setEstrategiaIntervalo(a) } }) }
   useEffect(()=>{ const p=nuevoTrasCambioVelas; if(!p||replay) return
     if(!(historiaRepLista&&historiaRep.intervalo===p.intervalo&&historiaRep.velas.length>2)) return
     setNuevoTrasCambioVelas(null); const vs=historiaRep.velas, d=velasVer&&p.fecha<vs[0].date?inicioConHistoria(vs):velaDeInicioReplay(vs,p.fecha); if(d) empiezaReplay(d,p.aj) },[nuevoTrasCambioVelas,historiaRep,historiaRepLista,replay])   // eslint-disable-line
-  // §257: el Replay es de la Watchlist (pedido por Sergi el 25/11): sus botones solo salen allí y, al ir a otra sección (Risk Mgmt, Fundamentals…), se guarda y se cierra.
-  useEffect(()=>{ if(replay&&sidePanel!=='watchlist') saleReplay(); if(sidePanel!=='watchlist') setVentanaReplay(false) },[sidePanel])   // eslint-disable-line
+  // §257: el Replay es de la Watchlist (pedido por Sergi el 25/11): sus botones solo salen allí y, al ir a otra sección (Risk Mgmt, Fundamentals…), se cierra (§480: preguntando si se guarda).
+  useEffect(()=>{ if(replay&&sidePanel!=='watchlist') pideSalirReplay(null,true); if(sidePanel!=='watchlist') setVentanaReplay(false) },[sidePanel])   // eslint-disable-line
   // Avanzar o retroceder n velas: la ventana visible se mueve con ella (misma anchura). Devuelve false si no se movió (▶ deja de reproducir).
   const irAFechaReplay=(est,f)=>{ if(!f||f===est.hoy) return false
     const _r=replayVer?rangoVer(baseReplay,f,replayVer):null
@@ -1845,29 +1857,17 @@ export default function Home() {
   // §234: tus operaciones cerradas, con la línea verde o roja y la caja «#n ±x %» como en la Watchlist (misma lista mientras no cambien).
   const firmaTradesReplay=calcReplay&&replay?JSON.stringify(tradesReplayDe(calcReplay,replay.valores[0])):''
   const tradesReplay=useMemo(()=>firmaTradesReplay&&firmaTradesReplay!=='[]'?tradesGrafico(JSON.parse(firmaTradesReplay)):VACIO_REPLAY,[firmaTradesReplay])
-  // §232: cada Replay se GUARDA SOLO (lib/replay/guardados.js, tabla simulaciones) 1,2 s después de cada cambio, en cuanto hay algo
-  // (se ha avanzado u operado), y también al salir. sesionReplayRef evita que un guardado que llega tarde se cuele en otro Replay.
+  // §232, §480: mientras practicas se guarda una COPIA (lib/replay/guardados.js, tabla simulaciones) 1,2 s después de cada cambio, desde la
+  // primera orden; al salir se pregunta si se queda. sesionReplayRef = la sesión de guardado del Replay abierto.
   const [replayGuardado,setReplayGuardado]=useState({id:null,nombre:'',estado:''})   // estado: '' | 'guardando' | 'guardado' | el error
-  const replayIdRef=useRef(null), nombreReplayRef=useRef(''), creandoReplayRef=useRef(null), ultimoGuardadoReplayRef=useRef(''), sesionReplayRef=useRef(0)
+  const sesionReplayRef=useRef(null)
   const ctxReplay=useMemo(()=>hayConfigSupabase()?ctxConSesion():null,[])
-  const nuevaSesionReplay=(id,nombre)=>{ sesionReplayRef.current++; replayIdRef.current=id; nombreReplayRef.current=nombre; creandoReplayRef.current=null; ultimoGuardadoReplayRef.current=''; setReplayGuardado({id,nombre,estado:id?'guardado':''}) }
-  const guardaReplay=async(est,calc)=>{ if(!est||!ctxReplay||!calc||!hayQueGuardarReplay(est)) return
-    const datos=paraGuardarReplay(est,{[est.valores[0]]:baseReplay},calc), json=JSON.stringify(datos)
-    if(json===ultimoGuardadoReplayRef.current) return
-    const tok=sesionReplayRef.current; ultimoGuardadoReplayRef.current=json
-    const pon=(x)=>{ if(tok===sesionReplayRef.current) setReplayGuardado(g=>({...g,...x})) }
-    pon({estado:'guardando'})
-    try{
-      if(creandoReplayRef.current) await creandoReplayRef.current
-      if(tok!==sesionReplayRef.current) return
-      if(!replayIdRef.current){ const p=crearSimulacion(ctxReplay,nombreReplayRef.current||nombreReplayDe(est),datos); creandoReplayRef.current=p; const id=await p
-        if(tok===sesionReplayRef.current){ creandoReplayRef.current=null; replayIdRef.current=id; pon({id}) } }
-      else await guardarSimulacion(ctxReplay,replayIdRef.current,{estado:datos})
-      pon({estado:'guardado'})
-    }catch(e){ if(tok===sesionReplayRef.current){ creandoReplayRef.current=null; ultimoGuardadoReplayRef.current='' } pon({estado:String(e?.message||'no se pudo guardar')}) } }
-  useEffect(()=>{ if(!replay||!calcReplay) return; const t=setTimeout(()=>guardaReplay(replay,calcReplay),1200); return ()=>clearTimeout(t) },[replay,calcReplay])   // eslint-disable-line
-  const nombraReplay=async(nombre)=>{ nombreReplayRef.current=nombre; setReplayGuardado(g=>({...g,nombre})); const id=replayIdRef.current; if(!id||!ctxReplay) return
-    try{ await guardarSimulacion(ctxReplay,id,{nombre}); setReplayGuardado(g=>({...g,estado:'guardado'})) }catch(e){ setReplayGuardado(g=>({...g,estado:String(e?.message||'no se pudo guardar')})) } }
+  const nuevaSesionReplay=(fila)=>{ const ses=fila.sesion||sesionReplay(ctxReplay,fila,g=>{ if(sesionReplayRef.current===ses) setReplayGuardado(g) })
+    ses.reabre(); sesionReplayRef.current=ses; setReplayGuardado({id:ses.id,nombre:ses.nombre,estado:ses.id?'guardado':''}) }
+  useEffect(()=>{ if(!replay||!calcReplay) return
+    const t=setTimeout(()=>{ sesionReplayRef.current?.guarda(replay,()=>paraGuardarReplay(replay,{[replay.valores[0]]:baseReplay},calcReplay)).catch(()=>{}) },1200)
+    return ()=>clearTimeout(t) },[replay,calcReplay])   // eslint-disable-line
+  const nombraReplay=(nombre)=>{ sesionReplayRef.current?.renombra(nombre) }
   // «Mis replays» (components/MisReplays.js): desde el panel del Replay y desde el menú Seguir › Simulaciones.
   const [misReplays,setMisReplays]=useState(null)   // null = cerrada; { filas, cargando, error }
   // §254: el Replay con varios valores (pantalla propia, components/ReplayVarios.js): la ventana de empezar y el que está abierto.
@@ -1886,17 +1886,18 @@ export default function Home() {
   const [vistasReplay,setVistasReplay]=useState([])
   const pideSemanasReplay=useCallback(async(vista,desde)=>{ const r=await fetchConSesion('/api/replay-vista',{method:'POST',body:JSON.stringify({vista,desde})},(jwt)=>({'Content-Type':'application/json',...(jwt?{'x-supa-jwt':jwt}:{})}))
     const j=await r.json().catch(()=>null); if(!r.ok&&!j?.error) throw new Error(`HTTP ${r.status}`); return j },[])
-  const borraReplayGuardado=async(id)=>{ try{ await borrarSimulacion(ctxReplay,id); setMisReplays(m=>m?{...m,filas:m.filas.filter(x=>x.id!==id)}:m) }catch(e){ setMisReplays(m=>m?{...m,error:e.message}:m) } }
-  const aplicaReplayGuardado=(fila)=>{ const e=deGuardadoReplay(fila.estado); reiniciaMarcaReplay(); nuevaSesionReplay(fila.id,fila.nombre)
+  const borraReplayGuardado=async(id)=>{ try{ await borrarSimulacion(ctxReplay,id); if(id===sesionReplayRef.current?.id) sesionReplayRef.current.olvida(); setMisReplays(m=>m?{...m,filas:m.filas.filter(x=>x.id!==id)}:m) }catch(e){ setMisReplays(m=>m?{...m,error:e.message}:m) } }
+  const aplicaReplayGuardado=(fila)=>{ const e=deGuardadoReplay(fila.estado); reiniciaMarcaReplay(); nuevaSesionReplay(fila)
     const _r=rangoVer(baseReplay,e.hoy,replayVer); if(_r){ savedRangeRef.current=_r; isNewResultRef.current=false } else isNewResultRef.current=true
     setReplay(e) }
-  const abreReplayGuardado=(fila)=>{ const sym=(fila.estado?.valores||[])[0]; if(!sym) return; setMisReplays(null)
-    if((fila.estado?.valores||[]).length>1){ setReplayVarios({id:fila.id,nombre:fila.nombre,estado:deGuardadoReplay(fila.estado)}); return }   // §254
-    if(replay) guardaReplay(replay,calcReplay)
+  const abreReplayGuardado=(fila)=>{ setMisReplays(null); if(replay&&fila.id===sesionReplayRef.current?.id) return   // ya es el que está abierto
+    pideSalirReplay(()=>abreReplaySinPreguntar(fila)) }
+  const abreReplaySinPreguntar=(fila)=>{ const sym=(fila.estado?.valores||[])[0]; if(!sym) return
+    if((fila.estado?.valores||[]).length>1){ setReplayVarios({id:fila.id,nombre:fila.nombre,estado:deGuardadoReplay(fila.estado),original:fila.estado}); return }   // §254
     // §416: un Replay se abre con las velas con las que se hizo (los de antes no las guardaban: diarias o semanales, las del gráfico).
     const iv=fila.estado?.intervalo||null, cambia=iv?iv!==ivRep:!!velasVer
     if(cambia){ setVelasVer(esDeVer(iv)?iv:null); if(iv==='diario'||iv==='semanal') setEstrategiaIntervalo(iv) }
-    if(!cambia&&!esDeVer(iv)&&sym===simbolo&&sym===displayedSimbolo&&result?.chartData?.length){ salirDeTesis(()=>{ setSidePanel(p=>['watchlist','risk','fundamentals'].includes(p)?p:'watchlist'); aplicaReplayGuardado(fila) }); return }
+    if(!cambia&&!esDeVer(iv)&&sym===simbolo&&sym===displayedSimbolo&&result?.chartData?.length){ salirDeTesis(()=>{ setSidePanel('watchlist'); aplicaReplayGuardado(fila) }); return }
     setReplay(null); setPendienteReplay(fila); salirDeTesis(()=>{ setSimbolo(sym); setSidePanel('watchlist') }) }
   useEffect(()=>{ const p=pendienteReplay; if(!p) return; const sym=p.estado.valores[0]
     if(sym!==simbolo||displayedSimbolo!==sym||!result?.chartData?.length) return
@@ -1954,7 +1955,7 @@ export default function Home() {
   // §236: las cajas como «Posición larga / corta»: cerradas (tenues), posición, órdenes sin ejecutar y la que se marca.
   const cajasReplay=useMemo(()=>replay&&calcReplay?cajasGrafico(cajasReplayDe(calcReplay,replay.valores[0],formReplay,ahoraReplay,replay.hoy,!!replay.terminada,!!capturaReplay)):null,[calcReplay,formReplay,ahoraReplay,replay?.hoy,replay?.terminada,capturaReplay])   // eslint-disable-line
   // §234: con una línea elegida, ↑ ↓ la mueven un 0,1 % (con Mayús, un 1 %), como las alertas; Esc deja de elegirla. §478: Supr la quita (en la entrada, cancela la orden).
-  useEffect(()=>{ if(!lineaElegidaReplay) return
+  useEffect(()=>{ if(!lineaElegidaReplay||salidaReplay) return
     const l=(lineasReplay||[]).find(x=>x.id===lineaElegidaReplay), bor=lineaElegidaReplay.startsWith('bor:')
     if(replay?.terminada||(bor?!l:!sigueElegida(calcReplay,lineaElegidaReplay))){ setLineaElegidaReplay(null); return }
     const t=e=>{ const tag=e.target?.tagName; if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||e.ctrlKey||e.metaKey||e.altKey) return
@@ -1964,7 +1965,7 @@ export default function Home() {
         setFormReplay(f=>mueveBorradorReplay(f,l.id.slice(4),pasoPrecio(l.precio,e.key==='ArrowUp',e.shiftKey),ahoraReplay)); return }
       const c=teclaLinea(replay,calcReplay,lineaElegidaReplay,e.key,e.shiftKey,ahoraReplay); if(!c) return
       e.preventDefault(); e.stopPropagation(); setAvisoLineaReplay(c.error||''); if(c.accion) accionReplay(c.accion) }
-    window.addEventListener('keydown',t,true); return ()=>window.removeEventListener('keydown',t,true) },[lineaElegidaReplay,lineasReplay,capturaReplay,calcReplay])   // eslint-disable-line
+    window.addEventListener('keydown',t,true); return ()=>window.removeEventListener('keydown',t,true) },[lineaElegidaReplay,lineasReplay,capturaReplay,calcReplay,salidaReplay])   // eslint-disable-line
   useEffect(()=>{ if(!capturaReplay) return; const t=e=>{ if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); limpiaMarcaReplay() }
       else if(e.key==='Enter'&&formReplay.entrada){ e.preventDefault(); e.stopPropagation(); terminaMarcaReplay(formReplay) } }
     window.addEventListener('keydown',t,true); return ()=>window.removeEventListener('keydown',t,true) },[capturaReplay,formReplay])   // eslint-disable-line
@@ -4792,7 +4793,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1552</title>
+        <title>Trading Simulator V9.1553</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -4881,7 +4882,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1552
+            <span className="dot"/>Trading Simulator V9.1553
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}
@@ -6520,7 +6521,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                       {tarjetaAlerta}
                       {!replay&&lineaVivo}
                       {replay&&!chartFullscreen&&resultadosReplay()}
-                      {replay&&!chartFullscreen&&<div style={{position:'relative',zIndex:14,flexShrink:0}}><BarraReplay velas={baseReplay} estado={replay} onIr={vaReplay} onSalir={saleReplay} ver={replayVer} onVer={cambiaVerReplay} senal={barraSenalReplay} conSalir={false}/></div>}
+                      {replay&&!chartFullscreen&&<div style={{position:'relative',zIndex:14,flexShrink:0}}><BarraReplay velas={baseReplay} estado={replay} onIr={vaReplay} onSalir={saleReplay} ver={replayVer} onVer={cambiaVerReplay} senal={barraSenalReplay} conSalir={false} parada={!!salidaReplay}/></div>}
                     </div>
                   </div>
 
@@ -6662,7 +6663,7 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
                           {...propsVer}
                         />
                       </div>
-                      {replay&&<BarraReplay velas={baseReplay} estado={replay} onIr={vaReplay} onSalir={saleReplay} ver={replayVer} onVer={cambiaVerReplay} senal={barraSenalReplay} conSalir={false}/>}
+                      {replay&&<BarraReplay velas={baseReplay} estado={replay} onIr={vaReplay} onSalir={saleReplay} ver={replayVer} onVer={cambiaVerReplay} senal={barraSenalReplay} conSalir={false} parada={!!salidaReplay}/>}
                     </div>
                   )}
 
@@ -8966,9 +8967,10 @@ const _aport=(contributions||[]).filter(c=>c.type==='aportacion').reduce((s,c)=>
       {misReplays&&<MisReplays filas={misReplays.filas} cargando={misReplays.cargando} error={misReplays.error} abiertoId={replay?replayGuardado.id:null}
         onAbrir={abreReplayGuardado} onBorrar={borraReplayGuardado} onCerrar={()=>setMisReplays(null)} onVarios={abreVarios}/>}
       {replayVarios&&<ReplayVarios key={replayVarios.id||('nuevo'+(replayVarios.n||0))} inicial={replayVarios} onReiniciar={n=>setReplayVarios({nuevo:n,n:Date.now()})} cargaVelas={cargaVelasVarios} estrategias={estrategiasSenalReplay} tickersDe={tickersDeReplay} ctx={ctxReplay} onSalir={()=>setReplayVarios(null)} indicadores={indicadores} onIndicadores={()=>setVentanaInd(true)}/>}
+      {salidaReplay&&<VentanaSalirReplay titulo={salidaReplay.est.valores[0]} nombre={salidaReplay.ses.nombre||nombreReplayDe(salidaReplay.est)} nuevo={!salidaReplay.ses.original} resumen={resumenSalida(salidaReplay.datos)} onElige={eligeSalidaReplay}/>}
       {cambioVelasReplay&&replay&&<VentanaCambioVelas a={cambioVelasReplay} desde={replay.desde} hoy={replay.hoy} onElige={eligeCambioVelasReplay} onCancelar={()=>setCambioVelasReplay(null)}/>}
-      {ventanaReplay&&<VentanaReplay key={`${simbolo}|${ivRep}`} cargaValores={cargaValoresReplay} listas={listasVarios} vistas={vistasReplay} pideSemanas={ctxReplay?pideSemanasReplay:null} intervalo={ivRep} fuenteInicial={fuenteVentanaReplay} onEmpezarVarios={n=>{ setVentanaReplay(false); setReplayVarios({nuevo:n}) }} simbolo={simbolo} velas={historiaRepLista&&(historiaRep.velas.length>2||displayedSimbolo===simbolo)?baseReplay:[]} cargando={!historiaRepLista||(historiaRep.velas.length<=2&&(displayedSimbolo!==simbolo||!result?.chartData))}
-        onValorAzar={()=>{ const l=[...new Set((watchlist||[]).map(w=>w?.symbol).filter(x=>x&&x!==simbolo))]; if(l.length) setSimbolo(l[Math.floor(Math.random()*l.length)]) }} onEmpezar={empiezaReplay} onCancelar={()=>setVentanaReplay(false)}
+      {ventanaReplay&&<VentanaReplay key={`${simbolo}|${ivRep}`} cargaValores={cargaValoresReplay} listas={listasVarios} vistas={vistasReplay} pideSemanas={ctxReplay?pideSemanasReplay:null} intervalo={ivRep} fuenteInicial={fuenteVentanaReplay} onEmpezarVarios={n=>{ setVentanaReplay(false); pideSalirReplay(()=>setReplayVarios({nuevo:n})) }} simbolo={simbolo} velas={historiaRepLista&&(historiaRep.velas.length>2||displayedSimbolo===simbolo)?baseReplay:[]} cargando={!historiaRepLista||(historiaRep.velas.length<=2&&(displayedSimbolo!==simbolo||!result?.chartData))}
+        onValorAzar={()=>{ const l=[...new Set((watchlist||[]).map(w=>w?.symbol).filter(x=>x&&x!==simbolo))]; if(l.length) setSimbolo(l[Math.floor(Math.random()*l.length)]) }} onEmpezar={(d,aj)=>{ setVentanaReplay(false); pideSalirReplay(()=>empiezaReplay(d,aj)) }} onCancelar={()=>setVentanaReplay(false)}
         guardados={ctxReplay?guardadosReplay:[]} onAbrir={ctxReplay?(f=>{ setVentanaReplay(false); abreReplayGuardado(f) }):null}/>}
       {ventanaInd&&<VentanaIndicadores zIndice={replayVarios?9500:1200} enGrafico={indicadores} onCerrar={()=>setVentanaInd(false)}
         onAnadir={t=>{const n=nuevoIndicador(t,indicadores.length);if(n){ponIndicadores([...indicadores,n]);abrirIndicador(n)}}}

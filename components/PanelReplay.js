@@ -87,8 +87,8 @@ function CasillaPrecio({ valor, onFija, dato, titulo, ancho = 80 }) {
 function NombreReplay({ nombre, onNombre, guardado, onMisReplays }) {
   const [txt, setTxt] = useState(null)
   const fija = () => { if (txt == null) return; const t = txt.trim(); setTxt(null); if (t && t !== nombre) onNombre(t) }
-  const est = !guardado ? { t: 'se guarda solo en cuanto avances u operes', c: BZ.gris } : guardado === 'guardando' ? { t: 'guardando…', c: BZ.gris }
-    : guardado === 'guardado' ? { t: '✓ guardado', c: BZ.verde } : { t: `⚠ ${guardado}`, c: BZ.rojo }
+  const est = !guardado ? { t: 'al salir te pregunta si lo guardas', c: BZ.gris } : guardado === 'guardando' ? { t: 'guardando…', c: BZ.gris }
+    : guardado === 'guardado' ? { t: '✓ copia guardada', c: BZ.verde } : { t: `⚠ ${guardado}`, c: BZ.rojo }
   return (
     <div data-nombre-replay="" style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
       {txt != null
@@ -96,7 +96,7 @@ function NombreReplay({ nombre, onNombre, guardado, onMisReplays }) {
             onKeyDown={e => { if (e.key === 'Enter') fija(); else if (e.key === 'Escape') setTxt(null) }} style={{ ...casilla, width: 220 }} />
         : <span style={{ fontWeight: 600, maxWidth: 230, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={nombre}>{nombre}</span>}
       {txt == null && onNombre && <button data-cambiar-nombre="" title="Cambiar el nombre" onClick={() => setTxt(nombre)} style={{ ...btn(), padding: '0 6px' }}>✎</button>}
-      <span data-guardado-replay="" style={{ color: est.c, fontSize: 12 }}>{est.t}</span>
+      <span data-guardado-replay="" title="Mientras practicas se guarda una copia desde la primera orden, por si se cierra el navegador. Al salir eliges si se queda." style={{ color: est.c, fontSize: 12 }}>{est.t}</span>
       {onMisReplays && <button data-mis-replays-boton="" onClick={onMisReplays} title="Tus replays guardados: abrir o borrar" style={{ ...btn(), marginLeft: 'auto' }}>📂 Mis replays</button>}
     </div>)
 }

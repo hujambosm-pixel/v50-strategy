@@ -4,11 +4,11 @@
 // cada gráfico es el MISMO del Replay de un valor (CandleChart con sus líneas arrastrables, cajas, indicadores, 🎯 y doble clic) con el
 // MISMO panel de operar (PanelGrafico entero, con ⚙ junto a Compra / Venta); abajo, la MISMA barra (BarraReplay); a la derecha, siempre,
 // las cifras o la tarjeta ⚙ (PanelOperar). Ampliar (⤢ o doble clic en el nombre) solo agranda un gráfico dentro de la zona de la rejilla.
-// Se guarda solo, como el de un valor (tabla simulaciones). §261: velas diarias o SEMANALES (se eligen al empezar y se guardan con él).
+// Se guarda como el de un valor (§480: copia mientras practicas y pregunta al salir). §261: velas diarias o SEMANALES (se eligen al empezar y se guardan con él).
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Ayuda from './BuilderAyuda'
 import CandleChart from './CandleChart'
-import { BarraReplay, CabeceraReplay, VentanaSenal, VentanaCambioVelas, AYUDA_VISTA_REPLAY } from './Replay'
+import { BarraReplay, CabeceraReplay, VentanaSalirReplay, VentanaSenal, VentanaCambioVelas, AYUDA_VISTA_REPLAY } from './Replay'
 import { PanelOperar, PanelGrafico, ResultadosReplay, recuerdaAjustesReplay, textoAjuste } from './PanelReplay'
 import { calcula, cifras, irA, VERSION, buyHoldLista } from '../lib/replay/motor'
 import { nuevaAccion, configAuto, marcasDe, tradesDe } from '../lib/replay/orden'
@@ -19,7 +19,7 @@ import { senalesConPasos } from '../lib/condiciones/conPasos'
 import { textoCortoConPasos } from '../lib/replay/conPasosPantalla'
 import { fraseFilasRegla } from '../lib/builder/reglasPesos'
 import { recortaVelas, vecina, fmtFecha } from '../lib/replay/grafico'
-import { paraGuardar, hayQueGuardar, nombreDe, crearSimulacion, guardarSimulacion } from '../lib/replay/guardados'
+import { paraGuardar, nombreDe, sesionReplay, resumenSalida } from '../lib/replay/guardados'
 import { atr as atrDe } from '../lib/condiciones/indicadores'
 import { filtraSenalesVista, visiblesVista, textoVista, avisoNoSeAplica } from '../lib/replay/vistaReplay'
 import { FILTRO } from '../lib/screener/filtros'
@@ -192,17 +192,18 @@ export default function ReplayVarios({ inicial, cargaVelas, estrategias = [], ti
   const ahoraDe = (s) => { const v = (motorVelas?.[s] || []).filter(x => x.date <= estado.hoy); return v.length ? v[v.length - 1].close : null }
   const atrHoyDe = (s) => { const v = (motorVelas?.[s] || []).filter(x => x.date <= estado.hoy); if (v.length < 15) return null; const a = atrDe(v, 14); return a[a.length - 1] ?? null }
 
-  // Guardar solo (1,2 s después de cada cambio).
-  const creando = useRef(null), ultimo = useRef('')
-  useEffect(() => { if (!estado || !r || !ctx || !hayQueGuardar(estado)) return
-    const t = setTimeout(async () => { const datos = paraGuardar(estado, motorVelas, r), json = JSON.stringify(datos); if (json === ultimo.current) return; ultimo.current = json
-      setGuardado(g => ({ ...g, estado: 'guardando' }))
-      try { if (creando.current) await creando.current
-        if (!guardado.id) { const p = crearSimulacion(ctx, guardado.nombre || nombreDe(estado), datos); creando.current = p; const id = await p; creando.current = null; setGuardado(g => ({ ...g, id, estado: 'guardado' })) }
-        else { await guardarSimulacion(ctx, guardado.id, { estado: datos }); setGuardado(g => ({ ...g, estado: 'guardado' })) }
-      } catch (e) { creando.current = null; ultimo.current = ''; setGuardado(g => ({ ...g, estado: String(e?.message || 'no se pudo guardar') })) } }, 1200)
+  // §480: copia automática (1,2 s después de cada cambio, desde la primera orden) y, al salir, se pregunta si se queda.
+  const sesion = useRef(null)
+  if (!sesion.current) sesion.current = sesionReplay(ctx, { id: inicial.id || null, nombre: inicial.nombre || '', estado: inicial.id ? inicial.original || inicial.estado : null }, g => setGuardado(x => ({ ...x, ...g, nombre: g.nombre || x.nombre })))
+  useEffect(() => { if (!estado || !r) return
+    const t = setTimeout(() => { sesion.current.guarda(estado, () => paraGuardar(estado, motorVelas, r)).catch(() => {}) }, 1200)
     return () => clearTimeout(t) }, [estado, r])   // eslint-disable-line
-  const nombra = async (nombre) => { setGuardado(g => ({ ...g, nombre })); if (guardado.id && ctx) { try { await guardarSimulacion(ctx, guardado.id, { nombre }) } catch (_) {} } }
+  const nombra = (nombre) => { sesion.current.renombra(nombre) }
+  const [salida, setSalida] = useState(null)   // lo que se hace después de contestar
+  const pideSalir = (sigue) => { if (!estado || !r) { sigue(); return } if (sesion.current.pregunta(estado)) { setSalida(() => sigue); return } sesion.current.descarta().catch(() => {}); sigue() }
+  const eligeSalida = async (q, n) => { if (q === 'cancelar') { setSalida(null); return }
+    if (q === 'guardar') await sesion.current.confirma(estado, () => paraGuardar(estado, motorVelas, r), n); else await sesion.current.descarta()
+    const sigue = salida; setSalida(null); sigue() }
 
   // «Ejecutar solo»: tramos { desde, hasta, sale, orden } (como en el de un valor).
   const autoActivo = !!(estado?.auto || []).some(x => x.hasta == null)
@@ -234,8 +235,8 @@ export default function ReplayVarios({ inicial, cargaVelas, estrategias = [], ti
     if (!fin) { setArrastre({ id: k, precio: p }); return }
     setArrastre(null); mover(k, p) }
   // Teclas: Esc deja de marcar (o cierra el gráfico ampliado); Enter pone lo marcado; ↑ ↓ mueven la línea elegida (0,1 %; Mayús 1 %); Supr la quita (§478).
-  const teclas = useRef({}); teclas.current = { captura, capturaLinea, ampliado, form, elegida, r, estado, pone, limpia, accion, ahoraDe }
-  useEffect(() => { const t = (e) => { const k = teclas.current, tag = e.target?.tagName; if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+  const teclas = useRef({}); teclas.current = { salida, captura, capturaLinea, ampliado, form, elegida, r, estado, pone, limpia, accion, ahoraDe }
+  useEffect(() => { const t = (e) => { const k = teclas.current, tag = e.target?.tagName; if (k.salida || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
       if (e.key === 'Escape') { if (k.captura || k.capturaLinea) { e.preventDefault(); k.limpia(); return } if (k.elegida) { setElegida(null); return } if (k.ampliado) setAmpliado(null); return }
       if (e.key === 'Enter' && k.captura && k.form.entrada) { e.preventDefault(); k.pone(k.captura.s, k.form); return }
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
@@ -298,7 +299,7 @@ export default function ReplayVarios({ inicial, cargaVelas, estrategias = [], ti
     <div data-replay-varios="" style={{ position: 'fixed', inset: 0, zIndex: 9000, background: BZ.fondo, color: BZ.texto, font: `13px/1.45 ${LETRA}`, display: 'flex', flexDirection: 'column' }}>
       {/* §417: en los gráficos estrechos, la cabecera suelta primero el 🎯 y después el precio, para que Compra, Venta, ⚙ y ⤢ se vean enteros. */}
       <style>{'@container (max-width: 300px) { .rv-diana { display: none } } @container (max-width: 200px) { .rv-precio { display: none } }'}</style>
-      <CabeceraReplay titulo={esVista ? `${lista.length} de ${estado.valores.length} valores` : estado.valores.length === 1 ? estado.valores[0] : `${estado.valores.length} valores`} ayuda={AYUDA_VARIOS} onSalir={onSalir}
+      <CabeceraReplay titulo={esVista ? `${lista.length} de ${estado.valores.length} valores` : estado.valores.length === 1 ? estado.valores[0] : `${estado.valores.length} valores`} ayuda={AYUDA_VARIOS} onSalir={() => pideSalir(onSalir)}
         despues={esVista && <span data-vista-varios-texto="" style={{ color: BZ.azul, fontSize: 12 }}>{textoVista(estado.fuente, estado.hoy)}{avisoNoSeAplica(estado.fuente.noSeAplican, estado.fuente.seAplicaDesde, id => FILTRO[id]?.nombre || id, estado.hoy) ? <span style={{ color: BZ.ambar }} data-no-se-aplica-varios=""> · ⚠ {avisoNoSeAplica(estado.fuente.noSeAplican, estado.fuente.seAplicaDesde, id => FILTRO[id]?.nombre || id, estado.hoy)}</span> : null} <Ayuda texto={AYUDA_VISTA_REPLAY} etiqueta="Vista del screener" /></span>}
         velas={{ valor: intervalo, porDefecto: est ? velasPorDefecto(est) : null, onElige: onReiniciar ? setCambioVelas : null }}
         senalHoy={senales ? (hoySen.size ? `▲ señal hoy en ${hoySen.size}` : 'hoy, ninguna señal') : ''}
@@ -317,7 +318,7 @@ export default function ReplayVarios({ inicial, cargaVelas, estrategias = [], ti
             : ampliado ? celda(ampliado, true)
             : <div data-rejilla-varios={tam} style={{ display: 'grid', gridTemplateColumns: `repeat(${R.porFila}, minmax(0, 1fr))`, gap: 6 }}>{lista.map(s => celda(s, false))}</div>}
         </div>
-        <BarraReplay velas={calendario} estado={estado} onIr={ir} onSalir={onSalir} onIndicadores={onIndicadores} ver={ver} onVer={setVer} senal={barraSenal} conSalir={false} />
+        <BarraReplay velas={calendario} estado={estado} onIr={ir} onSalir={() => pideSalir(onSalir)} parada={!!salida} onIndicadores={onIndicadores} ver={ver} onVer={setVer} senal={barraSenal} conSalir={false} />
       </div>
       <div data-panel-derecho-varios="" style={{ width: 330, flexShrink: 0, borderLeft: `1px solid ${BZ.borde}`, background: BZ.panel, overflowY: 'auto' }}>
         <PanelOperar onAjustes={c => { recuerdaAjustesReplay({ ...estado, ...c }); if ((estado.acciones || []).length) setAviso(`Recalculado desde el principio con ${textoAjuste(c)}.`); setEstado(e => ({ ...e, ...c })) }} estado={estado} simbolo={`${estado.valores.length} valores`} r={r} cif={cif} onTerminar={v => { limpia(); setEstado(e => ({ ...e, terminada: v })) }}
@@ -325,8 +326,9 @@ export default function ReplayVarios({ inicial, cargaVelas, estrategias = [], ti
           auto={{ activo: autoActivo, puede: !!senalesMotor, esEstrategia: senalDef?.tipo === 'estrategia', onCambia: ponAuto, senal: textoSenal }} />
       </div>
       </div>
+      {salida && <VentanaSalirReplay titulo={estado.valores.length === 1 ? estado.valores[0] : `${estado.valores.length} valores`} nombre={guardado.nombre || nombreDe(estado)} nuevo={!sesion.current.original} resumen={resumenSalida(paraGuardar(estado, motorVelas, r))} onElige={eligeSalida} />}
       {cambioVelas && <VentanaCambioVelas a={cambioVelas} desde={estado.desde} hoy={estado.hoy} onCancelar={() => setCambioVelas(null)}
-        onElige={m => { setCambioVelas(null); onReiniciar({ valores: estado.valores, fecha: fechaAlCambiar(m === 'inicio' ? estado.desde : estado.hoy, intervalo, cambioVelas, calendario), ...(deVer || esDeVer(cambioVelas) ? { hasta: true } : {}), capitalInicial: estado.capitalInicial, comision: estado.comision, ejecucion: estado.ejecucion, intervalo: cambioVelas, ...(estado.fuente ? { fuente: estado.fuente } : {}) }) }} />}
+        onElige={m => { const nuevo = { valores: estado.valores, fecha: fechaAlCambiar(m === 'inicio' ? estado.desde : estado.hoy, intervalo, cambioVelas, calendario), ...(deVer || esDeVer(cambioVelas) ? { hasta: true } : {}), capitalInicial: estado.capitalInicial, comision: estado.comision, ejecucion: estado.ejecucion, intervalo: cambioVelas, ...(estado.fuente ? { fuente: estado.fuente } : {}) }; setCambioVelas(null); pideSalir(() => onReiniciar(nuevo)) }} />}
       {ventanaSenal && <VentanaSenal simbolo={primero} senal={cond ? deCadaValor(senal, primero) : null} velas={motorVelas?.[primero] || VACIO} cargaVelas={deVer ? (t => cargaVelas(t, intervalo)) : cargaDiarias} velasGrafico={deVer ? SOLO_VER[intervalo] : null} cargaDias={deVer ? cargaDiarias : null} simbolosAzar={estado.valores} hoy={estado.hoy}
         nota={`Con varios valores, lo que pongas en «${primero}» se mira en CADA valor de la lista (${estado.valores.length}), cada uno con sus velas. Si eliges otro valor de la lista (p. ej. «${estado.valores[1] || 'SPY'}») y ninguna fila de «${primero}», la señal sale SOLO en ese valor. Un índice u «Otro símbolo…» de fuera de la lista vale para todos.`}
         onAceptar={x => { setSenal(aCadaValor(x, primero)); setVentanaSenal(false); setAviso('') }} onCancelar={() => setVentanaSenal(false)} />}
