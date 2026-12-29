@@ -41,13 +41,34 @@ const txt = JSON.stringify
   const sobre = (periodo, lado = 'encima') => ({ c: 'precioVsMedia', p: { tipo: 'EMA', periodo, lado } })
   const DEF = { tipo: 'editor', motor: 1, formato: 1, nombre: 'P', entrada: { orden: { tipo: 'apertura' }, senal: sobre(10) }, stops: [], salidas: [{ tipo: 'condicion', si: sobre(10, 'debajo'), motivo: 'media', precio: 'apertura' }], parametros: { version: 1, lista: [], restricciones: [] } }
   const ini = largos[2800], fin = largos.at(-1), FETCH = require(R + '/pages/api/datos.js').fetchAV
-  const pide = async (q, filtros, def = DEF) => { const r = await E.llama(H, { symbols: [q], modoAsig: 'slots', weights: {}, cfg: { capitalIni: 10000, years: null, fromDate: ini, toDate: fin }, definicionEditor: def, paramsEditor: {}, filtros, intervalo: 'diario' }); return JSON.parse(r.cuerpo) }
+  const pide = async (q, filtros, def = DEF, cal = null) => { const r = await E.llama(H, { symbols: [q], modoAsig: 'slots', weights: {}, cfg: { capitalIni: 10000, years: null, fromDate: ini, toDate: fin }, definicionEditor: def, paramsEditor: {}, filtros, intervalo: 'diario', ...(cal ? { calentamiento: cal } : {}) }); return JSON.parse(r.cuerpo) }
   const uno = async (q, filtros) => (await backtestActivo({ simbolo: q, codeJs: { definicion: DEF }, stratParams: '{}', stratName: 'P', capital_ini: 10000, years: null, allocation_pct: 100, filtros, intervalo: 'diario', fromDate: ini, toDate: fin, comisiones: null }, { fetchAV: FETCH, grafico: false }))._nucleo.trades
   const ops = (l) => txt(l.map(t => [t.entryDate, t.exitDate]).sort())
   const CASOS = { 'índice > EMA 200': [f('indiceEma', 'mercado', { ticker: '^GSPC', periodo: 200 })], 'valor > EMA 200': [f('indiceEma', 'activo', { periodo: 200 })], 'valor > EMA 200 semanal': [f('indiceEma', 'activo', { periodo: 200, intervalo: 'semanal' })], 'índice > EMA 100 semanal': [f('indiceEma', 'mercado', { ticker: '^GSPC', periodo: 100, intervalo: 'semanal' })] }
   for (const [n, fs] of Object.entries(CASOS)) for (const q of ['VIEJO', 'JOVEN']) {
     const a = (await pide(q, fs)).allTrades || [], b = await uno(q, fs), nunca = q === 'JOVEN' && /valor.*semanal/.test(n)
     ok(ops(a) === ops(b) && (nunca ? !a.length : a.length > 3), `${n}, ${q}: ${a.length} operaciones, las mismas en los dos sitios${nunca ? ' (con 140 semanas de vida no llega a tener media)' : ''}`)
+  }
+
+  // ── 4 · El filtro es parte de la señal (§474), como en los planes ──
+  // A mano (el ejemplo de filtros-extra.js): VAL plano a 100 hasta d9 y desde d10 cierra a 104, 106… El filtro deja desde d13. «De estado» compra a la
+  // apertura de d14 = cierre de d13 = 110 (antes se borraba la compra de d11 y no volvía a entrar). «De un momento»: el cruce de d10 se pierde.
+  const I = require(R + '/lib/editor/interprete.js'), sma = { c: 'precioVsMedia', p: { tipo: 'SMA', periodo: 3, lado: 'encima' } }
+  const cs = dias.map((_, i) => i < 10 ? 100 : 104 + 2 * (i - 10)), VAL = cs.map((c, i) => { const o = i ? cs[i - 1] : c; return { date: dias[i], open: o, high: Math.max(o, c), low: Math.min(o, c), close: c, volume: 1000 } })
+  const def = (senal, orden = { tipo: 'apertura' }) => ({ tipo: 'editor', motor: 1, formato: 1, nombre: 'P', entrada: { orden, senal }, stops: [{ id: 'inicial', tipo: 'porcentaje', pct: 50, motivo: 'stop' }], salidas: [] })
+  const filtro = F.filtroDeSenal(Object.fromEntries(dias.map((d, i) => [d, i >= 13])), { [dias[10]]: ['Benchmark > EMA10'] })
+  const corre = (d) => { const r = I.interpreta(d, VAL, {}, { filtro }); return { ops: [...r.trades, ...(r.openPosition ? [r.openPosition] : [])].map(t => [t.entryDate, t.entryPrice]), ordenes: r.grafico?.ordenes || [] } }
+  ok(txt(corre(def(sma)).ops) === txt([[dias[14], 110]]), `señal de estado: compra en d14 a 110, el día siguiente a que el filtro deje (${txt(corre(def(sma)).ops)})`)
+  ok(corre(def({ c: 'cruza', de: sma })).ops.length === 0, 'señal de un momento: bloqueada, se pierde')
+  const st = corre(def(sma, { tipo: 'stop', nivel: { campo: 'high', velas: 1 } })), bl = st.ordenes.filter(o => o.fin === 'bloqueada')
+  ok(st.ops[0][0] === dias[14] && bl.length === 1 && bl[0].entryDate === dias[11] && bl[0].niveles[0].precio === 104 && bl[0].motivo === 'Filtro en rojo: Benchmark > EMA10', `con orden en el máximo: una sola marca ⊘, en d11 a 104, con su motivo (${txt(bl)})`)
+  // La prueba de oro: el filtro del panel = la misma fila puesta en la estrategia (lo que hacen los planes), con la misma historia: por su
+  // cuenta, el panel carga 4 × 200 velas para una EMA 200 y la fila del plan 250, y al principio del periodo la media sale algo distinta.
+  const emaC = (periodo) => sobre(periodo), fila = { 'índice > EMA 200': { quien: '^GSPC', si: emaC(200) }, 'valor > EMA 200': { quien: 'valor', si: emaC(200) }, 'valor > EMA 200 semanal': { quien: 'valor', si: emaC(200), velas: 'semanal' }, 'índice > EMA 100 semanal': { quien: '^GSPC', si: emaC(100), velas: 'semanal' } }
+  const ESTR = { 'de estado': DEF, 'de un momento': { ...DEF, entrada: { ...DEF.entrada, senal: { c: 'cruza', de: sobre(10) } } }, 'orden en el máximo': { ...DEF, entrada: { orden: { tipo: 'stop', nivel: { campo: 'high', velas: 1 }, ajuste: 'soloBaja' }, senal: sobre(10), cancelar: sobre(10, 'debajo') } } }
+  for (const [ne, d] of Object.entries(ESTR)) for (const n of ['índice > EMA 200', 'valor > EMA 200', 'índice > EMA 100 semanal']) {
+    const a = (await pide('VIEJO', CASOS[n], d, 1000)).allTrades || [], b = (await pide('VIEJO', [], { ...d, filtrosExtra: [fila[n]] }, 1000)).allTrades || []
+    ok(a.length > 3 && ops(a) === ops(b), `ORO · ${ne}, ${n}: el panel da las mismas ${a.length} operaciones que la fila de un plan`)
   }
 
   console.log(fallos ? `filtros-backtest: ${fallos} FALLOS` : 'filtros-backtest: todo bien')

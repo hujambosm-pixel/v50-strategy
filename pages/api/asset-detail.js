@@ -11,7 +11,8 @@
 import { fetchData, fetchDataConMotivo, runCodeJsAsset } from './multibacktest'
 import { usaFuerzaRelativa, percentilesParaBarras } from '../../lib/fuerzaRelativa'
 import { proveedorFuerzaRelativa } from '../../lib/fuerzaRelativaServidor'
-import { fuenteDeFila, tickersReferencia } from '../../lib/editor/fuente'
+import { fuenteDeFila, tickersReferencia, esFuenteEditor } from '../../lib/editor/fuente'
+import { esCompraYMantiene } from '../../lib/operacionesPorFiltro'
 import { conHistoriaFuente } from '../../lib/editor/historia'
 import { marcaBloqueadas } from '../../lib/graficoEstrategia'
 import { velasCalentamiento } from '../../lib/periodo'
@@ -19,7 +20,7 @@ import { esquemaDeCodigo, paramsEfectivos, ventanasDeclaradas, cfgConParams } fr
 import { exigeAuth } from '../../lib/verificaJwt'
 import { conCachePrecios } from '../../lib/cachePreciosServidor'
 import { normalizaFiltrosEntrada, hayFiltrosActivos, clavesAuxiliares, construirFiltroActivoMap,
-         requiereSemanalDelActivo, proyectarSemanal, fuerzaFiltrosSemanales, motivosDeBloqueo } from '../../lib/filtros'
+         requiereSemanalDelActivo, proyectarSemanal, fuerzaFiltrosSemanales, motivosDeBloqueo, filtroDeSenal } from '../../lib/filtros'
 
 const SUPA_URL = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL
 const SUPA_KEY = process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
@@ -170,37 +171,13 @@ async function handlerAssetDetail(req, res) {
     let sp500Data = null
     try { sp500Data = await fetchData('^GSPC', cfg.years ?? 5, cfg.fromDate ?? null, cfg.toDate ?? null, '1d', _cal) } catch(_) {}
 
-    paso = 'ejecutar estrategia'
-    // 3. El sandbox, por el mismo camino que el backtest. El capital solo afecta a los trades, que aquí
-    //    se descartan: las series de indicadores no dependen de él.
-    // Los indicadores vuelven ya en la rejilla del PERIODO: runCodeJsAsset los recorta con `iDesde`.
-    // rsPercentil (V9.1005): solo si el code_js nombra el campo, como en el backtest.
-    let _rsPer = null
-    if (codeJs && usaFuerzaRelativa(codeJs) && barrasConCal?.length) {
-      let pf = null
-      try { const fr = proveedorFuerzaRelativa(req); pf = fr ? await fr(symbol, barrasConCal[0].date, barrasConCal[barrasConCal.length - 1].date) : null } catch (e) { console.log(`[fuerza-relativa] ${symbol}: ${e.message}`) }
-      _rsPer = pf ? percentilesParaBarras(barrasConCal, pf, esSemanal) : barrasConCal.map(() => null)
-    }
-    // Estrategia del editor con filtro de mercado (V9.1014): las velas de su ticker.
-    const _tsFm = tickersReferencia(codeJs), _refsFm = {}   // §149: también los de las filas de filtro extra
-    for (const _t of _tsFm) { try { _refsFm[_t] = await fetchData(_t, cfg.years ?? 5, cfg.fromDate ?? null, cfg.toDate ?? null, assetInterval, _cal) || [] } catch (_) { _refsFm[_t] = [] } }
-    const { indicators = {}, filterZones: zonasSandbox = [], grafico = null } =
-      // Esta ruta descarta las operaciones y solo usa las series de indicadores, asi que la
-      // comision no cambia nada de lo que devuelve. Se pasa igual para que el sandbox corra con la
-      // MISMA configuracion que el backtest: si algun dia esta ruta devolviera las operaciones,
-      // no habria que acordarse de esto.
-      codeJs ? runCodeJsAsset(barrasConCal, sp500Data, codeJs, cfg.capitalIni ?? 10000, cfg.years ?? 5, effectiveCfg,
-                              { desde: _d.periodo.desde, iDesde: _d.iDesde ?? 0, hasta: _d.periodo.hasta,
-                                grafico: true, conocidasGrafico: CONOCIDAS_GRAFICO, ...(_rsPer ? { rsPercentil: _rsPer } : {}), ...(_tsFm.length ? { referencias: _refsFm } : {}) }, comisiones)
-             : { indicators: {}, filterZones: [] }
-
     paso = 'filtros'
-    // 4. Filtros: se rehace el mapa fecha → ¿permitido? de ESTE activo, con las mismas piezas que el
+    // 3. Filtros (antes de ejecutar, §474: forman parte de la señal): se rehace el mapa fecha → ¿permitido? de ESTE activo, con las mismas piezas que el
     //    multibacktest. Si no hay ninguno activo, valen las zonas que devuelva la propia estrategia
     //    —algunas se calculan su filtro por dentro—, que es el mismo orden de preferencia de datos.js.
     // `filtrosLista` se calcula antes de la descarga: sus periodos cuentan para el calentamiento.
     const anyFiltroOn = hayFiltrosActivos(filtrosLista)
-    let filterZones = Array.isArray(zonasSandbox) ? zonasSandbox : []
+    let zonasFiltro = null, motivosFiltro = null, filtroActivoMap = null
     if (anyFiltroOn) {
       // Fechas de la serie CON calentamiento: la EMA del filtro tiene que llegar convergida al primer
       // dia del periodo, igual que en el backtest.
@@ -230,13 +207,39 @@ async function handlerAssetDetail(req, res) {
         resolveMercado: (ticker, semanal) => resolveFilterData(ticker, semanal ? '1wk' : '1d'),
         resolveSemanalActivo: () => semanalActivo,
       }
-      const filtroActivoMap = construirFiltroActivoMap(filtrosLista, optsFiltro)
-      filterZones = zonasDeMapa(barras, filtroActivoMap)
-      // Las órdenes de `grafico` cuya entrada no permite el filtro, como bloqueadas: la misma regla con la
-      // que el backtest descarta esas operaciones (entradaAlCierre como en multibacktest).
-      if (grafico) marcaBloqueadas(grafico, { filtroActivoMap, assetDates,
-        entradaAlCierre: effectiveCfg?.entradaAlCierre === true, motivos: motivosDeBloqueo(filtrosLista, optsFiltro) })
+      filtroActivoMap = construirFiltroActivoMap(filtrosLista, optsFiltro)
+      zonasFiltro = zonasDeMapa(barras, filtroActivoMap)
+      motivosFiltro = motivosDeBloqueo(filtrosLista, optsFiltro)
     }
+
+    paso = 'ejecutar estrategia'
+    // 4. El sandbox, por el mismo camino que el backtest. El capital solo afecta a los trades, que aquí
+    //    se descartan: las series de indicadores no dependen de él.
+    // Los indicadores vuelven ya en la rejilla del PERIODO: runCodeJsAsset los recorta con `iDesde`.
+    // rsPercentil (V9.1005): solo si el code_js nombra el campo, como en el backtest.
+    let _rsPer = null
+    if (codeJs && usaFuerzaRelativa(codeJs) && barrasConCal?.length) {
+      let pf = null
+      try { const fr = proveedorFuerzaRelativa(req); pf = fr ? await fr(symbol, barrasConCal[0].date, barrasConCal[barrasConCal.length - 1].date) : null } catch (e) { console.log(`[fuerza-relativa] ${symbol}: ${e.message}`) }
+      _rsPer = pf ? percentilesParaBarras(barrasConCal, pf, esSemanal) : barrasConCal.map(() => null)
+    }
+    // Estrategia del editor con filtro de mercado (V9.1014): las velas de su ticker.
+    const _tsFm = tickersReferencia(codeJs), _refsFm = {}   // §149: también los de las filas de filtro extra
+    for (const _t of _tsFm) { try { _refsFm[_t] = await fetchData(_t, cfg.years ?? 5, cfg.fromDate ?? null, cfg.toDate ?? null, assetInterval, _cal) || [] } catch (_) { _refsFm[_t] = [] } }
+    const _filtroSenal = filtroActivoMap && esFuenteEditor(codeJs) && !esCompraYMantiene(codeJs.definicion) ? filtroDeSenal(filtroActivoMap, motivosFiltro) : null
+    const { indicators = {}, filterZones: zonasSandbox = [], grafico = null } =
+      // Esta ruta descarta las operaciones y solo usa las series de indicadores, asi que la
+      // comision no cambia nada de lo que devuelve. Se pasa igual para que el sandbox corra con la
+      // MISMA configuracion que el backtest: si algun dia esta ruta devolviera las operaciones,
+      // no habria que acordarse de esto.
+      codeJs ? runCodeJsAsset(barrasConCal, sp500Data, codeJs, cfg.capitalIni ?? 10000, cfg.years ?? 5, effectiveCfg,
+                              { desde: _d.periodo.desde, iDesde: _d.iDesde ?? 0, hasta: _d.periodo.hasta,
+                                grafico: true, conocidasGrafico: CONOCIDAS_GRAFICO, ...(_rsPer ? { rsPercentil: _rsPer } : {}), ...(_tsFm.length ? { referencias: _refsFm } : {}), ...(_filtroSenal ? { filtro: _filtroSenal } : {}) }, comisiones)
+             : { indicators: {}, filterZones: [] }
+    const filterZones = zonasFiltro ?? (Array.isArray(zonasSandbox) ? zonasSandbox : [])
+    // Una fuente de código no ve los filtros: sus órdenes se marcan después.
+    if (grafico && filtroActivoMap && !esFuenteEditor(codeJs)) marcaBloqueadas(grafico, { filtroActivoMap, assetDates: barrasConCal.map(d => d.date),
+      entradaAlCierre: effectiveCfg?.entradaAlCierre === true, motivos: motivosFiltro })
 
     paso = 'convertir series'
     // 5. Series del vocabulario, con las fechas de las barras del motor.

@@ -3,7 +3,7 @@
 
 import { calcEMA as _libEMA, calcSMA, calcRSI, calcATR as _libATR, calcMACD } from '../../lib/backtester'
 import { normalizaFiltrosEntrada, hayFiltrosActivos, clavesAuxiliares, construirFiltroActivoMap, filtrosActivos,
-         requiereSemanalDelActivo, proyectarSemanal, fuerzaFiltrosSemanales } from '../../lib/filtros'
+         requiereSemanalDelActivo, proyectarSemanal, fuerzaFiltrosSemanales, filtroDeSenal } from '../../lib/filtros'
 import { fetchAV, fetchAVDetalle, llamadasYahoo } from './datos'
 import { exigeAuth } from '../../lib/verificaJwt'
 import { conCachePrecios } from '../../lib/cachePreciosServidor'
@@ -1398,6 +1398,17 @@ async function rsPercentilDe(fr, ticker, barras, semanal) {
   return pf ? percentilesParaBarras(barras, pf, semanal) : (barras || []).map(() => null)
 }
 
+// §474: ¿el filtro forma parte de la señal? En las estrategias de tarjetas, sí; «Buy&Hold» entra y sale con él (operacionesPorFiltro).
+const filtroEnSenal = (codeJs) => esFuenteEditor(codeJs) && !esCompraYMantiene(codeJs.definicion)
+// (símbolo, velas con calentamiento) → { fecha: ¿dejan comprar los filtros? }, con las series ya descargadas.
+const mapaDeFiltros = ({ filtrosLista, assetInterval, sp500Data, filterAuxData, semanalPorSimbolo }) => (sym, barras) => {
+  const serie = (ticker, iv) => (ticker === '^GSPC' && iv !== '1wk') ? sp500Data : (filterAuxData[`${ticker}:${iv}`] ?? sp500Data)   // ^GSPC diario ya está descargado
+  return construirFiltroActivoMap(filtrosLista, {
+    assetBars: barras, assetDates: barras.map(d => d.date), assetSymbol: sym, assetInterval: assetInterval === '1wk' ? 'semanal' : 'diario',
+    resolveMercado: (ticker, semanal) => serie(ticker, semanal ? '1wk' : '1d'), resolveSemanalActivo: (x) => semanalPorSimbolo[x] ?? null,
+  })
+}
+
 // ── runCodeJsAsset: ejecuta code_js de una estrategia sobre un activo ──
 // Sandbox idéntica a datos.js. Si falla → { trades:[], indicators:{}, filterZones:[] }
 // `per` = { desde, iDesde }: `data` llega CON calentamiento y `per` dice donde empieza el periodo.
@@ -1420,7 +1431,7 @@ export function runCodeJsAsset(data, sp500Data, codeJs, slotCapital, years, cfg,
     // rsPercentil (V9.1005): solo si se pasa en `per` (la estrategia nombra el campo); alineado con `data`.
     const enrichedData = cerradas.map((d, i) => ({ ...d, sp500Close: sp500Map[d.date] ?? null, ...(per?.rsPercentil ? { rsPercentil: per.rsPercentil[i] ?? null } : {}) }))
     // Una estrategia del editor (V9.1014): su definición, con el intérprete; per.referencias, las velas de su filtro de mercado.
-    const runFn = esFuenteEditor(codeJs) ? runDeEditor(codeJs, { referencias: per?.referencias || {}, desde, ...(per?.puedeEntrar ? { puedeEntrar: per.puedeEntrar } : {}) })
+    const runFn = esFuenteEditor(codeJs) ? runDeEditor(codeJs, { referencias: per?.referencias || {}, desde, ...(per?.puedeEntrar ? { puedeEntrar: per.puedeEntrar } : {}), ...(per?.filtro ? { filtro: per.filtro } : {}) })
       : new Function('calcEMA','calcSMA','calcRSI','calcATR','calcMACD', `"use strict";\n${codeJs}\nreturn run;`)(_libEMA, calcSMA, calcRSI, _libATR, calcMACD)
     const result = runFn(enrichedData, {
       ...(cfg || {}),
@@ -1863,6 +1874,42 @@ async function handlePortfolioMode(req, res) {
     let sp500DataTf = sp500Data
     if (assetInterval === '1wk') { try { sp500DataTf = await fetchData('^GSPC', cfg.years ?? 5, cfg.fromDate ?? null, cfg.toDate ?? null, assetInterval, _cal) } catch(_) {} }
 
+    // 3b. Filtros (§474: parte de la señal, así que sus series se descargan ANTES de ejecutar las estrategias, una sola vez).
+    //     `filtrosLista` y `anyFiltroOn` se calculan en el paso 2: sus periodos cuentan para el calentamiento.
+    const semanalPorSimbolo = {}   // ticker → serie semanal, solo si algún filtro de activo la pide
+    const filterAuxData = {}
+    const sinSerieSemanal = []     // tickers cuya serie semanal falló → el filtro no les deja comprar
+    if (anyFiltroOn) {
+      // Descargar UNA vez las series externas que piden los filtros de ámbito mercado. Los de
+      // ámbito activo en DIARIO se evalúan sobre ar.data y no añaden ninguna petición.
+      const filterFetchJobs = []
+      const auxKeys = clavesAuxiliares(filtrosLista, '1wk', '1d')
+      for (const akey of auxKeys) {
+        const colonIdx = akey.lastIndexOf(':')
+        const ticker = akey.slice(0, colonIdx), iv = akey.slice(colonIdx + 1)
+        filterFetchJobs.push(fetchData(ticker, cfg.years ?? 5, cfg.fromDate ?? null, cfg.toDate ?? null, iv, _cal).then(r => { filterAuxData[akey] = r }).catch(() => {}))
+      }
+      if (filterFetchJobs.length) await Promise.all(filterFetchJobs)
+
+      // Series SEMANALES de los propios activos, solo si algún filtro de ámbito activo las pide y el
+      // backtest corre en diario (en semanal, ar.data YA son esas velas). Mismos lotes de 4 con
+      // pausa de 400 ms que la descarga de activos, para no saturar al proveedor. Solo los tickers con
+      // datos: los excluidos no operan, así que ni se descarga ni se avisa su semanal.
+      if (requiereSemanalDelActivo(filtrosLista) && assetInterval !== '1wk') {
+        const tickersEnBacktest = allTickers.filter(x => tickerCache[x]?.length)
+        for (let i = 0; i < tickersEnBacktest.length; i += BATCH) {
+          const chunk = tickersEnBacktest.slice(i, i + BATCH), _ya = llamadasYahoo()
+          await Promise.all(chunk.map(async ticker => {
+            const r = await fetchData(ticker, cfg.years ?? 5, cfg.fromDate ?? null, cfg.toDate ?? null, '1wk', _cal)
+            if (r?.length) semanalPorSimbolo[ticker] = r
+            else sinSerieSemanal.push(ticker)   // sin dato no se compra (§473), y se avisa
+          }))
+          if (i + BATCH < tickersEnBacktest.length) await pausaSiYahoo(_ya)
+        }
+      }
+    }
+    const _mapaFiltro = anyFiltroOn ? mapaDeFiltros({ filtrosLista, assetInterval, sp500Data, filterAuxData, semanalPorSimbolo }) : null
+
     // 3. Pre-contar pares válidos → slotCapital correcto antes de runCodeJsAsset
     let nPairs = 0
     for (const s of stratMeta) {
@@ -1899,8 +1946,9 @@ async function handlePortfolioMode(req, res) {
         const _rsPer = usaFuerzaRelativa(s.codeJs) ? await rsPercentilDe(proveedorFuerzaRelativa(req), ticker, dataCal, assetInterval === '1wk') : null
         const _tsFm = tickersReferencia(s.codeJs)   // §149: el del filtro de mercado y los de las filas de filtro extra
         for (const _tFm of _tsFm) if (!(_tFm in _refsFm)) { try { _refsFm[_tFm] = await fetchData(_tFm, cfg.years ?? 5, cfg.fromDate ?? null, cfg.toDate ?? null, assetInterval, _cal) || [] } catch (_) { _refsFm[_tFm] = [] } }
+        const _fMapa = _mapaFiltro?.(ticker, dataCal ?? data) ?? null, _enSen = !!_fMapa && filtroEnSenal(s.codeJs)
         const { trades: rawTrades, heredadas } = runCodeJsAsset(dataCal, sp500Data, s.codeJs, slotCapital, cfg.years ?? 5, s.effectiveCfg,
-          { desde: per.desde, iDesde: descargas[ticker].iDesde ?? 0, ...(_rsPer ? { rsPercentil: _rsPer } : {}), ...(_tsFm.length ? { referencias: Object.fromEntries(_tsFm.map(t => [t, _refsFm[t]])) } : {}) }, _com)
+          { desde: per.desde, iDesde: descargas[ticker].iDesde ?? 0, ...(_rsPer ? { rsPercentil: _rsPer } : {}), ...(_tsFm.length ? { referencias: Object.fromEntries(_tsFm.map(t => [t, _refsFm[t]])) } : {}), ...(_enSen ? { filtro: filtroDeSenal(_fMapa) } : {}) }, _com)
         // Enriquecer cada trade con metadata de estrategia
         const trades = rawTrades.map(t => ({
           ...t,
@@ -1922,6 +1970,7 @@ async function handlePortfolioMode(req, res) {
           // propia vela si esta disponible. Ver lib/filtroEntrada.js.
           _entradaAlCierre: s.effectiveCfg?.entradaAlCierre === true,
           _mantiene: esCompraYMantiene(s.codeJs?.definicion),   // §438
+          _filtroMapa: _fMapa, _enSenal: _enSen,
           _stratId:    s.id,
           _stratName:  s.name,
           _stratOrder: s.stratOrder,
@@ -1938,62 +1987,12 @@ async function handlePortfolioMode(req, res) {
     const n = assetResults.length
     if (!n) return res.status(400).json({ error: 'No se pudieron ejecutar señales para ningún par (estrategia×símbolo)' })
 
-    // 4b. Filtros de mercado — portar el mismo bloque del path único
-    //     Se ejecuta DESPUÉS de runCodeJsAsset (assetResults ya tiene trades con metadata)
-    //     y ANTES de construir curvas. Los datos auxiliares se descargan UNA sola vez.
-    //     `filtrosLista` y `anyFiltroOn` se calculan en el paso 2: sus periodos cuentan para el
-    //     calentamiento, asi que hay que conocerlos antes de descargar.
-    const semanalPorSimbolo = {}   // ticker → serie semanal, solo si algún filtro de activo la pide
-    const sinSerieSemanal = []     // tickers cuya serie semanal falló → el filtro no les deja comprar
+    // 4b. Lo que queda de los filtros: «Buy&Hold», que entra y sale con ellos, y las estrategias de código, que no los ven.
     if (anyFiltroOn) {
-      // Descargar UNA vez las series externas que piden los filtros de ámbito mercado. Los de
-      // ámbito activo en DIARIO se evalúan sobre ar.data y no añaden ninguna petición.
-      const filterAuxData = {}
-      const filterFetchJobs = []
-      const auxKeys = clavesAuxiliares(filtrosLista, '1wk', '1d')
-      for (const akey of auxKeys) {
-        const colonIdx = akey.lastIndexOf(':')
-        const ticker = akey.slice(0, colonIdx), iv = akey.slice(colonIdx + 1)
-        filterFetchJobs.push(fetchData(ticker, cfg.years ?? 5, cfg.fromDate ?? null, cfg.toDate ?? null, iv, _cal).then(r => { filterAuxData[akey] = r }).catch(() => {}))
-      }
-      if (filterFetchJobs.length) await Promise.all(filterFetchJobs)
-
-      // Series SEMANALES de los propios activos, solo si algún filtro de ámbito activo las pide y el
-      // backtest corre en diario (en semanal, ar.data YA son esas velas). Mismos lotes de 4 con
-      // pausa de 400 ms que la descarga de activos, para no saturar al proveedor. Solo los tickers que
-      // llegaron a assetResults: los excluidos no operan, así que ni se descarga ni se avisa su semanal.
-      if (requiereSemanalDelActivo(filtrosLista) && assetInterval !== '1wk') {
-        const tickersEnBacktest = [...new Set(assetResults.map(ar => ar._realSymbol))]
-        for (let i = 0; i < tickersEnBacktest.length; i += BATCH) {
-          const chunk = tickersEnBacktest.slice(i, i + BATCH), _ya = llamadasYahoo()
-          await Promise.all(chunk.map(async ticker => {
-            const r = await fetchData(ticker, cfg.years ?? 5, cfg.fromDate ?? null, cfg.toDate ?? null, '1wk', _cal)
-            if (r?.length) semanalPorSimbolo[ticker] = r
-            else sinSerieSemanal.push(ticker)   // sin dato no se compra (§473), y se avisa
-          }))
-          if (i + BATCH < tickersEnBacktest.length) await pausaSiYahoo(_ya)
-        }
-      }
-
-      const resolveFilterData = (ticker, iv) =>
-        (ticker === '^GSPC' && iv !== '1wk') ? sp500Data : (filterAuxData[`${ticker}:${iv}`] ?? sp500Data)
-
       // Aplicar filtro por activo — ar.data = tickerCache[ar._realSymbol]
       // rebuildCapitalTras usa {...t} → preserva _stratId/_stratName/_realSymbol
       for (const ar of assetResults) {
-        // Fechas de la serie CON calentamiento: la EMA del filtro tiene que llegar convergida al
-        // primer dia del periodo, y asi la regla del «cierre anterior» tiene un cierre anterior de
-        // verdad el primer dia, en vez de caer en el fail-open de la primera vela.
-        const assetDates = (ar.dataCal ?? ar.data).map(d => d.date)
-        const filtroActivoMap = construirFiltroActivoMap(filtrosLista, {
-          assetBars: ar.dataCal ?? ar.data, assetDates,
-          // Aquí ar.symbol es el símbolo SINTÉTICO (`ticker#orden`); el real es _realSymbol.
-          assetSymbol: ar._realSymbol ?? ar.symbol,
-          assetInterval: assetInterval === '1wk' ? 'semanal' : 'diario',
-          resolveMercado: (ticker, semanal) => resolveFilterData(ticker, semanal ? '1wk' : '1d'),
-          resolveSemanalActivo: (sym) => semanalPorSimbolo[sym] ?? null,
-        })
-
+        const assetDates = (ar.dataCal ?? ar.data).map(d => d.date), filtroActivoMap = ar._filtroMapa
         // §438: «Buy&Hold» dentro de la multicartera: dentro mientras el filtro deja.
         if (ar._mantiene) {
           const meta = { _stratId: ar._stratId, _stratName: ar._stratName, _stratOrder: ar._stratOrder, _realSymbol: ar._realSymbol }
@@ -2002,6 +2001,7 @@ async function handlePortfolioMode(req, res) {
           ar.gananciaSimple = ar.trades.reduce((s, t) => s + t.pnlSimple, 0)
           continue
         }
+        if (ar._enSenal) continue   // §474: el filtro ya formó parte de la señal
         const filtered = filtraPorEntrada(ar.trades, filtroActivoMap, assetDates,
           { entradaAlCierre: ar._entradaAlCierre === true })
         if (filtered.length !== ar.trades.length) {
@@ -2362,6 +2362,8 @@ async function handlerMultibacktest(req, res) {
       const _fr = proveedorFuerzaRelativa(req)
       for (const sym of symbols) { const b = allDataCal[sym] ?? allData[sym]; if (b?.length) _rsPor[sym] = await rsPercentilDe(_fr, sym, b, assetInterval === '1wk') }
     }
+    // §474: el mapa de los filtros de cada activo, ANTES de ejecutar: forma parte de la señal.
+    const _mapaFiltro = anyFiltroOn ? mapaDeFiltros({ filtrosLista, assetInterval, sp500Data, filterAuxData, semanalPorSimbolo }) : null, _fEnSenal = filtroEnSenal(codeJs)
     // Ejecutar backtest individual por activo
     const assetResults = symbols.map(sym => {
       const data = allData[sym]
@@ -2369,17 +2371,17 @@ async function handlerMultibacktest(req, res) {
       // Serie con calentamiento: la ve la estrategia, y tambien el mapa de filtros y la regla del
       // «cierre anterior», que el primer dia del periodo tiene que poder mirar la vela de antes.
       const dataCal = allDataCal[sym] ?? data
-      const startDate = _inicioSimulacion(data, cfg, per)
+      const startDate = _inicioSimulacion(data, cfg, per), _filtroMapa = _mapaFiltro?.(sym, dataCal) ?? null
       if (codeJs) {
         // Motor code_js: sandbox por activo con slotCapital = capital total / nº activos
         const { trades, heredadas } = runCodeJsAsset(dataCal, sp500Data, codeJs, slotCapital, cfg.years ?? 5, effectiveCfg,
-          { desde: per.desde, iDesde: descargas[sym].iDesde ?? 0, ...(_rsPor[sym] ? { rsPercentil: _rsPor[sym] } : {}), ...(_tsFm.length ? { referencias: _refsFm } : {}), ...(_enSenal ? { puedeEntrar: (d) => admiteEntrada(_univ.universo.mascara, sym, d) } : {}) }, _com)
+          { desde: per.desde, iDesde: descargas[sym].iDesde ?? 0, ...(_rsPor[sym] ? { rsPercentil: _rsPor[sym] } : {}), ...(_tsFm.length ? { referencias: _refsFm } : {}), ...(_enSenal ? { puedeEntrar: (d) => admiteEntrada(_univ.universo.mascara, sym, d) } : {}), ...(_filtroMapa && _fEnSenal ? { filtro: filtroDeSenal(_filtroMapa) } : {}) }, _com)
         const capitalReinv = trades.length ? trades[trades.length-1].capitalTras : slotCapital
         const gananciaSimple = trades.reduce((s,t) => s + t.pnlSimple, 0)
-        return { symbol: sym, data, dataCal, _heredadas: heredadas ?? [], trades, capitalReinv, gananciaSimple, startDate, blockEvents: {} }
+        return { symbol: sym, data, dataCal, _filtroMapa, _heredadas: heredadas ?? [], trades, capitalReinv, gananciaSimple, startDate, blockEvents: {} }
       }
       // isNoStrategy: sin código → trades vacíos; los filtros los poblarán si están activos
-      return { symbol: sym, data, dataCal, _heredadas: [], trades: [], capitalReinv: slotCapital, gananciaSimple: 0, startDate, blockEvents: {} }
+      return { symbol: sym, data, dataCal, _filtroMapa, _heredadas: [], trades: [], capitalReinv: slotCapital, gananciaSimple: 0, startDate, blockEvents: {} }
     }).filter(Boolean)
 
     // ── Aplicar filtros de mercado a trades por activo ──
@@ -2391,23 +2393,7 @@ async function handlerMultibacktest(req, res) {
     const zonasRepresentativas = filtrosActivos(filtrosLista).every(f => f.ambito === 'mercado')
     if (anyFiltroOn) {
       for (const ar of assetResults) {
-        // Fechas de la serie CON calentamiento: la EMA del filtro tiene que llegar convergida al
-        // primer dia del periodo, y asi la regla del «cierre anterior» tiene un cierre anterior de
-        // verdad el primer dia, en vez de caer en el fail-open de la primera vela.
-        const assetDates = (ar.dataCal ?? ar.data).map(d => d.date)
-
-        // Resuelve dataset para ticker+interval (^GSPC diario → sp500Data)
-        const resolveFilterData = (ticker, iv) =>
-          (ticker === '^GSPC' && iv !== '1wk') ? sp500Data : (filterAuxData[`${ticker}:${iv}`] ?? sp500Data)
-
-
-        const filtroActivoMap = construirFiltroActivoMap(filtrosLista, {
-          assetBars: ar.dataCal ?? ar.data, assetDates,
-          assetSymbol: ar.symbol,
-          assetInterval: assetInterval === '1wk' ? 'semanal' : 'diario',
-          resolveMercado: (ticker, semanal) => resolveFilterData(ticker, semanal ? '1wk' : '1d'),
-          resolveSemanalActivo: (sym) => semanalPorSimbolo[sym] ?? null,
-        })
+        const assetDates = (ar.dataCal ?? ar.data).map(d => d.date), filtroActivoMap = ar._filtroMapa
 
         // Guardar filterZones del primer activo para incluirlas en la respuesta
         if (zonasRepresentativas && !filterZones.length) {
@@ -2440,7 +2426,8 @@ async function handlerMultibacktest(req, res) {
             ar.capitalReinv = ar.trades[ar.trades.length-1].capitalTras
             ar.gananciaSimple = ar.trades.reduce((s,t) => s + t.pnlSimple, 0)
           }
-        } else {
+        } else if (!_fEnSenal) {
+          // Estrategias de código (§474: en las de tarjetas ya formó parte de la señal).
           // Filtrar trades existentes por filtroActivoMap. El estado que decide es el del cierre
           // ANTERIOR al inicio de la vela de entrada; ver lib/filtroEntrada.js.
           const filtered = filtraPorEntrada(ar.trades, filtroActivoMap, assetDates,

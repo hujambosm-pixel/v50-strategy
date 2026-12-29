@@ -5,7 +5,7 @@ export const TIP_DATA = {
   // ── los filtros del botón ⚙ del gráfico (§445) (V9.1048; docs/builder.md, §14) ──
   filtrosBacktest: {
     title: 'Filtros solo para este backtest',
-    text: 'No forman parte de la estrategia: no entran en su regla ni en «Validar». Se aplican aquí y en «Backtesting» (es la misma lista). Funcionan así: la estrategia se ejecuta entera y DESPUÉS se quitan las operaciones que empiezan un día en que el filtro no deja comprar; una operación quitada no deja sitio a otra (la estrategia ya estaba dentro esos días). Diferencia con «Solo opero cuando…» de una estrategia: eso es parte de la regla: ese día la estrategia no compra y queda libre para comprar en cuanto se cumpla. Si usas los dos, se suman: primero decide la regla y luego el filtro quita operaciones.'
+    text: 'No se guardan con la estrategia ni cuentan en «Validar»: se aplican aquí y en «Backtesting» (es la misma lista). Funcionan igual que los filtros de un plan: mientras el filtro no deja, no se compra; cuando vuelve a dejar, se compra si la estrategia sigue diciendo «compra». Ejemplo: tu estrategia quiere comprar el lunes a 100 €, pero el S&P está bajo su media; el jueves el S&P la supera y tu estrategia sigue queriendo comprar: compra el viernes al abrir. Si su señal era de un solo momento (un cruce de medias el lunes), se pierde y espera a la siguiente. Lo ya comprado no se vende por el filtro (salvo en «Buy&Hold», que entra y sale con él). Mientras la media del filtro no existe (una empresa que acaba de salir a bolsa), no se compra.'
   },
   // ── Config rápida ──────────────────────────────────────────
   emaR: {

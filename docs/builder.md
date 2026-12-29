@@ -5366,3 +5366,21 @@ La carga de velas anteriores al periodo (para que las medias lleguen dibujadas e
 **Cifras** (lista Degiro, 2016–2025; 7 filtros × 8 estrategias): iguales en 55 de 56, R3 incluida (21.769,29 €); «23 EMA20 breakouts» con S&P y valor > EMA 200,
 84.091 → 78.935 €. En empresas jóvenes cambia más: cruce de EMA 20 con S&P > EMA 200, 31.508 → 24.506 €. Medido con bocetos/estudio-sistemas/c1-c2.js.
 Prueba: scripts/comprobaciones/filtros-backtest.js.
+
+## §474 · Los filtros del Backtesting forman parte de la señal, como en los planes
+
+Antes: la estrategia corría sin ver el filtro y luego se borraban las compras que no dejaba; con la compra se perdía la operación entera. Ahora el motor de las
+tarjetas recibe el filtro (`ctx.filtro`, `filtroDeSenal` en lib/filtros.js) y lo mira al cierre de la señal, igual que las filas de un plan (`filtrosExtra`):
+una señal «de estado» compra cuando el filtro vuelve a dejar; una «de un momento» (cruce), bloqueada, se pierde.
+
+- Ejemplo: valor plano a 100 que desde d10 cierra a 104, 106…; el filtro deja desde d13. Compra a la apertura de d14, a 110 (antes no compraba nunca).
+- Sitios: Backtesting (una y varias estrategias; el mapa del filtro se hace ANTES de ejecutar), gráfico de un valor y panel del activo.
+- «Buy&Hold» sigue entrando y saliendo con el filtro. Las fuentes de código (ya no hay ninguna guardada) conservan el camino antiguo (`filtraPorEntrada`).
+- La marca ⊘ la pone el intérprete: una por racha de velas bloqueadas, solo en órdenes con nivel.
+
+**Cifras** (lista Degiro, 2016–2025, concentrado máx. 4): R1, R2 y R3, iguales (R3 compra en un cruce). «Fuerza de seis meses, sale en mínimo de 100» con S&P > EMA 10,
+60.695 → 208.930 €; SuperTrend 10/3 con S&P > EMA 10, 54.693 € igual.
+
+**Diferencia que queda, medida**: para una EMA 200 el panel carga 800 velas previas (4 × periodo, lib/periodo.js) y la fila de un plan 250 (lib/editor/historia.js). Con 250 la
+media aún no se ha asentado: la R3 como plan da 21.617,62 € y con 400 o más velas, 21.769,29 €, lo mismo que el panel. Igualarlo cambiaría cifras de planes: sin hacer.
+Prueba: scripts/comprobaciones/filtros-backtest.js (incluye panel = fila de plan con la misma historia).
