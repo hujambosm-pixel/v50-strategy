@@ -5509,3 +5509,12 @@ Pedido por Sergi el 30/12.
   encenderla y con ▾. Encendida o no y tamaño: `grafico.lupa` del navegador. Fuera «Lupa» de ⚙ y LupaReplay.js; la cruz fina al marcar, en CruzMarcar.js.
 - Puntos de señal (compraVende.js): van como texto «●» (el círculo de lightweight-charts no baja de 9 píxeles), en morado y naranja más vivos, con su pareja
   para el tono claro. Las flechas, del mismo tamaño y con esos colores.
+
+## §484 · Lupa: cruz fina siempre, flechita visible, tamaño desde 60 y aumentos
+
+Pedido por Sergi el 30/12.
+
+- Con la lupa encendida (Watchlist y Replay) la cruz es la fina y continua de marcar una orden, con su precio: CruzMarcar.js con `sigue`. Se dibuja por encima de la
+  lupa, así no engorda con los aumentos; la del gráfico se esconde mientras el ratón está en las velas y, en los paneles de abajo, sale continua. Al apagarla vuelve todo.
+- La ▾ de la configuración, dibujada (antes era un carácter que se veía como un punto). «Tamaño» 60–320; «Aumentos» 1,5–5, de medio en medio (de serie 2,5).
+  Las dos se guardan en `grafico.lupa`.

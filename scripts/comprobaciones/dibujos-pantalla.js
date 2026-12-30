@@ -130,13 +130,13 @@ const VELAS = F.map((date, k) => ({ date, open: 100 + k, high: 104 + k, low: 98 
   // La barra va por un portal que se monta tras un efecto: se espera a que esté (hasta 2 s; con el equipo cargado tarda más).
   for (let k = 0; k < 100 && !boton('tendencia'); k++) await D.espera(20)
   ok(!!boton('tendencia') && !!boton('canal') && !!boton('iman') && !!boton('papelera') && slot.todos(n => n.nodeName === 'BUTTON' && n.getAttribute('data-herr')).length === 17, 'la barra lateral, en su hueco: 12 herramientas, la lupa + seguir dibujando, imán, deshacer y borrar todo')
-  // §483: la lupa, debajo del cursor: se enciende sin quitar la herramienta elegida, con su tamaño (de 80 a 320), y se recuerda.
+  // §483: la lupa, debajo del cursor: se enciende sin quitar la herramienta elegida, con su tamaño (de 60 a 320) y sus aumentos (de 1,5 a 5), y se recuerda.
   { const LU = require(R + '/components/LupaGrafico.js'), ids = slot.todos(n => n.nodeName === 'BUTTON' && n.getAttribute('data-herr')).map(n => n.getAttribute('data-herr'))
     D.pulsa(boton('lupa')); await D.espera(20)
     const tamano = slot.busca(n => n.hasAttribute && n.hasAttribute('data-lupa-tam'))
-    ok(ids[0] === 'cursor' && ids[1] === 'lupa' && !!tamano && localStorage.getItem('grafico.lupa') === '{"activa":true,"tam":130}', 'la lupa va debajo del cursor; al encenderla sale «Tamaño» y se recuerda')
-    LU.ponLupa({ tam: 214 }); LU.ponLupa({ activa: false }); await D.espera(20)
-    ok(localStorage.getItem('grafico.lupa') === '{"activa":false,"tam":210}' && [5, 999, 'x'].map(LU.tamLupa).join() === '80,320,130' && !slot.busca(n => n.hasAttribute && n.hasAttribute('data-lupa-tam')), 'apagada conserva su tamaño (de 10 en 10, entre 80 y 320)')
+    ok(ids[0] === 'cursor' && ids[1] === 'lupa' && !!tamano && localStorage.getItem('grafico.lupa') === '{"activa":true,"tam":130,"zoom":2.5}', 'la lupa va debajo del cursor; al encenderla sale «Tamaño» y se recuerda')
+    LU.ponLupa({ tam: 214, zoom: '3.4' }); LU.ponLupa({ activa: false }); await D.espera(20)
+    ok(localStorage.getItem('grafico.lupa') === '{"activa":false,"tam":210,"zoom":3.5}' && [5, 999, 'x'].map(LU.tamLupa).join() === '60,320,130' && [1, 9, 'x'].map(LU.zoomLupa).join() === '1.5,5,2.5' && !slot.busca(n => n.hasAttribute && n.hasAttribute('data-lupa-tam')), 'apagada conserva su tamaño (de 10 en 10, entre 60 y 320) y sus aumentos (de medio en medio)')
     localStorage.removeItem('grafico.lupa') }
   // La papelera abre la ventana «Borrar dibujos» (§213): «Los de este valor» o «Los de todos los valores».
   const borraEste = async () => { D.pulsa(boton('papelera')); await D.espera(20); const b = document.body.busca(n => n.getAttribute('data-borrar') === 'este'); D.pulsa(b); await D.espera(20) }

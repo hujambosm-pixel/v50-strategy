@@ -2671,6 +2671,7 @@ function CandleChartBase({ lineasFijas=false, cruzFina=false, cajasDesde=8, data
       <svg ref={svgRef} style={{position:'absolute',top:0,left:0,width:'100%',height:'100%',pointerEvents:'none',zIndex:5}}/>
       {dibujar&&<DibujosGrafico chartRef={chartRef} seriesRef={candlesRef} containerRef={containerRef} wrapRef={wrapRef} barraRef={barraDibujosRef} data={data} simbolo={simbolo} arriba={dibujarArriba} onAlerta={onAlertaPrecio} arriesgoDefecto={arriesgoDefecto} sinEstrategia={sinEstrategia} onSinEstrategia={onSinEstrategia} onApuntando={onApuntando} onAlertaDibujo={onAlertaDibujo} alertasDibujo={alertasDibujo} resaltado={dibujoResaltado}/>}
       {(dibujar||cruzFina)&&<LupaGrafico envoltorio={wrapRef} contenedor={containerRef}/>}
+      {(dibujar||cruzFina)&&<CruzMarcar sigue={wrapRef} contenedor={containerRef} graficos={()=>[chartRef.current,rsiChartRef.current,macdChartRef.current,...(panelChartsRef.current||[])]} precioDe={y=>{ const p=candlesRef.current?.coordinateToPrice(y); return p==null?null:p }}/>}
       {/* §420: las alertas lejanas, como etiquetas en el borde de arriba o de abajo; pulsarla la enseña */}
       {estiloAlertas&&[true,false].map(arriba=>{ const ls=priceAlarms.filter(a=>a.lejos&&a.id!==alarmaVista&&!!a.arriba===arriba).slice(0,4); return ls.length?(
         <div key={arriba?'s':'b'} data-alertas-lejanas={arriba?'arriba':'abajo'} style={{position:'absolute',right:74,...(arriba?{top:dibujarArriba+6}:{bottom:54}),zIndex:12,display:'flex',flexDirection:'column',alignItems:'flex-end',gap:3}}>
@@ -2698,7 +2699,7 @@ function CandleChartBase({ lineasFijas=false, cruzFina=false, cajasDesde=8, data
             if(onRiskPrice) onRiskPrice(price)
             e.stopPropagation()
           }}
-          data-capa-marcar=""
+          data-capa-marcar={cruzFina?'cruz':''}
           style={{position:'absolute',inset:0,zIndex:20,cursor:cruzFina?'none':'crosshair',   /* §482: en el Replay, cruz fina propia */
             display:'flex',alignItems:'flex-end',justifyContent:'center',paddingBottom:10,
             background:'transparent'}}>
