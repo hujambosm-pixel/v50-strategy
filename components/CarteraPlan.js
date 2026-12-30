@@ -142,6 +142,7 @@ export default function CarteraPlan({ c, onCambia, capital = 0, conAportaciones 
               title="Abre esta estrategia para verla o cambiarla; si el plan tiene cambios sin guardar, pregunta antes">Abrir la estrategia ›</button></div>}
             {(() => { const es = est ? entraSale(est) : null; return es && <div data-entra-sale title={es.larga} style={{ ...S.secundario, fontSize: 12.5, marginTop: 6 }}>🔁 {es.corta}</div> })()}
           </div>
+          {!mant && !uni && marc.some(s => /-(USD|EUR)$/.test(s)) && <div data-fin-de-semana title="El plan va por días de bolsa. Si vende Bitcoin el sábado a 100.000, sale el lunes vendido a 100.000." style={{ ...S.secundario, fontSize: 13 }}>Lo que opere en fin de semana sale el lunes, a su precio real.</div>}
           {!mant && <div data-velas-pieza={vPlan}>
             <Etiqueta texto="Velas" ayuda={AYUDA_PLAN.velas}/>
             <Segmentos etiquetaGrupo={`Velas de la pieza ${k + 1}`} valor={vPlan} onCambia={v => pon(p.id, { velas: v === vEst ? null : v })}

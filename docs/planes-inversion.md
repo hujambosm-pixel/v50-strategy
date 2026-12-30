@@ -375,3 +375,5 @@ Bloque «Con pesos» (docs/builder.md §193): pieza `{ id, tipo: 'pesos', peso, 
 §330 (06/12): el impuesto de julio como en la realidad: liquidez → lo que espera (el ocioso de cada estrategia) y los activos Buy&Hold, a prorrata → y solo al final las operaciones abiertas. Los planes guardados no cambian; sí las carteras mezcladas con aportaciones u ocioso que no es liquidez.
 
 §335 (06/12): la pantalla del plan usa siempre la cartera única: cada plan se abre como una cartera de piezas (activos, liquidez y estrategias) y se guarda así (formato 2); un plan nuevo empieza vacío con «＋ Añadir ▾»; el dinero ocioso ya no está en «Tu dinero» (cada estrategia dice dónde espera su dinero). Los 7 planes guardados dan exactamente las mismas cifras.
+
+§490 (31/12): un plan admite valores que operan en fin de semana (Bitcoin): lo de un día sin sesión sale en la sesión siguiente, a su precio real; y hasta 8 estrategias (antes 4). Los planes guardados no cambian.

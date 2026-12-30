@@ -5574,3 +5574,18 @@ Pedido por Sergi (31/12). Dos fallos que solo afectaban a las velas SEMANALES; e
 **Cifras.** Degiro, 2016–2025, concentrado con 10: 23.6 de 24,9 a 22,5; 23 de 28,6 a 27,8; Régimen alcista de 24,2 a 25,2; RSI cruces de 19,8 a 18,4. En listas de cada
 momento cambian más, porque cambia qué valores se eligen: «Régimen alcista» en el S&P 500 pasa de 13,7 a 6,0 (deja de superar al índice) y la 23.6 de 5,2 a −2,0.
 `MOTOR` no sube: se recalcularon solo las 53 filas de las estrategias semanales. Prueba: scripts/comprobaciones/semanal-fiel.js.
+
+## §490 · Planes con Bitcoin (opera en fin de semana) y con hasta 8 estrategias
+
+Pedido por Sergi (31/12). El plan se lleva por sesiones de la bolsa de EE. UU.; una operación de la 23.6 en Bitcoin un sábado lo paraba («cae fuera de las fechas del
+plan»), y con más de 4 estrategias no calculaba.
+
+- **Días sin sesión** (`enSesiones`, lib/planes/estrategia.js): la compra o la venta de un día sin sesión pasa a la sesión siguiente A SU PRECIO, el de verdad. Compra el
+  sábado a 105, vende el sábado siguiente a 107: el lunes 16/03 vale 10.000 / 105 × 110 = 10.476,19 € y al final 10.190,48 €, aunque el domingo de la venta se hunda a
+  90. Se guarda el día real (`realEntrada`, `realSalida`). Una compra sin sesión después dentro del periodo no ha ocurrido; una venta así deja la operación abierta. Vale
+  también para los festivos de EE. UU. y para las listas. Si todo cae en sesión, la misma lista: los planes de antes no cambian.
+- **Aproximación:** entre el viernes y el lunes el plan no ve el dinero moverse: impuestos, comisión y gráfico llevan la fecha de la sesión (un sábado 31/12, el año siguiente).
+- **Tope:** `MAX_ESTRATEGIAS_CARTERA` = 8 (antes 4), más los activos. Nueve colores de pieza. Cada estrategia con lista alarga el cálculo.
+- **Pantalla:** con un valor «-USD» o «-EUR», la pieza dice «Lo que opere en fin de semana sale el lunes, a su precio real».
+
+Prueba: scripts/comprobaciones/plan-fin-de-semana.js (a mano; con y sin reglas; cinco estrategias iguales = una).

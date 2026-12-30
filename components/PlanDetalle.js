@@ -24,7 +24,7 @@ import { euros, fechaCorta, numero, pct } from '../lib/builder/planPantalla'
 // §178: como variables (cambian con el tono ☀/☾).
 const VERDE = C.verde, ROJO = C.rojo, AZUL = C.azul, AMARILLO = C.amarillo, GRIS = C.gris
 // §188: los colores de los bloques (el 1, azul, como siempre); los mismos en el panel de la izquierda (BuilderPlan) y aquí.
-export const COLORES_BLOQUE = [C.azul, C.naranja, C.morado, C.cian, C.verde]
+export const COLORES_BLOQUE = [C.azul, C.naranja, C.morado, C.cian, C.verde, C.dorado, C.rojoClaro, C.grisClaro, C.azulClaro]   // §490: hasta 9 piezas
 export const colorBloque = (n) => COLORES_BLOQUE[((n || 1) - 1) % COLORES_BLOQUE.length]
 const Punto = ({ n }) => <span aria-hidden="true" style={{ display: 'inline-block', width: 9, height: 9, borderRadius: '50%', background: colorBloque(n), marginRight: 6, flex: 'none' }}/>
 export const COLORES_VALORES = [C.azul, C.verde, C.naranja, C.morado, C.cian, C.rojo, C.dorado, C.azulClaro, C.rojoClaro, C.verdeClaro]

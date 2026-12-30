@@ -119,8 +119,9 @@ const fs = require('fs')
     ok(r && JSON.stringify(r) === JSON.stringify(Pl.ejecutaPlan(K.planDesdeCartera(c), datos)), 'la misma ejecución que la parte Buy&Hold de siempre')
     const mixta = { ...c, cartera: { ...c.cartera, piezas: [est('e', 0.5), { id: 'A', tipo: 'activo', simbolo: 'A', peso: 0.5 }], normas: [{ arma: { calendario: 'anio', veces: 'cada' }, espera: null, hace: { tipo: 'ahora' }, acaba: { tipo: 'momento' } }] } }
     ok(Pl.validaPlan(mixta).length === 0 && K.planDesdeCartera(mixta).reparto.cuenta === 'cartera', `cartera mixta CON REGLAS (§329): ya se calcula (${Pl.validaPlan(mixta).join(' ')})`)
-    const cinco = { ...c, cartera: { ...c.cartera, piezas: ['e1', 'e2', 'e3', 'e4', 'e5'].map(id => est(id, 0.2)) } }
-    ok(Pl.validaPlan(cinco).join() === K.AVISO_CARTERA_TODAVIA, `con 5 estrategias todavía no se calcula y lo dice (${Pl.validaPlan(cinco).join(' ')})`)
+    const con = (n) => ({ ...c, cartera: { ...c.cartera, piezas: Array.from({ length: n }, (_, k) => est(`e${k + 1}`, 1 / n)) } })   // §490: hasta 8
+    ok(Pl.validaPlan(con(8)).length === 0, `con 8 estrategias, válida (${Pl.validaPlan(con(8)).join(' ')})`)
+    ok(Pl.validaPlan(con(9)).join() === K.AVISO_CARTERA_TODAVIA, `con 9 no se calcula y lo dice (${Pl.validaPlan(con(9)).join(' ')})`)
     ok(Pl.validaPlan({ ...c, cartera: { ...c.cartera, piezas: [c.cartera.piezas[0]] } }).some(m => m.includes('suman 50 %')), 'cartera que suma 50 %: lo dice validaPlan')
 
     // Prueba de oro con precios reales
