@@ -144,7 +144,6 @@ export function TarjetaDefecto({ form, onForm, estado, onCerrar, auto = null, on
       <div style={{ display: 'grid', gridTemplateColumns: '96px 1fr', gap: '5px 8px', alignItems: 'center', marginTop: 4, fontSize: 12 }}>
         {grupo('Orden')}
         {fila('Tipo', sel('tipo', f.tipo || 'precio', [['precio', 'En un precio (🎯)'], ['mercado', 'A mercado']]))}
-        {fila('Lupa', sel('lupa', f.lupa === 'no' ? 'no' : 'si', [['si', 'Al marcar un precio'], ['no', 'Sin lupa']]))}
         {grupo('Stop inicial')}
         {fila('Stop', sel('stopModo', ms, [['pct', 'A un %'], ['atr', 'A X veces el ATR'], ['marco', 'Lo marco yo'], ['no', 'Sin stop']]))}
         {ms === 'pct' && fila('a', numero('stopPct', 'stopPct', '% de la entrada'))}

@@ -5499,3 +5499,13 @@ Pedido por Sergi el 30/12. Igual con uno y con varios valores.
   cajas empiezan más abajo (`cajasDesde`): la barra tapaba la primera. Con varios valores, botón 🏷 / % / All.
 - Al marcar un precio: cruz de 1 píxel y lupa centrada en el cursor (components/LupaReplay.js; se apaga en ⚙ «Lupa»). Líneas de las órdenes, 1 píxel.
 - Fuera la 🎯 suelta; el doble clic en el gráfico sigue.
+
+## §483 · La lupa, herramienta del gráfico; puntos de señal más pequeños
+
+Pedido por Sergi el 30/12.
+
+- components/LupaGrafico.js: 🔍 en la barra vertical, debajo del cursor (Watchlist y Replay; con varios valores, junto a 🏷 / % / All). Sigue al ratón centrada
+  en él y sigue encendida al dibujar o marcar una orden. Copia los lienzos y los SVG de encima (dibujos, órdenes), a 2,5 aumentos. «Tamaño» (80–320) sale al
+  encenderla y con ▾. Encendida o no y tamaño: `grafico.lupa` del navegador. Fuera «Lupa» de ⚙ y LupaReplay.js; la cruz fina al marcar, en CruzMarcar.js.
+- Puntos de señal (compraVende.js): van como texto «●» (el círculo de lightweight-charts no baja de 9 píxeles), en morado y naranja más vivos, con su pareja
+  para el tono claro. Las flechas, del mismo tamaño y con esos colores.

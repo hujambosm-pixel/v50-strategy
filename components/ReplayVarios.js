@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Ayuda from './BuilderAyuda'
 import CandleChart from './CandleChart'
+import { BotonLupa } from './LupaGrafico'   // §483
 import { BarraReplay, CabeceraReplay, VentanaSalirReplay, VentanaSenal, VentanaCambioVelas, AYUDA_VISTA_REPLAY, opcionesLado, leeVerSenales, guardaVerSenales } from './Replay'
 import { PanelOperar, PanelGrafico, ResultadosReplay, recuerdaAjustesReplay, textoAjuste } from './PanelReplay'
 import { calcula, cifras, irA, VERSION, buyHoldLista } from '../lib/replay/motor'
@@ -35,7 +36,7 @@ const btn = (on = false, activo = true) => ({ background: on ? 'rgba(88,166,255,
 const casilla = { background: BZ.caja, color: BZ.texto, border: `1px solid ${BZ.borde}`, borderRadius: 5, padding: '4px 6px', font: `13px ${LETRA}` }
 const fmt = (f) => fmtFecha(f)
 const n2 = (x) => (x == null ? '' : x.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
-const AJUSTES = ['modo', 'pct', 'stopPct', 'rr', 'tipo', 'stopModo', 'tpModo', 'stopAtr', 'sigueTipo', 'sigueN', 'sigueK', 'lupa']
+const AJUSTES = ['modo', 'pct', 'stopPct', 'rr', 'tipo', 'stopModo', 'tpModo', 'stopAtr', 'sigueTipo', 'sigueN', 'sigueK']
 const INDICE = '^GSPC'
 const VACIO = []
 export const MAX_VALORES = 30
@@ -69,7 +70,7 @@ export function ultimoDia(velas, valores, fecha) {
 const CAPTURA = { entrada: 'capture_entry', stop: 'capture_stop', objetivo: 'capture_tp' }
 const TEXTO_MARCA = { entrada: '▶ Clic en el gráfico para marcar la ENTRADA · Esc cancela', stop: '▶ Clic para marcar el STOP · Enter: sin stop ni objetivo · Esc cancela', objetivo: '▶ Clic para marcar el OBJETIVO (la orden se pone sola) · Enter: sin objetivo · Esc cancela' }
 const VACIA = { ...FORM_INICIAL }
-export function GraficoValor({ Grafico = CandleChart, simbolo: s, velas, dias = null, estado, r, form, captura = null, campoLinea = null, ahora, senalDef = null, ventaDef = null, verSenales = undefined, etiquetas = 1, lupa = true, referencias = {}, senalS = null, indicadores = VACIO, onIndicadores = null,
+export function GraficoValor({ Grafico = CandleChart, simbolo: s, velas, dias = null, estado, r, form, captura = null, campoLinea = null, ahora, senalDef = null, ventaDef = null, verSenales = undefined, etiquetas = 1, referencias = {}, senalS = null, indicadores = VACIO, onIndicadores = null,
   alto = 330, ver = 120, elegida = null, onClicPrecio, onDobleClic, onLinea, mini = false }) {
   const hoy = estado.hoy, terminada = !!estado.terminada
   const data = useMemo(() => recortaVelas(velas || [], hoy), [velas, hoy])
@@ -95,7 +96,7 @@ export function GraficoValor({ Grafico = CandleChart, simbolo: s, velas, dias = 
   const cajas = useMemo(() => cajasGrafico(cajasDe(r, s, f, ahora, hoy, terminada, marcando)), [r, s, f, ahora, hoy, terminada, marcando])
   const modo = captura || campoLinea
   if (!data.length) return <div style={{ height: alto, color: BZ.gris, padding: 10 }}>{s}: aún no cotiza el {fmt(hoy)}.</div>
-  return <Grafico data={datos} emaRPeriod={null} emaLPeriod={null} definition={null} trades={trades} labelMode={etiquetas} lupa={lupa} visuals={null} slopeChanges={VACIO} grafico={grafico} razonamiento={false}
+  return <Grafico data={datos} emaRPeriod={null} emaLPeriod={null} definition={null} trades={trades} labelMode={etiquetas} cruzFina visuals={null} slopeChanges={VACIO} grafico={grafico} razonamiento={false}
     customMarkers={marcas} pendingOrders={VACIO} simbolo={s} chartHeight={alto} fillHeight={false} indicadoresUsuario={indicadores} onIndicadores={onIndicadores}
     savedRangeRef={savedRangeRef} isNewResultRef={isNewResultRef} onChartReady={api => { apiRef.current = api }} syncRef={null} priceAlarms={VACIO} tlOpenTrades={VACIO} filterZones={VACIO}
     margenDerecha={10} anchoReplayRef={anchoRef} onAnchoReplay={null} onPriceAlarm={terminada && !mini ? null : onDobleClic} onAlertaPrecio={null}
@@ -299,7 +300,7 @@ export default function ReplayVarios({ inicial, cargaVelas, estrategias = [], ti
       {!grande && editando[s] && (r?.posiciones?.[s] || (r?.ordenesVivas || []).some(o => o.simbolo === s)) && panel(s, { sinBotones: true, style: { maxWidth: 'none', borderRadius: 0, border: 'none', borderBottom: `1px solid ${BZ.borde}`, boxShadow: 'none', background: '#232730' } })}
       <div style={{ position: 'relative' }}>
         <GraficoValor Grafico={Grafico} simbolo={s} velas={motorVelas[s]} dias={dias[s] || null} estado={estado} r={r} form={form} captura={captura && captura.s === s ? captura.campo : null} campoLinea={capturaLinea ? String(capturaLinea).split(':')[2] : null}
-          ahora={ahoraDe(s)} senalDef={senalDef} ventaDef={ventaDef} verSenales={verSen} etiquetas={etiquetas} lupa={form.lupa !== 'no'} referencias={referencias} senalS={senales?.[s]} indicadores={indicadores} onIndicadores={onIndicadores} alto={grande ? 600 : R.alto} ver={ver} elegida={elegida}
+          ahora={ahoraDe(s)} senalDef={senalDef} ventaDef={ventaDef} verSenales={verSen} etiquetas={etiquetas} referencias={referencias} senalS={senales?.[s]} indicadores={indicadores} onIndicadores={onIndicadores} alto={grande ? 600 : R.alto} ver={ver} elegida={elegida}
           onClicPrecio={p => clic(s, p)} onDobleClic={grande ? (p => doble(s, p)) : (() => setAmpliado(s))} onLinea={linea(s)} mini={!grande} />
         {grande && panel(s, { movil: true, style: { position: 'absolute', top: 6, right: 72, zIndex: 12 } })}
       </div>
@@ -316,6 +317,7 @@ export default function ReplayVarios({ inicial, cargaVelas, estrategias = [], ti
         pestanas={[['graficos', 'Gráficos'], ['ops', `Operaciones · ${r?.operaciones?.length || 0}`], ['valor', 'Por valor'], ['curva', 'Curva del capital']]} vista={vista} onVista={setVista}
         extra={vista === 'graficos' && <>
             <button data-etiquetas-varios="" onClick={() => setEtiquetas(e => (e + 1) % 3)} title={`Etiquetas de las operaciones: ${['ninguna', 'solo %', 'toda la información'][etiquetas]}`} style={{ ...btn(etiquetas > 0), marginLeft: 10 }}>{['🏷', '%', 'All'][etiquetas]}</button>
+            <BotonLupa enFila />
             <span style={{ marginLeft: 12, color: BZ.gris }}>Por fila:</span>
             {['g2', 'g4', 'g6'].map(k => <button key={k} data-tam-varios={k} onClick={() => setTam(k)} title={`${REJILLA[k].porFila} gráficos por fila`} style={btn(tam === k)}>{REJILLA[k].porFila}</button>)}
             <select data-orden-varios="" value={orden} onChange={e => setOrden(e.target.value)} style={{ ...casilla, width: 'auto' }}><option value="importante">Primero con señal, posición u orden</option><option value="alfa">Alfabético</option></select>

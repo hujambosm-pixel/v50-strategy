@@ -60,7 +60,7 @@ import { listasParaBuscar, reglasDeReparto, intervaloDe, DESDE as BUSCAR_DESDE, 
 import { esUniversoBt, cargaUniversoBt, estadoUniversoBt, esUniversoConLista } from '../lib/universoBacktesting'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1554'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1555'.replace('Trading Simulator ','')
 import { curvasVelaAVela, caidaMaxima, caidaCerrada } from '../lib/ddVelaAVela'
 import CaidaCerrada from '../components/CaidaCerrada'
 import { colorSigno, colorWinRate, colorFactor, COLOR_DRAWDOWN, COLOR_OPERACIONES, COLOR_TIEMPO, AYUDA_MAX_DD, STRAT_COMPARE_COLORS } from '../lib/coloresCifras'
@@ -1704,7 +1704,7 @@ export default function Home() {
   // §229: el formulario de la orden vive aquí para que el gráfico lo rellene (🎯 / doble clic) y sus líneas se arrastren (lib/replay/borrador.js).
   // §234: el tamaño, «Stop a X %» y el R:R se recuerdan en el navegador (replay.orden) para el siguiente Replay.
   // §250: también el tipo de orden y los modos del stop y del objetivo (tarjeta ⚙); sin nada guardado, stop a 5 % y R:R 1 : 2.
-  const AJUSTES_ORDEN_REPLAY=['modo','pct','stopPct','rr','tipo','stopModo','tpModo','stopAtr','sigueTipo','sigueN','sigueK','lupa']   // §252: + ATR, stop que sigue y con qué sale «Ejecutar solo»
+  const AJUSTES_ORDEN_REPLAY=['modo','pct','stopPct','rr','tipo','stopModo','tpModo','stopAtr','sigueTipo','sigueN','sigueK']   // §252: + ATR, stop que sigue y con qué sale «Ejecutar solo»
   const formReplayInicial=()=>{ try{ const g=JSON.parse(localStorage.getItem('replay.orden')||'{}'); return {...FORM_REPLAY,...(g.stopPct===undefined?{stopPct:'5'}:{}),...(g.rr===undefined?{rr:'2'}:{}),...AJUSTES_ORDEN_REPLAY.reduce((o,k)=>g[k]!=null?{...o,[k]:g[k]}:o,{})} }catch(_){ return FORM_REPLAY } }
   const [formReplay,setFormReplay]=useState(FORM_REPLAY)
   useEffect(()=>{ setFormReplay(formReplayInicial()) },[])   // eslint-disable-line
@@ -1983,7 +1983,7 @@ export default function Home() {
       return {...r,auto:[...cierraTramos(r),nuevo]} }) },[firmaCfgAutoReplay])   // eslint-disable-line
   useEffect(()=>{ if(autoActivoReplay&&!senalReplay) ponAutoReplay(false) },[senalReplay])   // eslint-disable-line
   const autoPanelReplay={activo:autoActivoReplay,puede:!!senalReplay,onCambia:ponAutoReplay,compra:fraseLadoReplay(senalReplay),venta:fraseLadoReplay(ventaReplay)}
-  const propsReplay=replay?{data:velasGraficoReplay,trades:tradesReplay,labelMode,lupa:formReplay.lupa!=='no',cajasDesde:32,visuals:null,slopeChanges:VACIO_REPLAY,grafico:graficoReplay,razonamiento:false,customMarkers:marcasTodasReplay,pendingOrders:VACIO_REPLAY,
+  const propsReplay=replay?{data:velasGraficoReplay,trades:tradesReplay,labelMode,cruzFina:true,cajasDesde:32,visuals:null,slopeChanges:VACIO_REPLAY,grafico:graficoReplay,razonamiento:false,customMarkers:marcasTodasReplay,pendingOrders:VACIO_REPLAY,
     onAlertaPrecio:null,margenDerecha:10,onPriceAlarm:dobleClicReplay,priceAlarms:VACIO_REPLAY,anchoReplayRef,onAnchoReplay:anchoReplayCambia,syncRef:null,   // §235: sin enlazar con otros gráficos (le devolvían su zoom)
     tlOpenTrades:VACIO_REPLAY,filterZones:VACIO_REPLAY,
     riskMode:(capturaReplay||campoLineaReplay)?({entrada:'capture_entry',stop:'capture_stop',objetivo:'capture_tp'}[capturaReplay||campoLineaReplay]||null):null,onRiskPrice:clicReplay,
@@ -4792,7 +4792,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1554</title>
+        <title>Trading Simulator V9.1555</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -4881,7 +4881,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1554
+            <span className="dot"/>Trading Simulator V9.1555
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}

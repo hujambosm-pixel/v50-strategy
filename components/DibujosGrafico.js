@@ -42,6 +42,7 @@ const ESTILO_APUNTA = `[data-apuntando="1"], [data-apuntando="1"] * { cursor: ${
 const HERR_ALERTA = { id: 'alerta', nombre: 'Alerta de precio', atajo: '', ayuda: 'un clic en el precio (con Ctrl, pegado a la apertura, máximo, mínimo o cierre de la vela) y se abre la ventana de la alarma' }
 const MAX_HISTORIAL = 60
 import { MONO } from '../lib/utils'
+import { BotonLupa } from './LupaGrafico'   // §483
 
 const IC = {
   cursor: <><path d="M5 3 L5 16 L8.3 12.8 L10.6 17.3 L12.6 16.3 L10.3 11.9 L14.8 11.9 Z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round"/></>,
@@ -70,6 +71,7 @@ const Icono = ({ n }) => <svg viewBox="0 0 20 20" width="18" height="18" style={
 const AYUDA = 'Herramientas para dibujar encima de las velas, como en TradingView.\n\n'
   + '• Elige una herramienta en esta barra (o con su atajo: Alt+T línea, Alt+A línea que se alarga, Alt+H horizontal, Alt+V vertical, Alt+C canal, Alt+F Fibonacci, Alt+R rectángulo, Alt+X texto) y haz clic en el gráfico. Las de dos puntos también se ponen arrastrando.\n'
   + '• Con el cursor: pulsa un dibujo para elegirlo, arrástralo para moverlo o tira de sus puntos. Arriba sale su barrita: color, grosor, duplicar y papelera. Supr lo borra.\n'
+  + '• Lupa: amplía las velas alrededor del cursor. Se queda encendida mientras dibujas o marcas una orden, hasta que la vuelvas a pulsar. Con ▾ cambias su tamaño; la app recuerda el último.\n'
   + '• Imán: mientras mantienes pulsado Ctrl (o con el botón encendido), cada punto se pega a la apertura, máximo, mínimo o cierre más cercano de su vela.\n'
   + '• Con un dibujo elegido, las flechas del teclado lo mueven: ← → una vela, ↑ ↓ un poco de precio (con Mayús, 10 veces más).\n'
   + '• Cada tipo de dibujo recuerda el último color, grosor y tamaño de letra que elegiste.\n'
@@ -566,7 +568,7 @@ export default function DibujosGrafico({ chartRef, seriesRef, containerRef, wrap
   const barra = (
     <div data-barra-dibujos="" onMouseEnter={() => { S.current.encima = true }} onMouseLeave={() => { S.current.encima = false }} style={{ width: 36, height: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, padding: `${6 + arriba}px 0 6px`,
       background: '#0b1420', borderRight: '1px solid #1a2d45' }}>
-      {HERRAMIENTAS.map(x => boton(x.id, `${x.nombre} · ${x.atajo}`, herr === x.id, () => elige(herr === x.id && x.id !== 'cursor' ? 'cursor' : x.id)))}
+      {HERRAMIENTAS.map(x => { const b = boton(x.id, `${x.nombre} · ${x.atajo}`, herr === x.id, () => elige(herr === x.id && x.id !== 'cursor' ? 'cursor' : x.id)); return x.id === 'cursor' ? [b, <BotonLupa key="lupa" />] : b })}
       {onAlerta && sep('s0')}
       {onAlerta && boton('alerta', 'Alerta de precio: un clic en el gráfico abre la ventana de la alarma con ese precio (con Ctrl, pegado a la vela)', herr === 'alerta', () => elige(herr === 'alerta' ? 'cursor' : 'alerta'), herr === 'alerta' ? null : '#ffd166')}
       {sep('s1')}

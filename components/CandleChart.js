@@ -1,5 +1,6 @@
 import { tinta, T, THtml } from '../lib/tono'   // §435: el tono claro
-import LupaReplay from './LupaReplay'
+import CruzMarcar from './CruzMarcar'
+import LupaGrafico from './LupaGrafico'   // §483
 import { cargaGraficos } from '../lib/tono/graficos'   // §435
 import { useRef, useEffect, useState, useMemo, useCallback } from 'react'
 import { MONO, f2, fmtDate } from '../lib/utils'
@@ -601,7 +602,7 @@ export function propsDelGrafico(props,sinEstrategia,ponSin,apuntando=false,ponAp
   if((sinEstrategia||apuntando)&&(!props.lineasReplay||props.lineasFijas)) Object.assign(p,{trades:VACIO,customMarkers:VACIO,slopeChanges:VACIO,filterZones:VACIO,razonamiento:false})
   return p
 }
-function CandleChartBase({ lineasFijas=false, lupa=null, cajasDesde=8, data, emaRPeriod, emaLPeriod, trades, labelMode, rulerActive, onChartReady, onPriceAlarm, onAlarmPriceDrag, syncRef, savedRangeRef, isNewResultRef=null, chartHeight=480, priceAlarms=[], tlOpenTrades=[], ackedAlarms, externalLegendRef, riskMode=null, onRiskPrice, riskLevels=null, riskLineActive=null, onRiskLevelChange, fillHeight=false, definition=null, isBareChart=false, visuals=null, filterZones=[], slopeChanges=[], customMarkers=[], pendingOrders=[], simbolo=null, riskPanelOpen=false, onRiskLineFocus=null, indicadoresUsuario=[], onIndicadores=null, onConfigurarIndicador=null, nombresIndicadores=null, grafico=null, razonamiento=true, dibujar=false, dibujarArriba=0, onAlertaPrecio=null, arriesgoDefecto=null, sinEstrategia=false, onSinEstrategia=null, onApuntando=null, onAlarmaElegida=null, estiloAlertas=null, alarmaElegidaId, onAlarmaBorrar=null, lineasReplay=null, onLineaReplay=null, textoCaptura=null, margenDerecha=0, anchoReplayRef=null, onAnchoReplay=null, cajasReplay=null, mini=false, onAlertaDibujo=null, alertasDibujo=null, diariasPatrones=null, rangoBarras=null, vistaVivaRef=null, dibujoResaltado=null, marcasAlerta=null }) {
+function CandleChartBase({ lineasFijas=false, cruzFina=false, cajasDesde=8, data, emaRPeriod, emaLPeriod, trades, labelMode, rulerActive, onChartReady, onPriceAlarm, onAlarmPriceDrag, syncRef, savedRangeRef, isNewResultRef=null, chartHeight=480, priceAlarms=[], tlOpenTrades=[], ackedAlarms, externalLegendRef, riskMode=null, onRiskPrice, riskLevels=null, riskLineActive=null, onRiskLevelChange, fillHeight=false, definition=null, isBareChart=false, visuals=null, filterZones=[], slopeChanges=[], customMarkers=[], pendingOrders=[], simbolo=null, riskPanelOpen=false, onRiskLineFocus=null, indicadoresUsuario=[], onIndicadores=null, onConfigurarIndicador=null, nombresIndicadores=null, grafico=null, razonamiento=true, dibujar=false, dibujarArriba=0, onAlertaPrecio=null, arriesgoDefecto=null, sinEstrategia=false, onSinEstrategia=null, onApuntando=null, onAlarmaElegida=null, estiloAlertas=null, alarmaElegidaId, onAlarmaBorrar=null, lineasReplay=null, onLineaReplay=null, textoCaptura=null, margenDerecha=0, anchoReplayRef=null, onAnchoReplay=null, cajasReplay=null, mini=false, onAlertaDibujo=null, alertasDibujo=null, diariasPatrones=null, rangoBarras=null, vistaVivaRef=null, dibujoResaltado=null, marcasAlerta=null }) {
   const containerRef=useRef(null), svgRef=useRef(null), legendRef=useRef(null), tooltipRef=useRef(null)
   // Dibujar (§208): el contenedor de las velas (para los clics) y el hueco de la izquierda donde va su barra lateral.
   const wrapRef=useRef(null), barraDibujosRef=useRef(null)
@@ -1092,7 +1093,7 @@ function CandleChartBase({ lineasFijas=false, lupa=null, cajasDesde=8, data, ema
               color:m.color??'#ffffff',
               shape:m.shape,
               text:m.text??'',
-              ...(m.size?{size:m.size}:{}),
+              ...(m.size!=null?{size:m.size}:{}),
             })
           } else if(m.text){
             // Marcador de texto/emoji via SVG overlay
@@ -2669,6 +2670,7 @@ function CandleChartBase({ lineasFijas=false, lupa=null, cajasDesde=8, data, ema
       {cajasReplay&&<svg ref={cajasSvgRef} data-cajas-replay="" style={{position:'absolute',top:0,left:0,width:'100%',height:'100%',pointerEvents:'none',zIndex:4}}/>}
       <svg ref={svgRef} style={{position:'absolute',top:0,left:0,width:'100%',height:'100%',pointerEvents:'none',zIndex:5}}/>
       {dibujar&&<DibujosGrafico chartRef={chartRef} seriesRef={candlesRef} containerRef={containerRef} wrapRef={wrapRef} barraRef={barraDibujosRef} data={data} simbolo={simbolo} arriba={dibujarArriba} onAlerta={onAlertaPrecio} arriesgoDefecto={arriesgoDefecto} sinEstrategia={sinEstrategia} onSinEstrategia={onSinEstrategia} onApuntando={onApuntando} onAlertaDibujo={onAlertaDibujo} alertasDibujo={alertasDibujo} resaltado={dibujoResaltado}/>}
+      {(dibujar||cruzFina)&&<LupaGrafico envoltorio={wrapRef} contenedor={containerRef}/>}
       {/* §420: las alertas lejanas, como etiquetas en el borde de arriba o de abajo; pulsarla la enseña */}
       {estiloAlertas&&[true,false].map(arriba=>{ const ls=priceAlarms.filter(a=>a.lejos&&a.id!==alarmaVista&&!!a.arriba===arriba).slice(0,4); return ls.length?(
         <div key={arriba?'s':'b'} data-alertas-lejanas={arriba?'arriba':'abajo'} style={{position:'absolute',right:74,...(arriba?{top:dibujarArriba+6}:{bottom:54}),zIndex:12,display:'flex',flexDirection:'column',alignItems:'flex-end',gap:3}}>
@@ -2696,10 +2698,11 @@ function CandleChartBase({ lineasFijas=false, lupa=null, cajasDesde=8, data, ema
             if(onRiskPrice) onRiskPrice(price)
             e.stopPropagation()
           }}
-          style={{position:'absolute',inset:0,zIndex:20,cursor:lupa==null?'crosshair':'none',   /* §482: en el Replay, cruz fina propia */
+          data-capa-marcar=""
+          style={{position:'absolute',inset:0,zIndex:20,cursor:cruzFina?'none':'crosshair',   /* §482: en el Replay, cruz fina propia */
             display:'flex',alignItems:'flex-end',justifyContent:'center',paddingBottom:10,
             background:'transparent'}}>
-          {lupa!=null&&<LupaReplay contenedor={containerRef} lupa={lupa} precioDe={y=>{ const p=candlesRef.current?.coordinateToPrice(y); return p==null?null:p }}/>}
+          {cruzFina&&<CruzMarcar contenedor={containerRef} precioDe={y=>{ const p=candlesRef.current?.coordinateToPrice(y); return p==null?null:p }}/>}
           <div style={{fontFamily:MONO,fontSize:11,color:'#00d4ff',
             background:'rgba(8,12,20,0.88)',border:'1px solid rgba(0,212,255,0.5)',
             borderRadius:4,padding:'3px 12px',pointerEvents:'none',
