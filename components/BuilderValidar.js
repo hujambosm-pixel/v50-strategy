@@ -23,11 +23,13 @@ export const CHIP_LISTAS = Object.freeze({ usa: 'supera', otra: 'neutro', duda: 
 const AYUDA = `La app usa tu estrategia en cada lista como una sola cartera, de 2016 a 2025, y la compara con comprar y mantener el S&P 500. Son las mismas cifras que en «Mejores combinaciones».
 
 LA CONCLUSIÓN dice qué hacer. Sale de dos preguntas:
-· ¿Aporta la lista? Mantenerla gana más que mantener todo el screener sin elegir, y más que el S&P 500, en 2016–2020 y en 2021–2025.
+· ¿Aporta la lista? Comprarla entera y mantenerla gana más que hacer lo mismo con todas las empresas de la app, y más que el S&P 500, en 2016–2020 y en 2021–2025.
 · ¿Aporta la estrategia? Gana más que el S&P 500 y que mantener esa misma lista, en los dos periodos, y al ${LISTON_AZAR} % de ${COPIAS} copias que compran al azar.
 
-ÚSALA: aportan las dos. BUSCA OTRA LISTA: solo la estrategia. MEJOR MANTÉN LA LISTA: solo la lista. DESCÁRTALA: ninguna. NO ESTÁ CLARO: hay algo bueno, pero falla en algo.
-Ejemplo: mantener la lista da un 15 % al año, el screener entero un 12 % y tu estrategia un 11 %: la lista aporta y la estrategia no. «Mejor mantén la lista».
+ÚSALA: aportan las dos. BUSCA OTRA LISTA: solo la estrategia. MEJOR MANTÉN LA LISTA: solo la lista. DESCÁRTALA: ninguna. Pero si con todas las empresas la estrategia sí gana al S&P 500, lo que falla es la lista, y también sale BUSCA OTRA LISTA. NO ESTÁ CLARO: hay algo bueno, pero falla en algo.
+Ejemplo: mantener la lista da un 15 % al año, todas las empresas un 12 % y tu estrategia un 11 %: la lista aporta y la estrategia no. «Mejor mantén la lista».
+
+TODAS LAS EMPRESAS son las que en cada fecha estaban en el S&P 500 o en el Nasdaq-100: 613 entre 2016 y 2025, sin contar las de tus listas. Faltan las que han desaparecido de la bolsa.
 
 FRENTE A LA LISTA: lo que gana de más o de menos que comprar el primer día la lista entera, a partes iguales, y mantenerla.
 
@@ -38,7 +40,7 @@ const izq = { ...td, textAlign: 'left', whiteSpace: 'normal' }
 // La frase de arriba: qué se sabe de la estrategia, en claro.
 export function fraseDe(resumen, faltan) {
   if (!resumen) return 'Todavía no se ha calculado en ninguna lista. Pulsa «Calcular» y la app la prueba en todas.'
-  const t = { usa: 'Mejora a su lista y no parece suerte.', otra: 'La estrategia aporta, pero prueba con listas mejores.', duda: 'Hay algo bueno, pero no lo bastante para darlo por seguro.', mant: 'Con esas listas te habría ido mejor comprándolas enteras y esperando.',
+  const t = { usa: 'Mejora a su lista y no parece suerte.', otra: 'La estrategia puede valer, pero no con esas listas: prueba con otras.', duda: 'Hay algo bueno, pero no lo bastante para darlo por seguro.', mant: 'Con esas listas te habría ido mejor comprándolas enteras y esperando.',
     desc: 'Ni la estrategia ni esas listas mejoran a comprar sin elegir.', falta: 'Falta medir lo que da mantener la lista: pulsa «Calcular».', ref: 'Es la referencia: comprar la lista entera el primer día y mantenerla. Lo que gane de más o de menos que el S&P 500 es mérito de la lista.', info: 'Esas listas las hiciste sabiendo ya qué valores habían subido: no sirven de prueba.' }[resumen.clave]
   return t + (faltan ? ` Falta${faltan === 1 ? '' : 'n'} ${faltan} ${faltan === 1 ? 'lista' : 'listas'} por calcular.` : '')
 }
@@ -151,7 +153,7 @@ export default function BuilderValidar({ estrategias = [], estrategiaId = null, 
               {onCombinaciones && <button type="button" data-ir-combinaciones style={{ ...S.enlace, fontSize: 13 }} onClick={onCombinaciones}>Comparar con otras estrategias en «Mejores combinaciones» ›</button>}
             </div>
           </div>
-          {elegida && <div style={{ flex: '3 1 440px', minWidth: 0, background: '#0d1520', color: '#e2eaf5', border: `1px solid ${B.borde}`, borderRadius: B.radioTarjeta, padding: 14 }}><DetalleSistema key={elegida.clave} f={elegida} filas={filas} estrategia={est} antigua={listo ? antiguaDe(elegida) : null} lista={buscaLista(listas, elegida.listaId)} vistas={vistas || []} base={ctx} apiFetch={apiFetch} universos={universos} ocupado={quieto} onGuarda={guardaFila} estrategias={estrategias} onUsarLista={onPaso3 ? (id, lista) => onPaso3(id, { nuevo: true, lista }) : null}/></div>}
+          {elegida && <div style={{ flex: '3 1 440px', minWidth: 0, background: '#0d1520', color: '#e2eaf5', border: `1px solid ${B.borde}`, borderRadius: B.radioTarjeta, padding: 14 }}><DetalleSistema key={elegida.clave} f={elegida} filas={filas} estrategia={est} antigua={listo ? antiguaDe(elegida) : null} lista={buscaLista(listas, elegida.listaId)} vistas={vistas || []} base={ctx} apiFetch={apiFetch} universos={universos} ocupado={quieto} onCalculaTodas={listo && ctx ? () => calcula([listas.find(l => l.id === elegida.listaId)]) : null} onGuarda={guardaFila} estrategias={estrategias} onUsarLista={onPaso3 ? (id, lista) => onPaso3(id, { nuevo: true, lista }) : null}/></div>}
         </div>
         </div>
         {vista && !esMantener(est) && <div data-panel-validar="opt" style={{ display: enOpt ? undefined : 'none' }}>

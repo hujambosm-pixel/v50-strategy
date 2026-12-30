@@ -5543,3 +5543,17 @@ Pedido por Sergi (punto 7, boceto del 30/12). Ninguna cifra cambia.
 ## §487 · Screener: filtros técnicos «diarios», tu estrategia en una fila y aviso en Charts
 
 Pedido por Sergi (punto 7, boceto del 30/12). Solo textos y sitio: los mismos valores pasan los mismos filtros. Ver docs/screener.md.
+
+## §488 · Validar: ¿ayuda la lista a esta estrategia?
+
+Pedido por Sergi (punto 7, boceto del 30/12). Las rentabilidades no cambian; cambia la conclusión de 7 combinaciones, de «Descártala» a «Busca otra lista».
+
+- El detalle (Validar y Mejores combinaciones) empieza con «¿Ayuda la lista a esta estrategia?»: la misma estrategia, con los mismos ajustes, comprando solo en la
+  lista o en todas las empresas. Sí = gana más en los dos periodos; No = gana menos en los dos; si no, No está claro. Después, «¿Y comprar la lista entera y
+  mantenerla?» (la de antes), la estrategia y el filtro de mercado.
+- `conTodas` (lib/buscador.js) busca la fila de la misma estrategia, regla, motor y ajustes cuya `reglaLista` es la de `TODO`: sirve la de una vista sin filtros. Si no
+  hay ninguna, `conReferencias` la añade al calcular (se guarda en `vista:0` y no sale en las tablas) y el detalle tiene su botón. MOTOR no sube.
+- `porLista`: ni la lista ni la estrategia aportan, pero con todas las empresas gana al S&P 500, a comprarlas y mantenerlas, y a sí misma con la lista → «Busca otra
+  lista». En la tabla y en el resumen va justo antes de «Descártala»: no tapa un «No está claro». Sin la referencia, la conclusión de siempre. No se mira en listas hechas hoy ni en la propia lista sin filtros.
+- «Todo el screener» pasa a llamarse «Todas las empresas», y los «?» dicen cuáles son: las 613 que entre 2016 y 2025 estaban en el S&P 500 o en el Nasdaq-100 de cada
+  fecha y siguen en bolsa.

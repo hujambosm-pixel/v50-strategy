@@ -20,6 +20,9 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
   const man = (id, tipo, r) => fila(B.MANTENER, id, tipo, r), RF = [man('vista:7', 'casi', [10.5, 12.5, 11.5]), man('ndx_todo', 'limpia', [11, 11, 11]), man('vista:0', 'casi', [9, 9, 9])], T = (...f) => B.resumenDe([...f, ...RF], e1)?.texto ?? null
   ok(T(pro, no, hoy) === 'No está claro en 1 de 2 listas' && T(pro, dem) === 'Úsala en 1 de 2 listas' && T(no) === 'Mejor mantén la lista en 1 de 1 lista' && T(hoy) === 'Solo en listas hechas hoy' && T() === null, `el resumen: «${T(pro, no, hoy)}», «${T(pro, dem)}», «${T(no)}», «${T(hoy)}»`)
   ok(T(fila(e2, 'ndx_todo', 'limpia', [12, 13, 14], [96, 97, 99])) === null && T({ ...pro, regla: 'otra' }) === null, 'no cuentan las de otra estrategia ni las calculadas con otra regla')
+  { const v3 = fila(e1, 'vista:3', 'casi', [5, 5, 5]), v7 = fila(e1, 'vista:7', 'casi', [5, 5, 5]), t = { ...fila(e1, 'vista:0', 'casi', [15, 15, 15], [50, 50, 50]), reglaLista: B.TODO.regla }, ms = [man('vista:3', 'casi', [8, 8, 8])]
+    ok(T(pro, v3, t, ...ms) === 'No está claro en 1 de 2 listas' && T(v3, t, ...ms) === 'Busca otra lista en 1 de 1 lista' && T(v3, ...ms) === 'Descártala en 1 de 1 lista' && T(pro, dem, t) === 'Úsala en 1 de 2 listas', '§488: «Busca otra lista» por culpa de la lista no tapa un resultado mejor')
+    const F8 = Object.fromEntries([...RF, ...ms, pro, v3, t].map(x => [x.clave, x])); ok(B.ordenaFilas([v3, pro], F8).map(x => x.listaId).join() === 'vista:7,vista:3', 'y en la tabla va detrás') }
   const lista = async (combis) => (await M.construyeMisEstrategias({ estrategias: [e1], planes: [], combis }))[0]
   const con = await lista({ a: pro, ...RF }), sin = await lista({}), nose = await lista(null)
   ok(con.listas.clave === 'duda' && con.toca.texto === 'Usar en un plan' && sin.listas === null && sin.toca.texto === 'Validarla' && nose.listas === undefined, 'la lista de Estrategias: con resultado, usarla en un plan; sin él, validarla; si la base falla, no dice «sin calcular»')
@@ -34,7 +37,8 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
       return J(Object.entries(BD).map(([clave, f]) => ({ clave, fila: f, en_hoy: false }))) }
     if (/screener_vistas/.test(u)) return J([{ id: 7, nombre: 'W', vista }])
     return J(/miembros/.test(u) ? [{ simbolo: 'AAA', simbolo_yahoo: 'AAA', nombre: 'A', desde: '2010-01-01', hasta: null, excluido_motivo: null }] : [{ simbolo: 'AAA' }]) } })
-  const api = async (u, o) => { pedidas.push([u, JSON.parse(o.body)]); return { ok: true, status: 200, json: async () => cifras([12, 13, 14], [96, 97, 99]) } }, idas = []
+  // §488: «con todas las empresas» pide la lista a /api/replay-vista; aquí falla a propósito: lo demás se calcula igual.
+  const api = async (u, o) => { if (u === '/api/replay-vista') return { ok: false, status: 500, json: async () => ({ error: 'sin fotos' }) }; pedidas.push([u, JSON.parse(o.body)]); return { ok: true, status: 200, json: async () => cifras([12, 13, 14], [96, 97, 99]) } }, idas = []
   const monta = async (p = {}) => { const c = document.createElement('div'); document.body.appendChild(c); createRoot(c).render(React.createElement(V.default, { estrategias: [e1, e2, { id: 'c', name: 'De código', code_js: 'x' }], estrategiaId: 'e1', datosLista: { watchlist: [], wlLists: [] },
     ajustesCombi: { capital: 10000, comisiones: aj.comisiones }, apiFetch: api, deps: { ctx: base, almacen: { getItem: () => null, setItem() {} } }, onAntigua: id => idas.push('antigua ' + id), onCombinaciones: () => idas.push('combinaciones'), ...p })); return c }
   const c = await monta(); await espera(() => c.conAtributo('data-sin-calcular').length)
@@ -56,6 +60,12 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
   delete BD['e1|ndx_todo']; const c4 = await monta(); await espera(() => c4.conAtributo('data-calcular-una').length); const antes = pedidas.length
   D.pulsa(c4.conAtributo('data-calcular-una', 'ndx_todo')[0]); await espera(() => BD['e1|ndx_todo'])
   ok(pedidas.length === antes + 1 && !!BD['e1|ndx_todo'], 'cada lista sin calcular tiene su «Calcular»')
+  // §488: ¿ayuda la lista? Sin la fila con todas las empresas, el botón; con ella, la respuesta y las barras.
+  { const c8 = await monta(); await espera(() => c8.conAtributo('data-lista-validar').length === 2); D.pulsa(c8.conAtributo('data-lista-validar', 'vista:7')[0]); await espera(() => /^P/.test(c8.conAtributo('data-detalle-buscador')[0].textContent) && c8.conAtributo('data-calcular-todas').length)
+    const q = (x) => x.conAtributo('data-pregunta', 'ayuda')[0]
+    ok(q(c8).getAttribute('data-respuesta') === '' && /Falta calcular la misma estrategia con todas las empresas/.test(q(c8).textContent) && c8.conAtributo('data-pregunta').length === 4, 'sin la referencia, lo dice y ofrece calcularla')
+    BD['e1|vista:0'] = fila(e1, 'vista:0', 'casi', [8, 9, 8.5], null, { reglaLista: B.TODO.regla }); const c9 = await monta(); await espera(() => c9.conAtributo('data-lista-validar').length === 2); D.pulsa(c9.conAtributo('data-lista-validar', 'vista:7')[0]); await espera(() => q(c9)?.getAttribute('data-respuesta') === '2')
+    ok(q(c9).getAttribute('data-respuesta') === '2' && q(c9).conAtributo('data-barra').map(x => x.getAttribute('data-barra')).join() === 'Con esta lista,Con todas las empresas,S&P 500' && !c9.conAtributo('data-lista-validar', 'vista:0').length, 'con ella: ayuda (11 y 13 frente a 8 y 9), y esa fila no sale en la tabla'); delete BD['e1|vista:0'] }
   // §447: las dos pestañas y la lista de «Optimización»
   const c5 = await monta(); await espera(() => c5.conAtributo('data-optimizar').length === 2); D.pulsa(c5.conAtributo('data-optimizar', 'ndx_todo')[0]); await espera(() => c5.conAtributo('data-calcular-opt').length)
   const pest = () => c5.conAtributo('data-pestana-validar').find(x => x.getAttribute('aria-selected') === 'true').getAttribute('data-pestana-validar')

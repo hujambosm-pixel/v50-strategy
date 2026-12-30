@@ -11,7 +11,7 @@ import { leerCombinaciones, guardarCombinaciones, encenderCombinacion, borrarCom
 import { sinTildes } from '../../lib/builder/buscar'
 import { calculaCombinaciones, conReferencias } from '../../lib/calculaCombinaciones'
 import { DetalleSistema } from './DetalleSistema'
-import { COPIAS, LISTON_AZAR, RESULTADOS, buscaLista, resultadoDe, ordenaFilas, listasParaBuscar, esDeTarjetas, intervaloDe, porQueAntigua, DESDE_PEG, MANTENER, esMantener, paraListas, claveMantener, leeBuscador, guardaBuscador } from '../../lib/buscador'
+import { COPIAS, LISTON_AZAR, RESULTADOS, TODO, buscaLista, resultadoDe, ordenaFilas, listasParaBuscar, esDeTarjetas, intervaloDe, porQueAntigua, DESDE_PEG, MANTENER, esMantener, paraListas, claveMantener, leeBuscador, guardaBuscador } from '../../lib/buscador'
 
 const LETRA = "system-ui,-apple-system,'Segoe UI',sans-serif"
 const T = 'var(--text)', G = '#a8bfd4', BORDE = 'var(--border)', F = 'var(--bg2)', AZ = '#00d4ff', VE = '#2fd08d', RO = '#ff6078', AM = '#ffcf5c'
@@ -26,11 +26,11 @@ Todas las posiciones comparten el dinero. Si un día no caben todas las señales
 No cuenta impuestos, dividendos ni filtros de mercado añadidos.
 
 LA CONCLUSIÓN sale de dos preguntas (la tercera, el filtro de mercado, se calcula aparte con un botón):
-· ¿Aporta la lista? Mantenerla gana más que mantener todo el screener sin elegir, y más que el S&P 500, en 2016–2020 y en 2021–2025. El Nasdaq-100 se compara solo con el S&P 500.
+· ¿Aporta la lista? Comprarla entera y mantenerla gana más que hacer lo mismo con todas las empresas de la app (las 613 que entre 2016 y 2025 han estado en el S&P 500 o en el Nasdaq-100 y siguen en bolsa), y más que el S&P 500, en 2016–2020 y en 2021–2025. El Nasdaq-100 se compara solo con el S&P 500.
 · ¿Aporta la estrategia? Gana más que el S&P 500 y que mantener esa misma lista, en los dos periodos, y gana al ${LISTON_AZAR} % de las copias al azar en los dos.
 
 ÚSALA: aportan las dos.
-BUSCA OTRA LISTA: aporta la estrategia, pero no la lista.
+BUSCA OTRA LISTA: aporta la estrategia, pero no la lista. También sale si la estrategia falla con esa lista y, comprando en todas las empresas, gana al S&P 500: lo que falla es la lista.
 NO ESTÁ CLARO: la estrategia gana a mantener la lista en los 10 años, pero falla en algo de lo anterior; o no la gana y la lista solo destaca en los 10 años, no en los dos periodos.
 MEJOR MANTÉN LA LISTA: la lista aporta y la estrategia no la mejora.
 DESCÁRTALA: ni una cosa ni la otra.
@@ -141,16 +141,16 @@ export default function Buscador({ estrategias = [], vistas: vistasLeidas = null
   const total = eIds.length * lIds.length
 
   const antiguaDe = (f) => porQueAntigua({ fila: f, estrategia: ests.find(x => x.id === f.estrategiaId), lista: buscaLista(listas, f.listaId), listaLeida: f.listaId.startsWith('vista:') ? !!vistasLeidas : !!watchlist.length, ajustes })
-  const filas = useMemo(() => ordenaFilas(Object.values(filasBd).filter(f => ests.some(e => e.id === f.estrategiaId)), filasBd), [filasBd, ests])
+  const filas = useMemo(() => ordenaFilas(Object.values(filasBd).filter(f => ests.some(e => e.id === f.estrategiaId) && (f.listaId !== TODO.id || esMantener({ id: f.estrategiaId }))), filasBd), [filasBd, ests])
   const nombresListas = [...new Set(filas.map(f => f.lista))]
   const visibles = filas.filter(f => (!fLista || f.lista === fLista) && (!fRes || resultadoDe(f, filasBd) === fRes))
   const elegida = visibles.find(f => f.clave === sel) || visibles.find(f => f.estrategiaId !== MANTENER.id) || visibles[0] || null
   const cuentan = filas.filter(f => f.tipo !== 'hoy' && !esMantener({ id: f.estrategiaId })).length, indice = filas[0]
 
   const guardaFila = async (f) => { ponFilas(p => ({ ...p, [f.clave]: { ...f, enHoy: !!p[f.clave]?.enHoy } })); await guardarCombinaciones(base(), [f]) }
-  const busca = async () => {
+  const busca = async (solo = null) => {
     para.current = false; setAvisos([])
-    const pares = lIds.flatMap(lid => eIds.map(eid => ({ estrategia: ests.find(x => x.id === eid), lista: listas.find(x => x.id === lid) })))
+    const pares = solo || lIds.flatMap(lid => eIds.map(eid => ({ estrategia: ests.find(x => x.id === eid), lista: listas.find(x => x.id === lid) })))
     await calculaCombinaciones({ pares: conReferencias({ pares, filas: filasRef.current, ajustes }), vistas, ajustes, base, apiFetch, universos: universos.current, para: () => para.current, filas: () => filasRef.current,
       guarda: guardaFila,
       onMarcha: setMarcha, onAviso: (t) => setAvisos(p => [...p, t]), onBase: setAvisoBase })
@@ -169,7 +169,7 @@ export default function Buscador({ estrategias = [], vistas: vistasLeidas = null
         <input type="number" min={1} max={50} value={posiciones} data-posiciones onChange={e => guarda({ ajustes: { posiciones: Math.max(1, Math.min(50, Math.trunc(Number(e.target.value)) || 1)) } })} style={{ width: 58, background: 'var(--bg3)', border: `1px solid ${BORDE}`, borderRadius: 6, color: T, padding: '5px 7px', fontSize: 13 }}/></span>
       <span style={{ color: G }} title="El dinero inicial y las comisiones son los que tengas en «Comparar»">{ajustes.capital.toLocaleString('es-ES')} € · {nu(ajustes.comisiones.compra, 2)} € por compra · 2016–2025</span>
       {marcha ? <button type="button" data-parar onClick={() => { para.current = true }} style={{ ...boton, borderColor: RO, color: RO }}>■ Parar</button>
-        : <button type="button" data-buscar disabled={!total || !listo || leyendo} onClick={busca} style={{ ...boton, borderColor: AZ, background: 'rgba(0,212,255,.16)', color: total ? AZ : G, fontWeight: 700 }}>▶ Calcular {total} {total === 1 ? 'combinación' : 'combinaciones'}</button>}
+        : <button type="button" data-buscar disabled={!total || !listo || leyendo} onClick={() => busca()} style={{ ...boton, borderColor: AZ, background: 'rgba(0,212,255,.16)', color: total ? AZ : G, fontWeight: 700 }}>▶ Calcular {total} {total === 1 ? 'combinación' : 'combinaciones'}</button>}
       <Ayuda texto={AYUDA} etiqueta="Cómo funciona «Mejores combinaciones»"/>
     </div>
     {marcha && <div data-marcha style={{ padding: '8px 12px', borderBottom: `1px solid ${BORDE}`, flexShrink: 0 }}>
@@ -199,7 +199,7 @@ export default function Buscador({ estrategias = [], vistas: vistasLeidas = null
               {!visibles.length && <tr><td colSpan={11} style={{ ...td, textAlign: 'left', color: G }}>Ninguna combinación con ese filtro.</td></tr>}
             </tbody></table></div>
         </div>
-        {elegida && <div style={{ flex: '3 1 400px', minWidth: 0, maxHeight: '100%', overflow: 'auto', borderLeft: `1px solid ${BORDE}`, padding: 14 }}><DetalleSistema key={elegida.clave} f={elegida} filas={filasBd} estrategia={ests.find(e => e.id === elegida.estrategiaId)} antigua={antiguaDe(elegida)} onAbrir={onAbrir} lista={buscaLista(listas, elegida.listaId)} vistas={vistas} base={base} apiFetch={apiFetch} universos={universos} ocupado={!!marcha} onGuarda={guardaFila} onUsarLista={onUsarLista} estrategias={estrategias}/></div>}
+        {elegida && <div style={{ flex: '3 1 400px', minWidth: 0, maxHeight: '100%', overflow: 'auto', borderLeft: `1px solid ${BORDE}`, padding: 14 }}><DetalleSistema key={elegida.clave} f={elegida} filas={filasBd} estrategia={ests.find(e => e.id === elegida.estrategiaId)} antigua={antiguaDe(elegida)} onAbrir={onAbrir} lista={buscaLista(listas, elegida.listaId)} vistas={vistas} base={base} apiFetch={apiFetch} universos={universos} ocupado={!!marcha} onCalculaTodas={() => busca([{ estrategia: ests.find(e => e.id === elegida.estrategiaId), lista: listas.find(l => l.id === elegida.listaId) }])} onGuarda={guardaFila} onUsarLista={onUsarLista} estrategias={estrategias}/></div>}
       </div>}
   </div>
 }
