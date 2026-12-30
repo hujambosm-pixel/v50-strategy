@@ -1870,7 +1870,7 @@ function CandleChartBase({ lineasFijas=false, cruzFina=false, cajasDesde=8, data
       // Save range whenever user zooms/scrolls — always bake in GAP_DAYS on 'to'
       chart.timeScale().subscribeVisibleTimeRangeChange(range=>{
         if(disposed) return  // guard: skip if chart being torn down
-        if(range && savedRangeRef && rangoColocado && !(anchoReplayRef&&typeof data[0]?.date==='number')){
+        if(range && savedRangeRef && rangoColocado && !(anchoReplayRef&&typeof data[0]?.date==='number')){
           const lastBar=data[data.length-1]
           const toStr = typeof range.to==='object'
             ? `${range.to.year}-${String(range.to.month).padStart(2,'0')}-${String(range.to.day).padStart(2,'0')}`
