@@ -5473,3 +5473,29 @@ Pedido por Sergi el 29/12 (la mayoría de sus Replays son pruebas y tenía 67 gu
   abrir donde estaba). Con la ventana abierta, ▶ se para y las teclas del Replay no actúan. Si la base falla, la ventana lo dice y sigue abierta.
 - Cambiar el nombre de uno guardado se guarda al momento. Los que ya había en «Mis replays» no se han tocado.
 - De paso: abrir un Replay guardado estando en Fundamentals o Risk Mgmt vuelve a la Watchlist (antes se abría sin verse).
+
+## §481 · Replay: «Compra» y «Vende», puntos de señal y partir de cero
+
+Pedido por Sergi el 30/12. Igual con uno y con varios valores.
+
+- La barra tiene dos cajas, «Compra» y «Vende» (`LadoSenal`, components/Replay.js), cada una con las estrategias y las condiciones por separado. Vacía (✕) =
+  esa señal no se busca. Sustituyen a «Señal», al selector «a qué salta» y a «Sale con» de ⚙. Al elegir una estrategia en «Compra», «Vende» se pone con la misma.
+- `senalesPar` (lib/replay/compraVende.js) junta las dos: misma estrategia → sus operaciones; una de cada → la entrada de una y las salidas de la otra en el
+  mismo motor (`ctx.entradasForzadas` / `ctx.salidasForzadas` del intérprete, que sin usarse no cambian nada); dos condiciones → a la vela siguiente.
+- MARCAS (`marcasPar`): ● en la vela en que la orden se pone o cambia de precio (compra, morado, encima; venta, naranja, debajo); ▲ ▼ al ejecutarse. En la vela
+  de la ejecución no hay punto de ESA orden; si al cierre se pone la contraria, sí. Se ocultan en «👁 Marcas» (`replay.verSenales` del navegador). Las
+  operaciones propias acaban en ▼ (antes, un círculo) y no se repite la flecha de la estrategia en la misma vela.
+- «Señal ⏭ / ⏮» van a los puntos y, si la orden no lleva punto (sigue un nivel vela a vela, objetivo, tope de tiempo), a la compra o venta.
+- SE PARTE DE CERO: `desde` = el día en que empieza el Replay; ni órdenes ni operaciones de antes. S&P semanal, 23.6, desde el 05/02/2018: puntos 05, 12 y
+  19/02, compra el 26/02 a 2.757,37; antes arrastraba una compra de 2016. Cambia lo que hace «Ejecutar solo» (acordado).
+- Con una vista del screener, «Ejecutar solo» ya no copia compras de valores que ese día no estaban en la lista (solo se filtraban las señales).
+- «Sin dinero» dice por qué cuando el % elegido no llega para una acción.
+- Pruebas a mano: replay-compra-vende.js.
+
+## §482 · Replay: panel de órdenes, etiquetas, cruz y lupa
+
+- Panel de órdenes en dos líneas: botones en una fila, ganancia grande en € y %, y la ayuda en un «?».
+- Etiquetas como en la Watchlist, también «All» (capital, resultado, caída y días: `tradesDe` con las velas), y el recuadro al pasar el ratón. En el Replay las
+  cajas empiezan más abajo (`cajasDesde`): la barra tapaba la primera. Con varios valores, botón 🏷 / % / All.
+- Al marcar un precio: cruz de 1 píxel y lupa centrada en el cursor (components/LupaReplay.js; se apaga en ⚙ «Lupa»). Líneas de las órdenes, 1 píxel.
+- Fuera la 🎯 suelta; el doble clic en el gráfico sigue.

@@ -78,17 +78,15 @@ const VELAS = F.map((date, i) => ({ date, open: 10 + i, high: 11 + i, low: 9 + i
   m = D.monta(barra({ ...e0, hoy: F[9] }), RDC); await D.espera(20)
   ok(/última vela/.test(m.raiz.busca(n => n.hasAttribute('data-barra-replay')).textContent) && D.propsDe(boton("▶|")).disabled === true, 'en la última vela: «última vela» y ▶| apagado')
   m.quita()
-  // §248: con una estrategia, el selector «a qué salta» y «N entradas · M salidas».
-  let tipo = null
-  const senalE = { elegida: 'e:1', opciones: [{ valor: 'e:1', texto: 'Estrategia «X»' }], onElige() {}, onSiguiente() {}, onAnterior() {}, estado: 'lista', n: 4,
-    tipos: { valor: 'ambas', onCambia: v => { tipo = v } }, textoN: '2 entradas · 2 salidas' }
+  // §481: «Compra» y «Vende» (vacías con ✕), «🤖 Solo», «👁 Ver» y «N compras · M ventas»; sin el selector «a qué salta».
+  const llega = [], lado = (l) => ({ ...RP.opcionesLado({ tipo: 'estrategia', id: 1 }, [{ id: 1, name: 'X' }], ''), onElige: v => llega.push([l, v]) })
+  const senalE = { compra: lado('compra'), venta: lado('venta'), onSiguiente() {}, onAnterior() {}, onSolo: v => llega.push(['solo', v]), solo: false, puedeSolo: true, ver: { ordenes: true, ejecuciones: true }, onVer: v => llega.push(['ver', v]), estado: 'lista', textoN: '2 compras · 2 ventas' }
   m = D.monta(React.createElement(RP.BarraReplay, { velas: VELAS, estado: { ...e0, hoy: F[4] }, onIr() {}, onSalir() {}, senal: senalE }), RDC); await D.espera(20)
-  const ts = m.raiz.busca(n => n.hasAttribute('data-tipo-salto'))
-  D.escribe(ts, 'salidas'); await D.espera(10)
-  ok(ts && tipo === 'salidas' && /2 entradas · 2 salidas/.test(m.raiz.busca(n => n.hasAttribute('data-n-senales')).textContent), 'con una estrategia: «a qué salta» (elige «salidas») y «2 entradas · 2 salidas»')
-  m.quita()
-  m = D.monta(React.createElement(RP.BarraReplay, { velas: VELAS, estado: { ...e0, hoy: F[4] }, onIr() {}, onSalir() {}, senal: { ...senalE, tipos: undefined, textoN: undefined, n: 3 } }), RDC); await D.espera(20)
-  ok(!m.raiz.busca(n => n.hasAttribute('data-tipo-salto')) && /3 señales/.test(m.raiz.busca(n => n.hasAttribute('data-n-senales')).textContent), 'con una condición: sin ese selector y «3 señales en total»')
+  const con = (a, v) => m.raiz.busca(n => n.hasAttribute(a) && (v == null || n.getAttribute(a) === v))
+  ok(/Compra:\s*X/.test(con('data-elige-senal', 'compra').textContent) && /Vende:\s*X/.test(con('data-elige-senal', 'venta').textContent) && /2 compras · 2 ventas/.test(con('data-n-senales').textContent) && !con('data-tipo-salto'), 'la barra: «Compra: X», «Vende: X» y «2 compras · 2 ventas»')
+  D.pulsa(con('data-vacia-senal', 'venta')); D.pulsa(con('data-solo-barra')); D.pulsa(con('data-ver-senales')); await D.espera(20)
+  D.propsDe(con('data-ver-senal', 'ordenes')).onChange({ target: { checked: false } })
+  ok(igual(llega, [['venta', ''], ['solo', true], ['ver', { ordenes: false, ejecuciones: true }]]), `✕ vacía «Vende», «Solo» se enciende y «Ver» oculta las órdenes (${JSON.stringify(llega)})`)
   m.quita()
 
   // ── La ventana de empezar ──
@@ -142,8 +140,8 @@ const VELAS = F.map((date, i) => ({ date, open: 10 + i, high: 11 + i, low: 9 + i
   // §257: el Replay es de la Watchlist: sus botones solo allí (las dos barras del gráfico) y se cierra al ir a otra sección.
   {
     const idx = require('fs').readFileSync(R + '/pages/index.js', 'utf8')
-    ok(idx.split("{sidePanel==='watchlist'&&!replay&&<BotonReplay").length - 1 === 2 && idx.split("{sidePanel==='watchlist'&&replay&&!replay.terminada&&<BotonDiana").length - 1 === 2 && !/[^']&&<BotonReplay|^\s*<BotonReplay/m.test(idx.replace(/sidePanel==='watchlist'&&!replay&&<BotonReplay/g, '')),
-      'los botones «⏪ Replay» y 🎯 solo salen en la Watchlist (no en Risk Mgmt ni Fundamentals; §413: ni con velas de horas o mensuales)')
+    ok(idx.split("{sidePanel==='watchlist'&&!replay&&<BotonReplay").length - 1 === 2 && !/BotonDiana/.test(idx) && !/[^']&&<BotonReplay|^\s*<BotonReplay/m.test(idx.replace(/sidePanel==='watchlist'&&!replay&&<BotonReplay/g, '')),
+      'el botón «⏪ Replay» solo sale en la Watchlist (no en Risk Mgmt ni Fundamentals; §413: ni con velas de horas o mensuales)')
     ok(/useEffect\(\(\)=>\{ if\(replay&&sidePanel!=='watchlist'\) pideSalirReplay\(null,true\)/.test(idx), 'al ir a otra sección con un Replay abierto, se cierra preguntando si se guarda (§480)')
   }
   console.log(fallos ? `\n${fallos} FALLOS` : '\nTodo en verde')

@@ -87,7 +87,7 @@ const igual = (a, b, t) => ok(JSON.stringify(a) === JSON.stringify(b), t + (JSON
   const Y = V.map(v => ({ ...v, open: v.open * 2, high: v.high * 2, low: v.low * 2, close: v.close * 2 })).slice(1)   // Y no tiene la primera
   ok(RV.primerDia({ X: V, Y }, ['X', 'Y'], '2026-12-01') === '2026-12-01T15:30' && RV.ultimoDia({ X: V, Y }, ['X', 'Y'], '2026-11-30T23:59') === '2026-11-30T17:30', 'varios: empezar el martes es su primera vela; al cambiar de velas con el lunes visto, la última del lunes')
   const vd = (q) => ({ X: V, Y })[q] || [], sd = (x) => H.serieDeVer({ velas: vd(x), graf: q => vd(q === 'valor' ? x : q), dias: () => D })
-  const sv = Va.senalesVarios({ tipo: 'condicion', filas: [{ ...sma(2, 'dias'), quien: 'valor' }] }, ['X', 'Y'], vd, { deCondicion: S.senalesCondicion, serieDe: sd })
+  const sv = Va.senalesVarios({ compra: { tipo: 'condicion', filas: [{ ...sma(2, 'dias'), quien: 'valor' }] } }, ['X', 'Y'], vd, { dePar: require(R + '/lib/replay/compraVende.js').senalesPar, deCondicion: S.senalesCondicion, serieDe: sd })
   igual([sv.X.entradas, sv.Y.entradas], [['2026-11-30T17:30', '2026-12-02T17:30'], ['2026-11-30T17:30', '2026-12-02T17:30']], 'varios: «cierre sobre la SMA 2 diaria» en cada valor, en la última vela de su día')
   const vistos = {}; let nuevo = null
   const mv = D0.monta(React.createElement(RV.default, { inicial: { nuevo: { valores: ['X', 'Y'], fecha: '2026-11-30', capitalInicial: 10000, comision: 1, ejecucion: 'apertura', intervalo: '1h' } },

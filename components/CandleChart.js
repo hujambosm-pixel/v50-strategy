@@ -1,4 +1,5 @@
 import { tinta, T, THtml } from '../lib/tono'   // §435: el tono claro
+import LupaReplay from './LupaReplay'
 import { cargaGraficos } from '../lib/tono/graficos'   // §435
 import { useRef, useEffect, useState, useMemo, useCallback } from 'react'
 import { MONO, f2, fmtDate } from '../lib/utils'
@@ -600,7 +601,7 @@ export function propsDelGrafico(props,sinEstrategia,ponSin,apuntando=false,ponAp
   if((sinEstrategia||apuntando)&&(!props.lineasReplay||props.lineasFijas)) Object.assign(p,{trades:VACIO,customMarkers:VACIO,slopeChanges:VACIO,filterZones:VACIO,razonamiento:false})
   return p
 }
-function CandleChartBase({ lineasFijas=false, data, emaRPeriod, emaLPeriod, trades, labelMode, rulerActive, onChartReady, onPriceAlarm, onAlarmPriceDrag, syncRef, savedRangeRef, isNewResultRef=null, chartHeight=480, priceAlarms=[], tlOpenTrades=[], ackedAlarms, externalLegendRef, riskMode=null, onRiskPrice, riskLevels=null, riskLineActive=null, onRiskLevelChange, fillHeight=false, definition=null, isBareChart=false, visuals=null, filterZones=[], slopeChanges=[], customMarkers=[], pendingOrders=[], simbolo=null, riskPanelOpen=false, onRiskLineFocus=null, indicadoresUsuario=[], onIndicadores=null, onConfigurarIndicador=null, nombresIndicadores=null, grafico=null, razonamiento=true, dibujar=false, dibujarArriba=0, onAlertaPrecio=null, arriesgoDefecto=null, sinEstrategia=false, onSinEstrategia=null, onApuntando=null, onAlarmaElegida=null, estiloAlertas=null, alarmaElegidaId, onAlarmaBorrar=null, lineasReplay=null, onLineaReplay=null, textoCaptura=null, margenDerecha=0, anchoReplayRef=null, onAnchoReplay=null, cajasReplay=null, mini=false, onAlertaDibujo=null, alertasDibujo=null, diariasPatrones=null, rangoBarras=null, vistaVivaRef=null, dibujoResaltado=null, marcasAlerta=null }) {
+function CandleChartBase({ lineasFijas=false, lupa=null, cajasDesde=8, data, emaRPeriod, emaLPeriod, trades, labelMode, rulerActive, onChartReady, onPriceAlarm, onAlarmPriceDrag, syncRef, savedRangeRef, isNewResultRef=null, chartHeight=480, priceAlarms=[], tlOpenTrades=[], ackedAlarms, externalLegendRef, riskMode=null, onRiskPrice, riskLevels=null, riskLineActive=null, onRiskLevelChange, fillHeight=false, definition=null, isBareChart=false, visuals=null, filterZones=[], slopeChanges=[], customMarkers=[], pendingOrders=[], simbolo=null, riskPanelOpen=false, onRiskLineFocus=null, indicadoresUsuario=[], onIndicadores=null, onConfigurarIndicador=null, nombresIndicadores=null, grafico=null, razonamiento=true, dibujar=false, dibujarArriba=0, onAlertaPrecio=null, arriesgoDefecto=null, sinEstrategia=false, onSinEstrategia=null, onApuntando=null, onAlarmaElegida=null, estiloAlertas=null, alarmaElegidaId, onAlarmaBorrar=null, lineasReplay=null, onLineaReplay=null, textoCaptura=null, margenDerecha=0, anchoReplayRef=null, onAnchoReplay=null, cajasReplay=null, mini=false, onAlertaDibujo=null, alertasDibujo=null, diariasPatrones=null, rangoBarras=null, vistaVivaRef=null, dibujoResaltado=null, marcasAlerta=null }) {
   const containerRef=useRef(null), svgRef=useRef(null), legendRef=useRef(null), tooltipRef=useRef(null)
   // Dibujar (§208): el contenedor de las velas (para los clics) y el hueco de la izquierda donde va su barra lateral.
   const wrapRef=useRef(null), barraDibujosRef=useRef(null)
@@ -1091,6 +1092,7 @@ function CandleChartBase({ lineasFijas=false, data, emaRPeriod, emaLPeriod, trad
               color:m.color??'#ffffff',
               shape:m.shape,
               text:m.text??'',
+              ...(m.size?{size:m.size}:{}),
             })
           } else if(m.text){
             // Marcador de texto/emoji via SVG overlay
@@ -1494,7 +1496,7 @@ function CandleChartBase({ lineasFijas=false, data, emaRPeriod, emaLPeriod, trad
               el.textContent=txt; return el
             }
 
-            const BAND_TOP=8, BAND_H=112  // zona fija y=8..120px, nunca sobre velas
+            const BAND_TOP=cajasDesde, BAND_H=112  // zona fija y=8..120px, nunca sobre velas (§482: en el Replay, más abajo: la barra de arriba tapaba la primera)
             const fillC=isWin?'rgba(0,229,160,0.40)':'rgba(255,77,109,0.40)'
             const strokeC=isWin?'rgba(0,229,160,0.80)':'rgba(255,77,109,0.80)'
 
@@ -1504,7 +1506,7 @@ function CandleChartBase({ lineasFijas=false, data, emaRPeriod, emaLPeriod, trad
               // capitalTras (compuesto) junto a pnlSimple (simple): dos magnitudes que no describen
               // la misma operación, así que la etiqueta y el historial decían cosas distintas de
               // ella. El por qué y la regla, en lib/capitalOperacion.js.
-              const {inversion:capIni,resultado:capFin}=capitalDeOperacion(t)
+              const {inversion:capIni,resultado:capFin}=t.capIni!=null?{inversion:t.capIni,resultado:t.capFin}:capitalDeOperacion(t)   // §482: las del Replay ya lo traen
               const pnlComp=(capIni!=null&&capFin!=null)?capFin-capIni:null
               const eur=v=>v==null?'-':`€${Math.round(v).toLocaleString('es-ES')}`
               const eurFirmado=v=>v==null?'-':`€${v<0?'-':'+'}${Math.abs(Math.round(v)).toLocaleString('es-ES')}`
@@ -1512,7 +1514,7 @@ function CandleChartBase({ lineasFijas=false, data, emaRPeriod, emaLPeriod, trad
               // si no se pudo calcular: inventarse un cero diría que la operación no sufrió nada.
               const pct=v=>v==null?'-':`${coma(v,2)}%`
               const lines=[
-                `#${idx+1}`,
+                `#${t.num??idx+1}`,
                 `Cap.ini: ${eur(capIni)}`,
                 `Cap.fin: ${eur(capFin)}`,
                 `Profit:  ${coma(t.pnlPct,2)}%`,
@@ -1768,7 +1770,7 @@ function CandleChartBase({ lineasFijas=false, data, emaRPeriod, emaLPeriod, trad
           }
           if(!trade){tt.style.display='none';return}
           // El mismo capital compuesto que la caja de etiquetas y que el historial.
-          const {inversion:capIni,resultado:capFin}=capitalDeOperacion(trade)
+          const {inversion:capIni,resultado:capFin}=trade.capIni!=null?{inversion:trade.capIni,resultado:trade.capFin}:capitalDeOperacion(trade)   // §482
           const pnlComp=(capIni!=null&&capFin!=null)?capFin-capIni:null
           const bc=trade.pnlPct>=0?'#00e5a0':'#ff4d6d'
           const w=containerRef.current?.clientWidth||600
@@ -2550,7 +2552,7 @@ function CandleChartBase({ lineasFijas=false, data, emaRPeriod, emaLPeriod, trad
         const cerrada=c.tipo==='cerrada', a=cerrada?0.07:c.tipo==='viva'?0.10:0.16, w=Math.max(1,x2-x1)
         if(ys!=null) el('rect',{x:x1,y:Math.min(ye,ys),width:w,height:Math.abs(ys-ye),fill:`rgba(248,81,73,${a})`})
         if(yo!=null) el('rect',{x:x1,y:Math.min(ye,yo),width:w,height:Math.abs(yo-ye),fill:`rgba(63,185,80,${a})`})
-        const linea=(yy,col,id,op)=>{ if(yy==null) return; const g=datos.get(id)?.grosor||1; el('line',{x1,x2,y1:yy,y2:yy,stroke:col,'stroke-width':g,opacity:op}) }
+        const linea=(yy,col,id,op)=>{ if(yy==null) return; const sel=(datos.get(id)?.grosor||1)>=3; el('line',{x1,x2,y1:yy,y2:yy,stroke:col,'stroke-width':1,'shape-rendering':'crispEdges',opacity:sel?op:op*0.75}) }   // §482: 1 píxel siempre; la elegida, con «▸» y su texto en negrita
         const oc=cerrada?0.35:1
         if(!cerrada) linea(ye,c.tipo==='posicion'?'#f3f3f5':'#58a6ff',c.lineas.entrada,oc)
         linea(ys,'#f85149',c.lineas.stop,oc)
@@ -2694,9 +2696,10 @@ function CandleChartBase({ lineasFijas=false, data, emaRPeriod, emaLPeriod, trad
             if(onRiskPrice) onRiskPrice(price)
             e.stopPropagation()
           }}
-          style={{position:'absolute',inset:0,zIndex:20,cursor:'crosshair',
+          style={{position:'absolute',inset:0,zIndex:20,cursor:lupa==null?'crosshair':'none',   /* §482: en el Replay, cruz fina propia */
             display:'flex',alignItems:'flex-end',justifyContent:'center',paddingBottom:10,
             background:'transparent'}}>
+          {lupa!=null&&<LupaReplay contenedor={containerRef} lupa={lupa} precioDe={y=>{ const p=candlesRef.current?.coordinateToPrice(y); return p==null?null:p }}/>}
           <div style={{fontFamily:MONO,fontSize:11,color:'#00d4ff',
             background:'rgba(8,12,20,0.88)',border:'1px solid rgba(0,212,255,0.5)',
             borderRadius:4,padding:'3px 12px',pointerEvents:'none',

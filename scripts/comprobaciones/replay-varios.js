@@ -55,7 +55,7 @@ const VELAS = {
   ok(pv.map(x => x.simbolo).join() === 'C,A,D,B' && pv[1].operaciones === 2 && pv[1].ganadoras === 1 && pv[1].resultado === 6, 'por valor: C (+20 abierta), A (+6 en 2, 1 ganadora), D (nada), B (−2)')
 
   // ── Señales de cualquier valor ──
-  const SEN = { A: { entradas: [D[1], D[4]] }, B: { entradas: [D[3]] } }
+  const SEN = { A: { puntosCompra: [D[1], D[4]], saltos: [D[1], D[4]] }, B: { puntosCompra: [D[3]], saltos: [D[3]] } }
   ok([...V.conSenalHoy(SEN, D[3])].join() === 'B' && V.siguienteSenalVarios(SEN, D[1]) === D[3] && V.siguienteSenalVarios(SEN, D[5]) === null, 'con señal hoy (d4): B; la próxima desde el d2: el d4 (de B); desde el d6, ninguna')
   ok(G.nombreDe(est()) === '2 valores · desde 02/01/2024' && G.nombreDe(est({ valores: ['A'] })) === 'A · desde 02/01/2024', 'nombre: «2 valores · desde 02/01/2024»; con uno, el de siempre')
 
@@ -84,10 +84,10 @@ const VELAS = {
     ok(/08\/01\/2024/.test(txt('data-hoy-replay')) && /1 retroceso/.test(m.raiz.textContent), '«|◀» vuelve una vela y cuenta el retroceso')
     // §260: la señal puede ser también una condición (del catálogo o con pasos): la misma ventana del de un valor, con una nota.
     // §396: la señal es un desplegable con buscador; se abre y se pulsa la opción.
-    DF.pulsa(m.raiz.busca(n => n.getAttribute('data-boton-desplegable') === 'senal')); await DF.espera(30)
-    const lista = m.raiz.parentNode.busca(n => n.getAttribute && n.getAttribute('data-lista-desplegable') === 'senal')   // va por portal a document.body
-    const opCond = lista && lista.busca(n => n.getAttribute('data-opcion') === 'cond')
-    ok(/Una condición \(del catálogo o con pasos\)/.test(opCond?.textContent || '') && !!m.raiz.busca(n => n.getAttribute('data-boton-desplegable') === 'senal'), 'el selector de la señal (botón con buscador) ofrece «Una condición (del catálogo o con pasos)…»')
+    DF.pulsa(m.raiz.busca(n => n.getAttribute('data-boton-desplegable') === 'senal-compra')); await DF.espera(30)
+    const lista = m.raiz.parentNode.busca(n => n.getAttribute && n.getAttribute('data-lista-desplegable') === 'senal-compra')   // va por portal a document.body
+    const opCond = lista && lista.busca(n => n.getAttribute('data-opcion') === 'cond-nueva')
+    ok(/Una condición \(del catálogo o con pasos\)/.test(opCond?.textContent || '') && !!m.raiz.busca(n => n.getAttribute('data-boton-desplegable') === 'senal-compra'), 'el selector de la señal (botón con buscador) ofrece «Una condición (del catálogo o con pasos)…»')
     if (opCond) DF.pulsa(opCond); await DF.espera(30)
     ok(!!m.raiz.busca(n => n.hasAttribute('data-ventana-senal')) && /lo que pongas en «A» se mira en CADA valor de la lista \(3\)/.test(txt('data-nota-senal')), `abre la ventana de la señal con la nota de «cada valor» (${txt('data-nota-senal')})`)
     DF.pulsa(m.raiz.busca(n => n.hasAttribute('data-ventana-senal')).busca(n => n.tagName === 'BUTTON' && n.textContent === 'Cancelar')); await DF.espera(20)
@@ -292,18 +292,18 @@ const VELAS = {
     // A a mano: SMA 2 el d2 102 (104 encima), d3 101,5 (99 no), d4 97,5 (96 no), d5 102 (108 sí), d6 109,5 (111 sí) → pasa a cumplirse el d2 y el d5.
     // B con SUS velas (no cotiza el d3): d2 51 (52 sí) y sigue encima → solo el d2. C: d5 20,5 (21 sí) → el d5.
     const solo = V.aCadaValor({ tipo: 'condicion', filas: [sma] }, 'A')
-    const mot = { deCondicion: S.senalesCondicion, dePasos: CP.senalesConPasos, deEstrategia: S.entradasYSalidasEstrategia }
-    const sv = V.senalesVarios(solo, ['A', 'B', 'C'], q => VELAS[q] || [], mot)
+    const mot = { deCondicion: S.senalesCondicion, dePasos: CP.senalesConPasos, dePar: require(R + '/lib/replay/compraVende.js').senalesPar }
+    const sv = V.senalesVarios({ compra: solo }, ['A', 'B', 'C'], q => VELAS[q] || [], mot)
     ok(JSON.stringify(sv.A.entradas) === JSON.stringify([D[1], D[4]]) && JSON.stringify(sv.B.entradas) === JSON.stringify([D[1]]) && JSON.stringify(sv.C.entradas) === JSON.stringify([D[4]]),
       `cada valor con sus velas: A el 03/01 y 08/01, B el 03/01, C el 08/01 (${JSON.stringify(sv)})`)
     ok(V.siguienteSenalVarios(sv, D[1]) === D[4] && V.conSenalHoy(sv, D[4]).size === 2, '«Señal ⏭» desde el 03/01 va al 08/01, donde la dan A y C')
     // Una fila FIJA en A (puesta a mano, no «cada valor»): la misma para todos → B y C la dan los días que A pasa a cumplirla (en sus fechas).
-    const fija = V.senalesVarios({ tipo: 'condicion', filas: [{ ...sma, quien: 'A' }] }, ['B'], q => VELAS[q] || [], mot)
+    const fija = V.senalesVarios({ compra: { tipo: 'condicion', filas: [{ ...sma, quien: 'A' }] } }, ['B'], q => VELAS[q] || [], mot)
     ok(JSON.stringify(fija.B.entradas) === JSON.stringify([D[1], D[4]]), `una fila de otro símbolo es la misma para todos: B salta cuando A (${JSON.stringify(fija.B.entradas)})`)
-    const mal = V.senalesVarios(solo, ['A', 'Z'], q => VELAS[q] || [], { ...mot, deCondicion: (fs, vd, fe) => { if (!fe.length) throw new Error('x'); return S.senalesCondicion(fs, vd, fe) } })
+    const mal = V.senalesVarios({ compra: solo }, ['A', 'Z'], q => VELAS[q] || [], { ...mot, deCondicion: (fs, vd, fe) => { if (!fe.length) throw new Error('x'); return S.senalesCondicion(fs, vd, fe) } })
     ok(mal.Z.entradas.length === 0 && mal.A.entradas.length === 2, 'un valor que falla se queda sin señales y los demás siguen')
     // §302: una fila de un valor DE LA LISTA (sin ninguna de «cada valor») → la señal solo en ese valor; un símbolo de fuera, en todos.
-    const enA = V.senalesVarios({ tipo: 'condicion', filas: [{ ...sma, quien: 'A' }] }, ['A', 'B', 'C'], q => VELAS[q] || [], mot)
+    const enA = V.senalesVarios({ compra: { tipo: 'condicion', filas: [{ ...sma, quien: 'A' }] } }, ['A', 'B', 'C'], q => VELAS[q] || [], mot)
     ok(JSON.stringify(enA.A.entradas) === JSON.stringify([D[1], D[4]]) && !enA.B.entradas.length && !enA.C.entradas.length, `una fila sobre A (de la lista) solo da señal en A (${JSON.stringify(enA)})`)
     ok(V.valoresConSenal({ tipo: 'condicion', filas: [{ quien: '^GSPC' }] }, ['A', 'B']).join() === 'A,B', 'una fila de fuera de la lista vale para todos')
     ok(V.valoresConSenal({ tipo: 'condicion', filas: [{ quien: 'valor' }, { quien: 'A' }] }, ['A', 'B']).join() === 'A,B', 'con una fila de «cada valor», todos (A hace de filtro)')

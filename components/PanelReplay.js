@@ -113,8 +113,8 @@ export const AYUDA_REPARTO = 'MODO DE ASIGNACIÓN (con varios valores): las mism
   '· Slots iguales: cada valor tiene su hucha (capital inicial ÷ valores) y compra con toda ella; la hucha crece o mengua con sus operaciones. Ejemplo: 12.000 € y 12 valores → 1.000 € cada hucha; si AAPL gana un 10 %, su hucha pasa a 1.100 €.\n' +
   '· Position Sizing: cada compra arriesga un % fijo hasta el stop inicial de la estrategia. Ejemplo: 10.000 €, riesgo 1 %, compra a 100 con stop a 95 (5 %) → 100 € ÷ 5 % = 2.000 € (con el máximo por operación del 25 %, hasta 2.500 €). Si el riesgo de todo lo abierto pasara del máximo acumulado, la señal se salta. Sin stop, se usa la distancia asumida.\n\n' +
   '«Capital de las abiertas» = lo que costaron. Las acciones, enteras.'
-export const AYUDA_SOLO = 'EJECUTAR SOLO: cada vela, al cierre, mira la señal elegida en la barra del Replay (una condición o una estrategia). Si sale y no tienes nada en ese valor, compra a mercado (a la apertura de la vela siguiente, o al cierre si lo elegiste al empezar) con el tamaño, el stop, el objetivo y el stop que sigue de aquí. Puedes seguir operando a mano a la vez.\n\n' +
-  'Sale con el stop y el objetivo de aquí o, si la señal es una estrategia y lo eliges, con las salidas de la estrategia (además del stop de aquí, si pusiste uno).\n\n' +
+export const AYUDA_SOLO = 'EJECUTAR SOLO: compra y vende por ti con lo que hayas elegido en «Compra» y «Vende» de la barra de abajo, con el tamaño, el stop, el objetivo y el stop que sigue de aquí. Con una estrategia, al precio y el día en que compra ella; con una condición, a la vela siguiente (o al cierre, si «A mercado» va al cierre). Puedes seguir operando a mano a la vez.\n\n' +
+  'Con «Vende» vacío, solo vende con el stop y el objetivo de aquí. Con «Vende» elegido, cuentan los dos: lo que llegue antes.\n\n' +
   'Si no llega el dinero, la señal se salta y se cuenta en «Señales sin dinero». Ejemplo: 10.000 € e invertir 50 % → caben dos compras; con el dinero ya invertido, la siguiente señal se salta.\n\n' +
   'Si cambias los valores con «Ejecutar solo» encendido, los nuevos valen desde hoy. Al retroceder velas, vuelve a como estaba entonces.'
 
@@ -144,6 +144,7 @@ export function TarjetaDefecto({ form, onForm, estado, onCerrar, auto = null, on
       <div style={{ display: 'grid', gridTemplateColumns: '96px 1fr', gap: '5px 8px', alignItems: 'center', marginTop: 4, fontSize: 12 }}>
         {grupo('Orden')}
         {fila('Tipo', sel('tipo', f.tipo || 'precio', [['precio', 'En un precio (🎯)'], ['mercado', 'A mercado']]))}
+        {fila('Lupa', sel('lupa', f.lupa === 'no' ? 'no' : 'si', [['si', 'Al marcar un precio'], ['no', 'Sin lupa']]))}
         {grupo('Stop inicial')}
         {fila('Stop', sel('stopModo', ms, [['pct', 'A un %'], ['atr', 'A X veces el ATR'], ['marco', 'Lo marco yo'], ['no', 'Sin stop']]))}
         {ms === 'pct' && fila('a', numero('stopPct', 'stopPct', '% de la entrada'))}
@@ -169,10 +170,10 @@ export function TarjetaDefecto({ form, onForm, estado, onCerrar, auto = null, on
         </>}
         {f.modo === 'arriesgar' && ms === 'no' && <div style={{ gridColumn: '1 / -1', color: BZ.ambar }}>Para arriesgar un % hace falta un stop.</div>}
         {auto && grupo(<span>Ejecutar solo <Ayuda texto={AYUDA_SOLO} etiqueta="Ejecutar solo" /></span>)}
-        {auto && <label data-auto-replay="" title={auto.puede ? '' : 'Elige antes una señal en la barra del Replay (una condición o una estrategia)'} style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 6, opacity: auto.puede ? 1 : 0.5, cursor: auto.puede ? 'pointer' : 'default' }}>
+        {auto && <label data-auto-replay="" title={auto.puede ? '' : 'Elige antes con qué compra en la barra de abajo'} style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 6, opacity: auto.puede ? 1 : 0.5, cursor: auto.puede ? 'pointer' : 'default' }}>
           <input type="checkbox" data-def="solo" checked={!!auto.activo} disabled={!auto.puede} onChange={e => auto.onCambia(e.target.checked)} />
-          <span>Compra solo al salir la señal{auto.senal ? <>: <b>{auto.senal}</b></> : ' (elige una en la barra)'}</span></label>}
-        {auto && auto.esEstrategia && fila('Sale con', sel('sale', f.sale || 'estrategia', [['panel', 'El stop y el objetivo de aquí'], ['estrategia', 'Las salidas de la estrategia']]))}
+          <span>Compra y vende solo</span></label>}
+        {auto && <div data-auto-reglas="" style={{ gridColumn: '1 / -1', color: BZ.gris }}>Compra con <b style={{ color: BZ.texto }}>{auto.compra || 'nada (elígelo en la barra)'}</b><br />Vende con <b style={{ color: BZ.texto }}>{auto.venta || 'el stop y el objetivo de aquí'}</b></div>}
         {onAjustes ? <>
           {grupo(<span title="Cambiarlos recalcula este Replay desde el principio, con tus mismas órdenes">De este Replay · recalcula desde el principio</span>)}
           {fila('Comisión', <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}><CasillaAjuste dato="comision" valor={estado.comision || 0} ancho={62} onFija={v => onAjustes({ comision: v })} />€ por orden</span>)}
@@ -251,8 +252,8 @@ export function PanelOperar({ estado, simbolo, r, cif, onTerminar, aviso = '', n
 export function lineaAuto(pos, tramo) {
   const conStop = pos.stop != null || pos.objetivo != null, est = tramo ? tramo.sale === 'estrategia' : pos.saleEst
   const sp = conStop ? `stop ${pos.stop != null ? pr(pos.stop) : '—'} · objetivo ${pos.objetivo != null ? pr(pos.objetivo) : '—'}` : ''
-  if (est) return `🤖 Sale con las salidas de la estrategia${sp ? ` (y con ${sp})` : ''}`
-  return sp ? `🤖 Sale con el ${sp}` : '🤖 Sin stop ni objetivo: no venderá sola (ponlos en ⚙ o elige «Las salidas de la estrategia»)'
+  if (est) return `🤖 Vende con lo elegido en «Vende»${sp ? ` (o con el ${sp}, lo que llegue antes)` : ''}`
+  return sp ? `🤖 Sale con el ${sp}` : '🤖 Sin stop ni objetivo: no venderá sola. Ponlos en ⚙ o elige con qué vender en «Vende», en la barra de abajo.'
 }
 // §478: el panel se arrastra (por ⠿ o por cualquier hueco) y recuerda su sitio en el navegador (replay.panel). Se guarda la distancia al
 // borde más cercano de cada lado: así, si está abajo, crece hacia arriba al poner una orden, y no se sale al cambiar el ancho.
@@ -344,9 +345,9 @@ export function PanelGrafico({ movil = false, estado, simbolo, r, ahora, total, 
       </div>)
   }
   return (
-    <div data-panel-grafico="" style={{ background: 'rgba(44,48,59,0.92)', border: `1px solid ${BZ.borde}`, borderRadius: 7, padding: '3px 5px', font: `11px/1.35 ${LETRA}`, color: BZ.texto, maxWidth: 250, boxShadow: '0 4px 14px rgba(0,0,0,0.45)', ...(style || {}), ...ancla.estilo }} ref={ancla.ref} onPointerDown={ancla.baja}
+    <div data-panel-grafico="" style={{ background: 'rgba(44,48,59,0.92)', border: `1px solid ${BZ.borde}`, borderRadius: 7, padding: '3px 5px', font: `11px/1.35 ${LETRA}`, color: BZ.texto, maxWidth: 'min(480px, calc(100% - 12px))', width: 'max-content', boxShadow: '0 4px 14px rgba(0,0,0,0.45)', ...(style || {}), ...ancla.estilo }} ref={ancla.ref} onPointerDown={ancla.baja}
       onMouseDown={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()} onWheel={e => e.stopPropagation()}>
-      {!sinBotones && <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
+      {!sinBotones && <div style={{ display: 'flex', gap: 5, alignItems: 'center', whiteSpace: 'nowrap' }}>
         {movil && <span data-mueve-panel="" title="Arrástralo para mover este panel · doble clic: vuelve a su sitio" onDoubleClick={ancla.vuelve} style={{ cursor: 'move', color: BZ.gris, padding: '0 3px', fontSize: 14, userSelect: 'none', touchAction: 'none' }}>⠿</span>}
         {!terminada && !captura && (mercado
           ? <>
@@ -372,10 +373,14 @@ export function PanelGrafico({ movil = false, estado, simbolo, r, ahora, total, 
         ≈ <b style={{ color: BZ.texto }}>{est.acciones} acciones</b> ({eur(est.coste)}){est.arriesgas != null ? ` · arriesgas ${eur(est.arriesgas)}` : ''}{est.rr != null ? ` · R:R 1 : ${loc(est.rr, 1)}` : ''}</div>}
       {capturaLinea && <div data-guia-linea="" style={{ color: BZ.azul, marginTop: 4 }}>▶ Haz clic en el gráfico en el precio nuevo · Esc cancela</div>}
       {pos && <div data-posicion-replay="" style={{ marginTop: 5, borderTop: `1px solid ${BZ.borde}`, paddingTop: 4 }}>
-        <div><b>Abierta #{pos.num}</b> · {pos.lado > 0 ? 'Largo' : 'Corto'} {pos.acciones} a {pr(pos.precioMedio)} · <b style={{ color: color(pos.ganancia) }}>{signo(pos.ganancia)}{eur(Math.abs(pos.ganancia))}</b>{pos.auto ? <span style={{ color: '#bc8cff' }}> · 🤖</span> : null}</div>
+        <div data-abierta-replay="" style={{ display: 'flex', gap: 8, alignItems: 'baseline', whiteSpace: 'nowrap', fontSize: 13 }}>
+          <b style={{ color: color(pos.ganancia), fontSize: 20, lineHeight: 1.2, fontVariantNumeric: 'tabular-nums' }}>{signo(pos.ganancia)}{eur(Math.abs(pos.ganancia))}</b>
+          <b style={{ color: color(pos.ganancia), fontSize: 15 }}>{signo(pos.ganancia)}{pc(Math.abs(pos.ganancia / (pos.acciones * pos.precioMedio) * 100)).replace('+', '')}</b>
+          <span style={{ color: BZ.gris }}>#{pos.num} · {pos.lado > 0 ? 'Largo' : 'Corto'} {pos.acciones} a {pr(pos.precioMedio)}</span>
+          {pos.auto && <span data-sale-auto=""><Ayuda texto={lineaAuto(pos, tramoAuto(estado, estado.hoy))} etiqueta="Con qué venderá" /></span>}
+        </div>
         {pos.sigue && <div data-sigue-pos="" style={{ color: BZ.gris, fontSize: 11 }}>El stop sigue al precio: {(TIPOS_SIGUE.find(x => x.tipo === pos.sigue.tipo) || {}).nombre}</div>}
-        {pos.auto
-          ? <div data-sale-auto="" style={{ color: BZ.gris, fontSize: 11 }}>{lineaAuto(pos, tramoAuto(estado, estado.hoy))}</div>
+        {pos.auto ? null
           : onMover && !terminada
           ? <div data-precios-posicion="">{filaPrecio('Stop', `pos:${simbolo}:stop`, pos.stop, pos.precioMedio, BZ.rojo, 'Quitar el stop')}{filaPrecio('Objetivo', `pos:${simbolo}:objetivo`, pos.objetivo, pos.precioMedio, BZ.verde, 'Quitar el objetivo')}</div>
           : <div style={{ color: BZ.gris }}>Stop {pr(pos.stop)} · objetivo {pr(pos.objetivo)}</div>}

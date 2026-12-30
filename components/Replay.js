@@ -2,7 +2,6 @@
 // VentanaReplay: elegir la vela de inicio. BarraReplay: la barra de abajo (◀ ▶| ▶▶ ▶/⏸, velocidad, «hoy», Salir) con sus teclas.
 // El estado lo lleva pages/index.js; esto solo pinta y avisa (onIr, onSalir, onEmpezar).
 import { useState, useEffect, useRef } from 'react'
-import { TIPOS_SALTO } from '../lib/replay/senales'
 import { MONO } from '../lib/utils'
 import Ayuda from './BuilderAyuda'
 import { leeAjustesReplay, BotonSalirReplay } from './PanelReplay'
@@ -38,15 +37,7 @@ export function BotonReplay({ activo, onClick }) {
   return <BotonBarra tipo="rep" activo={activo} onClick={onClick} data-boton-replay="" title={activo ? 'Salir del Replay' : 'Replay: vuelve a un día del pasado y descubre el gráfico vela a vela'}>Replay</BotonBarra>
 }
 
-// §229: 🎯 junto a «⏪ Replay»: marcar Entrada, Stop y Objetivo con tres clics en el gráfico (pulsado otra vez, cancela).
-export function BotonDiana({ activo, onClick }) {
-  return (
-    <button onClick={onClick} data-diana-replay="" title={activo ? 'Cancelar el marcado (Esc)' : 'Marcar una orden en el gráfico: tres clics, Entrada, Stop y Objetivo (o doble clic en el gráfico)'}
-      style={{ pointerEvents: 'all', background: activo ? 'rgba(88,166,255,0.25)' : 'rgba(0,212,255,0.08)', border: `1px solid ${activo ? '#58a6ff' : '#2f5b85'}`,
-        color: '#e2eaf5', fontSize: 11, padding: '1px 6px', borderRadius: 3, cursor: 'pointer', lineHeight: 1, flexShrink: 0, height: 18 }}>
-      🎯
-    </button>)
-}
+// §481: la 🎯 suelta se quitó: hacía lo mismo que «Compra» y «Venta» sin decir el lado (el doble clic en el gráfico sigue).
 
 // §233: onValorAzar (opcional): «🎲 Valor al azar» cambia a otro valor de tu Watchlist; la ventana sigue abierta y se rehace con sus velas
 // (cargando = aún no han llegado).
@@ -258,22 +249,20 @@ export const VER = [60, 120, 250, 500, 0]   // velas a la vista (0 = libre: la a
 
 // §231: «Saltar a la señal». senal = { opciones: [{ valor, texto }], elegida, onElige(valor), onSiguiente, onAnterior, estado: 'sin' | 'cargando' |
 // 'lista' | 'error', n (cuántas señales hay en todos los datos), aviso }.
-export const AYUDA_SENAL = 'SEÑAL ⏭ salta hasta la próxima vela con la señal elegida y se para: esa vela es la última que ves (la señal se conoce al cierre). ' +
-  '⏮ SEÑAL vuelve a la anterior (cuenta como retroceso). Las velas con señal que ya ves llevan un ▲ morado.\n\n' +
-  'Con una CONDICIÓN DEL CATÁLOGO, la señal es la vela en que pasa a cumplirse (la anterior no se cumplía): con «el cierre está por encima de la EMA 200», ' +
-  'una señal cada vez que el precio cruza la media hacia arriba, no una en cada vela por encima.\n' +
-  'Con una CONDICIÓN CON PASOS, la vela en que se cumple su último paso, recordando lo de antes (el tramo, el paso 1, el precio de la última señal…).\n' +
-  'Con una ESTRATEGIA de tarjetas, ▲ y ▼: ▼ en las velas en que vende; ▲ en la vela en que da señal de compra o, si compra con una orden a un precio (p. ej. en el máximo de la vela anterior), en la vela en que COMPRA; ' +
-  'al lado eliges a qué saltar: entradas y salidas, solo entradas o solo salidas.\n\n' +
-  'Ejemplo: hoy en el Replay es el 03/02 y la EMA 10 cruza por encima de la EMA 30 el 17/02: «Señal ⏭» te deja en el cierre del 17/02, listo para decidir.\n\n' +
-  'Al lado se cuentan las que han salido desde que empezó el Replay hasta hoy.'
+export const AYUDA_SENAL = '«COMPRA» y «VENDE» dicen con qué: una estrategia o una condición. Si dejas una vacía (✕), esa señal ni se busca ni se marca. Al elegir una estrategia en «Compra», «Vende» se pone con la misma; puedes cambiarla o vaciarla.\n\n' +
+  'EN EL GRÁFICO: ● punto en la vela en que se deja puesta la orden (o se cambia de precio), encima si es de compra y debajo si es de venta; ▲ y ▼ en la vela en que se compra o se vende. Morado, compra; naranja, venta. Se ocultan en «👁 Marcas».\n' +
+  'Las órdenes que cambian solas en cada vela (p. ej. en el máximo de 20 velas), los objetivos y los topes de tiempo no llevan punto: solo ▲ o ▼.\n\n' +
+  '«SEÑAL ⏭» avanza hasta la próxima señal (el punto; si no lo lleva, la compra o la venta) y se para al cierre de esa vela. «⏮ SEÑAL» vuelve a la anterior (cuenta como retroceso).\n\n' +
+  'SE PARTE DE CERO: el día en que empieza el Replay no hay órdenes ni operaciones de antes. La primera orden se puede poner al cierre de esa vela.\n\n' +
+  'Una CONDICIÓN da la señal en la vela en que pasa a cumplirse (la anterior no se cumplía) y se ejecuta en la siguiente. Si mezclas dos estrategias, o una con una condición, se calculan con las velas del Replay.\n\n' +
+  'Ejemplo: compra una orden en el máximo de la vela. El 05/02 cierra con máximo en 2.763: ● el 05/02. El 12/02 la baja a 2.754: otro ●. El 26/02 el precio la supera: ▲.'
 
 // §244: arriba se elige «Una condición» (filas del catálogo, §231/§240) o «Condición con pasos» (components/EditorConPasos.js).
 // onAceptar recibe la señal entera: { tipo: 'condicion', filas } o { tipo: 'pasos', def }.
 // §245: velas (las del valor del Replay, toda su historia), cargaVelas(símbolo), simbolosAzar, compras y hoy: para el minigráfico.
 // §260: nota = una línea arriba (con varios valores: que lo puesto en el primero se mira en cada valor).
 const SIN = Object.freeze([])
-export function VentanaSenal({ simbolo, senal = null, onAceptar, onCancelar, velas = SIN, cargaVelas = null, simbolosAzar = SIN, compras = SIN, hoy = null, nota = '', velasGrafico = null, cargaDias = null }) {   // velasGrafico, cargaDias: §416
+export function VentanaSenal({ simbolo, senal = null, onAceptar, onCancelar, velas = SIN, cargaVelas = null, simbolosAzar = SIN, compras = SIN, hoy = null, nota = '', velasGrafico = null, cargaDias = null, lado = 'compra' }) {   // velasGrafico, cargaDias: §416
   const [modo, setModo] = useState(senal?.tipo === 'pasos' ? 'pasos' : 'condicion')
   const [filas, setFilas] = useState(senal?.tipo === 'condicion' ? senal.filas || [] : [])
   const [def, setDef] = useState(senal?.tipo === 'pasos' && senal.def ? senal.def : conPasosNueva(String(simbolo || '').toUpperCase()))
@@ -288,7 +277,7 @@ export function VentanaSenal({ simbolo, senal = null, onAceptar, onCancelar, vel
       style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 10050, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
       <div style={{ background: BZ.fondo, border: `1px solid ${BZ.borde}`, borderRadius: 8, padding: 16, width: 720, maxWidth: '100%', maxHeight: '90vh', overflow: 'auto', font: `13px/1.5 ${LETRA}`, color: BZ.texto }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-          <b style={{ fontSize: 14 }}>Señal</b>
+          <b style={{ fontSize: 14 }}>{lado === 'venta' ? 'Vende' : 'Compra'} con una condición</b>
           {pestana('condicion', 'Una condición')}{pestana('pasos', 'Condición con pasos')}
           <Ayuda texto={AYUDA_SENAL} etiqueta="Saltar a la señal" zIndice={10100} />
           <span style={{ marginLeft: 'auto', cursor: 'pointer', color: BZ.gris }} onClick={onCancelar} title="Cerrar">✕</span>
@@ -299,7 +288,7 @@ export function VentanaSenal({ simbolo, senal = null, onAceptar, onCancelar, vel
           <MiniGraficoPasos senal={{ tipo: 'condicion', filas }} simbolo={simbolo} velas={velas} cargaVelas={cargaVelas} simbolosAzar={simbolosAzar} hoy={hoy} cargaDias={cargaDias}/></>}
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 12 }}>
           <button onClick={onCancelar} style={bz()}>Cancelar</button>
-          <button data-aceptar-senal="" onClick={acepta} disabled={!vale} style={{ ...bz(vale), borderColor: BZ.azul }}>Usar esta señal</button>
+          <button data-aceptar-senal="" onClick={acepta} disabled={!vale} style={{ ...bz(vale), borderColor: BZ.azul }}>Usar esta condición</button>
         </div>
       </div>
     </div>)
@@ -345,7 +334,7 @@ export function CabeceraReplay({ titulo, ayuda, despues = null, velas = null, se
       {velas?.onElige && <span data-velas-varios="" title="Velas del Replay. Cambiarlas empieza un Replay nuevo." style={{ display: 'inline-flex', gap: 2 }}>
         {VELAS_CABECERA.map(([k, t]) => <button key={k} data-velas={k} title={`Velas ${NOMBRE_VELAS[k]}${velas.porDefecto === k ? ' (★ las de la estrategia de la señal)' : ''}`} onClick={() => { if (k !== velas.valor) velas.onElige(k) }} style={{ ...bz(), ...azul(velas.valor === k), padding: '1px 7px' }}>{t}{velas.porDefecto === k ? <span style={{ color: '#ffd166', fontSize: 10 }}> ★</span> : null}</button>)}</span>}
       {velas && velas.valor !== 'diario' && <span style={{ color: BZ.gris, fontSize: 12 }}>velas {NOMBRE_VELAS[velas.valor]}</span>}
-      {senalHoy && <span data-senal-hoy="" style={{ color: '#bc8cff', fontSize: 12 }}>{senalHoy}</span>}
+      {senalHoy && <span data-senal-hoy="" style={{ color: BZ.texto, fontSize: 12 }}>{senalHoy}</span>}
       <span style={{ marginLeft: 12 }} />
       {pestanas.map(([k, t]) => <button key={k} data-vista-varios={k} onClick={() => onVista(k)} style={{ ...bz(), ...azul(vista === k) }}>{t}</button>)}
       {extra}
@@ -354,6 +343,36 @@ export function CabeceraReplay({ titulo, ayuda, despues = null, velas = null, se
     </div>)
 }
 
+// §481: una caja, «Compra: …» o «Vende: …», con ✕ para vaciarla. x = { elegida, etiqueta, opciones, onElige }.
+function LadoSenal({ lado, x }) {
+  if (!x) return null
+  const nombre = lado === 'compra' ? 'Compra' : 'Vende'
+  return <span data-elige-senal={lado} style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+    <DesplegableBuscador tipo="senal" data={`senal-${lado}`} prefijo={`${nombre}:`} vacio="nada" elegida={x.elegida || null} onElige={x.onElige} ancho={230} etiqueta={x.etiqueta} opciones={x.opciones}
+      title={`Con qué ${nombre.toLowerCase()}: una estrategia o una condición${x.etiqueta ? ` · ${x.etiqueta}` : ''}`} placeholder="Escribe para buscar…" />
+    {x.elegida && <button type="button" data-vacia-senal={lado} title={`Vaciar: no buscar señales de ${lado}`} onClick={() => x.onElige('')} style={{ background: 'transparent', border: 'none', color: BZ.gris, cursor: 'pointer', fontSize: 13, padding: '2px 4px' }}>✕</button>}
+  </span>
+}
+// Las opciones de una caja: las condiciones y las estrategias, por separado. frase = el texto de la condición elegida.
+export function opcionesLado(senal, estrategias, frase) {
+  const cond = senal?.tipo === 'condicion' || senal?.tipo === 'pasos'
+  return { elegida: !senal ? '' : cond ? 'cond' : `e:${senal.id}`, etiqueta: !senal ? '' : cond ? frase : estrategias.find(e => String(e.id) === String(senal.id))?.name || '',
+    opciones: [...(cond ? [{ valor: 'cond', texto: frase, grupo: 'Condiciones' }, { valor: 'cond-nueva', texto: 'Cambiar la condición…', grupo: 'Condiciones' }] : [{ valor: 'cond-nueva', texto: 'Una condición (del catálogo o con pasos)…', grupo: 'Condiciones' }]),
+      ...estrategias.map(e => ({ valor: `e:${e.id}`, texto: e.name, grupo: 'Estrategias' }))] }
+}
+// §481: qué marcas se ven; se recuerda en el navegador.
+export const leeVerSenales = () => { try { const v = JSON.parse(localStorage.getItem('replay.verSenales') || '{}'); return { ordenes: v.ordenes !== false, ejecuciones: v.ejecuciones !== false } } catch (_) { return { ordenes: true, ejecuciones: true } } }
+export const guardaVerSenales = (v) => { try { localStorage.setItem('replay.verSenales', JSON.stringify(v)) } catch (_) {} }
+function VerSenales({ ver, onVer }) {
+  const [abierto, setAbierto] = useState(false)
+  const fila = (k, t) => <label key={k} style={{ display: 'flex', flexDirection: 'row', gap: 7, alignItems: 'center', padding: '4px 2px', cursor: 'pointer', whiteSpace: 'nowrap', color: BZ.texto, font: `13px ${LETRA}` }}><input type="checkbox" data-ver-senal={k} checked={ver[k]} onChange={e => onVer({ ...ver, [k]: e.target.checked })} />{t}</label>
+  return <span style={{ position: 'relative' }}>
+    <button type="button" data-ver-senales="" title="Qué marcas de las señales se ven en el gráfico" onClick={() => setAbierto(a => !a)} style={{ ...bz(true), color: ver.ordenes && ver.ejecuciones ? BZ.texto : BZ.ambar }}>👁 Marcas ▾</button>
+    {abierto && <><div onClick={() => setAbierto(false)} style={{ position: 'fixed', inset: 0, zIndex: 1990 }} />
+      <div style={{ position: 'absolute', bottom: 'calc(100% + 6px)', left: 0, zIndex: 2000, background: BZ.panel, border: `1px solid ${BZ.borde}`, borderRadius: 7, padding: '6px 10px', boxShadow: '0 8px 24px rgba(0,0,0,0.5)' }}>
+        {fila('ordenes', '● Órdenes puestas')}{fila('ejecuciones', '▲▼ Compras y ventas')}</div></>}
+  </span>
+}
 export function BarraReplay({ velas, estado, onIr, onSalir, onIndicadores, ver = 120, onVer, senal = null, conSalir = true, parada = false }) {
   const [jugando, setJugando] = useState(false)
   const [vel, setVel] = useState(2)   // velas por segundo
@@ -409,17 +428,12 @@ export function BarraReplay({ velas, estado, onIr, onSalir, onIndicadores, ver =
         {sep}
         {b('⏮ Señal', 'Volver a la señal anterior (cuenta como retroceso)', () => { setJugando(false); senal.onAnterior() }, senal.estado === 'lista', {}, { 'data-senal-anterior': '' })}
         {b('Señal ⏭', 'Avanzar hasta la próxima vela con la señal elegida', () => { setJugando(false); senal.onSiguiente() }, senal.estado === 'lista' && !fin, {}, { 'data-senal-siguiente': '' })}
-        {/* §396: la señal con buscador (las estrategias, agrupadas); con velas, las del gráfico (la fila de arriba). */}
-        <span data-elige-senal="">
-          <DesplegableBuscador tipo="senal" data="senal" prefijo="Señal:" vacio="elige…" elegida={senal.elegida || null} onElige={senal.onElige} ancho={300}
-            etiqueta={(() => { const o = senal.opciones.find(x => x.valor === senal.elegida); return o ? o.texto.replace(/^Estrategia «(.*)»$/, '$1') : '' })()}
-            title="Qué señal buscan «Señal ⏭» y «⏮ Señal»: una condición o una estrategia (se calcula con las velas del gráfico)" placeholder="Escribe para buscar…"
-            opciones={senal.opciones.map(o => o.valor.startsWith('e:') ? { ...o, texto: o.texto.replace(/^Estrategia «(.*)»$/, '$1'), grupo: 'Estrategias' } : { ...o, grupo: 'Condición' })}/>
-        </span>
+        {/* §481: con qué compra y con qué vende; vacías (✕), esa señal no se busca. */}
+        {['compra', 'venta'].map(l => <LadoSenal key={l} lado={l} x={senal[l]} />)}
+        {senal.onSolo && b('🤖 Solo', senal.puedeSolo ? 'Ejecutar solo: compra y vende por ti con las señales elegidas (tamaño, stop y objetivo, en ⚙)' : 'Elige antes con qué compra', () => senal.onSolo(!senal.solo), senal.puedeSolo, senal.solo ? { background: 'rgba(188,140,255,0.22)', borderColor: '#bc8cff' } : {}, { 'data-solo-barra': '' })}
+        {senal.ver && <VerSenales ver={senal.ver} onVer={senal.onVer} />}
         {senal.estado === 'cargando' && <span style={{ color: BZ.gris }}>buscando señales…</span>}
-        {senal.tipos && <select value={senal.tipos.valor} onChange={e => senal.tipos.onCambia(e.target.value)} data-tipo-salto="" title="A qué saltan «Señal ⏭» y «⏮ Señal»" style={caja}>
-          {TIPOS_SALTO.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>}
-        {senal.estado === 'lista' && <span style={{ color: BZ.gris }} data-n-senales="" title="Las que han salido desde que empezó el Replay hasta hoy">{senal.textoN || `${senal.n} ${senal.n === 1 ? 'señal' : 'señales'}`}</span>}
+        {senal.estado === 'lista' && <span style={{ color: BZ.gris }} data-n-senales="" title="Las que han salido desde que empezó el Replay hasta hoy">{senal.textoN}</span>}
         {senal.aviso && <span style={{ color: BZ.ambar }} data-aviso-senal="">{senal.aviso}</span>}
         <Ayuda texto={AYUDA_SENAL} etiqueta="Saltar a la señal" />
       </>}
