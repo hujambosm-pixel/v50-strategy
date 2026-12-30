@@ -172,7 +172,7 @@ export default function PanelAsignacion({ mcAssumedStopPct, mcCalculoPrioridad, 
           )}
           {mcPrioridad==='momentum'&&(
             <div style={{display:'flex',alignItems:'center',justifyContent:'space-between'}}>
-              <span title="Número de días de lookback para calcular el retorno de momentum en el momento de la señal."
+              <span title="Número de días de bolsa para calcular la subida (momentum) en el momento de la señal. Con velas semanales se cuentan en semanas de 5 días: 120 días = 24 semanas."
                 style={{fontSize:9,color:'#4a6a88',cursor:'help',textDecoration:'underline dotted',paddingLeft:10}}>
                 N días lookback
               </span>

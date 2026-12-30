@@ -5557,3 +5557,20 @@ Pedido por Sergi (punto 7, boceto del 30/12). Las rentabilidades no cambian; cam
   lista». En la tabla y en el resumen va justo antes de «Descártala»: no tapa un «No está claro». Sin la referencia, la conclusión de siempre. No se mira en listas hechas hoy ni en la propia lista sin filtros.
 - «Todo el screener» pasa a llamarse «Todas las empresas», y los «?» dicen cuáles son: las 613 que entre 2016 y 2025 estaban en el S&P 500 o en el Nasdaq-100 de cada
   fecha y siguen en bolsa.
+
+## §489 · Velas semanales: el precio de los huecos de dentro de la semana y el momentum en días
+
+Pedido por Sergi (31/12). Dos fallos que solo afectaban a las velas SEMANALES; en diario no cambia nada (R1–R3 iguales).
+
+- **Huecos dentro de la semana.** Orden de compra en 100: el martes llega a 98 y el miércoles abre en 104. Antes compraba a 100, un precio que no existió; ahora a
+  104. Igual al vender: stop en 92, el jueves no baja de 94 y el viernes abre en 90 → vende a 90. La vela semanal lleva esos huecos en `saltos`
+  (lib/velasSemanales.js; solo si los hay) y el motor pide el precio a `precioAlSubir` y `precioAlBajar`: órdenes de compra, stops, orden de venta y objetivos.
+  Quien compra en un salto no ve el mínimo de los días anteriores (`velaDesdeElSalto`). En la semana de la compra, una venta no mira los huecos de bajada: no se
+  sabe si fueron antes. Los planes de un solo valor ya lo hacían (`diaDeLaSemana`).
+- **Momentum.** Se pide en días y se contaba en velas: «120» eran 120 semanas (2,3 años). Ahora, N / 5: 120 días = 24 semanas. Lo mismo el «máximo de 52 semanas»:
+  52 velas, no 252. `creaPuntuador` reconoce las velas semanales por sus fechas. La fuerza relativa se pide en velas: igual que antes.
+- **Sin tocar:** las órdenes puestas a mano en el Replay con velas semanales siguen llenándose a su nivel aunque haya un hueco dentro de la semana.
+
+**Cifras.** Degiro, 2016–2025, concentrado con 10: 23.6 de 24,9 a 22,5; 23 de 28,6 a 27,8; Régimen alcista de 24,2 a 25,2; RSI cruces de 19,8 a 18,4. En listas de cada
+momento cambian más, porque cambia qué valores se eligen: «Régimen alcista» en el S&P 500 pasa de 13,7 a 6,0 (deja de superar al índice) y la 23.6 de 5,2 a −2,0.
+`MOTOR` no sube: se recalcularon solo las 53 filas de las estrategias semanales. Prueba: scripts/comprobaciones/semanal-fiel.js.

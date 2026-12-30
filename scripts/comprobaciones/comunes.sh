@@ -244,6 +244,7 @@ paso con-pasos node "$DIR/con-pasos.js" < /dev/null
 paso con-pasos-pantalla node "$DIR/con-pasos-pantalla.js" < /dev/null
 paso con-pasos-grafico node "$DIR/con-pasos-grafico.js" < /dev/null
 paso venta-cumplida node "$DIR/venta-cumplida.js" < /dev/null
+paso semanal-fiel node "$DIR/semanal-fiel.js" < /dev/null
 paso como-vendo node "$DIR/como-vendo.js" < /dev/null
 paso filtros-backtest node "$DIR/filtros-backtest.js" < /dev/null
 tail -1 "$SAL/alertas.txt"
