@@ -71,7 +71,7 @@ const Icono = ({ n }) => <svg viewBox="0 0 20 20" width="18" height="18" style={
 const AYUDA = 'Herramientas para dibujar encima de las velas, como en TradingView.\n\n'
   + '• Elige una herramienta en esta barra (o con su atajo: Alt+T línea, Alt+A línea que se alarga, Alt+H horizontal, Alt+V vertical, Alt+C canal, Alt+F Fibonacci, Alt+R rectángulo, Alt+X texto) y haz clic en el gráfico. Las de dos puntos también se ponen arrastrando.\n'
   + '• Con el cursor: pulsa un dibujo para elegirlo, arrástralo para moverlo o tira de sus puntos. Arriba sale su barrita: color, grosor, duplicar y papelera. Supr lo borra.\n'
-  + '• Lupa: amplía las velas alrededor del cursor. Se queda encendida mientras dibujas o marcas una orden, hasta que la vuelvas a pulsar. Con la flechita de debajo cambias su tamaño y sus aumentos; la app recuerda los últimos.\n'
+  + '• Lupa: amplía las velas alrededor del cursor. Se queda encendida mientras dibujas o marcas una orden, hasta que la vuelvas a pulsar o pulses Esc. Con la flechita de debajo cambias su tamaño y sus aumentos; la app recuerda los últimos.\n'
   + '• Imán: mientras mantienes pulsado Ctrl (o con el botón encendido), cada punto se pega a la apertura, máximo, mínimo o cierre más cercano de su vela.\n'
   + '• Con un dibujo elegido, las flechas del teclado lo mueven: ← → una vela, ↑ ↓ un poco de precio (con Mayús, 10 veces más).\n'
   + '• Cada tipo de dibujo recuerda el último color, grosor y tamaño de letra que elegiste.\n'

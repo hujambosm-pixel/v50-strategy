@@ -5518,3 +5518,8 @@ Pedido por Sergi el 30/12.
   lupa, así no engorda con los aumentos; la del gráfico se esconde mientras el ratón está en las velas y, en los paneles de abajo, sale continua. Al apagarla vuelve todo.
 - La ▾ de la configuración, dibujada (antes era un carácter que se veía como un punto). «Tamaño» 60–320; «Aumentos» 1,5–5, de medio en medio (de serie 2,5).
   Las dos se guardan en `grafico.lupa`.
+
+## §485 · Lupa: ajustes solo con la flechita y Esc para quitarla
+
+Pedido por Sergi el 30/12. Al encender la lupa ya no salen sus ajustes: solo con la flechita. Esc la apaga; si hay una orden o un dibujo a medias, o algo elegido,
+esa pulsación cancela eso y la siguiente quita la lupa. Con un gráfico ampliado (varios valores), primero la lupa y después el tamaño.

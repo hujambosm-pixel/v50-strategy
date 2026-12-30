@@ -767,7 +767,7 @@ function CandleChartBase({ lineasFijas=false, cruzFina=false, cajasDesde=8, data
     const tecla=e=>{
       const id=alarmaElegidaRef.current; if(!id) return
       const tg=e.target; if(tg&&(tg.tagName==='INPUT'||tg.tagName==='TEXTAREA'||tg.tagName==='SELECT'||tg.isContentEditable)) return
-      if(e.key==='Escape'){ eligeAlarma(null); alarmaCbRef.current.elegida?.(null); return }
+      if(e.key==='Escape'){ e.preventDefault(); eligeAlarma(null); alarmaCbRef.current.elegida?.(null); return }
       // §221: Supr borra la alerta de la línea elegida (sin preguntar, decisión de Sergi).
       if(e.key==='Delete'&&alarmaCbRef.current.borrar){ e.preventDefault(); e.stopPropagation(); clearTimeout(alarmaTeclaT.current); eligeAlarma(null); alarmaCbRef.current.borrar(id); return }
       if(e.key!=='ArrowUp'&&e.key!=='ArrowDown') return
@@ -1870,7 +1870,7 @@ function CandleChartBase({ lineasFijas=false, cruzFina=false, cajasDesde=8, data
       // Save range whenever user zooms/scrolls — always bake in GAP_DAYS on 'to'
       chart.timeScale().subscribeVisibleTimeRangeChange(range=>{
         if(disposed) return  // guard: skip if chart being torn down
-        if(range && savedRangeRef && rangoColocado && !(anchoReplayRef&&typeof data[0]?.date==='number')){
+        if(range && savedRangeRef && rangoColocado && !(anchoReplayRef&&typeof data[0]?.date==='number')){
           const lastBar=data[data.length-1]
           const toStr = typeof range.to==='object'
             ? `${range.to.year}-${String(range.to.month).padStart(2,'0')}-${String(range.to.day).padStart(2,'0')}`

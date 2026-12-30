@@ -19,6 +19,7 @@ import { temporalidadDeEstrategia, notaTemporalidad, velasPorDefecto } from '../
 import { supabase } from '../lib/supabaseClient'
 import { fetchConditions, lsGetConds, lsSaveConds, COND_LS_KEY } from '../lib/conditions'
 import CandleChart from '../components/CandleChart'
+import { leeLupa } from '../components/LupaGrafico'
 import VentanaIndicadores from '../components/VentanaIndicadores'
 import BotonCondiciones from '../components/BotonCondiciones'   // §445
 import AvisoComparacion from '../components/AvisoComparacion'   // §475
@@ -60,7 +61,7 @@ import { listasParaBuscar, reglasDeReparto, intervaloDe, DESDE as BUSCAR_DESDE, 
 import { esUniversoBt, cargaUniversoBt, estadoUniversoBt, esUniversoConLista } from '../lib/universoBacktesting'
 import { leeRespuestaMc, resumenCurva } from '../lib/respuestaMc'
 // La versión de la app para el texto copiado: la actualiza scripts/bump-version.js con las demás «Trading Simulator V…».
-const VERSION_APP='Trading Simulator V9.1556'.replace('Trading Simulator ','')
+const VERSION_APP='Trading Simulator V9.1557'.replace('Trading Simulator ','')
 import { curvasVelaAVela, caidaMaxima, caidaCerrada } from '../lib/ddVelaAVela'
 import CaidaCerrada from '../components/CaidaCerrada'
 import { colorSigno, colorWinRate, colorFactor, COLOR_DRAWDOWN, COLOR_OPERACIONES, COLOR_TIEMPO, AYUDA_MAX_DD, STRAT_COMPARE_COLORS } from '../lib/coloresCifras'
@@ -3571,8 +3572,8 @@ export default function Home() {
   useEffect(()=>{
     const handler=e=>{
       if(e.key==='Escape'&&sidePanel==='risk'){
-        if(riskCaptureMode){ setRiskCaptureMode(null) }
-        else { setRiskLineActive({entry:false,stop:false,tp:false}); setRiskCalc({entry:'',stop:'',tp:''}) }
+        if(riskCaptureMode){ e.preventDefault(); setRiskCaptureMode(null) }
+        else if(!leeLupa().activa){   /* §485: con la lupa puesta, Esc solo la quita */ setRiskLineActive({entry:false,stop:false,tp:false}); setRiskCalc({entry:'',stop:'',tp:''}) }
       }
     }
     window.addEventListener('keydown',handler)
@@ -4792,7 +4793,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
   return (
     <>
       <Head>
-        <title>Trading Simulator V9.1556</title>
+        <title>Trading Simulator V9.1557</title>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <link rel="preconnect" href="https://fonts.googleapis.com"/>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -4881,7 +4882,7 @@ Si ocurre frecuentemente, reduce el texto pegado o actualiza tu plan en console.
               setSidePanel('watchlist')
               if(watchlist.some(w=>w.symbol===SIMBOLO_INICIO)) setSimbolo(SIMBOLO_INICIO)
             })} style={{display:'flex',alignItems:'center',padding:'0 16px',flexShrink:0,cursor:'pointer',position:'relative',zIndex:1000}}>
-            <span className="dot"/>Trading Simulator V9.1556
+            <span className="dot"/>Trading Simulator V9.1557
           </div>
 
           {/* SP500 bar — misma altura que tabs, inline en header */}

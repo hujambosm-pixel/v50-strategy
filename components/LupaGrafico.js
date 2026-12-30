@@ -71,7 +71,7 @@ export default function LupaGrafico({ envoltorio, contenedor }) {
 
 export const IconoLupa = () => <svg viewBox="0 0 20 20" width="18" height="18" style={{ display: 'block' }}><g fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><circle cx="8.5" cy="8.5" r="5" /><path d="M12.3 12.3 L17 17 M6.3 8.5 H10.7 M8.5 6.3 V10.7" /></g></svg>
 
-// El botón: enciende o apaga; al encender salen «Tamaño» y «Aumentos», que se vuelven a abrir con la flechita de debajo (o de al lado: enFila).
+// El botón: enciende o apaga; «Tamaño» y «Aumentos» solo salen con la flechita de debajo (o de al lado: enFila).
 export function BotonLupa({ enFila = false }) {
   const { activa, tam, zoom } = useLupa()
   const [abre, setAbre] = useState(null)   // { x, y } en pantalla
@@ -82,10 +82,21 @@ export function BotonLupa({ enFila = false }) {
     window.addEventListener('mousedown', f, true)
     return () => window.removeEventListener('mousedown', f, true)
   }, [abre])
+  // Esc apaga la lupa, salvo que esa pulsación ya haya servido para otra cosa (cancelar una orden o un dibujo): entonces, la siguiente.
+  useEffect(() => {
+    if (!activa) return
+    const f = (e) => {
+      const t = e.target
+      if (e.key !== 'Escape' || (t && ((t.tagName === 'INPUT' && t.type !== 'range') || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable))) return
+      setTimeout(() => { if (!e.defaultPrevented) { ponLupa({ activa: false }); setAbre(null) } }, 0)
+    }
+    window.addEventListener('keydown', f)
+    return () => window.removeEventListener('keydown', f)
+  }, [activa])
   const donde = () => { const r = yo.current?.getBoundingClientRect?.() || { left: 0, right: 0, top: 0, bottom: 0 }; return enFila ? { x: r.left, y: r.bottom + 6 } : { x: r.right + 8, y: r.top } }
   const base = { padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 4, cursor: 'pointer', border: '1px solid transparent', background: 'transparent', color: activa ? '#4c9aff' : '#9fb6cf' }
   return <span ref={yo} style={{ display: 'flex', flexDirection: enFila ? 'row' : 'column', alignItems: 'center' }}>
-    <button type="button" data-herr="lupa" title={`Lupa: amplía las velas alrededor del cursor · ${activa ? 'encendida' : 'apagada'}`} onClick={() => { ponLupa({ activa: !activa }); setAbre(activa ? null : donde()) }}
+    <button type="button" data-herr="lupa" title={`Lupa: amplía las velas alrededor del cursor · ${activa ? 'encendida' : 'apagada'}`} onClick={() => { ponLupa({ activa: !activa }); setAbre(null) }}
       style={{ ...base, width: 28, height: 28, ...(activa ? { border: '1px solid #2f5b85', background: 'rgba(76,154,255,0.22)' } : {}) }}><IconoLupa /></button>
     {activa && <button type="button" data-lupa-config="" title="Tamaño y aumentos de la lupa" onClick={() => setAbre(a => (a ? null : donde()))} 
       style={{ ...base, width: enFila ? 20 : 28, height: enFila ? 28 : 18, marginTop: enFila ? 0 : 2, marginLeft: enFila ? 2 : 0, border: '1px solid #2f5b85', background: abre ? 'rgba(76,154,255,0.22)' : 'transparent' }}>

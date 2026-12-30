@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Ayuda from './BuilderAyuda'
 import CandleChart from './CandleChart'
-import { BotonLupa } from './LupaGrafico'   // §483
+import { BotonLupa, leeLupa } from './LupaGrafico'   // §483
 import { BarraReplay, CabeceraReplay, VentanaSalirReplay, VentanaSenal, VentanaCambioVelas, AYUDA_VISTA_REPLAY, opcionesLado, leeVerSenales, guardaVerSenales } from './Replay'
 import { PanelOperar, PanelGrafico, ResultadosReplay, recuerdaAjustesReplay, textoAjuste } from './PanelReplay'
 import { calcula, cifras, irA, VERSION, buyHoldLista } from '../lib/replay/motor'
@@ -247,7 +247,7 @@ export default function ReplayVarios({ inicial, cargaVelas, estrategias = [], ti
   // Teclas: Esc deja de marcar (o cierra el gráfico ampliado); Enter pone lo marcado; ↑ ↓ mueven la línea elegida (0,1 %; Mayús 1 %); Supr la quita (§478).
   const teclas = useRef({}); teclas.current = { salida, captura, capturaLinea, ampliado, form, elegida, r, estado, pone, limpia, accion, ahoraDe }
   useEffect(() => { const t = (e) => { const k = teclas.current, tag = e.target?.tagName; if (k.salida || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
-      if (e.key === 'Escape') { if (k.captura || k.capturaLinea) { e.preventDefault(); k.limpia(); return } if (k.elegida) { setElegida(null); return } if (k.ampliado) setAmpliado(null); return }
+      if (e.key === 'Escape') { if (k.captura || k.capturaLinea) { e.preventDefault(); k.limpia(); return } if (k.elegida) { e.preventDefault(); setElegida(null); return } if (leeLupa().activa) return; if (k.ampliado) setAmpliado(null); return }   // §485: con la lupa puesta, Esc la quita primero
       if (e.key === 'Enter' && k.captura && k.form.entrada) { e.preventDefault(); k.pone(k.captura.s, k.form); return }
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
       if (e.key === 'Delete' && k.captura) { e.preventDefault(); k.limpia(); return }
