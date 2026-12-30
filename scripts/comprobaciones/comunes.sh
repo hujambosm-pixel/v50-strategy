@@ -46,6 +46,8 @@ paso impulse node "$DIR/impulse.js" < /dev/null
 tail -1 "$SAL/impulse.txt"
 paso indicadores-estrategia node "$DIR/indicadores-estrategia.js" < /dev/null
 tail -1 "$SAL/indicadores-estrategia.txt"
+paso indicadores-paneles node "$DIR/indicadores-paneles.js" < /dev/null
+tail -1 "$SAL/indicadores-paneles.txt"
 paso boton-condiciones node "$DIR/boton-condiciones.js" < /dev/null
 tail -1 "$SAL/boton-condiciones.txt"
 paso optimizacion node "$DIR/optimizacion.js" < /dev/null

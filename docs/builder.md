@@ -5523,3 +5523,19 @@ Pedido por Sergi el 30/12.
 
 Pedido por Sergi el 30/12. Al encender la lupa ya no salen sus ajustes: solo con la flechita. Esc la apaga; si hay una orden o un dibujo a medias, o algo elegido,
 esa pulsación cancela eso y la siguiente quita la lupa. Con un gráfico ampliado (varios valores), primero la lupa y después el tamaño.
+
+## §486 · «Señales en el gráfico»: todos los indicadores de la estrategia, a la vista
+
+Pedido por Sergi (punto 7, boceto del 30/12). Ninguna cifra cambia.
+
+- `indicadoresDe` (lib/builder/senales.js): UN panel por indicador, con `niveles: [{ valor, uso: 'compra' | 'venta' }]`. Antes, el mismo indicador con dos
+  listones (compra y venta) salía en dos paneles iguales.
+- Paneles nuevos: volumen (barras; en color las que pasan el listón, su media y el listón), volatilidad anualizada y cambio en N velas con el nivel 0 cuando la
+  condición es «sube». Líneas nuevas sobre el precio: margen de la media, caída desde el máximo (N velas o histórico) y cerca del máximo. Los patrones se dibujan
+  con los números de la regla (`patronesDe`; lib/patronesGrafico.js, `numeros`, `formadas`, `desde`).
+- Las mismas piezas en Watchlist, Backtesting, planes y Replay (lib/indicadoresGrafico.js); los patrones no, que ya tienen su casilla en 📈 Indicadores.
+- La fuerza relativa frente a las demás solo la calcula el servidor: en el creador no tiene panel, solo su franja.
+- Pantalla (components/BuilderSenales.js): paneles bajos que se pliegan con un clic en su nombre, el valor de la vela del ratón en el nombre, una sola fila de
+  fechas, la cruz en todos a la vez, y las casillas de números plegadas en «Probar otros números».
+- lib/condiciones/indicadores.js: `mediaVolumenPrevia` y `volatilidadAnualizada`; la condición y el dibujo usan la misma cuenta.
+- Pruebas: indicadores-paneles.js (cada línea dibujada, contra lo que decide la condición en cada vela).

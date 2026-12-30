@@ -76,18 +76,30 @@ const signo = (v, d = 2) => v == null || !Number.isFinite(v) ? '—' : `${v > 0 
 // eje de fechas): el gráfico se crea con H + el eje y, si el eje mide otra cosa, se corrige al momento, así que cada franja cae a la
 // altura prevista. Sin el logo de lightweight-charts: el enlace a TradingView va debajo del gráfico. La zona gris del filtro, muy
 // suave y DETRÁS de las velas (se crea antes que ellas); su casilla de la leyenda la enseña u oculta sin rehacer el gráfico.
-const ALTO_PRECIO = 360, MIN_PRECIO = 300, ETQ_FILAS = 3, ETQ_ALTO = 18, ETQ_PASO = 21, ETQ_BANDA = 4 + ETQ_FILAS * ETQ_PASO + 4, ETIQ = 14, BANDA = 10, FILA = ETIQ + BANDA + 2, HUECO = 8, ANCHO_EJE = 72, EJE_TIEMPO = 28, ALTO_OSC = 130
+const ALTO_PRECIO = 360, MIN_PRECIO = 300, MIN_CON_PANELES = 200, ETQ_FILAS = 3, ETQ_ALTO = 18, ETQ_PASO = 21, ETQ_BANDA = 4 + ETQ_FILAS * ETQ_PASO + 4, ETIQ = 14, BANDA = 10, FILA = ETIQ + BANDA + 2, HUECO = 8, ANCHO_EJE = 72, EJE_TIEMPO = 28, ALTO_OSC = 78, TITULO_OSC = 20
 export const altoGrafico = (nFranjas, precio = ALTO_PRECIO) => precio + (nFranjas ? HUECO + nFranjas * FILA : 0)
 export const COLOR_ZONA = 'rgba(139,155,173,0.045)'
 // El alto que queda libre para las velas: lo que se ve del contenedor que hace scroll (o de la ventana), menos lo que hay encima del
 // gráfico y lo que va debajo (las franjas, el eje, los osciladores y la línea de debajo).
-function altoLibre(el, abajo) {
+function altoLibre(el, abajo, minimo = MIN_PRECIO) {
   let p = el.parentElement
   while (p && !/(auto|scroll)/.test(getComputedStyle(p).overflowY)) p = p.parentElement
   const arriba = p ? el.getBoundingClientRect().top - p.getBoundingClientRect().top + p.scrollTop : el.getBoundingClientRect().top + window.scrollY
   const visto = p ? p.clientHeight : window.innerHeight
-  return Math.max(MIN_PRECIO, Math.floor(visto - arriba - abajo))
+  return Math.max(minimo, Math.floor(visto - arriba - abajo))
 }
+// §486: los paneles de debajo. Cada indicador, uno, bajo (ALTO_OSC) para que quepan en la pantalla con el precio; la fila de fechas, solo
+// en el último abierto; el nombre lo pliega. En el nombre, el nivel de cada regla y el valor de la vela que señala el ratón (o la última).
+export const VERDE_NIVEL = '#3fb950', NARANJA_NIVEL = '#f0883e'
+const colorUso = (uso) => uso === 'venta' ? NARANJA_NIVEL : VERDE_NIVEL
+export const claveOsc = (o) => `osc:${o.nombre}${o.tipo === 'volumen' ? o.n : ''}`
+const valorOsc = (o, x) => x == null || !Number.isFinite(x) ? '—' : o.tipo === 'volumen' ? (x >= 1e6 ? `${fmt(x / 1e6, 1)} M` : fmt(x, 0)) : `${fmt(x, Math.abs(x) < 10 ? 2 : 1)}${o.unidad || ''}`
+export function textoValores(o, k) {
+  if (o.tipo !== 'volumen') return o.lineas.map(l => `${o.lineas.length > 1 ? `${l.nombre} ` : ''}${valorOsc(o, l.valores[k])}`).join(' · ')
+  return [valorOsc(o, o.barras[k]), ...o.lineas.map(l => `${l.nombre} ${valorOsc(o, l.valores[k])}`)].join(' · ')
+}
+export const nivelesDe = (o) => (o.niveles || []).length ? o.niveles : o.nivel != null && !['macd', 'impulse'].includes(o.tipo) ? [{ valor: o.nivel, uso: 'compra' }] : []
+const AYUDA_PANELES = 'Un panel por cada indicador que mira la estrategia. Raya verde: el nivel de la compra; raya naranja: el de la venta. Ejemplo: si compras con el cambio en 126 velas por encima del 30 % y vendes por debajo del 0 %, verás una raya verde en 30 y otra naranja en 0. En el volumen, las barras amarillas son las que cumplen la regla: con «1,5 veces su media de 50», si la media es de 40 millones, se pinta de amarillo la que pasa de 60 millones. Pulsa el nombre de un panel para plegarlo y dejar más sitio al precio; el número de al lado es el de la vela que señalas con el ratón.'
 // V9.1065: cada elemento del gráfico tiene su casilla en la leyenda (por defecto, todo enseñado). `ocultos` es el conjunto de las
 // claves ocultas: 'flechas', 'operaciones', 'media:…', 'canal:…' (claveCanal: las dos bandas de Bollinger juntas, y las dos líneas
 // del SuperTrend; los dos tramos de los swings, por separado), 'puntosSwing', 'zona', 'franjas' y 'osc:…'. Ocultar o enseñar no
@@ -104,7 +116,7 @@ function Interruptor({ clave, ocultos, onCambia, que, datos = {}, children }) {
     </label>
   )
 }
-export const claveCanal = (c) => `canal:${c.tipo === 'bollinger' ? c.nombre.replace(/ · (superior|inferior)$/, '') : c.tipo === 'supertrend' ? c.nombre.replace(/ (alcista|bajista)$/, '') : c.nombre}`
+export const claveCanal = (c) => `canal:${c.grupo ? c.grupo : c.tipo === 'bollinger' ? c.nombre.replace(/ · (superior|inferior)$/, '') : c.tipo === 'supertrend' ? c.nombre.replace(/ (alcista|bajista)$/, '') : c.nombre}`
 // V9.1074: la etiqueta de cada operación («+0,8 %», «−1,6 % (abierta)»): el % es (salida / entrada − 1) × 100, como las de
 // «Backtest de un valor» (components/CandleChart.js), y el mismo dibujo: un recuadro verde o rojo en una franja de arriba (3 filas,
 // una operación en cada una, por turno), unido con una línea punteada a la mitad de la operación. La franja queda libre: la escala
@@ -153,23 +165,23 @@ function dibujaRecuadros(svg, ch, velas, cajas) {
 }
 // V9.1066: el zoom y la posición se mantienen al recalcular (un número, una opción, una fila…): el gráfico se rehace, pero vuelve al
 // rango visible que tenía. Solo se reajusta a todo el periodo si cambia `llaveZoom` (el valor, las fechas o el tipo de velas).
-function Graficos({ r, ocultos = new Set(), llaveZoom = '' }) {
+function Graficos({ r, ocultos = new Set(), llaveZoom = '', alPlegar = () => {} }) {
   const zoom = useRef({ llave: null, rango: null }), llaveR = useRef(llaveZoom)
   llaveR.current = llaveZoom
   const caja = useRef(null), precio = useRef(null), osc = useRef([]), series = useRef(new Map()), ocultosR = useRef(ocultos), flechas = useRef(null)
   const recuadros = useRef(null)   // V9.1077: el SVG de los recuadros de las velas de rotura de la línea bajista
   const etiquetas = useRef(null), redibuja = useRef(null), precioStop = useRef(null)   // V9.1074: el SVG de las etiquetas de las operaciones, cómo redibujarlas y la etiqueta del stop en el eje
-  const franjas = r.franjas
+  const franjas = r.franjas, abiertos = r.osciladores.filter(o => !ocultos.has(claveOsc(o))), llaveOsc = abiertos.map(claveOsc).join('|'), nombres = useRef([])
   const [altoPrecio, setAltoPrecio] = useState(ALTO_PRECIO)
   const H = altoGrafico(franjas.length, altoPrecio)
   useEffect(() => {
-    const abajo = (franjas.length ? HUECO + franjas.length * FILA : 0) + EJE_TIEMPO + r.osciladores.length * (ALTO_OSC + 26) + 44
+    const abajo = (franjas.length ? HUECO + franjas.length * FILA : 0) + EJE_TIEMPO + (r.osciladores.length ? abiertos.length * ALTO_OSC + r.osciladores.length * TITULO_OSC + 6 : 44)
     let h = null
-    const mide = () => { if (!caja.current) return; const a = altoLibre(caja.current, abajo); setAltoPrecio(x => Math.abs(x - a) < 4 ? x : a) }
+    const mide = () => { if (!caja.current) return; const a = altoLibre(caja.current, abajo, r.osciladores.length ? MIN_CON_PANELES : MIN_PRECIO); setAltoPrecio(x => Math.abs(x - a) < 4 ? x : a) }
     const tarde = () => { clearTimeout(h); h = setTimeout(mide, 150) }
     mide(); window.addEventListener('resize', tarde)
     return () => { clearTimeout(h); window.removeEventListener('resize', tarde) }
-  }, [franjas.length, r.osciladores.length])
+  }, [franjas.length, r.osciladores.length, llaveOsc])
   useEffect(() => {
     ocultosR.current = ocultos
     for (const [clave, ss] of series.current) for (const s of ss) s.applyOptions({ visible: !ocultos.has(clave) })
@@ -180,15 +192,17 @@ function Graficos({ r, ocultos = new Set(), llaveZoom = '' }) {
   }, [ocultos])
   useEffect(() => {
     if (!precio.current || !r?.velas?.length) return
+    const eje = abiertos.length ? 0 : EJE_TIEMPO   // §486: con paneles, las fechas van solo en el último
     let vivo = true, charts = []
     import('lightweight-charts').then(({ createChart, CrosshairMode, LineStyle, LineType }) => {
       if (!vivo || !precio.current) return
       // El eje de la derecha con el mismo ancho en todos: así los osciladores quedan alineados con las velas.
       const opciones = (alto) => ({ height: alto, layout: { background: { color: colorReal(B.fondo, precio.current) }, textColor: colorReal(B.secundario, precio.current), fontFamily: B.letra, attributionLogo: false }, grid: { vertLines: { color: colorReal(C.rejilla, precio.current) }, horzLines: { color: colorReal(C.rejilla, precio.current) } },
         crosshair: { mode: CrosshairMode.Normal }, rightPriceScale: { borderColor: colorReal(B.borde, precio.current), minimumWidth: ANCHO_EJE }, timeScale: { borderColor: colorReal(B.borde, precio.current) }, width: precio.current.clientWidth })   // §179: colorReal (lightweight-charts no entiende «var(…)»)
-      const ch = createChart(precio.current, opciones(H + EJE_TIEMPO)); charts.push(ch)
-      const altoDibujo = ch.paneSize?.().height
-      if (altoDibujo > 0 && altoDibujo !== H) ch.resize(precio.current.clientWidth, H + EJE_TIEMPO + H - altoDibujo)
+      const ch = createChart(precio.current, opciones(H + eje)); charts.push(ch)
+      if (!eje) ch.applyOptions({ timeScale: { visible: false } })
+      const altoDibujo = eje ? ch.paneSize?.().height : H   // sin la fila de fechas, todo el alto es dibujo
+      if (altoDibujo > 0 && altoDibujo !== H) ch.resize(precio.current.clientWidth, H + eje + H - altoDibujo)
       const abajo = franjas.length ? (H - altoPrecio + 6) / H : 0.05
       // V9.1074: con etiquetas de operaciones, la escala deja libre la franja de arriba (las velas, los puntos y las flechas, debajo).
       const ops = r.operaciones || [], arriba = () => ops.length && !ocultosR.current.has('etiquetas') ? (ETQ_BANDA + 6) / H : 0.05
@@ -270,16 +284,38 @@ function Graficos({ r, ocultos = new Set(), llaveZoom = '' }) {
       }
       const previo = zoom.current.llave === llaveZoom && zoom.current.rango ? zoom.current.rango : null
       if (!previo) ch.timeScale().fitContent()
+      const guia = [[ch, velas, r.velas.map(v => v.close)]]   // §486: la cruz del ratón, en todos a la vez
       r.osciladores.forEach((o, j) => {
-        const el = osc.current[j]; if (!el) return
-        const c2 = createChart(el, opciones(ALTO_OSC)); charts.push(c2)
+        const el = osc.current[j]; if (!el || ocultosR.current.has(claveOsc(o))) return
+        const ultimo = o === abiertos[abiertos.length - 1]
+        const c2 = createChart(el, opciones(ALTO_OSC + (ultimo ? EJE_TIEMPO : 0))); charts.push(c2)
+        c2.applyOptions({ timeScale: { visible: ultimo }, rightPriceScale: { scaleMargins: { top: 0.08, bottom: o.barras ? 0 : 0.08 } } })
+        const op = { priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, ...(o.tipo === 'volumen' ? { priceFormat: { type: 'custom', minMove: 1, formatter: (x) => valorOsc(o, x) } } : {}) }
+        let primera = null
+        if (o.barras) {
+          const k = o.niveles[0].valor, mv = o.lineas[0].valores
+          primera = c2.addHistogramSeries({ ...op, base: 0 })
+          primera.setData(r.velas.map((v, i) => o.barras[i] == null ? { time: v.date } : { time: v.date, value: o.barras[i], color: mv[i] != null && (o.lado === 'debajo' ? o.barras[i] < k * mv[i] : o.barras[i] > k * mv[i]) ? '#e3b341' : 'rgba(139,155,173,0.45)' }))
+        }
         o.lineas.forEach((l, k) => {
-          const s = c2.addLineSeries({ color: k ? NARANJA : AZUL, lineWidth: 2, priceLineVisible: false, lastValueVisible: false })
+          const s = c2.addLineSeries({ ...op, color: l.liston ? colorUso(l.uso) : k ? NARANJA : AZUL, lineWidth: l.liston ? 1 : 2, lineStyle: l.liston ? LineStyle.Dashed : LineStyle.Solid })
           s.setData(r.velas.map((v, i) => l.valores[i] != null ? { time: v.date, value: l.valores[i] } : { time: v.date }))
-          if (k === 0 && o.nivel != null) s.createPriceLine({ price: o.nivel, color: colorReal(AMARILLO, precio.current), lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: String(o.nivel).replace('.', ',') })
+          if (!primera) primera = s
+          if (k === 0 && !o.barras) for (const y of nivelesDe(o).length ? nivelesDe(o) : [{ valor: o.nivel }]) if (y.valor != null) s.createPriceLine({ price: y.valor, color: y.uso ? colorUso(y.uso) : colorReal(AMARILLO, precio.current), lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: '' })
         })
+        guia.push([c2, primera, o.barras || o.lineas[0].valores])
         c2.timeScale().fitContent()
       })
+      const iFecha = new Map(r.velas.map((v, i) => [v.date, i])), escribe = (k) => r.osciladores.forEach((o, j) => { if (nombres.current[j]) nombres.current[j].textContent = textoValores(o, k) })
+      let moviendo = false
+      if (r.osciladores.length) guia.forEach(([c0]) => c0.subscribeCrosshairMove(p => {
+        if (moviendo) return
+        moviendo = true
+        const k = p.time ? iFecha.get(p.time) : undefined
+        for (const [cx, sx, vx] of guia) if (cx !== c0) { try { if (k != null && vx[k] != null) cx.setCrosshairPosition(vx[k], p.time, sx); else cx.clearCrosshairPosition() } catch (_) {} }
+        escribe(k ?? r.velas.length - 1)
+        moviendo = false
+      }))
       // Los osciladores se mueven con el gráfico de precio (tienen las mismas velas, también los huecos sin dato).
       ch.timeScale().subscribeVisibleLogicalRangeChange(rg => { if (!rg) return; zoom.current = { llave: llaveR.current, rango: { from: rg.from, to: rg.to } }; charts.slice(1).forEach(c => c.timeScale().setVisibleLogicalRange(rg)); redibuja.current?.() })
       if (previo) ch.timeScale().setVisibleLogicalRange(previo)
@@ -291,11 +327,11 @@ function Graficos({ r, ocultos = new Set(), llaveZoom = '' }) {
       redibuja.current()
     })
     return () => { vivo = false; redibuja.current = null; precioStop.current = null; series.current = new Map(); flechas.current = null; charts.ro?.disconnect(); charts.forEach(c => c.remove()) }
-  }, [r, H])
+  }, [r, H, llaveOsc])
   return (
     <div ref={caja}>
       <div style={{ position: 'relative' }}>
-        <div ref={precio} data-grafico="precio" data-franjas={franjas.length} data-alto-precio={altoPrecio} style={{ width: '100%', minHeight: H + EJE_TIEMPO }}/>
+        <div ref={precio} data-grafico="precio" data-franjas={franjas.length} data-alto-precio={altoPrecio} style={{ width: '100%', minHeight: H + (abiertos.length ? 0 : EJE_TIEMPO) }}/>
         {(r.roturasLinea || []).length > 0 && <svg ref={recuadros} data-roturas={r.roturasLinea.length} height={ETQ_BANDA + altoPrecio} style={{ position: 'absolute', left: 0, top: 0, overflow: 'hidden', pointerEvents: 'none', zIndex: 2, display: ocultos.has('roturas') ? 'none' : 'block' }}/>}
         {(r.operaciones || []).length > 0 && <svg ref={etiquetas} data-etiquetas-ops={r.operaciones.length} height={ETQ_BANDA + altoPrecio} style={{ position: 'absolute', left: 0, top: 0, overflow: 'hidden', pointerEvents: 'none', zIndex: 2, display: ocultos.has('etiquetas') ? 'none' : 'block' }}/>}
         {franjas.map((f, i) => (
@@ -308,9 +344,16 @@ function Graficos({ r, ocultos = new Set(), llaveZoom = '' }) {
         ))}
       </div>
       {r.osciladores.map((o, j) => (
-        <div key={j} data-oscilador={o.nombre} style={{ marginTop: 8, display: ocultos.has(`osc:${o.nombre}`) ? 'none' : 'block' }}>
-          <div style={{ fontSize: 12, color: B.secundario }}>{o.nombre}{o.nivel != null ? ` · nivel ${aTexto(o.nivel)}` : ''}{o.lineas.length > 1 ? (o.tipo === 'rsi' ? ` · RSI en azul, su media de ${o.media} en naranja` : ' · MACD en azul, señal en naranja') : ''}</div>
-          <div ref={el => { osc.current[j] = el }} style={{ width: '100%', minHeight: ALTO_OSC }}/>
+        <div key={claveOsc(o)} data-oscilador={o.nombre} data-plegado={ocultos.has(claveOsc(o)) ? 'si' : undefined} style={{ borderTop: `1px solid ${B.borde}` }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, height: TITULO_OSC - 1, overflow: 'hidden', whiteSpace: 'nowrap', fontSize: 12, color: B.secundario }}>
+            <button type="button" data-plegar={o.nombre} aria-expanded={!ocultos.has(claveOsc(o))} title={ocultos.has(claveOsc(o)) ? 'Desplegar este panel' : 'Plegar este panel: deja más sitio al precio'} onClick={() => alPlegar(claveOsc(o), ocultos.has(claveOsc(o)))}
+              style={{ border: 0, background: 'none', padding: 0, cursor: 'pointer', font: 'inherit', fontWeight: 600, color: B.titulo }}>{ocultos.has(claveOsc(o)) ? '▸' : '▾'} {o.nombre}</button>
+            {nivelesDe(o).map((y, k) => <span key={k} data-nivel={y.uso}>· <span style={{ color: colorUso(y.uso) }}>{y.uso === 'venta' ? 'vende' : 'compra'}: {aTexto(y.valor)}{o.unidad || ''}</span></span>)}
+            {o.lineas.length > 1 && o.tipo !== 'volumen' && <span>· {o.lineas[0].nombre} en azul, {o.lineas[1].nombre.charAt(0).toLowerCase() + o.lineas[1].nombre.slice(1)} en naranja</span>}
+            <span>·</span><b ref={el => { nombres.current[j] = el }} data-valor-osc style={{ color: B.titulo, fontVariantNumeric: 'tabular-nums' }}>{textoValores(o, r.velas.length - 1)}</b>
+            {j === 0 && <Ayuda texto={AYUDA_PANELES} etiqueta="Los paneles de debajo"/>}
+          </div>
+          {!ocultos.has(claveOsc(o)) && <div ref={el => { osc.current[j] = el }} style={{ width: '100%', minHeight: ALTO_OSC }}/>}
         </div>
       ))}
     </div>
@@ -432,7 +475,7 @@ function Casilla({ valor, guardado, etiqueta, onCambia }) {
 }
 
 export default function BuilderSenales({ def, valores, guardado = null, intervalo: intervaloGuardado = 'diario', sueltos = null, error = null, cambios = {}, onCambios = () => {},
-  cargaSimbolos = null, cargaVelas = null, comisiones = null, velasIniciales = null, simbolosIniciales = null, simboloInicial = '', fechasInicial = null, aniosInicial = null, cifrasIniciales = null, verZonaInicial = true, verOpsInicial = true, ocultosIniciales = [], entrada = 0 }) {
+  cargaSimbolos = null, cargaVelas = null, comisiones = null, velasIniciales = null, simbolosIniciales = null, simboloInicial = '', fechasInicial = null, aniosInicial = null, cifrasIniciales = null, verZonaInicial = true, verOpsInicial = true, ocultosIniciales = [], entrada = 0, casillasAbiertas = null }) {
   const [simbolos, setSimbolos] = useState(simbolosIniciales || (simboloInicial ? [simboloInicial] : []))
   const valoresLista = useMemo(() => simbolos.map(s => typeof s === 'string' ? { simbolo: s, nombre: '' } : s), [simbolos])
   const [simbolo, setSimbolo] = useState(simboloInicial)
@@ -524,6 +567,8 @@ export default function BuilderSenales({ def, valores, guardado = null, interval
   const casillas = filasCampos.flatMap(x => x.partes.filter(y => typeof y === 'object'))
   const distintos = casillas.filter(y => { const g = enGuardado(y.campo), v = valorCampo(prueba.def, prueba.valores, y.campo); return g != null && v !== g })
   const velasCambiadas = intervalo !== intervaloGuardado
+  // §486: las casillas de prueba, plegadas en un botón (así el gráfico empieza más arriba); abiertas si ya hay algo cambiado al entrar.
+  const [probando, setProbando] = useState(() => casillasAbiertas ?? Object.keys(cambios).some(k => k !== 'intervalo'))
 
   const hayValor = (s) => valoresLista.some(v => v.simbolo === s)
   if (error) return <div data-senales="error" style={{ color: ROJO, padding: '12px 4px' }}>{error}</div>
@@ -556,7 +601,10 @@ export default function BuilderSenales({ def, valores, guardado = null, interval
             <option value="diario">diarias</option><option value="semanal">semanales</option>
           </select>
           {velasCambiadas && <span data-guardado style={{ fontSize: 12, color: C.cambioTexto }}>(guardado: {intervaloGuardado === 'semanal' ? 'semanales' : 'diarias'})</span>}</span>
-        {filasCampos.length > 0 && <span style={{ width: 1, height: 26, background: B.borde }}/>}
+        {filasCampos.length > 0 && <button type="button" data-probar-numeros aria-expanded={probando} onClick={() => setProbando(x => !x)} style={{ ...seg(probando), borderRadius: 6, ...(distintos.length ? { borderColor: C.cambioBorde } : {}) }}>Probar otros números {probando ? '▾' : '▸'}{distintos.length > 0 && <span style={{ color: C.cambioTexto }}> · {distintos.length} {distintos.length === 1 ? 'cambiado' : 'cambiados'}</span>}</button>}
+        {filasCampos.length > 0 && <Ayuda texto={AYUDA_CASILLAS} etiqueta="Casillas de prueba"/>}
+      </div>
+      {probando && filasCampos.length > 0 && <div data-casillas-prueba style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 8 }}>
         {filasCampos.map((x, k) => (
           <span key={k} data-casillas={x.nombre} title={x.nombre} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '3px 8px', border: `1px solid ${x.partes.some(y => typeof y === 'object' && distintos.includes(y)) ? C.cambioBorde : B.borde}`, borderRadius: 8, background: B.fondo, fontSize: 13, color: B.secundario, whiteSpace: 'nowrap' }}>
             <span style={{ color: B.titulo, fontWeight: 600 }}>{x.bloque}:</span>
@@ -565,9 +613,8 @@ export default function BuilderSenales({ def, valores, guardado = null, interval
               : <Casilla key={j} valor={valorCampo(prueba.def, prueba.valores, y.campo)} guardado={enGuardado(y.campo)} etiqueta={`${x.bloque} · ${y.etiqueta}`} onCambia={v => onCambios({ ...cambios, [y.clave]: v })}/>)}
           </span>
         ))}
-        {filasCampos.length > 0 && <Ayuda texto={AYUDA_CASILLAS} etiqueta="Casillas de prueba"/>}
-      </div>
-      <div style={{ ...S.apagado, marginTop: 6 }}>Las casillas son para probar: no cambian la estrategia hasta que pulses «Guardar», arriba. Al salir del paso 1 y volver a entrar, salen siempre los valores guardados.</div>
+        <div style={{ ...S.apagado, flexBasis: '100%' }}>Son para probar: no cambian la estrategia hasta que pulses «Guardar», arriba. Al salir del paso 1 y volver a entrar, salen siempre los valores guardados.</div>
+      </div>}
       {ensayo.aviso && !otras && !anios && <div data-aviso-ensayo style={{ color: AMARILLO, fontSize: 13, marginTop: 4 }}>{ensayo.aviso}</div>}
       {avisoFin && <div data-aviso-fecha-final={avisoFin.tipo} style={{ color: AMARILLO, fontSize: 13, marginTop: 4, display: 'flex', alignItems: 'center', gap: 6 }}>{avisoFin.texto}<Ayuda texto={avisoFin.ayuda} etiqueta={avisoFin.tipo === 'fechas' ? 'Fecha final elegida' : 'Faltan velas'}/></div>}
       {tocaPaso2(desde, hasta) && <div data-nota-paso2 style={{ color: AMARILLO, fontSize: 13, marginTop: 4 }}>{NOTA_PASO2}</div>}
@@ -604,13 +651,12 @@ export default function BuilderSenales({ def, valores, guardado = null, interval
                 <span style={{ display: 'inline-block', width: 14, height: 10, background: 'rgba(139,155,173,0.35)' }}/>filtro: no opero</Interruptor>
               : <span><span style={{ display: 'inline-block', width: 14, height: 10, background: 'rgba(139,155,173,0.35)', marginRight: 4 }}/>filtro: no opero</span>)}
             {r.franjas.length > 0 && <Interruptor clave="franjas" ocultos={ocultos} onCambia={cambiaVisto} que="las franjas de las condiciones y de las piezas (todas)"><span style={{ color: C.azulFranja }}>▬ franjas</span></Interruptor>}
-            {r.osciladores.map(o => <Interruptor key={o.nombre} clave={`osc:${o.nombre}`} ocultos={ocultos} onCambia={cambiaVisto} que={`el panel de ${o.nombre}`}><span style={{ color: AZUL }}>▭ {o.nombre}</span></Interruptor>)}
             <Ayuda texto={AYUDA} etiqueta="Señales en el gráfico"/>
             <strong data-cuenta style={{ marginLeft: 'auto' }}>En este periodo: {r.compras.length} {r.compras.length === 1 ? 'compra' : 'compras'} · {r.ventas.length} {r.ventas.length === 1 ? 'venta' : 'ventas'}</strong>
           </div>
           {r.avisos.map((a, k) => <div key={k} data-aviso-senales style={{ color: AMARILLO, fontSize: 13 }}>{a}</div>)}
           {imposibles.map((x, k) => <div key={`imp${k}`} data-aviso-combinacion={x.nivel} style={{ color: AMARILLO, fontSize: 13 }}>⚠ {x.texto}</div>)}
-          <Graficos r={r} ocultos={ocultos} llaveZoom={`${simbolo}|${desde}|${hasta}|${intervalo}`}/>
+          <Graficos r={r} ocultos={ocultos} llaveZoom={`${simbolo}|${desde}|${hasta}|${intervalo}`} alPlegar={cambiaVisto}/>
           <div style={{ ...S.apagado, marginTop: 4 }}>De {fechaCorta(r.velas[0].date)} a {fechaCorta(r.velas[r.velas.length - 1].date)} · {r.velas.length} velas · {simbolo}{r.franjas.length ? ' · debajo de las velas, una franja por condición y por pieza (pintado = se cumple), con su nombre encima' : ''} · gráfico: <a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer" style={{ color: B.apagado }}>TradingView Lightweight Charts™</a></div>
         </section>}
       </div>
