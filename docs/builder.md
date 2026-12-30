@@ -5539,3 +5539,7 @@ Pedido por Sergi (punto 7, boceto del 30/12). Ninguna cifra cambia.
   fechas, la cruz en todos a la vez, y las casillas de números plegadas en «Probar otros números».
 - lib/condiciones/indicadores.js: `mediaVolumenPrevia` y `volatilidadAnualizada`; la condición y el dibujo usan la misma cuenta.
 - Pruebas: indicadores-paneles.js (cada línea dibujada, contra lo que decide la condición en cada vela).
+
+## §487 · Screener: filtros técnicos «diarios», tu estrategia en una fila y aviso en Charts
+
+Pedido por Sergi (punto 7, boceto del 30/12). Solo textos y sitio: los mismos valores pasan los mismos filtros. Ver docs/screener.md.

@@ -445,32 +445,29 @@ export default function ScreenerPanel({ onAvisarVista = null, tema = 'oscuro', g
         <span style={{ textAlign: 'right', color: B.secundario, lineHeight: 1.15 }}>{f.nombre}</span>
         <select data-opcion={f.id} disabled style={desplegable}><option>Cualquiera</option></select><span/></div>)
     const cuenta = <span data-cuenta={f.id} title={on && n ? `${AYUDAS.cuenta[1]} Ejemplo: ${AYUDAS.cuenta[2]}` : undefined} style={{ textAlign: 'right', color: ROJO, fontSize: 12, fontWeight: 700 }}>{on && n ? '−' + n : ''}</span>
-    if (f.conEstrategia) return [
-      <div key={f.id} data-filtro={f.id} style={celdaRejilla}>
-        <span style={{ textAlign: 'right' }}>{nombreFiltro(f, on, 'Da señal de compra con')}</span>
+    // §487: el filtro de tu estrategia, en UNA fila propia debajo de la rejilla; «en las últimas» y «con velas», solo con una elegida.
+    if (f.conEstrategia) return (
+      <div key={f.id} data-filtro={f.id} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <b style={{ color: B.secundario, fontSize: 12, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Tus estrategias</b>
+        {nombreFiltro(f, on, 'Da señal de compra con')}
         {estSenales.length
           ? <span data-estrategia-senal title={estSenal ? estSenal.name : 'Escribe para buscar; vacía (✕) = cualquiera (el filtro se apaga)'}>
               <BuscadorEstrategia grupos={[{ titulo: '', estrategias: estSenales }]} texto={textoSenal} placeholder="Cualquiera"
                 onTexto={t => { setTextoSenal(t); if (!t && on) cambiaFiltro(f.id, { on: false }) }} elegida={on ? c.estrategia : null}
-                onElige={x => cambiaFiltro(f.id, { on: true, estrategia: String(x.id), velas: null })} etiqueta="Da señal de compra con" dato="estrategia-senal" style={{ width: 148 }}/></span>
+                onElige={x => cambiaFiltro(f.id, { on: true, estrategia: String(x.id), velas: null })} etiqueta="Da señal de compra con" dato="estrategia-senal" style={{ width: 260 }}/></span>
           : <span style={S.apagado} title="No tienes estrategias de tarjetas">(sin estrategias)</span>}
-        {cuenta}
-      </div>,
-      <div key={f.id + '-velas'} data-filtro={f.id + '-velas'} style={{ ...celdaRejilla, opacity: on ? 1 : 0.6 }}>
-        <span style={{ textAlign: 'right', color: on ? B.titulo : B.secundario }}>… en las últimas</span>
-        <select data-velas-senal value={opcionElegida(f, { ...c, on: true }) >= 0 ? String(opcionElegida(f, { ...c, on: true })) : 'tuya'} disabled={!on}
+        {on && c.estrategia != null && <span data-filtro={f.id + '-velas'} style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}>en las últimas
+        <select data-velas-senal value={opcionElegida(f, { ...c, on: true }) >= 0 ? String(opcionElegida(f, { ...c, on: true })) : 'tuya'} 
           onChange={e => { const o = opcionesDe(f)[Number(e.target.value)]; if (o) cambiaFiltro(f.id, { valor: o.valor }) }} style={desplegable}>
           {opcionesDe(f).map((o, k) => <option key={k} value={String(k)}>{o.texto}</option>)}
           {opcionElegida(f, { ...c, on: true }) < 0 && <option value="tuya">{textoCondicion(f, f.op, c.valor)}</option>}
-        </select>
-        <span/>
-      </div>,
-      <div key={f.id + '-con-velas'} data-filtro={f.id + '-con-velas'} style={{ ...celdaRejilla, opacity: on && estSenal ? 1 : 0.6 }}>
-        <span style={{ textAlign: 'right', color: on ? B.titulo : B.secundario }} title="★ = las velas por defecto de la estrategia; en ámbar, otras. Con semanales, solo semanas ya cerradas.">… con velas</span>
-        <span style={{ gridColumn: '2 / 4', pointerEvents: on && estSenal ? 'auto' : 'none' }}>
-          <FilaVelas mini valor={velasSen} porDefecto={estSenal ? velasPorDefecto(estSenal) : null} nombre={estSenal?.name || ''} data="velas-filtro-senal"
-            onCambia={k => cambiaFiltro(f.id, { velas: k === velasSenal(estSenal) ? null : k })}/></span>
-      </div>]
+        </select></span>}
+        {on && estSenal && <span data-filtro={f.id + '-con-velas'} style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}>
+        <span title="★ = las velas por defecto de la estrategia; en ámbar, otras. Con semanales, solo semanas ya cerradas.">con velas</span>
+          <FilaVelas mini valor={velasSen} porDefecto={velasPorDefecto(estSenal)} nombre={estSenal.name || ''} data="velas-filtro-senal"
+            onCambia={k => cambiaFiltro(f.id, { velas: k === velasSenal(estSenal) ? null : k })}/></span>}
+        {cuenta}
+      </div>)
     const celda = (
       <div key={f.id} data-filtro={f.id} style={celdaRejilla}>
         <span style={{ textAlign: 'right', lineHeight: 1.15 }}>{nombreFiltro(f, on, f.nombre)}{f.fuente?.startsWith('Yahoo') && <Fuente f={f.fuente}/>}</span>
@@ -499,7 +496,7 @@ export default function ScreenerPanel({ onAvisarVista = null, tema = 'oscuro', g
   // La rejilla: 5 columnas, todas las casillas iguales, que se rellenan columna a columna en el orden del catálogo (así los de un
   // mismo grupo quedan juntos).
   const rejilla = (pisos) => {
-    const celdas = FILTROS.filter(f => pisos.includes(f.piso)).flatMap(f => [].concat(celdaFiltro(f)))
+    const celdas = FILTROS.filter(f => pisos.includes(f.piso) && !f.conEstrategia).flatMap(f => [].concat(celdaFiltro(f)))
     const filas = Math.max(1, Math.ceil(celdas.length / 5))
     return <div data-rejilla style={{ display: 'grid', gridAutoFlow: 'column', gridTemplateRows: `repeat(${filas}, auto)`, gridAutoColumns: 'minmax(0, 1fr)', columnGap: 16, rowGap: 4, padding: '4px 0' }}>{celdas}</div>
   }
@@ -624,8 +621,9 @@ export default function ScreenerPanel({ onAvisarVista = null, tema = 'oscuro', g
         ) : (
           <div data-panel-filtros style={{ padding: '6px 10px 10px', fontSize: 13 }}>
             {(piso === 'U' || piso === 'todos') && universoYSectores}
+            {(piso === 'T' || piso === 'todos') && <div data-tecnico-diarias style={{ color: B.secundario, margin: '2px 0' }}><b>{piso === 'T' ? 'Técnico' : 'Los filtros técnicos'}</b> · con velas diarias, al cierre del {fechaCorta(fechaPrecios)}. Un valor sin precios no pasa un filtro encendido.</div>}
             {piso !== 'U' && rejilla(piso === 'todos' ? ['F', 'T'] : [piso])}
-            {(piso === 'T' || piso === 'todos') && <div style={{ ...S.apagado, marginTop: 6 }}>Con velas diarias, cierre del {fechaCorta(fechaPrecios)} (piso Técnico). Un valor sin precios no pasa un filtro encendido.</div>}
+            {(piso === 'T' || piso === 'todos') && <div data-fila-estrategia style={{ borderTop: `1px solid ${B.borde}`, marginTop: 4, paddingTop: 8 }}>{FILTROS.filter(f => f.conEstrategia).map(celdaFiltro)}</div>}
             {(piso === 'T' || piso === 'todos') && conSenal?.on && <div style={{ ...S.apagado, marginTop: 4 }}>
               {conSenal.estrategia != null && !estSenal && estSenales.length > 0 && <span data-senal-sin style={{ color: AMARILLO }}>⚠ La estrategia de «Da señal de compra» ya no está: elige otra. </span>}
               {conSenal.estrategia == null && estSenales.length > 0 && <span data-senal-elige>«Da señal de compra»: sin estrategia elegida, el filtro no quita nada. </span>}
@@ -675,6 +673,7 @@ export default function ScreenerPanel({ onAvisarVista = null, tema = 'oscuro', g
                   <input type="checkbox" data-charts-casilla={k} checked={!!ch[k]} onChange={e => ponCharts({ [k]: e.target.checked })}/><span style={{ color: col }}>{tx}</span></label>))}
               <button data-abrir-columnas onClick={() => setMenuCols(x => !x)} title="Elegir qué cifras salen debajo de cada gráfico" style={{ ...S.boton, padding: '3px 10px', fontSize: 13 }}>⚙ Cifras ({cifrasCharts.length})</button>
               <AyudaFiltro a={AYUDA_CHARTS}/>
+              {ch.marco !== 'diario' && <span data-charts-diarias style={{ flexBasis: '100%', color: AMARILLO }}>Ves velas {ch.marco === 'mensual' ? 'mensuales' : 'semanales'}, pero las EMA 200, 50 y 20 son de días: las mismas que usan los filtros.</span>}
               {menuCols && menuGrupos(cifrasCharts, ponCifras, 'Debajo de cada gráfico, en este orden', 'Las de los filtros encendidos (y vuelven a cambiar al encender o apagar un filtro)')}
             </> : resultados === 'oportunidades' ? <>
               <span style={{ color: B.secundario }}>{Object.values(SETUPS).join(' · ')}</span>

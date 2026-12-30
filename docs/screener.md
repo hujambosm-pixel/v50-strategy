@@ -515,3 +515,10 @@ Aplicado con el OK de Sergi tras ver el antes y el después. El lector prefería
 - **Cifra mal declarada** (IONQ 2022: 1.235 M$ entre 2 y 22): si pasa de 10 veces las dos de al lado, vale la de antes.
 - **Efecto medido:** cambian las ventas de 75 empresas; las 6 vistas de Sergi dan hoy las mismas empresas. En las fotos semanales solo cambia «Crecer a buen precio» (ventas a 5 años): media 44,5 → 44,3 empresas.
 - Comprobación: `screener.js`.
+
+## Filtros técnicos «diarios», la fila de tu estrategia y el aviso de Charts (docs/builder.md §487)
+
+- Los nombres dicen que son diarios: «Precio frente a la EMA 200 diaria» (y 50, 20) y «Volumen de hoy frente a lo normal (diario)» (en las columnas sigue
+  «Volumen relativo»). Encima de la rejilla: «Técnico · con velas diarias, al cierre del…».
+- El filtro «Da señal de compra con» va en una fila propia, debajo de la rejilla. «En las últimas» y «con velas» solo salen con una estrategia elegida.
+- Charts semanal o mensual avisa: las EMA que se ven son de días, las mismas que usan los filtros.

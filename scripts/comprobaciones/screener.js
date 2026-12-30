@@ -204,7 +204,7 @@ const cerca = (a, b, tol = 1e-9) => a != null && b != null && Math.abs(a - b) <=
   hp = monta({ busca: 'SALUD', verNo: true })
   ok(hp.includes('data-fila="BBB"') && !hp.includes('data-fila="AAA"'), 'buscar por sector sin distinguir mayúsculas')
   hp = monta({ piso: 'T' })
-  ok(hp.includes('Con velas diarias, cierre del') && hp.includes('data-opcion="ema200"') && !/data-opcion="ema200"[^>]*disabled/.test(hp) && hp.includes('data-filtro="senal"') && /data-opcion="nivel"[^>]*disabled/.test(hp), 'pestaña Técnico: EMA 200 y «Da señal de compra…» se pueden encender; los niveles aún no')
+  ok(hp.replace(/<!-- -->/g, '').includes('</b> · con velas diarias, al cierre del') && hp.includes('Precio frente a la EMA 200 diaria') && !hp.includes('data-velas-senal') && !hp.includes('data-filtro="senal-con-velas"') && hp.includes('data-opcion="ema200"') && !/data-opcion="ema200"[^>]*disabled/.test(hp) && hp.includes('data-filtro="senal"') && /data-opcion="nivel"[^>]*disabled/.test(hp), 'pestaña Técnico: EMA 200 y «Da señal de compra…» se pueden encender; los niveles aún no; dice «diarias» y, sin estrategia elegida, no salen «en las últimas» ni «con velas»')
   hp = renderToString(React.createElement(P, {}))
   ok(hp.includes('Cargando las empresas…'), 'sin datos: «Cargando las empresas…»')
 
