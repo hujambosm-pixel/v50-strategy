@@ -44,6 +44,7 @@ export default function NormasPesos({ b, n, onCambia, valores = [], estrategias 
   // El catálogo abierto: { k, j } (añade o completa la condición j de la pieza 1 de la regla k; j = null: una condición nueva al final)
   // o { k, acaba: true } (la condición de «Cuándo acaba»).
   const [ventana, setVentana] = useState(inicial?.ventana || null)
+  const [menuRegla, setMenuRegla] = useState(false)   // §492: menú propio y opaco (el del navegador se transparentaba)
   const [buscar, setBuscar] = useState(inicial?.buscar || '')
   const [otro, setOtro] = useState(null)   // 'clave:fila' de la fila que está eligiendo «Otro símbolo…»
   // §322: las opciones finas de cada condición, de cada regla y de «Cuándo acaba», plegadas tras «⚙ más opciones» (Sergi, 05/12).
@@ -394,12 +395,8 @@ export default function NormasPesos({ b, n, onCambia, valores = [], estrategias 
       })}
       <div style={linea}>
         {/* §338: «+ Añadir regla ▾» pregunta primero qué la pone en marcha; la regla nace con esa condición (la del catálogo abre el catálogo). */}
-        <select data-anadir-norma disabled={ns.length >= MAX_NORMAS} aria-label="Añadir una regla: qué la pone en marcha" value="" title={ns.length >= MAX_NORMAS ? `Como mucho ${MAX_NORMAS} reglas` : 'Una regla nueva, debajo de las que ya hay'}
-          onChange={e => { const v = e.target.value; if (!v) return; pon([...ns, normaNueva(b, v, estrategias)], ns.length); if (v === 'filas') setVentana({ k: ns.length, j: null }) }}
-          style={{ ...S.boton, padding: '4px 10px', fontSize: 13, width: 'auto' }}>
-          <option value="">{ns.length >= MAX_NORMAS ? `Como mucho ${MAX_NORMAS} reglas` : '+ Añadir regla ▾'}</option>
-          <optgroup label="¿Qué pone en marcha la regla?">{CLASES_COND.lista.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</optgroup>
-        </select>
+        <button type="button" data-boton="anadir-norma" aria-expanded={menuRegla} disabled={ns.length >= MAX_NORMAS} title={ns.length >= MAX_NORMAS ? `Como mucho ${MAX_NORMAS} reglas` : 'Una regla nueva, debajo de las que ya hay'}
+          onClick={() => setMenuRegla(x => !x)} style={{ ...S.boton, padding: '6px 12px', fontSize: 13 }}>{ns.length >= MAX_NORMAS ? `Como mucho ${MAX_NORMAS} reglas` : `＋ Añadir regla ${menuRegla ? '▴' : '▾'}`}</button>
         {onEjemplo && <>
           <select data-ejemplo-normas style={{ ...mini, fontSize: 13 }} aria-label="Cargar un ejemplo" value="" onChange={e => { const x = EJEMPLOS_NORMAS.find(z => z.id === e.target.value); if (x) onEjemplo(x) }}>
             <option value="">Cargar un ejemplo…</option>{EJEMPLOS_NORMAS.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}
@@ -407,6 +404,13 @@ export default function NormasPesos({ b, n, onCambia, valores = [], estrategias 
           <Ayuda texto={AYUDA_NORMAS.ejemplos} etiqueta="Cargar un ejemplo"/>
         </>}
       </div>
+      {menuRegla && ns.length < MAX_NORMAS && <div data-menu-regla role="menu" aria-label="Añadir una regla: qué la pone en marcha" onKeyDown={e => { if (e.key === 'Escape') setMenuRegla(false) }}
+        style={{ background: B.tarjeta, border: `1px solid ${B.borde}`, borderRadius: B.radioBoton, padding: 6 }}>
+        <div style={{ color: B.titulo, fontWeight: 600, fontSize: 13, padding: '2px 8px 4px' }}>¿Qué pone en marcha la regla?</div>
+        {CLASES_COND.lista.map(([v, t]) => <button key={v} type="button" role="menuitem" data-clase-regla={v}
+          onClick={() => { setMenuRegla(false); pon([...ns, normaNueva(b, v, estrategias)], ns.length); if (v === 'filas') setVentana({ k: ns.length, j: null }) }}
+          style={{ display: 'block', width: '100%', textAlign: 'left', padding: '5px 8px', background: 'transparent', border: 'none', borderRadius: 4, cursor: 'pointer', fontFamily: B.letra, fontSize: 13, color: B.texto }}>{t}</button>)}
+      </div>}
       {errores.length > 0 && <div data-errores-normas style={{ color: ROJO, fontSize: 13 }}>{errores.map((e, k) => <div key={k}>✕ {e}</div>)}</div>}
 
       {ventana && (

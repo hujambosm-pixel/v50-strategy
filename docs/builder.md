@@ -5612,3 +5612,7 @@ Código: lib/planes/normas.js (`validaVolatilidad`, `pesosVolatilidad`, `multipl
 Los planes guardados no cambian. Prueba: scripts/comprobaciones/plan-volatilidad.js (a mano). Contraste con cuenta aparte (QQQ 60 y oro 40, objetivo 25 %, 21 velas, cada mes, margen
 0,5; sin impuestos, 0,1 %): mismos días y multiplicadores; en 12 cálculos difiere entre 0,01 y 1,7 % (el mayor, por dos fechas con el cambio justo en el margen: 0,5005 y 0,5002).
 Con impuestos, 2016–25: tope ×3 60.381 € (19,7/−29,9); ×2 53.715 € (18,3/−31,1); ×1,5 47.584 € (16,9/−28,1); ×1 37.544 € (14,2/−26,5).
+
+## §492 · «Añadir regla»: menú propio y opaco
+
+El desplegable del navegador se transparentaba sobre lo de debajo (captura de Sergi, 31/12). Ahora es un botón que abre su lista dentro de la tarjeta, como «＋ Añadir» de la cartera. Mismas opciones y mismo resultado; ninguna cifra cambia. Código: components/NormasPesos.js (`data-menu-regla`).

@@ -108,7 +108,7 @@ const FOTO = { id: 'x', name: 'Cruce de medias 50/200', definition: EMA, params:
     const porEtiqueta = (z, re) => z.todos(n => re.test(n.getAttribute('aria-label') || ''))[0]
     ok(!!s3() && /Reglas de la cartera/.test(s3().textContent) && /Sin reglas/.test(s3().textContent) && s3().conAtributo('data-ejemplo-normas').length === 1, '§335: «Reglas de la cartera»: sin reglas, con «+ Añadir regla» y «Cargar un ejemplo…»')
     // §338: «+ Añadir regla ▾» pregunta qué la pone en marcha: «Cae un % desde su máximo»; «Qué hace» en blanco, no se calcula y lo dice.
-    D.escribe(bq().conAtributo('data-anadir-norma')[0], 'caida'); await hasta(() => m.raiz.conAtributo('data-errores-plan').length > 0)
+    D.pulsa(bq().conAtributo('data-boton', 'anadir-norma')[0]); await hasta(() => bq().conAtributo('data-menu-regla').length === 1); D.pulsa(bq().conAtributo('data-clase-regla', 'caida')[0]); await hasta(() => m.raiz.conAtributo('data-errores-plan').length > 0)
     { const tx = m.raiz.conAtributo('data-errores-plan')[0]?.textContent || ''
       ok(bq().conAtributo('data-norma').length === 1 && /falta elegir qué hace/.test(tx) && !/falta elegir la condición/.test(tx) && !pieza()?.normas?.length, `§338: la regla nace con su condición y «Qué hace» en blanco; no se calcula y lo dice («${tx}»)`) }
     // «Qué hace»: lo elige él (pasar a unos pesos).
