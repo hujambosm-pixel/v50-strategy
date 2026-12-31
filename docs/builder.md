@@ -5616,3 +5616,7 @@ Con impuestos, 2016–25: tope ×3 60.381 € (19,7/−29,9); ×2 53.715 € (18
 ## §492 · «Añadir regla»: menú propio y opaco
 
 El desplegable del navegador se transparentaba sobre lo de debajo (captura de Sergi, 31/12). Ahora es un botón que abre su lista dentro de la tarjeta, como «＋ Añadir» de la cartera. Mismas opciones y mismo resultado; ninguna cifra cambia. Código: components/NormasPesos.js (`data-menu-regla`).
+
+## §493 · Fuera el botón «Apalancamiento ×2 / ×3» de los planes
+
+Sergi (31/12): todo es al contado; el único apalancamiento es el que ya lleva dentro el ETF (TQQQ). Ningún plan guardado lo usaba y ninguna cifra cambia. El motor sigue entendiendo `apalancamiento` (1, 2, 3) para que la huella de los planes guardados no cambie. Volver atrás: el bloque `data-apalancamiento-pieza` de components/CarteraPlan.js.

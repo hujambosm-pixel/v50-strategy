@@ -13,7 +13,7 @@
 //   inicial (para las pruebas de montaje): { abiertas: [id…], valores: [id…], menu, otroEspera: [id…], pideEjemplo }.
 //   §335 (ya en la pantalla del plan): vistas ([{ id, nombre }] del screener: «Vista del screener» como valores, §275), periodo ({ desde,
 //   hasta }: cuántos valores pasan la vista en él), onAbrirEstrategia(pieza) («Abrir la estrategia ›»), pieEstrategias (al pie del selector
-//   de estrategias) y asiSeLee (false: «Así se lee» va en la columna derecha del plan). El apalancamiento, con una sola pieza de un valor.
+//   de estrategias) y asiSeLee (false: «Así se lee» va en la columna derecha del plan). Sin apalancamiento (§493): solo el que lleve dentro el propio ETF.
 import { useState } from 'react'
 import { B, C, S } from '../lib/builder/estilo'
 import Ayuda from './BuilderAyuda'
@@ -210,10 +210,6 @@ export default function CarteraPlan({ c, onCambia, capital = 0, conAportaciones 
             <Etiqueta texto="Si llega una aportación con la operación abierta" ayuda={AYUDA_PLAN.dentro}/>
             <Segmentos etiquetaGrupo={`Si llega una aportación con la operación abierta (pieza ${k + 1})`} valor={p.aportacionDentro || 'espera'} onCambia={v => pon(p.id, { aportacionDentro: v })}
               opciones={[['espera', 'Espera hasta la siguiente compra'], ['compra', 'Compra más acción']]}/>
-          </div>}
-          {ps.length === 1 && p.donde !== 'lista' && <div data-apalancamiento-pieza>
-            <Etiqueta texto="Apalancamiento" ayuda={AYUDA_PLAN.apalancamiento}/>
-            <Segmentos etiquetaGrupo="Apalancamiento" valor={p.apalancamiento || 1} onCambia={v => pon(p.id, { apalancamiento: v })} opciones={[[1, 'No'], [2, '×2'], [3, '×3']]}/>
           </div>}
         </div>}
       </div>
