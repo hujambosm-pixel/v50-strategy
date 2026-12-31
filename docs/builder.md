@@ -5589,3 +5589,26 @@ plan»), y con más de 4 estrategias no calculaba.
 - **Pantalla:** con un valor «-USD» o «-EUR», la pieza dice «Lo que opere en fin de semana sale el lunes, a su precio real».
 
 Prueba: scripts/comprobaciones/plan-fin-de-semana.js (a mano; con y sin reglas; cinco estrategias iguales = una).
+
+## §491 · Reglas de un plan: «Ajustar según la volatilidad», y «cada día» y «cada semana»
+
+Pedido por Sergi (31/12): la volatilidad objetivo, pero como pieza GENERAL («quiero una app que valga para todos los escenarios»). Boceto: bocetos/volatilidad-objetivo.html.
+Ningún número ni símbolo viene puesto por la app: la regla nace con el primer activo de la cartera, el objetivo vacío y sin apalancado.
+
+- **Qué hace.** Multiplicador = objetivo ÷ volatilidad anualizada (la cuenta de la condición de §339: desviación muestral de los N últimos retornos × √252), con un TOPE. Hasta ×1,
+  esa parte de la cartera va a los activos normales y lo demás a «lo que sobra»; por encima de ×1, (multiplicador − 1) ÷ (veces − 1) va al apalancado. El resto de la
+  cartera vuelve a sus pesos de partida. Ej., 10.000 €, 60 % ajustado, objetivo 25 %: volatilidad 20 % → ×1,25 → 5.250 € normal, 750 € apalancado ×3, 4.000 € el resto; 40 % →
+  ×0,63 → 3.750 €, 2.250 € sobran.
+- **Se elige:** el %, el objetivo, qué símbolo se mide y con cuántas velas, uno o varios activos normales con su %, con o sin apalancado (y por cuánto multiplica), el tope, a dónde
+  va lo que sobra, y el margen («solo si el multiplicador se aparta más de…», con «y siempre al empezar el año»). Se une a cualquier condición y a «Vuelve cuando…»: mientras
+  la regla está en curso, sigue ajustando.
+- **Primer día.** Con un calendario en la señal, se aplica ya al comprar el primer día, con la volatilidad del cierre anterior, si lo demás que pide se cumplía.
+- **Aportaciones:** «según los pesos de partida» usa los últimos que puso la volatilidad.
+- **Calendario:** las reglas admiten «cada día» (se arma todos los días en que se cumple lo demás) y «empieza una semana nueva».
+- **Límites.** Ajusta activos, no estrategias (una estrategia decide cuándo vende). En valores que cotizan los 7 días (Bitcoin), × √252 mide un 17 % menos que × √365.
+- **Se ve** en «Cuándo actuó cada regla» («Volatilidad 20 % → multiplicador ×1,25») y, en los gráficos, la volatilidad con la línea del objetivo.
+
+Código: lib/planes/normas.js (`validaVolatilidad`, `pesosVolatilidad`, `multiplicadorAhora`), lib/planes/plan.js (`prepNormas`, `decideNormas`), components/NormasPesos.js (`volEd`).
+Los planes guardados no cambian. Prueba: scripts/comprobaciones/plan-volatilidad.js (a mano). Contraste con cuenta aparte (QQQ 60 y oro 40, objetivo 25 %, 21 velas, cada mes, margen
+0,5; sin impuestos, 0,1 %): mismos días y multiplicadores; en 12 cálculos difiere entre 0,01 y 1,7 % (el mayor, por dos fechas con el cambio justo en el margen: 0,5005 y 0,5002).
+Con impuestos, 2016–25: tope ×3 60.381 € (19,7/−29,9); ×2 53.715 € (18,3/−31,1); ×1,5 47.584 € (16,9/−28,1); ×1 37.544 € (14,2/−26,5).
