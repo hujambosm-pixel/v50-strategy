@@ -28,6 +28,9 @@ function taxTooltipLines(taxByDate, timeKey, color) {
   return out
 }
 
+// §498: en la etiqueta que sale al pasar el ratón, las curvas de más a menos dinero ese día, como se ven en el gráfico.
+export const deMasAMenos = (curvas, param) => { const v = (c) => param.seriesData.get(c.s)?.value ?? -Infinity; return [...curvas].sort((a, b) => v(b) - v(a)) }
+
 export function MultiCartChart({simpleCurve,compoundCurve,bhCurve,sp500BHCurve,capitalIni,
   maxDDSimple,maxDDSimpleDate,maxDDCompound,maxDDCompoundDate,maxDDBH,maxDDBHDate,
   maxDDSP500,maxDDSP500Date,
@@ -86,7 +89,7 @@ export function MultiCartChart({simpleCurve,compoundCurve,bhCurve,sp500BHCurve,c
         if(!param.point||!param.seriesData?.size){_tip.style.display='none';return}
         const lines=[]
         const _tk=afterTax?normalizeTime(param.time):''
-        _seriesEntries.forEach(({s,color,name,taxByDate})=>{const d=param.seriesData.get(s);if(d?.value!=null){lines.push(`<span style="color:${color}">${name}: ${Math.round(d.value).toLocaleString('es-ES')}€</span>`);if(_tk)lines.push(...taxTooltipLines(taxByDate,_tk,color))}})
+        deMasAMenos(_seriesEntries,param).forEach(({s,color,name,taxByDate})=>{const d=param.seriesData.get(s);if(d?.value!=null){lines.push(`<span style="color:${color}">${name}: ${Math.round(d.value).toLocaleString('es-ES')}€</span>`);if(_tk)lines.push(...taxTooltipLines(taxByDate,_tk,color))}})
         if(!lines.length){_tip.style.display='none';return}
         _tip.innerHTML=THtml(lines.join('<br>'));_tip.style.display='block'
         const _cw=ref.current.offsetWidth,_tw=_tip.offsetWidth||160,_goLeft=param.point.x+_tw+20>_cw
@@ -339,7 +342,7 @@ export function StratCompareChart({curves,capitalIni,showMaxDD=true,chartHeight=
         if(!param.point||!param.seriesData?.size){_tip.style.display='none';return}
         const lines=[]
         const _tk=afterTax?normalizeTime(param.time):''
-        _seriesEntries.forEach(({s,color,name,taxByDate})=>{const d=param.seriesData.get(s);if(d?.value!=null){lines.push(`<span style="color:${color}">${name}: ${esPct?d.value.toFixed(1)+'%':Math.round(d.value).toLocaleString('es-ES')+'€'}</span>`);if(_tk)lines.push(...taxTooltipLines(taxByDate,_tk,color))}})
+        deMasAMenos(_seriesEntries,param).forEach(({s,color,name,taxByDate})=>{const d=param.seriesData.get(s);if(d?.value!=null){lines.push(`<span style="color:${color}">${name}: ${esPct?d.value.toFixed(1)+'%':Math.round(d.value).toLocaleString('es-ES')+'€'}</span>`);if(_tk)lines.push(...taxTooltipLines(taxByDate,_tk,color))}})
         if(!lines.length){_tip.style.display='none';return}
         _tip.innerHTML=THtml(lines.join('<br>'));_tip.style.display='block'
         const _cw=ref.current.offsetWidth,_tw=_tip.offsetWidth||160,_goLeft=param.point.x+_tw+20>_cw

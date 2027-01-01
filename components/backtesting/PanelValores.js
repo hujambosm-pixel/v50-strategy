@@ -3,7 +3,9 @@
 // S&P 500). Antes eran un desplegable «Valores», otro «＋ Lista» y la lista de casillas de la barra (§442, §495).
 //   · Una lista tuya marca o quita todos sus valores (– = solo algunos); se pueden sumar varias y valores sueltos.
 //   · Las que cambian con el tiempo van solas: al marcar una lista o un valor se deja de usar. Su × vuelve a lo que había marcado.
-// Debajo del botón, los avisos de siempre del universo (PanelUniverso). Los planes siguen con SelectorValores.js.
+// Debajo del botón, los avisos de siempre del universo (PanelUniverso).
+// También en los PLANES (§498, CarteraPlan.js): plano = sin márgenes y sin su «?»; onElige({ universo, simbolos }) recibe cada cambio ENTERO
+// (allí universo y valores son del mismo plan: dos cambios seguidos se pisarían); conAvisos = false si los avisos ya los pone quien lo usa.
 import { useMemo, useState } from 'react'
 import PanelUniverso, { opcionesUniverso } from './PanelUniverso'
 import { filtraOpciones } from '../BarraGrafico'
@@ -43,7 +45,7 @@ En las vistas y en los índices, lo comprado sigue hasta que lo vende la estrate
 
 const MAX_ETIQUETAS = 12
 
-export default function PanelValores({ mcOnlyFavs, mcSearch, mcSelected, mcUniverso, mcUniversoDatos, setMcOnlyFavs, setMcSearch, setMcSelected, setMcUniverso, setMcUniversoDatos, watchlist, wlLists, vistas = [], estado = null }) {
+export default function PanelValores({ mcOnlyFavs, mcSearch, mcSelected, mcUniverso, mcUniversoDatos, setMcOnlyFavs, setMcSearch, setMcSelected, setMcUniverso, setMcUniversoDatos, watchlist, wlLists, vistas = [], estado = null, plano = false, conAvisos = true, onElige = null }) {
   const [arriba, setArriba] = useState([])        // los que estaban marcados al abrir: salen primero (y no saltan de sitio al marcar)
   const manual = mcUniverso === 'manual', q = mcSearch || '', marcados = useMemo(() => new Set(manual ? mcSelected : []), [manual, mcSelected])
   const alAbrir = () => { setMcSearch(''); setMcOnlyFavs(false); setArriba(manual ? mcSelected : []) }
@@ -62,16 +64,16 @@ export default function PanelValores({ mcOnlyFavs, mcSearch, mcSelected, mcUnive
   }, [todos, q, mcOnlyFavs, arriba])
   const verCambian = mcOnlyFavs ? [] : filtraOpciones(opcionesCambian(vistas), q)
 
+  const cambia = (x) => { if (onElige) return onElige(x); if (x.universo !== mcUniverso) setMcUniverso(x.universo); if (x.simbolos) setMcSelected(x.simbolos) }
   // Marcar: con una vista o un índice puestos, se deja de usar y se empieza solo con lo que se marca.
   const pon = (simbolos, quita) => {
     const base = manual ? mcSelected : [], s = new Set(simbolos)
-    if (!manual) setMcUniverso('manual')
-    setMcSelected(quita ? base.filter(x => !s.has(x)) : [...base, ...simbolos.filter(x => !marcados.has(x))])
+    cambia({ universo: 'manual', simbolos: quita ? base.filter(x => !s.has(x)) : [...base, ...simbolos.filter(x => !marcados.has(x))] })
   }
   const pulsaValor = (v) => pon([v.simbolo], marcados.has(v.simbolo))
   const estadoLista = (l) => { const n = l.valores.filter(s => marcados.has(s)).length; return { n, estado: n === l.valores.length ? 'si' : n ? 'medio' : null } }
   const pulsaLista = (l) => pon(l.valores, estadoLista(l).estado === 'si')
-  const pulsaCambia = (o) => setMcUniverso(o.valor === mcUniverso ? 'manual' : o.valor)
+  const pulsaCambia = (o) => cambia({ universo: o.valor === mcUniverso ? 'manual' : o.valor })
   const primera = () => { if (verListas[0]) pulsaLista(verListas[0]); else if (verCambian[0]) pulsaCambia(verCambian[0]); else if (verValores[0]) pulsaValor(verValores[0]) }
 
   const texto = textoElegidos({ universo: mcUniverso, marcados: mcSelected, watchlist, wlLists, vistas }), hay = !manual || mcSelected.length > 0
@@ -80,11 +82,11 @@ export default function PanelValores({ mcOnlyFavs, mcSearch, mcSelected, mcUnive
   for (const o of verCambian) { const u = grupos[grupos.length - 1]; if (u && u.g === o.grupo) u.os.push(o); else grupos.push({ g: o.grupo, os: [o] }) }
   return (<>
     <BotonElegir clave="valores" rotulo="Valores" cuantos={manual ? mcSelected.length : null} texto={texto} title={manual && mcSelected.length ? mcSelected.join(', ') : 'Elige listas, valores sueltos, una vista o un índice'}
-      ayuda={AYUDA} etiquetaAyuda="De dónde salen los valores" busca={q} setBusca={setMcSearch} pista="Busca una lista, un valor o una vista…" alAbrir={alAbrir} onIntro={primera}
+      plano={plano} ayuda={plano ? null : AYUDA} etiquetaAyuda="De dónde salen los valores" busca={q} setBusca={setMcSearch} pista="Busca una lista, un valor o una vista…" alAbrir={alAbrir} onIntro={primera}
       junto={<button type="button" data-solo-favoritos="" aria-pressed={!!mcOnlyFavs} onClick={() => setMcOnlyFavs(f => !f)} title={mcOnlyFavs ? 'Ver todos' : 'Ver solo tus favoritos'}
         style={{ flexShrink: 0, width: 32, borderRadius: 6, cursor: 'pointer', fontSize: 14, background: mcOnlyFavs ? 'rgba(255,209,102,0.15)' : 'transparent', border: `1px solid ${mcOnlyFavs ? '#ffd166' : '#3a3f4d'}`, color: mcOnlyFavs ? '#ffd166' : GRIS }}>★</button>}
       etiquetas={<>
-        {!manual ? etiqueta(mcUniverso, texto, () => setMcUniverso('manual'), mcSelected.length ? 'Dejar de usarla y volver a los valores que tenías marcados' : 'Dejar de usarla')
+        {!manual ? etiqueta(mcUniverso, texto, () => cambia({ universo: 'manual' }), mcSelected.length ? 'Dejar de usarla y volver a los valores que tenías marcados' : 'Dejar de usarla')
           : mcSelected.slice(0, MAX_ETIQUETAS).map(s => etiqueta(s, s, () => pon([s], true), `Quitar ${s}`))}
         {manual && mcSelected.length > MAX_ETIQUETAS && <span style={{ color: GRIS, fontSize: 12 }}>y {mcSelected.length - MAX_ETIQUETAS} más</span>}
         {!hay && <span style={{ color: GRIS, fontSize: 12.5 }}>Nada elegido todavía.</span>}</>}
@@ -92,7 +94,7 @@ export default function PanelValores({ mcOnlyFavs, mcSearch, mcSelected, mcUnive
         <span data-cuantos="" style={{ fontSize: 12, color: GRIS }}>{manual ? `${mcSelected.length} ${mcSelected.length === 1 ? 'elegido' : 'elegidos'}` : 'No se mezcla con valores sueltos'}</span>
         <span style={{ marginLeft: 'auto' }}/>
         {(q.trim() || mcOnlyFavs) && verValores.some(v => !marcados.has(v.simbolo)) && <button type="button" data-marca-vistos="" onClick={() => pon(verValores.map(v => v.simbolo), false)} style={{ ...sEnlace, color: 'var(--accent)' }}>Marcar los {verValores.length} que se ven</button>}
-        {hay && <button type="button" data-quita-todo="" onClick={() => { if (!manual) setMcUniverso('manual'); setMcSelected([]) }} style={{ ...sEnlace, color: '#ff8fa0' }}>Quitar todo</button>}</>}>
+        {hay && <button type="button" data-quita-todo="" onClick={() => cambia({ universo: 'manual', simbolos: [] })} style={{ ...sEnlace, color: '#ff8fa0' }}>Quitar todo</button>}</>}>
       {verListas.length > 0 && <div style={sGrupo}>Tus listas, tal como están hoy</div>}
       {verListas.map(l => { const { n, estado: e } = estadoLista(l), t = l.valores.length; return <FilaElegir key={l.nombre} data-fila-lista={l.nombre} estado={e} nombre={l.nombre} nota={e === 'medio' ? `${n} de ${t}` : `${t} ${t === 1 ? 'valor' : 'valores'}`} onClick={() => pulsaLista(l)}/> })}
       {grupos.map(({ g, os }) => <div key={g}><div style={sGrupo}>{g}</div>{os.map(o => <FilaElegir key={o.valor} data-fila-cambia={o.valor} redonda estado={o.valor === mcUniverso ? 'si' : null} nombre={o.texto} onClick={() => pulsaCambia(o)}/>)}</div>)}
@@ -101,6 +103,6 @@ export default function PanelValores({ mcOnlyFavs, mcSearch, mcSelected, mcUnive
       {verValores.map(v => <FilaElegir key={v.simbolo} data-fila-valor={v.simbolo} estado={marcados.has(v.simbolo) ? 'si' : null} nombre={v.simbolo} nota={v.nombre} fuerte estrella={v.fav} onClick={() => pulsaValor(v)}/>)}
       {!verListas.length && !verValores.length && !verCambian.length && <div style={{ color: GRIS, padding: '10px 4px' }}>{q.trim() ? `Nada con «${q}».` : 'Aún no tienes favoritos.'}</div>}
     </BotonElegir>
-    {!manual && <PanelUniverso {...{ mcUniverso, mcUniversoDatos, setMcUniverso, setMcUniversoDatos, estado }} soloAvisos/>}
+    {!manual && conAvisos && <PanelUniverso {...{ mcUniverso, mcUniversoDatos, setMcUniverso, setMcUniversoDatos, estado }} soloAvisos/>}
   </>)
 }

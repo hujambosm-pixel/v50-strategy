@@ -5650,3 +5650,13 @@ Pedido por Sergi el 01/01/2027. `components/backtesting/BotonElegir.js` es la pi
 - **Estrategias**: sale de su apartado plegable. Buscador sin acentos, lo elegido con el color de su curva y la casilla «◈ Multicartera» con dos o más (no cuenta como estrategia).
 
 Ninguna cifra cambia. Prueba: `scripts/comprobaciones/valores-unico.js` (`backtesting-panel.js` ya no compara PanelEstrategias con la versión anterior).
+
+## §498 · Planes: el botón «Valores» del Backtesting; y la etiqueta del gráfico, de más a menos
+
+Pedido por Sergi el 01/01/2027.
+
+- **Planes** (`components/CarteraPlan.js`): «Valores · dónde se aplica» usa `PanelValores` (el de Backtesting › Comparar, §496–497) con `plano`. `onElige({ universo, simbolos })` recibe cada cambio entero: el universo y los valores son del mismo plan y dos cambios seguidos se pisarían. Con una vista o un índice pasa a «Capital concentrado», como antes. `conAvisos` solo con los más volátiles o con más momentum; de las vistas y los índices ya avisa la pieza. Se retira `components/backtesting/SelectorValores.js` (nadie más lo usaba). Un plan guardado se abre y se calcula igual.
+- El aviso de un índice entero dice el suyo («Leyendo el S&P 500…», «Desde 2010»): antes siempre decía Nasdaq-100 y 2016.
+- **Etiqueta del gráfico** (`BacktestCharts.js`, `deMasAMenos`): las curvas salen de más a menos dinero en el día señalado, como se ven en el gráfico.
+
+Ninguna cifra cambia. Pruebas: `valores-unico.js`, `plan-lista.js`, `plan-vista.js`.

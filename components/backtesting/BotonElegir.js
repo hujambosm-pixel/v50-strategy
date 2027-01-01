@@ -34,8 +34,8 @@ export function EtiquetaElegido({ clave, texto, titulo, onQuita, color = null, .
     </span>)
 }
 
-// cuantos: null = no se dice. junto: un botón al lado del buscador. alAbrir: antes de abrir. Intro en el buscador → onIntro.
-export default function BotonElegir({ clave, rotulo, cuantos = null, texto, title, ayuda = null, etiquetaAyuda, busca, setBusca, pista, junto = null, etiquetas, acciones, alAbrir, onIntro, children }) {
+// plano: sin fondo ni márgenes (dentro de una pieza de un plan). cuantos: null = no se dice. junto: un botón al lado del buscador. alAbrir: antes de abrir. Intro en el buscador → onIntro.
+export default function BotonElegir({ clave, rotulo, cuantos = null, texto, title, ayuda = null, etiquetaAyuda, busca, setBusca, pista, junto = null, etiquetas, acciones, alAbrir, onIntro, plano = false, children }) {
   const [pos, setPos] = useState(null)            // null = cerrado
   const boton = useRef(null), entrada = useRef(null), abierto = !!pos, cierra = () => setPos(null), d = (n, v = '') => ({ [`data-${n}-${clave}`]: v })
   const abre = () => {
@@ -50,7 +50,7 @@ export default function BotonElegir({ clave, rotulo, cuantos = null, texto, titl
     return () => { clearTimeout(t); window.removeEventListener('resize', cierra) }
   }, [abierto])
   return (<>
-    <div style={{ padding: '6px 10px', background: 'var(--bg2)', flexShrink: 0, display: 'flex', alignItems: 'center', gap: 6 }}>
+    <div style={{ padding: plano ? 0 : '6px 10px', background: plano ? 'transparent' : 'var(--bg2)', flexShrink: 0, display: 'flex', alignItems: 'center', gap: 6 }}>
       <button type="button" ref={boton} {...d('boton')} aria-expanded={abierto} onClick={() => abierto ? cierra() : abre()} title={title}
         style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 6, padding: '7px 10px', borderRadius: 6, cursor: 'pointer', textAlign: 'left', fontSize: 13, fontWeight: 600,
           background: abierto ? 'rgba(52,163,65,0.18)' : 'rgba(52,163,65,0.10)', border: '1px solid rgba(52,163,65,0.55)', color: '#7ee2a0' }}>

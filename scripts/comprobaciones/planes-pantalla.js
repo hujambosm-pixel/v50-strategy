@@ -87,7 +87,7 @@ const planMano = (fs, extra = {}) => ({ tipo: 'plan', formato: 1, calculo: 1, di
     `§90/§343: la TIR con el color de su signo (${colorCifra(conAp, 'tir')}); «Has aportado», «Tienes al final» e «Impuestos y comisiones» ya no son tarjetas (están en la línea que suma)`) }
   // §335: el selector de valores está dentro de la pieza de la estrategia (id «e», la del plan de antes), abierta.
   const hAb = pinta({ cartera: { abiertas: ['e'] } })
-  ok(!h.includes('data-resumen-valores') && hAb.includes('[data-lista]') && hAb.includes('data-resumen-valores') && !hAb.includes('data-lista="valores"') && pinta({ cartera: { abiertas: ['e'], valores: ['e'] } }).includes('data-lista="valores"'), '§144 y §154: con un valor, la pieza plegada; abierta, el selector plegado en una línea; abierto, con su letra más grande (§90)')
+  ok(!h.includes('data-resumen-valores') && hAb.includes('[data-lista]') && hAb.includes('data-resumen-valores') && hAb.includes('data-boton-valores'), '§144 y §154: con un valor, la pieza plegada; abierta, el botón «Valores» (§498)')
 
 
   // ── 1b · «Año a año» y el tiempo en el ocioso, a mano (§57) ──

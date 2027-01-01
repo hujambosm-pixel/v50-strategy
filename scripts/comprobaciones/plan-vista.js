@@ -109,8 +109,8 @@ const txt = (x) => JSON.stringify(x)
     deps: { ctx: null, calcula: async (p, cuerpoLista) => { cuerpos.push(cuerpoLista); throw new Error('no calcula') }, semanasVista: async (v) => { pedidas.push(v); return datosSem } },
     inicial: { planes: [], pestana: 'n1', simbolos: ['AAPL'], cartera: { abiertas: ['e'], valores: ['e'] }, ajustes: aV, vistasScreener: vistas, ...ini } })
   const h = renderToString(React.createElement(BP, props())).split('<!-- -->').join('')
-  ok(h.includes('la vista «Poca deuda»') && h.includes('data-boton-desplegable="vista-plan"') && h.includes('Leyendo la vista del screener…') && !h.includes('seleccionados'),
-    'con una vista: el resumen la nombra, el desplegable lista tus vistas, se está leyendo y no sale el selector de valores')
+  ok(h.includes('la vista «Poca deuda»') && /data-texto-valores="">Vista «Poca deuda»</.test(h) && h.includes('Leyendo la vista del screener…') && !h.includes('data-numero-valores'),
+    'con una vista: el resumen y el botón «Valores» la nombran y se está leyendo')
   const m = D.monta(React.createElement(BP, props()), RDC)
   const tx = () => m.raiz.textContent
   await hasta(() => tx().includes('Filtros: ROCE') && cuerpos.length > 0)
@@ -120,9 +120,9 @@ const txt = (x) => JSON.stringify(x)
   const cu = cuerpos[cuerpos.length - 1]
   ok(!!cu && cu.universo?.regla === 'vista' && cu.universo.n === 5 && cu.modoAsig === 'concentrado' && cu.symbols.length === 6, `y calcula con la petición de la vista (${cu && JSON.stringify(cu.universo && { regla: cu.universo.regla, n: cu.universo.n })}, ${cu && cu.symbols.length} valores)`)
   ok(m.raiz.textContent.includes('La estrategia, tal como la usa este plan') ? tx().includes('en la vista «Poca deuda»') : true, 'la línea de arriba dice «en la vista «Poca deuda»»')
-  const elige = async (v) => { D.pulsa(m.raiz.conAtributo('data-boton-desplegable', 'vista-plan')[0]); await hasta(() => document.body.conAtributo('data-opcion').length); const o = document.body.conAtributo('data-opcion'), t = o.map(x => x.textContent).join('|'); D.pulsa(o.find(x => x.getAttribute('data-opcion') === v)); return t }
+  const elige = async (v) => { D.pulsa(m.raiz.conAtributo('data-boton-valores')[0]); await hasta(() => document.body.conAtributo('data-fila-cambia').length); const o = document.body.conAtributo('data-fila-cambia'), t = o.map(x => x.textContent).join('|'); D.pulsa(v ? o.find(x => x.getAttribute('data-fila-cambia') === v) : document.body.conAtributo('data-etiqueta-valor')[0].busca(n => n.nodeName === 'BUTTON')); await D.espera(40); D.pulsa(document.body.conAtributo('data-fuera-valores')[0]); await D.espera(40); return t }
   const opsLista = await elige(''); await hasta(() => !tx().includes('la vista «'))
-  ok(!tx().includes('la vista «') && !m.raiz.busca(n => n.hasAttribute && n.hasAttribute('data-info-vista')), '«Ninguna»: vuelve a los valores de siempre')
+  ok(!tx().includes('la vista «') && !m.raiz.busca(n => n.hasAttribute && n.hasAttribute('data-info-vista')), 'su ×: vuelve a los valores de siempre')
   ok(/Nasdaq-100 entero/.test(opsLista) && /S&P 500 entero/.test(opsLista) && /Vista «Poca deuda»/.test(opsLista) && /Vista «Crecer barato»/.test(opsLista), '§453: el desplegable: el Nasdaq-100 entero y tus vistas')
   await elige('vista:6'); await hasta(() => tx().includes('la vista «Crecer barato»') && pedidas.length === 2)
   ok(tx().includes('la vista «Crecer barato»') && pedidas.length === 2 && JSON.stringify(pedidas[1]) === JSON.stringify(vistas[1].vista), 'elegir otra vista: la nombra y pide su lista')

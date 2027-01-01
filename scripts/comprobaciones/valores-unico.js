@@ -54,5 +54,7 @@ let mal = 0; const ok = (b, t) => { if (!b) mal++; console.log((b ? 'OK   ' : 'M
   await pulsa('data-fila-estrategia', 'b'); ok(se.join() === 'a,b' && /\(2\)/.test(diceE()) && !!con('data-fila-multicartera'), 'suma otra; aparece Multicartera')
   await pulsa('data-fila-multicartera'); ok(se.join() === 'a,b,__portfolio__' && /\(2\)/.test(diceE()) && /Multicartera/.test(diceE()), 'Multicartera: no cuenta como estrategia')
   await pulsa('data-quita-estrategias'); ok(!se.length && /^Estrategias: elige…/.test(diceE()), '«Quitar todo»')
+  const { deMasAMenos } = require(R + '/components/BacktestCharts.js'), cs = [['23', 2471345], ['23.6', 14600850], ['23.7', 7557274], ['B&H', 415714], ['sin dato', null]].map(([name, v]) => ({ name, s: { v } }))
+  ok(deMasAMenos(cs, { seriesData: new Map(cs.filter(c => c.s.v != null).map(c => [c.s, { value: c.s.v }])) }).map(c => c.name).join() === '23.6,23.7,23,B&H,sin dato', '§498: la etiqueta del gráfico, de más a menos dinero')
   me.quita(); console.log(mal ? `valores-unico: ${mal} FALLOS` : 'valores-unico: todo bien'); process.exit(mal ? 1 : 0)
 })().catch(e => { console.error(e); process.exit(1) })

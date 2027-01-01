@@ -10,15 +10,14 @@ const fs = require('fs'), path = require('path')
 const { prepara, registra, swc, RAIZ } = require('./cargador')
 if (!process.env.VIEJO) { console.error('Falta VIEJO: la carpeta con la copia de la versión anterior (la hace comunes.sh).'); process.exit(2) }
 const VIEJO = path.resolve(process.env.VIEJO)
-// PanelEstrategias cambió de forma en §497: lo comprueba valores-unico.js.
-const PIEZAS = ['PanelAsignacion', 'PanelPesos', 'PanelUniverso', 'SelectorValores']
+// PanelEstrategias (§497) y el selector de valores (§496, §498) cambiaron de forma: los comprueba valores-unico.js.
+const PIEZAS = ['PanelAsignacion', 'PanelPesos', 'PanelUniverso']
 // Los bloques de pages/index.js de antes de la fase 1 (V9.1136), por su primera y última línea (con la sangría de entonces).
 const BLOQUES = {
   PanelAsignacion: ['                {/* MODO DE ASIGNACIÓN — colapsable */}', '                {/* ESTRATEGIAS — colapsable */}'],
   PanelEstrategias: ['                {/* ESTRATEGIAS — colapsable */}', '                {/* Pesos personalizados'],
   PanelPesos: ['                {/* Pesos personalizados', '                {/* Universo: la lista manual'],
   PanelUniverso: ['                {/* Universo: la lista manual', '                {/* Selector de activos */}'],
-  SelectorValores: ['                {/* Selector de activos */}', '            {/* ══ PANEL TRADELOG ══ */}'],
 }
 const out = (...a) => process.stdout.write(a.join(' ') + '\n')
 let semilla = 20261106
@@ -65,7 +64,6 @@ function piezaDelIndice(raiz, nombre) {
   if (i < 0 || j < 0) throw new Error('no encuentro el bloque ' + nombre)
   let bloque = L.slice(i + 1, j)
   while (bloque.length && !bloque[bloque.length - 1].trim()) bloque.pop()
-  if (nombre === 'SelectorValores') bloque = bloque.slice(0, -2)   // quita el cierre del panel y el «)}»
   const codigo = `import { MONO } from '${RAIZ.replace(/\\/g, '/')}/lib/utils'\nimport Tip from '${raiz.replace(/\\/g, '/')}/components/Tip'\n` +
     `import AvisoUniverso from '${raiz.replace(/\\/g, '/')}/components/AvisoUniverso'\nimport ConLimpiar from '${raiz.replace(/\\/g, '/')}/components/LimpiarBusqueda'\n` +
     `import { reglaDeUniverso, FRASE_REGLA } from '${raiz.replace(/\\/g, '/')}/lib/universoMc'\n` +
@@ -76,16 +74,9 @@ function piezaDelIndice(raiz, nombre) {
   fs.writeFileSync(f, js); delete require.cache[f]
   return require(f).default
 }
-// CAMBIOS QUERIDOS: si la versión anterior aún no los tiene, se aplican a lo que ella graba antes de comparar (y solo eso puede cambiar).
-//   V9.1138 · «Todos» del selector de valores AÑADE los que se ven a los ya marcados (antes los cambiaba): los marcados que no se
-//   ven, delante, y luego los que se ven en su orden.
-const tieneTodosQueAnade = (raiz) => { const f = path.join(raiz, 'components/backtesting/SelectorValores.js'); return fs.existsSync(f) && fs.readFileSync(f, 'utf8').includes('prev.filter(s=>!_v.has(s))') }
+// CAMBIOS QUERIDOS: se aplican a lo de la versión anterior antes de comparar.
 //   §454 · fuera la prioridad «Ranking por métricas» (la opción y sus dos menciones en los textos de ayuda).
 const sinRanking = (h) => h.replace(/<option value="score_metricas"[^>]*>.*?<\/option>/g, '').replace(/ &#x27;Score completo&#x27; combina[^"]*"/g, '"').replace('no define un umbral, y el ranking por métricas usa datos futuros.', 'no define un umbral.')
-function aplicaCambiosQueridos(nombre, e, reg) {
-  if (nombre !== 'SelectorValores' || tieneTodosQueAnade(VIEJO)) return reg
-  return reg.map((x, i) => x[0] === 'setMcSelected' && reg[i + 1]?.[0] === '·' && reg[i + 1][3] === 'Todos' ? ['setMcSelected', [...e.mcSelected.filter(s => !x[1].includes(s)), ...x[1]], 'f'] : x)
-}
 const pieza = (raiz, nombre) => fs.existsSync(path.join(raiz, 'components/backtesting', nombre + '.js'))
   ? require(path.join(raiz, 'components/backtesting', nombre + '.js')).default : piezaDelIndice(raiz, nombre)
 
@@ -105,7 +96,7 @@ const pieza = (raiz, nombre) => fs.existsSync(path.join(raiz, 'components/backte
       if (!hn) vacios++
       // Pulsar: cada nodo con onClick / onChange / onMouseEnter… en las dos versiones, en el mismo orden, y comparar lo que graban.
       if (k % 8 === 0) {
-        const graba = async (C, viejo) => {
+        const graba = async (C) => {
           const reg = [], m = dom.monta(React.createElement(C, conSetters(e, reg)), cliente)
           await dom.espera(5)
           for (const n of m.raiz.todos(() => true)) {
@@ -119,36 +110,13 @@ const pieza = (raiz, nombre) => fs.existsSync(path.join(raiz, 'components/backte
             }
           }
           m.quita(); await dom.espera(1)
-          return JSON.stringify(viejo ? aplicaCambiosQueridos(nombre, e, reg) : reg)
+          return JSON.stringify(reg)
         }
-        const ra = await graba(A, true), rn = await graba(N, false)
+        const ra = await graba(A), rn = await graba(N)
         if (ra !== rn) { fallos++; if (fallos < 4) out('PULSAR DISTINTO', nombre, k, '\n antes:', ra.slice(0, 400), '\n ahora:', rn.slice(0, 400)) }
       }
     }
     out(`${nombre}: ${iguales}/400 iguales (vacías: ${vacios})`)
-  }
-  // A mano (V9.1138): marcados AAPL y NVDA; con la lista «Tecnológicas» se ven MSFT, TSLA y MA (AAPL sale con la fila repetida, sin
-  // listas); «Todos» → AAPL, NVDA, MSFT, TSLA, MA (antes: MSFT, TSLA, MA, y se perdían AAPL y NVDA).
-  {
-    const e = { ...estado(), mcSelected: ['AAPL', 'NVDA'], mcListFilter: 'Tecnológicas', mcSearch: '', mcOnlyFavs: false, mcUniverso: 'manual', watchlist: WATCH, rankingData: {} }
-    const reg = [], m = dom.monta(React.createElement(pieza(RAIZ, 'SelectorValores'), conSetters(e, reg)), cliente); await dom.espera(5)
-    const vistos = m.raiz.todos(n => n.nodeName === 'DIV' && /^(MSFT|TSLA|MA|AAPL|NVDA)$/.test(n.textContent) && n.childNodes.length === 1).map(n => n.textContent)
-    dom.pulsa(m.raiz.busca(n => n.nodeName === 'BUTTON' && n.textContent.trim() === 'Todos')); m.quita(); await dom.espera(1)
-    const sale = JSON.stringify(reg.find(x => x[0] === 'setMcSelected')?.[1]), debe = JSON.stringify(['AAPL', 'NVDA', 'MSFT', 'TSLA', 'MA'])
-    const bien = sale === debe && JSON.stringify(vistos) === JSON.stringify(['MA', 'MSFT', 'TSLA'])   // en pantalla, por nombre: Mastercard, Microsoft, Tesla
-    if (!bien) fallos++
-    out(`${bien ? 'OK ' : 'MAL'} «Todos» con una segunda lista: se ven ${vistos.join(', ')} → ${sale} (debe: ${debe})`)
-  }
-  // A mano (V9.1148): el buscador no distingue acentos («telefonica» encuentra «Telefónica» y «ÉLITE» encuentra «Elite»), y un valor
-  // sin puesto en el ranking no pinta «#undefined».
-  {
-    const W = [{ symbol: 'TEF', name: 'Telefónica', list_ids: [] }, { symbol: 'ELT', name: 'Elite Corp', list_ids: [] }, { symbol: 'AAPL', name: 'Apple Inc.', list_ids: [] }]
-    const base = { ...estado(), mcSelected: [], mcListFilter: '', mcOnlyFavs: false, mcUniverso: 'manual', watchlist: W }
-    const ve = (busca) => renderToString(React.createElement(pieza(RAIZ, 'SelectorValores'), conSetters({ ...base, mcSearch: busca }, [])))
-    const a = ve('telefonica'), b = ve('ÉLITE'), c = ve('')
-    const bien = a.includes('Telefónica') && !a.includes('Apple') && b.includes('Elite Corp') && !b.includes('Telefónica') && !c.includes('undefined') && c.indexOf('Apple') < c.indexOf('Elite') && c.indexOf('Elite') < c.indexOf('Telefónica')
-    if (!bien) fallos++
-    out(`${bien ? 'OK ' : 'MAL'} buscador sin acentos («telefonica» → Telefónica, «ÉLITE» → Elite Corp) y los valores por orden alfabético`)
   }
   out(`backtesting-panel: ${casos} montajes, ${pulsaciones / 2} pulsaciones por versión, fallos: ${fallos}`)
   process.exit(fallos ? 1 : 0)

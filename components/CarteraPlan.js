@@ -24,16 +24,14 @@ import FiltrosDelPlan from './FiltrosDelPlan'
 import { SelectorEstrategia } from './ListaEstrategias'
 import PanelAsignacion from './backtesting/PanelAsignacion'
 import PanelPesos from './backtesting/PanelPesos'
-import PanelUniverso from './backtesting/PanelUniverso'
-import SelectorValores from './backtesting/SelectorValores'
+import PanelValores from './backtesting/PanelValores'
 import { COLORES_BLOQUE } from './PlanDetalle'
 import { RESULTADOS } from '../lib/buscador'
 import { mantieneLista } from '../lib/planes/estrategia'
 import { AYUDA_PLAN, OCIOSOS_FIJOS, esSemanal, sinVelasDe, velasDeEstrategia, velasDelPlan, estrategiaBloque, euros } from '../lib/builder/planPantalla'
 import { ETIQUETA_BORRADA } from '../lib/builder/planesGuardados'
 import { INDICES_BT, esIndiceBt, esUniversoConLista, universoNdx } from '../lib/universoBacktesting'
-import { DesplegableBuscador } from './BarraGrafico'
-import { esUniversoVista, universoDeVista } from '../lib/planes/vistaUniverso'
+import { esUniversoVista } from '../lib/planes/vistaUniverso'
 import { AYUDA_VISTA, avisoVista, cuentaVista, lineaFiltros, notaListas, textoCuenta } from '../lib/builder/vistaPlan'
 import { reglaOciosoNueva, AYUDA_OCIOSO_REGLA } from '../lib/builder/ociosoReglaPantalla'
 import { EJEMPLOS_NORMAS } from '../lib/builder/normasPesos'
@@ -53,9 +51,6 @@ export default function CarteraPlan({ c, onCambia, capital = 0, conAportaciones 
   watchlistDe = () => [], nombreVista = null, estrategiaDe = null, Segmentos, CampoNumero, Etiqueta, inicial = null, vistas = null, periodo = null, onAbrirEstrategia = null,
   pieEstrategias = null, asiSeLee = true }) {
   const [abiertas, setAbiertas] = useState(() => new Set(inicial?.abiertas || []))
-  const [valoresAb, setValoresAb] = useState(() => new Set(inicial?.valores || []))
-  // §154: los valores marcados al abrir el selector de una pieza salen arriba y se quedan ahí (la lista no salta al marcar o desmarcar).
-  const [primeros, setPrimeros] = useState({})
   const [menu, setMenu] = useState(!!inicial?.menu)
   const [otroEspera, setOtroEspera] = useState(() => new Set(inicial?.otroEspera || []))
   const [pideEjemplo, setPideEjemplo] = useState(inicial?.pideEjemplo ? EJEMPLOS_NORMAS.find(e => e.id === inicial.pideEjemplo) || null : null)
@@ -101,21 +96,17 @@ export default function CarteraPlan({ c, onCambia, capital = 0, conAportaciones 
     const est = estDe(p), abierta = abiertas.has(p.id), nombre = nombreEstrategiaPieza(p, estrategias)
     const Lp = p.donde === 'lista' ? (p.lista || {}) : listaDeAccion(p), uni = !!Lp.universo && Lp.universo !== 'manual', marc = Lp.simbolos || [], varios = p.donde === 'lista' && (uni || marc.length >= 2)
     const mant = varios && mantieneLista({ ...p, estrategia: est ? { definition: est.definition } : null })   // §452: compra la lista entera y la mantiene
-    const abiertoV = valoresAb.has(p.id) || (!uni && !marc.length), vEst = velasDeEstrategia(est), vPlan = velasDelPlan(p, est)
-    const ponValores = (key) => (v) => pon(p.id, x => {
-      const l0 = x.donde === 'lista' ? x.lista : listaDeAccion(x), l = { ...l0, [key]: typeof v === 'function' ? v(l0[key]) : v }
-      const uno = (l.universo || 'manual') === 'manual' && (l.simbolos || []).length === 1
-      return uno ? { ...x, lista: l, donde: 'accion', activo: l.simbolos[0] } : { ...x, lista: l, donde: 'lista', activo: '' }
-    })
+    const vEst = velasDeEstrategia(est), vPlan = velasDelPlan(p, est)
     const ponLista = (key) => (v) => pon(p.id, x => ({ ...x, lista: { ...x.lista, [key]: typeof v === 'function' ? v(x.lista[key]) : v } }))
     // §275: una vista del screener como valores (solo con «Capital concentrado», como el Nasdaq-100); «Ninguna» vuelve a los marcados. En un solo cambio.
     const esVista = esUniversoVista(Lp.universo), datosVista = esVista ? vistaLista.universoDatos?.[Lp.universo] : null
     const cuentaV = datosVista && !datosVista.error ? cuentaVista(datosVista.semanas, periodo?.desde || '', periodo?.hasta || '9999-12-31') : null, pegVista = avisoVista(datosVista)
     const conLista = esUniversoConLista(Lp.universo), esNdx = esIndiceBt(Lp.universo), datosNdx = esNdx ? vistaLista.universoDatos?.[Lp.universo] : null   // §453: el Nasdaq-100 entero
     const ndx = datosNdx && !datosNdx.error && periodo?.desde ? universoNdx(datosNdx.miembros, new Set(datosNdx.conPrecios), periodo.desde, periodo.hasta || '9999-12-31') : null
-    const eligeVista = (u) => pon(p.id, x => {
-      const l0 = x.donde === 'lista' ? x.lista : listaDeAccion(x), l = { ...l0, universo: u || 'manual', ...(u ? { modo: 'concentrado' } : {}) }
-      const uno = l.universo === 'manual' && (l.simbolos || []).length === 1
+    // En un solo cambio: de dónde salen los valores y cuáles (sin simbolos, los que había). Con una vista o un índice, «Capital concentrado».
+    const eligeValores = ({ universo, simbolos }) => pon(p.id, x => {
+      const l0 = x.donde === 'lista' ? x.lista : listaDeAccion(x), l = { ...l0, universo, ...(simbolos ? { simbolos } : {}), ...(universo !== 'manual' ? { modo: 'concentrado' } : {}) }
+      const uno = universo === 'manual' && (l.simbolos || []).length === 1
       return uno ? { ...x, lista: l, donde: 'accion', activo: l.simbolos[0] } : { ...x, lista: l, donde: 'lista', activo: '' }
     })
     const ocioso = p.ocioso || LIQUIDEZ, otro = otroEspera.has(p.id) || !OCIOSOS_FIJOS.some(([v]) => v === ocioso)
@@ -150,10 +141,10 @@ export default function CarteraPlan({ c, onCambia, capital = 0, conAportaciones 
           </div>}
           <div>
             <Etiqueta texto="Valores · dónde se aplica" ayuda={AYUDA_PLAN.dondeSeAplica}/>
-            <div data-resumen-valores data-abierto={abiertoV ? 'si' : 'no'} style={{ display: 'flex', alignItems: 'center', gap: 10, border: `1px solid ${B.borde}`, borderRadius: B.radioBoton, padding: '6px 10px' }}>
-              <span data-marcados style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 600, color: uni || marc.length ? B.titulo : AMARILLO }}>
-                {uni ? dondePieza(p, nombreVista) : !marc.length ? 'Ningún valor marcado' : marc.length === 1 ? marc[0] : `${marc.length} valores · ${marc.slice(0, 4).join(', ')}${marc.length > 4 ? '…' : ''}`}</span>
-              <button type="button" data-boton="cambiar-valores" aria-expanded={abiertoV} style={{ ...S.boton, padding: '4px 10px', fontSize: 13, flex: 'none' }} onClick={() => { if (!valoresAb.has(p.id)) setPrimeros(x => ({ ...x, [p.id]: marc })); alterna(setValoresAb, p.id) }}>{abiertoV ? 'Hecho ▴' : 'Cambiar ▾'}</button>
+            {/* §498: el mismo botón que en Backtesting › Comparar: listas, vistas, índices y valores sueltos con un solo buscador */}
+            <div data-resumen-valores className="bp-mc">
+              <PanelValores plano conAvisos={!conLista} onElige={eligeValores} mcUniverso={Lp.universo || 'manual'} mcSelected={marc} mcUniversoDatos={vistaLista.universoDatos} setMcUniversoDatos={ponVista('universoDatos')}
+                mcSearch={vistaLista.busca} setMcSearch={ponVista('busca')} mcOnlyFavs={vistaLista.favs} setMcOnlyFavs={ponVista('favs')} watchlist={watchlistDe(Lp)} wlLists={datosLista?.wlLists || []} vistas={vistas || []}/>
             </div>
             {esVista && <div data-info-vista style={{ marginTop: 6, fontSize: 13, display: 'flex', flexDirection: 'column', gap: 3 }}>
               {!datosVista ? <div style={S.secundario}>Leyendo la vista del screener…</div> : datosVista.error ? <div data-aviso-vista style={{ color: AMARILLO }}>{datosVista.error}</div> : <>
@@ -163,22 +154,8 @@ export default function CarteraPlan({ c, onCambia, capital = 0, conAportaciones 
                 {pegVista && <div data-aviso-vista style={{ color: AMARILLO }}>{pegVista}</div>}
               </>}
             </div>}
-            {esNdx && <div data-info-ndx style={{ marginTop: 6, fontSize: 13, ...S.secundario }}>{!datosNdx ? 'Leyendo el Nasdaq-100…' : datosNdx.error ? <span style={{ color: AMARILLO }}>{datosNdx.error}</span> : <>Cada empresa cuenta solo mientras está en el índice. Desde 2016.{ndx ? ` ${ndx.simbolos.length} empresas distintas en el periodo.` : ''}
+            {esNdx && <div data-info-ndx style={{ marginTop: 6, fontSize: 13, ...S.secundario }}>{!datosNdx ? `Leyendo el ${INDICES_BT[Lp.universo].corto}…` : datosNdx.error ? <span style={{ color: AMARILLO }}>{datosNdx.error}</span> : <>Cada empresa cuenta solo mientras está en el índice. Desde {INDICES_BT[Lp.universo].desde.slice(0, 4)}.{ndx ? ` ${ndx.simbolos.length} empresas distintas en el periodo.` : ''}
               {ndx?.sinPrecios.length ? <div style={{ color: AMARILLO }}>Faltan los precios de {ndx.sinPrecios.length} de {ndx.total}, casi todas desaparecidas: el resultado puede salir mejor de lo real.</div> : null}</>}</div>}
-            {abiertoV && <div data-lista="valores" className="bp-mc" style={{ marginTop: 6 }}>
-              {vistas && <div data-vista-plan style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 8px', borderBottom: `1px solid ${B.borde}` }}>
-                <span style={{ ...S.secundario, fontSize: 13, flex: 'none' }}>Lista</span>
-                <DesplegableBuscador data="vista-plan" tipo="lista" ancho={360} elegida={conLista ? Lp.universo : ''} etiqueta={esNdx ? INDICES_BT[Lp.universo].nombre : esVista ? `Vista «${nombreVista ? nombreVista(Lp.universo) : Lp.universo}»` : 'La que marques abajo'} title="De dónde salen los valores" onElige={eligeVista}
-                  opciones={[{ valor: '', texto: 'La que marques abajo' }, ...Object.entries(INDICES_BT).map(([valor, x]) => ({ valor, texto: x.nombre, grupo: 'Los valores de cada momento' })), ...vistas.map(v => ({ valor: universoDeVista(v.id), texto: `Vista «${v.nombre}»`, grupo: 'Los valores de cada momento' }))]}/>
-              </div>}
-              {!conLista && <>
-              <PanelUniverso mcUniverso={Lp.universo} mcUniversoDatos={vistaLista.universoDatos} setMcUniverso={ponValores('universo')} setMcUniversoDatos={ponVista('universoDatos')}/>
-              <div style={{ display: 'flex', flexDirection: 'column', maxHeight: 330 }}>
-                <SelectorValores mcListFilter={vistaLista.lista} mcOnlyFavs={vistaLista.favs} mcSearch={vistaLista.busca} mcSelected={marc} mcUniverso={Lp.universo}
-                  setMcListFilter={ponVista('lista')} setMcOnlyFavs={ponVista('favs')} setMcSearch={ponVista('busca')} setMcSelected={ponValores('simbolos')} watchlist={watchlistDe(Lp)} wlLists={datosLista?.wlLists || []} primero={primeros[p.id] || marc}/>
-              </div>
-              </>}
-            </div>}
           </div>
           {mant && <div data-mantiene-lista style={S.secundario}>Compra el primer día todos los valores, a partes iguales, y los mantiene.{esVista ? ' Cada lunes vende lo que sale de la lista y, con ese dinero, compra lo que entra; lo demás no se toca.' : esNdx ? ' Cuando cambia el índice, vende lo que sale y, con ese dinero, compra lo que entra; lo demás no se toca.' : ''}</div>}
           {varios && !mant && <div>
