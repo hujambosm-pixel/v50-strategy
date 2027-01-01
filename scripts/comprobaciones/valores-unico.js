@@ -1,5 +1,5 @@
-// scripts/comprobaciones/valores-unico.js — Backtesting › Comparar: el desplegable único «Valores» (§442; components/backtesting/
-// PanelValores.js), montado con estado sobre el DOM mínimo: elegir una lista, quitar uno, sumar otra, pasar a mano, una vista, y
+// scripts/comprobaciones/valores-unico.js — Backtesting › Comparar: el botón único «Valores» (§496; components/backtesting/
+// PanelValores.js), montado con estado sobre el DOM mínimo: listas, valores sueltos y vistas con un solo buscador, y
 // reconocer la lista cuando los valores vienen de fuera. Uso: node scripts/comprobaciones/valores-unico.js
 process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://arnes.invalid'; process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'x'
 const { prepara, registra, RAIZ: R } = require('./cargador')
@@ -7,26 +7,39 @@ let mal = 0; const ok = (b, t) => { if (!b) mal++; console.log((b ? 'OK   ' : 'M
 ;(async () => {
   await prepara(); registra(R); const dom = require('./domFalso'); dom.pon()
   const React = require('react'), cliente = require('react-dom/client'), PV = require(R + '/components/backtesting/PanelValores.js')
-  const W = [['AAPL', [1]], ['MSFT', [1, 2]], ['NVDA', [2]], ['TSLA', []]].map(([symbol, list_ids]) => ({ symbol, name: symbol, list_ids })), L = [{ id: 1, name: 'Grandes' }, { id: 2, name: 'Chips' }, { id: 3, name: 'Vacía' }]
-  const ops = PV.opcionesValores(W, L, [{ id: 7, nombre: 'Buenas' }])
-  ok(ops[0].valor === 'manual' && ops.filter(o => /Tus listas/.test(o.grupo)).map(o => o.texto + ' ' + o.nota).join() === 'Grandes 2 valores,Chips 2 valores' && ops.some(o => o.valor === 'vista:7' && /cada semana/.test(o.grupo)) && ops.filter(o => o.grupo === 'Nasdaq-100 y S&P 500').length === 8, 'los cuatro grupos, sin las listas vacías')
+  const W = [['AAPL', [1]], ['MSFT', [1, 2]], ['NVDA', [2]], ['TSLA', []]].map(([symbol, list_ids]) => ({ symbol, name: symbol, list_ids, favorite: symbol === 'NVDA' })), L = [{ id: 1, name: 'Grandes' }, { id: 2, name: 'Chips' }, { id: 3, name: 'Vacía' }]
+  const VIS = [{ id: 7, nombre: 'Buenas' }], ops = PV.opcionesCambian(VIS)
+  ok(ops[0].valor === 'vista:7' && ops.filter(o => /Nasdaq-100/.test(o.grupo)).length === 8, 'las que cambian con el tiempo: las vistas y los 8 índices')
   let st, pon
   const Prueba = () => {
-    const [u, setU] = React.useState('manual'), [l, setL] = React.useState(''), [s, setS] = React.useState([]), [b, setB] = React.useState(''), [f, setF] = React.useState(false)
-    st = { u, l, s }; pon = { setU, setL, setS }
-    return React.createElement(PV.default, { mcUniverso: u, setMcUniverso: setU, mcListFilter: l, setMcListFilter: setL, mcSelected: s, setMcSelected: setS, mcSearch: b, setMcSearch: setB, mcOnlyFavs: f, setMcOnlyFavs: setF, mcUniversoDatos: {}, setMcUniversoDatos() {}, rankingData: {}, watchlist: W, wlLists: L, vistas: [{ id: 7, nombre: 'Buenas' }] })
+    const [u, setU] = React.useState('manual'), [s, setS] = React.useState([]), [b, setB] = React.useState(''), [f, setF] = React.useState(false)
+    st = { u, s, b, f }; pon = { setU, setS }
+    return React.createElement(PV.default, { mcUniverso: u, setMcUniverso: setU, mcSelected: s, setMcSelected: setS, mcSearch: b, setMcSearch: setB, mcOnlyFavs: f, setMcOnlyFavs: setF, mcUniversoDatos: {}, setMcUniversoDatos() {}, watchlist: W, wlLists: L, vistas: VIS })
   }
-  const m = dom.monta(React.createElement(Prueba), cliente), doc = global.document; await dom.espera(150)
-  const atr = (n, k) => n.getAttribute?.(k), boton = (d) => m.raiz.busca(n => atr(n, 'data-desplegable') === d).busca(n => n.nodeName === 'BUTTON')
-  const elige = async (d, v) => { dom.pulsa(boton(d)); await dom.espera(150); const o = doc.body.busca(n => atr(n, 'data-opcion') === v); if (!o) throw new Error('no está ' + v); dom.pulsa(o); await dom.espera(150) }
-  const dice = () => boton('universo').textContent.replace('▾', '')
-  ok(dice() === 'Elige…' && !m.raiz.busca(n => n.nodeName === 'SELECT'), 'sin nada: «Elige…», y ya no hay un segundo desplegable de listas')
-  { const sel = m.raiz.busca(n => /^0 seleccionados$/.test(n.textContent || '') && n.nodeName === 'DIV').parentNode.parentNode; ok(sel.style.minHeight === 380 || sel.style.minHeight === '380px', `§495: la lista de valores nunca se queda sin alto (${sel.style.minHeight})`) }
-  await elige('universo', 'lista:Grandes'); ok(dice() === 'Grandes' && st.s.join() === 'AAPL,MSFT', 'una lista: marca sus valores')
-  pon.setS(['AAPL']); await dom.espera(150); ok(dice() === 'Grandes · 1 de 2', `quitas uno: «${dice()}»`)
-  await elige('suma-lista', 'lista:Chips'); ok(dice() === 'A mano' && st.s.join() === 'AAPL,MSFT,NVDA' && st.l === null, '«＋ Lista» suma y pasa a mano')
-  await elige('universo', 'vista:7'); ok(st.u === 'vista:7' && /Buenas/.test(dice()), 'una vista del screener')
-  await elige('universo', 'manual'); ok(st.u === 'manual' && st.s.length === 3 && dice() === 'A mano', 'a mano: conserva lo marcado')
-  pon.setL(''); pon.setS(['NVDA', 'MSFT']); await dom.espera(200); ok(st.l === 'Chips' && dice() === 'Chips', 'valores puestos desde «Mejores combinaciones»: reconoce la lista')
+  const m = dom.monta(React.createElement(Prueba), cliente), doc = global.document; await dom.espera(100)
+  const con = (k, v) => doc.body.conAtributo(k, v)[0], filas = (k) => doc.body.conAtributo(k).map(n => n.getAttribute(k))
+  const pulsa = async (k, v) => { const n = con(k, v); if (!n) throw new Error('no está ' + k + ' ' + v); dom.pulsa(n); await dom.espera(60) }
+  const escribe = async (x) => { dom.propsDe(con('data-busca-valores')).onChange({ target: { value: x } }); await dom.espera(60) }
+  const dice = () => con('data-texto-valores').textContent, estado = (k, v) => con(k, v).getAttribute('aria-checked')
+  ok(dice() === 'elige…' && !con('data-panel-valores') && doc.body.conAtributo('data-boton-valores').length === 1 && !m.raiz.busca(n => n.nodeName === 'SELECT'), 'sin nada: un solo botón, cerrado, «elige…»')
+  await pulsa('data-boton-valores')
+  ok(filas('data-fila-lista').join() === 'Grandes,Chips' && filas('data-fila-valor').length === 4 && filas('data-fila-cambia').length === 9, 'abierto: listas (sin la vacía), valores y las que cambian')
+  await pulsa('data-fila-lista', 'Grandes'); ok(dice() === 'Grandes · 2' && st.s.join() === 'AAPL,MSFT' && estado('data-fila-lista', 'Grandes') === 'true' && estado('data-fila-lista', 'Chips') === 'mixed', 'una lista marca sus valores; la otra, a medias')
+  await pulsa('data-fila-lista', 'Chips'); ok(st.s.join() === 'AAPL,MSFT,NVDA' && dice() === 'AAPL, MSFT, NVDA', 'otra lista se suma, sin repetir')
+  await pulsa('data-fila-valor', 'TSLA'); ok(dice() === 'AAPL, MSFT, NVDA y 1 más', 'un valor suelto se suma')
+  await pulsa('data-fila-lista', 'Grandes'); ok(st.s.join() === 'NVDA,TSLA', 'quitar una lista quita sus valores')
+  await escribe('CHÍPS'); ok(filas('data-fila-lista').join() === 'Chips' && !filas('data-fila-valor').length, 'el buscador encuentra listas, sin acentos ni mayúsculas')
+  await escribe('tsl'); ok(filas('data-fila-valor').join() === 'TSLA' && !filas('data-fila-lista').length, '… y valores')
+  await escribe('buenas'); ok(filas('data-fila-cambia').join() === 'vista:7', '… y vistas')
+  await pulsa('data-fila-cambia', 'vista:7'); ok(st.u === 'vista:7' && /Buenas/.test(dice()) && st.s.length === 2, 'una vista va sola y guarda lo marcado')
+  await pulsa('data-fila-cambia', 'vista:7'); ok(st.u === 'manual' && st.s.join() === 'NVDA,TSLA', 'al quitarla vuelve lo marcado')
+  await pulsa('data-fila-cambia', 'vista:7'); await escribe(''); await pulsa('data-fila-valor', 'AAPL'); ok(st.u === 'manual' && st.s.join() === 'AAPL', 'con una vista puesta, marcar un valor la quita y empieza solo con él')
+  await escribe('a'); const ven = filas('data-fila-valor'); await pulsa('data-marca-vistos'); ok(ven.length > 1 && ven.every(s => st.s.includes(s)) && st.s[0] === 'AAPL' && new Set(st.s).size === st.s.length, '«Marcar los que se ven» añade, sin repetir')
+  await pulsa('data-quita-todo'); ok(!st.s.length && dice() === 'elige…', '«Quitar todo»')
+  await pulsa('data-solo-favoritos'); ok(filas('data-fila-valor').join() === 'NVDA' && !filas('data-fila-lista').length, '★: solo tus favoritos')
+  await pulsa('data-fuera-valores'); ok(!con('data-panel-valores'), 'tocar fuera lo cierra')
+  await pulsa('data-boton-valores'); ok(st.b === '' && !st.f && filas('data-fila-valor').length === 4, 'al volver a abrir, sin búsqueda ni ★')
+  pon.setS(['NVDA', 'MSFT']); await dom.espera(60); ok(dice() === 'Chips · 2', 'valores puestos desde «Mejores combinaciones»: reconoce la lista')
+  pon.setS(['RARO']); await dom.espera(60); ok(estado('data-fila-valor', 'RARO') === 'true', 'un marcado que no está en la Watchlist también se ve')
   m.quita(); console.log(mal ? `valores-unico: ${mal} FALLOS` : 'valores-unico: todo bien'); process.exit(mal ? 1 : 0)
 })().catch(e => { console.error(e); process.exit(1) })

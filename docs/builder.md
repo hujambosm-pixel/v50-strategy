@@ -5629,3 +5629,15 @@ En la «23.7» (stop que sube al mínimo de cada vela, sin condiciones de venta)
 ## §495 · Backtesting: la lista de valores ya no desaparece al desplegar las secciones de arriba
 
 En «Comparar», con «Condiciones» y «Modo de asignación» desplegados, la lista de valores se quedaba con 0 px de alto (flex sin mínimo) y no había nada que bajar. Ahora tiene 380 px como mínimo (`altoMin` en SelectorValores.js, solo desde PanelValores.js; en los planes, igual que antes) y el panel entero se desplaza hasta ella. Ninguna cifra cambia. Prueba: valores-unico.js.
+
+## §496 · Backtesting › Comparar: un solo botón «Valores»
+
+Antes había un desplegable «Valores», otro «＋ Lista» y la lista de casillas al final de la barra. Ahora hay un botón «Valores» debajo de «Ejecutar»; los dos quedan fijos arriba al bajar por el panel. Dentro (`components/backtesting/PanelValores.js`, ventana opaca en un portal), un único buscador encuentra a la vez:
+
+- **Tus listas**: casilla que marca o quita todos sus valores; «–» si solo hay algunos. Se suman varias.
+- **Valores sueltos**: los que ya estaban marcados al abrir salen primero y no cambian de sitio mientras se marca.
+- **Listas que cambian con el tiempo** (vistas del screener, Nasdaq-100 y S&P 500): van solas. Al marcar una lista o un valor se deja de usar y se empieza solo con él; su × vuelve a lo que había marcado.
+
+Arriba, lo elegido con su ×, «Quitar todo», «Marcar los N que se ven» (con búsqueda o ★) y ★ favoritos. Intro marca el primer resultado. El botón dice la lista si los valores marcados son justo los suyos.
+
+`mcListFilter` desaparece de la página. `SelectorValores.js` vuelve a ser solo el de los planes (fuera `sumaLista` y `altoMin` del §495, que ya no hace falta). `PanelUniverso` con `soloAvisos` pinta solo los avisos. Ninguna cifra cambia. Prueba: `scripts/comprobaciones/valores-unico.js`.

@@ -1,4 +1,4 @@
-// components/backtesting/SelectorValores.js — Backtesting, panel izquierdo. Selector de valores (solo con «Lista manual»): buscador con ✕, ★ favoritos, listas de la Watchlist («Todas»), «Todos» / «Ninguno» y la lista con casillas y el puesto del ranking. Elemento 14 del inventario.
+// components/backtesting/SelectorValores.js — desde §496, SOLO los planes (components/CarteraPlan.js); el Backtesting usa PanelValores.js. Selector de valores (solo con «Lista manual»): buscador con ✕, ★ favoritos, listas de la Watchlist («Todas»), «Todos» / «Ninguno» y la lista con casillas y el puesto del ranking. Elemento 14 del inventario.
 // Fase 1 de «el plan con lista» (docs/builder.md §76): el bloque se sacó de pages/index.js TAL CUAL; el estado sigue allí y llega
 // por props con el mismo nombre que tenía.
 import { T } from '../../lib/tono'   // §435: el tono claro
@@ -7,9 +7,9 @@ import { MONO } from '../../lib/utils'
 // El buscador no distingue mayúsculas ni acentos (norma de buscadores; V9.1148).
 import { sinTildes } from '../../lib/builder/buscar'
 
-export default function SelectorValores({ mcListFilter, mcOnlyFavs, mcSearch, mcSelected, mcUniverso, setMcListFilter, setMcOnlyFavs, setMcSearch, setMcSelected, watchlist, wlLists, primero = null, sumaLista = null, altoMin = 0 }) {   // primero (§154, solo el plan): símbolos que salen arriba de la lista (los marcados al abrirla)
+export default function SelectorValores({ mcListFilter, mcOnlyFavs, mcSearch, mcSelected, mcUniverso, setMcListFilter, setMcOnlyFavs, setMcSearch, setMcSelected, watchlist, wlLists, primero = null }) {   // primero (§154, solo el plan): símbolos que salen arriba de la lista (los marcados al abrirla)
   return (
-    <div style={{display:mcUniverso==='manual'?'flex':'none',flexDirection:'column',flex:altoMin?`1 0 ${altoMin}px`:1,minHeight:altoMin}}>{/* §495: altoMin, para que las secciones desplegadas de arriba no dejen la lista sin sitio (el panel entero se desplaza) */}
+    <div style={{display:mcUniverso==='manual'?'flex':'none',flexDirection:'column',flex:1,minHeight:0}}>
       {/* Filtros */}
       <div style={{padding:'5px 8px',borderBottom:'1px solid var(--border)',flexShrink:0,display:'flex',gap:4,alignItems:'center'}}>
         <ConLimpiar valor={mcSearch||''} onLimpia={()=>setMcSearch('')} bloque estilo={{flex:1,minWidth:0}}><input type="text" placeholder="🔍 Buscar..." value={mcSearch||''} onChange={e=>setMcSearch(e.target.value)}
@@ -18,8 +18,7 @@ export default function SelectorValores({ mcListFilter, mcOnlyFavs, mcSearch, mc
           style={{background:mcOnlyFavs?'rgba(255,209,102,0.15)':'transparent',border:`1px solid ${mcOnlyFavs?'#ffd166':'var(--border)'}`,color:mcOnlyFavs?'#ffd166':'var(--text3)',fontFamily:MONO,fontSize:12,padding:'3px 6px',borderRadius:4,cursor:'pointer',flexShrink:0}}>
           ★
         </button>
-        {/* §442: en «Comparar» la lista se elige arriba, en «Valores»; aquí, un botón para sumar otra */}
-        {sumaLista||(()=>{
+        {(()=>{
           return(
             <select value={mcListFilter||''} onChange={e=>setMcListFilter(e.target.value)}
               style={{background:'var(--bg3)',border:'1px solid var(--border)',color:'var(--text)',fontFamily:MONO,fontSize:10,padding:'3px 5px',borderRadius:4,maxWidth:80}}>

@@ -318,7 +318,7 @@ export default function PlanPorDentro({ a, estrategia, estrategias = VACIO, apiF
       {mcResult && <div className="bp-mc" data-cartera-por-dentro style={{ overflow: 'visible' }}>
         <CarteraPorDentro {...h} {...{ ALTO_FRANJA_RENDIMIENTO, MC_TODAS, McMonthlyGainsChart, VERSION_APP: version, apiFetch, atrM: P.atrM, atrP: P.atrP, capitalDeRespuesta, capitalIni: capital, chartSyncRef,
           currentStratId: idEst, emaL: P.emaL, emaR: P.emaR, filtrosBackend: l.filtros, mcAssumedStopPct: l.assumedStopPct, mcCapital: P.mcCapital, mcCapitalIni: capital, mcComisiones,
-          mcFromDate: per?.desde || null, mcIntervalo: intervaloDe(a, estrategia), mcIsModoCompare: false, mcListFilter: '', mcMaxAccumRisk: l.maxAccumRisk, mcMaxPortfolioPct: l.maxPortfolioPct,
+          mcFromDate: per?.desde || null, mcIntervalo: intervaloDe(a, estrategia), mcIsModoCompare: false, mcMaxAccumRisk: l.maxAccumRisk, mcMaxPortfolioPct: l.maxPortfolioPct,
           mcMaxPosiciones: l.maxPosiciones, mcMode: l.modo, mcMultiResults: VACIO, mcPeriodMode: 'range', mcPrioridad: l.prioridad, mcResult, mcRiskPerTrade: l.riskPerTrade,
           mcSelected: l.simbolos, mcStratSelected, mcToDate: per?.hasta || null, mcVisibleActivo, mcWeights: l.pesos, mcYears: anios, reentry: P.reentry, setSidePanel, setSimbolo,
           sinPerdidas: P.sinPerdidas, sp500EmaL: P.sp500EmaL, sp500EmaR: P.sp500EmaR, strategies: estrategias, tipoFiltro: P.tipoFiltro, tipoStop: P.tipoStop }}/>

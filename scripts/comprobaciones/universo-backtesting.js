@@ -54,8 +54,9 @@ const txt = JSON.stringify
   const cae = await B.cargaUniversoBt('sp500_todo', { url: 'u', headers: {}, fetch: async () => ({ ok: false }) }).catch(x => x.message); ok(/No se pudo leer/.test(cae), 'si la base falla, lo dice')
 
   // El panel: sin `vistas` (el plan), el selector de siempre; con ellas, las opciones nuevas y cuántas empresas faltan.
-  const React = require('react'), { renderToString } = require('react-dom/server'), PU = require(R + '/components/backtesting/PanelUniverso.js'), pinta = (p) => renderToString(React.createElement(PU.default, { mcUniversoDatos: { ndx_todo: datos }, setMcUniverso() {}, setMcUniversoDatos() {}, ...p }))
-  const h = pinta({ mcUniverso: 'ndx_todo', vistas: [{ id: 7, nombre: 'Buenas' }], estado: e1 }).replace(/<!-- -->/g, '')
+  const React = require('react'), { renderToString } = require('react-dom/server'), PU = require(R + '/components/backtesting/PanelUniverso.js'), PV = require(R + '/components/backtesting/PanelValores.js')   // §496: en el Backtesting, el botón «Valores»
+  const pinta = (p, C = PU.default) => renderToString(React.createElement(C, { mcUniversoDatos: { ndx_todo: datos }, setMcUniverso() {}, setMcUniversoDatos() {}, ...p }))
+  const h = pinta({ mcUniverso: 'ndx_todo', vistas: [{ id: 7, nombre: 'Buenas' }], estado: e1, mcSelected: [], mcSearch: '', watchlist: [], wlLists: [] }, PV.default).replace(/<!-- -->/g, '')
   ok(/Faltan los precios de 1 de las 6 empresas/.test(h) && h.includes(B.INDICES_BT.ndx_todo.nombre) && !h.includes('<select') && pinta({ mcUniverso: 'manual' }).includes('<select') && !pinta({ mcUniverso: 'manual' }).includes('entero') && PU.opcionesUniverso([{ id: 7, nombre: 'Buenas' }]).some(o => o.valor === 'vista:7' && o.texto === 'Vista «Buenas»'), 'el selector del Backtesting lleva lo nuevo; el del plan sigue igual')
 
   // El servidor: velas inventadas, la estrategia compra con el cierre sobre su media de 3 (de estado) y no vende hasta el final.

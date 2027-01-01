@@ -4,8 +4,6 @@
 import AvisoUniverso from '../AvisoUniverso'
 import { MONO } from '../../lib/utils'
 import { reglaDeUniverso, FRASE_REGLA } from '../../lib/universoMc'
-import { DesplegableBuscador } from '../BarraGrafico'
-import BuilderAyuda from '../BuilderAyuda'
 import { INDICES_BT, esIndiceBt, esUniversoConLista } from '../../lib/universoBacktesting'
 
 // §423: las opciones con los valores de cada momento, solo en el Backtesting (le llegan las vistas; el plan tiene su propio selector).
@@ -16,28 +14,13 @@ export const opcionesUniverso = (vistas) => [
   ...[10, 20, 30].map(n => ({ valor: `ndx_vol_${n}`, texto: `Nasdaq-100 · ${n} más volátiles`, grupo: 'Unos pocos del Nasdaq-100, cada año' })),
   ...[10, 20, 30].map(n => ({ valor: `ndx_mom_${n}`, texto: `Nasdaq-100 · ${n} con más momentum`, grupo: 'Unos pocos del Nasdaq-100, cada año' })),
 ]
-const AYUDA_UNIVERSO = `De dónde salen los valores.
-
-«Lista manual»: los que marcas abajo. Si la lista la has hecho hoy, ya sabes cuáles han subido, y el resultado sale mejor de lo que habría sido de verdad.
-
-«Los valores de cada momento»: el Nasdaq-100 o el S&P 500 con las empresas que tenía ese día, o una vista del screener con las que la pasaban esa semana. Ejemplo: si una empresa entró en el índice en 2020, antes de 2020 no se compra.
-
-Lo comprado sigue hasta que lo vende la estrategia, aunque el valor salga de la lista.`
-
-export default function PanelUniverso({ mcUniverso, mcUniversoDatos, setMcUniverso, setMcUniversoDatos, vistas = undefined, estado = null, valores = null }) {
+// soloAvisos (§496, Backtesting): sin el desplegable; el universo se elige en el botón «Valores» (PanelValores.js).
+export default function PanelUniverso({ mcUniverso, mcUniversoDatos, setMcUniverso, setMcUniversoDatos, estado = null, soloAvisos = false }) {
   const faltan = estado?.universo?.sinPrecios?.length || 0
-  // valores (§442, solo «Comparar»): el desplegable único «Valores» de PanelValores, en lugar de «Universo».
-  const d = mcUniversoDatos?.[mcUniverso], ops = vistas === undefined ? null : opcionesUniverso(vistas)
+  const d = mcUniversoDatos?.[mcUniverso]
   return (
     <div style={{padding:'5px 8px',borderBottom:'1px solid var(--border)',flexShrink:0,display:'flex',flexDirection:'column',gap:4}}>
-      {ops&&(
-        <div style={{display:'flex',alignItems:'center',gap:6,fontFamily:MONO,fontSize:11,color:'#7aabc8'}}>
-          {valores?'Valores':'Universo'}
-          <DesplegableBuscador opciones={valores?.opciones||ops} elegida={valores?valores.elegida:mcUniverso} onElige={valores?.onElige||setMcUniverso} etiqueta={valores?.etiqueta||ops.find(o=>o.valor===mcUniverso)?.texto||'Vista del screener'} title="De dónde salen los valores" data="universo" ancho={250}/>
-          <BuilderAyuda texto={valores?.ayuda||AYUDA_UNIVERSO}/>
-        </div>
-      )}
-      {!ops&&<label style={{display:'flex',alignItems:'center',gap:6,fontFamily:MONO,fontSize:10,color:'#7aabc8'}}>
+      {!soloAvisos&&<label style={{display:'flex',alignItems:'center',gap:6,fontFamily:MONO,fontSize:10,color:'#7aabc8'}}>
         Universo
         <select value={mcUniverso} onChange={e=>setMcUniverso(e.target.value)}
           style={{flex:1,background:'var(--bg3)',border:'1px solid var(--border)',color:'var(--text)',fontFamily:MONO,fontSize:10,padding:'3px 5px',borderRadius:4,minWidth:0}}>
