@@ -7,7 +7,7 @@
 // pasa con la acción abajo, unidas por una flecha); y si tampoco, se encoge un poco o hace scroll.
 import { useState, useEffect, useRef } from 'react'
 import { B, C } from '../lib/builder/estilo'
-import { leeFiltro, leeCompra, leeVenta, leeOrden, leeProteccion, fraseFila, fraseStopTarjeta, nombreQuien, AJUSTES, leeModoStops, vendeConOrden } from '../lib/builder/tarjetas'
+import { leeFiltro, leeCompra, leeVenta, leeOrden, leeProteccion, fraseFila, fraseStopTarjeta, nombreQuien, AJUSTES, leeModoStops, vendeConOrden, vendePorSenal } from '../lib/builder/tarjetas'
 
 const MORADO = C.moradoCaja, AZUL = C.azul, NARANJA = C.naranja, GRIS = C.grisSuave, VERDE = C.verdeVivo, VERDE_AZULADO = C.verdeAzulado, SI = C.si, NO = C.no
 const LETRA = 12, LINEA = 16, MAX = 3
@@ -40,7 +40,7 @@ export function contenidoDibujo(def, valores) {
     ] } : null,
     venta: { titulo: `${filtro.ok && filtro.filas.length ? 3 : 2} · VENDO SI`, modo: venta.filas.length > 1 ? (venta.modo === 'todas' ? 'TODAS' : 'BASTA UNA') : null, lineas: venta.ok ? lineas(venta.filas) : [], proteccion },
     compro: orden.modo === 'patron' ? 'Compro en la entrada del patrón' : orden.modo === 'lineaBajista' ? 'Compro en la línea de tendencia bajista' : orden.modo === 'swing' ? 'Compro en el último máximo de swing' : orden.modo === 'ruptura' ? 'Compro en el nivel de ruptura' : orden.modo === 'maximo' ? 'Compro en el máximo de la señal' : 'Compro a la apertura de la vela siguiente',
-    vendo: vendeConOrden(def) ? 'Vendo si baja al mínimo de la señal' : 'Vendo a la apertura de la vela siguiente',   // §470
+    vendo: vendeConOrden(def) ? 'Vendo si baja al mínimo de la señal' : vendePorSenal(def) ? 'Vendo a la apertura de la vela siguiente' : proteccion.length ? 'Vendo en cuanto el precio llega ahí' : 'No vendo hasta el final',   // §470, §494
   }
 }
 

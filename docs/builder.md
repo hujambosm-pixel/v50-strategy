@@ -5620,3 +5620,8 @@ El desplegable del navegador se transparentaba sobre lo de debajo (captura de Se
 ## §493 · Fuera el botón «Apalancamiento ×2 / ×3» de los planes
 
 Sergi (31/12): todo es al contado; el único apalancamiento es el que ya lleva dentro el ETF (TQQQ). Ningún plan guardado lo usaba y ninguna cifra cambia. El motor sigue entendiendo `apalancamiento` (1, 2, 3) para que la huella de los planes guardados no cambie. Volver atrás: el bloque `data-apalancamiento-pieza` de components/CarteraPlan.js.
+
+
+## §494 · Textos del stop que sube «Siempre» y de las estrategias sin condiciones de venta
+
+En la «23.7» (stop que sube al mínimo de cada vela, sin condiciones de venta) la pantalla decía «vende al día siguiente de comprar», «cada vez que siempre se cumple», «las últimas 1 velas», «vendo a la apertura de la vela siguiente» y un ejemplo de otra condición. Ahora la condición de un stop tiene su propia nota (tarjeta 'stop' en fichas.js), su frase y su ejemplo (`ejemploStop`), y lo de vender a la apertura solo sale si algo vende así (`vendePorSenal`: condiciones de venta o «a las N velas»), en la regla, la línea de ejecución y el dibujo. Solo textos: el motor no cambia y ninguna cifra tampoco. Prueba: stop-condicion.js.

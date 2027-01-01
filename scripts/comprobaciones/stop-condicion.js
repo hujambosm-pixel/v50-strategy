@@ -24,6 +24,12 @@ const ok = (c, t) => { console.log(`${c ? 'OK  ' : 'MAL '} ${t}`); if (!c) fallo
   ok(/^un stop que sube y nunca baja: cada vez que .+ \(al cierre\), pasa al mínimo de esa vela$/.test(fr), `su frase: «${fr}»`)
   const dc = T.ponCondTrailing(d, 0, { cond: { c: 'mediaVsMedia', p: { tipoRapida: 'EMA', periodoRapida: 10, tipoLenta: 'EMA', periodoLenta: 20, lado: 'debajo' } }, env: 'cruza' })
   ok(dc.stops[0].si.c === 'cruza' && T.stopEditable(dc.stops[0]) && T.condTrailing(dc.stops[0])?.env === 'cruza', 'un cruce («la EMA 10 cruza bajo la EMA 20») también')
+  // §494: con «Siempre», el stop sube en cada vela (no «vende al día siguiente»), y sin condiciones de venta no se dice que venda a la apertura.
+  const ds = T.ponCondTrailing(d, 0, { cond: { c: 'siempre', p: {} }, env: null }), F = require(R + '/lib/builder/fichas.js'), rg = T.reglaDe({ ...ds, entrada: { ...ds.entrada, senal: { c: 'cambioPrecio', p: { n: 1, lado: 'encima' } } } }, {})
+  ok(T.fraseStopTarjeta(ds.stops[0], {}) === 'un stop que sube y nunca baja: al cierre de cada vela, pasa al mínimo de esa vela' && /^stop móvil: en cada vela, sube al mínimo de esa vela/.test(Df.fraseStop(ds.stops[0], {})), 'con «Siempre»: «al cierre de cada vela, pasa al mínimo de esa vela»')
+  ok(F.FICHAS.siempre.nota({}, { tarjeta: 'stop' }) === 'el stop sube en cada vela' && F.FICHAS.siempre.nota({}, { tarjeta: 'venta' }) === 'vende al día siguiente de comprar', 'su nota: en el stop, «el stop sube en cada vela»; en la venta, la de siempre')
+  ok(!/vendo a la apertura/i.test(rg) && /, sin objetivo\.$/.test(rg), `sin condiciones de venta, la regla no dice que venda a la apertura: «${rg}»`)
+  ok(/97 €.*103 €/.test(T.ejemploStop(ds.stops[0])) && !/media/.test(T.ejemploStop(d.stops[0])) && /bajo su media/.test(T.ejemploStop(T.anadeStopDef(P.VACIA(), 'trailing').stops[0])), 'el ejemplo, acorde con cuándo sube')
   ok(T.trailingClasico(T.ponCondTrailing(d, 0, T.TRAILING_CLASICO).stops[0]), 'volver a «cierra bajo su media» deja el de siempre')
 
   // ── 2 · El intérprete, con velas inventadas y cuentas a mano ──
