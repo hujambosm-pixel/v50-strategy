@@ -5641,3 +5641,12 @@ Antes había un desplegable «Valores», otro «＋ Lista» y la lista de casill
 Arriba, lo elegido con su ×, «Quitar todo», «Marcar los N que se ven» (con búsqueda o ★) y ★ favoritos. Intro marca el primer resultado. El botón dice la lista si los valores marcados son justo los suyos.
 
 `mcListFilter` desaparece de la página. `SelectorValores.js` vuelve a ser solo el de los planes (fuera `sumaLista` y `altoMin` del §495, que ya no hace falta). `PanelUniverso` con `soloAvisos` pinta solo los avisos. Ninguna cifra cambia. Prueba: `scripts/comprobaciones/valores-unico.js`.
+
+## §497 · Backtesting › Comparar: «Valores (6)» y botón «Estrategias»
+
+Pedido por Sergi el 01/01/2027. `components/backtesting/BotonElegir.js` es la pieza común (botón, ventana, buscador, elegidos con ×, acciones y lista) de los dos botones, fijos bajo «Ejecutar»:
+
+- **Valores**: dice cuántos hay («Valores (6): AAPL, MSFT, NVDA y 3 más»; «Valores (2): Crypto»). En la ventana, los valores sueltos van abajo del todo: listas, vistas, índices y valores.
+- **Estrategias**: sale de su apartado plegable. Buscador sin acentos, lo elegido con el color de su curva y la casilla «◈ Multicartera» con dos o más (no cuenta como estrategia).
+
+Ninguna cifra cambia. Prueba: `scripts/comprobaciones/valores-unico.js` (`backtesting-panel.js` ya no compara PanelEstrategias con la versión anterior).

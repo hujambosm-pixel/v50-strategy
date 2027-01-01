@@ -1,79 +1,36 @@
-// components/backtesting/PanelEstrategias.js — Backtesting, panel izquierdo. ESTRATEGIAS (colapsable): la lista con casillas, la marca «activa» y, con dos o más, la casilla «◈ Multicartera». Elemento 11 del inventario.
-// Fase 1 de «el plan con lista» (docs/builder.md §76): el bloque se sacó de pages/index.js TAL CUAL; el estado sigue allí y llega
-// por props con el mismo nombre que tenía.
-import { T } from '../../lib/tono'   // §435: el tono claro
-import { MONO } from '../../lib/utils'
+// components/backtesting/PanelEstrategias.js — Backtesting › Comparar (§497): el botón «Estrategias», debajo de «Valores» y con su misma
+// forma (BotonElegir.js): buscador, lo elegido con su color y su ×, y la lista con casillas. Con dos o más, la casilla «◈ Multicartera».
+// Antes era un apartado plegable de la barra (elemento 11 del inventario).
+import { useState } from 'react'
 import { STRAT_COMPARE_COLORS } from '../../lib/coloresCifras'
+import { coincide } from '../../lib/builder/buscar'
+import BotonElegir, { FilaElegir, EtiquetaElegido, GRIS, sEnlace } from './BotonElegir'
 import Tip from '../Tip'
 
-export default function PanelEstrategias({ currentStratId, mcPortfolioTipOpen, mcSectionOpen, mcStratSelected, setMcPortfolioTipOpen, setMcSectionOpen, setMcStratSelected, strLoading, strategies }) {
+const MULTI = '__portfolio__'
+export default function PanelEstrategias({ currentStratId, mcStratSelected, setMcStratSelected, strLoading, strategies }) {
+  const [busca, setBusca] = useState('')
+  const nombre = (s) => s.name || `Estrategia ${strategies.indexOf(s) + 1}`
+  const elegidas = mcStratSelected.filter(id => id !== MULTI), n = elegidas.length, multi = mcStratSelected.includes(MULTI)
+  const nombreDe = (id) => { const s = strategies.find(x => x.id === id); return s ? nombre(s) : 'Estrategia borrada' }
+  const color = (id) => STRAT_COMPARE_COLORS[mcStratSelected.indexOf(id) % STRAT_COMPARE_COLORS.length]
+  const cambia = (id) => setMcStratSelected(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
+  const ven = strategies.filter(s => coincide(busca, nombre(s)))
   return (
-    <div style={{flexShrink:0}}>
-      <div onClick={()=>setMcSectionOpen(s=>({...s,strats:!s.strats}))}
-        style={{padding:'8px 12px',borderBottom:'1px solid var(--border)',display:'flex',alignItems:'center',gap:6,cursor:'pointer',background:'var(--bg2)',userSelect:'none'}}
-        onMouseOver={e=>e.currentTarget.style.background=T('rgba(0,212,255,0.04)')}
-        onMouseOut={e=>e.currentTarget.style.background='var(--bg2)'}>
-        <span style={{fontFamily:MONO,fontSize:9,color:'#4a7a9a',width:10}}>{mcSectionOpen.strats?'▼':'▶'}</span>
-        <span style={{fontFamily:MONO,fontSize:12,color:'#c8dff5',fontWeight:600,letterSpacing:'0.05em'}}>ESTRATEGIAS</span>
-        {mcStratSelected.length>1&&<span style={{marginLeft:'auto',fontFamily:MONO,fontSize:9,color:'#ffd166',background:'rgba(255,209,102,0.12)',border:'1px solid rgba(255,209,102,0.3)',borderRadius:3,padding:'1px 5px'}}>{mcStratSelected.length}</span>}
-      </div>
-      {mcSectionOpen.strats&&(
-        <div style={{padding:'8px 10px',borderBottom:'1px solid var(--border)'}}>
-          {strLoading?(
-            <div style={{fontFamily:MONO,fontSize:11,color:'var(--text3)',padding:'4px 0'}}>Cargando...</div>
-          ):strategies.length===0?(
-            <div style={{fontFamily:MONO,fontSize:11,color:'var(--text3)',padding:'4px 0'}}>No hay estrategias guardadas</div>
-          ):(
-            <div style={{display:'flex',flexDirection:'column',gap:3}}>
-              {mcStratSelected.length>=2&&(
-                <div onClick={()=>setMcStratSelected(prev=>prev.includes('__portfolio__')?prev.filter(id=>id!=='__portfolio__'):[...prev,'__portfolio__'])}
-                  onMouseEnter={()=>setMcPortfolioTipOpen(true)} onMouseLeave={()=>setMcPortfolioTipOpen(false)}
-                  style={{display:'flex',alignItems:'center',gap:6,padding:'5px 8px',borderRadius:6,cursor:'pointer',marginBottom:4,
-                    background:mcStratSelected.includes('__portfolio__')?'rgba(255,209,102,0.15)':'transparent',
-                    border:'1px solid rgba(255,209,102,0.4)'}}>
-                  <input type="checkbox" readOnly checked={mcStratSelected.includes('__portfolio__')}
-                    onClick={e=>e.stopPropagation()} style={{accentColor:'#ffd166'}}/>
-                  <span style={{fontFamily:MONO,color:'#ffd166',fontSize:11,fontWeight:600,display:'inline-flex',alignItems:'center'}}>◈ Multicartera ({mcStratSelected.filter(id=>id!=='__portfolio__').length})<Tip id="multicartera" open={mcPortfolioTipOpen} fontSize={12} hideIcon/></span>
-                </div>
-              )}
-              {strategies.map((s,i)=>{
-                const isActive=s.id===currentStratId
-                const selIdx=mcStratSelected.indexOf(s.id)
-                const isSel=selIdx!==-1
-                const color=isSel?STRAT_COMPARE_COLORS[selIdx%STRAT_COMPARE_COLORS.length]:'#3d5a7a'
-                return(
-                  <div key={s.id}
-                    onClick={()=>{
-                      setMcStratSelected(prev=>prev.includes(s.id)?prev.filter(id=>id!==s.id):[...prev,s.id])
-                    }}
-                    style={{display:'flex',alignItems:'center',gap:7,padding:'5px 7px',borderRadius:4,
-                      background:isSel?'rgba(0,212,255,0.06)':'transparent',
-                      border:`1px solid ${isSel?'rgba(0,212,255,0.2)':'transparent'}`,
-                      cursor:'pointer'}}
-                    onMouseOver={e=>{if(!isActive)e.currentTarget.style.background=T(isSel?'rgba(0,212,255,0.09)':'rgba(255,255,255,0.03)')}}
-                    onMouseOut={e=>e.currentTarget.style.background=T(isSel?'rgba(0,212,255,0.06)':'transparent')}>
-                    <div style={{width:14,height:14,borderRadius:3,border:`1.5px solid ${isSel?'var(--accent)':'#3d5a7a'}`,
-                      background:isSel?'var(--accent)':'transparent',flexShrink:0,
-                      display:'flex',alignItems:'center',justifyContent:'center'}}>
-                      {isSel&&<span style={{color:'#000',fontSize:11,lineHeight:1,fontWeight:900}}>✓</span>}
-                    </div>
-                    {isSel&&<div style={{width:9,height:9,borderRadius:'50%',background:STRAT_COMPARE_COLORS[selIdx%STRAT_COMPARE_COLORS.length],flexShrink:0}}/>}
-                    <span style={{fontFamily:MONO,fontSize:11,color:isSel?'#d0e8fa':'#7a9bc0',flex:1,minWidth:0,
-                      overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{s.name||`Estrategia ${i+1}`}</span>
-                    {isActive&&<span style={{fontFamily:MONO,fontSize:8,color:'#00d4ff',background:'rgba(0,212,255,0.12)',
-                      border:'1px solid rgba(0,212,255,0.3)',borderRadius:3,padding:'1px 4px',flexShrink:0}}>activa</span>}
-                  </div>
-                )
-              })}
-              {mcStratSelected.length>1&&(
-                <div style={{marginTop:4,paddingTop:4,borderTop:'1px solid var(--border)',fontFamily:MONO,fontSize:10,color:'#7aabc8'}}>
-                  {mcStratSelected.length} estrategias · comparación al ejecutar
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  )
+    <BotonElegir clave="estrategias" rotulo="Estrategias" cuantos={n || null} texto={n ? elegidas.map(nombreDe).join(', ') + (multi ? ' + Multicartera' : '') : 'elige…'}
+      title={n ? elegidas.map(nombreDe).join('\n') : 'Elige una o varias estrategias para compararlas'} busca={busca} setBusca={setBusca} pista="Busca una estrategia…" alAbrir={() => setBusca('')} onIntro={() => ven[0] && cambia(ven[0].id)}
+      etiquetas={n ? elegidas.map(id => <EtiquetaElegido key={id} data-etiqueta-estrategia={id} color={color(id)} texto={nombreDe(id)} titulo={`Quitar ${nombreDe(id)}`} onQuita={() => cambia(id)}/>) : <span style={{ color: GRIS, fontSize: 12.5 }}>Nada elegido todavía.</span>}
+      acciones={<>
+        <span style={{ fontSize: 12, color: GRIS }}>{n} {n === 1 ? 'elegida' : 'elegidas'}</span>
+        <span style={{ marginLeft: 'auto' }}/>
+        {n > 0 && <button type="button" data-quita-estrategias="" onClick={() => setMcStratSelected([])} style={{ ...sEnlace, color: '#ff8fa0' }}>Quitar todo</button>}</>}>
+      {n >= 2 && <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 4, borderBottom: '1px solid #333947', paddingBottom: 4 }}>
+        <div style={{ flex: 1, minWidth: 0 }}><FilaElegir data-fila-multicartera="" estado={multi ? 'si' : null} nombre={`◈ Multicartera: las ${n} juntas`} onClick={() => cambia(MULTI)}/></div>
+        <Tip id="multicartera" fontSize={12}/>
+      </div>}
+      {strLoading ? <div style={{ color: GRIS, padding: '10px 4px' }}>Cargando…</div>
+        : !strategies.length ? <div style={{ color: GRIS, padding: '10px 4px' }}>No hay estrategias guardadas.</div>
+          : !ven.length ? <div style={{ color: GRIS, padding: '10px 4px' }}>Nada con «{busca}».</div>
+            : ven.map(s => { const si = mcStratSelected.includes(s.id); return <FilaElegir key={s.id} data-fila-estrategia={s.id} estado={si ? 'si' : null} color={si ? color(s.id) : null} nombre={nombre(s)} nota={s.id === currentStratId ? 'activa' : ''} onClick={() => cambia(s.id)}/> })}
+    </BotonElegir>)
 }

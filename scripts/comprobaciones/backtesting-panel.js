@@ -10,7 +10,8 @@ const fs = require('fs'), path = require('path')
 const { prepara, registra, swc, RAIZ } = require('./cargador')
 if (!process.env.VIEJO) { console.error('Falta VIEJO: la carpeta con la copia de la versión anterior (la hace comunes.sh).'); process.exit(2) }
 const VIEJO = path.resolve(process.env.VIEJO)
-const PIEZAS = ['PanelAsignacion', 'PanelEstrategias', 'PanelPesos', 'PanelUniverso', 'SelectorValores']
+// PanelEstrategias cambió de forma en §497: lo comprueba valores-unico.js.
+const PIEZAS = ['PanelAsignacion', 'PanelPesos', 'PanelUniverso', 'SelectorValores']
 // Los bloques de pages/index.js de antes de la fase 1 (V9.1136), por su primera y última línea (con la sangría de entonces).
 const BLOQUES = {
   PanelAsignacion: ['                {/* MODO DE ASIGNACIÓN — colapsable */}', '                {/* ESTRATEGIAS — colapsable */}'],
