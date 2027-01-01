@@ -7,9 +7,9 @@ import { MONO } from '../../lib/utils'
 // El buscador no distingue mayúsculas ni acentos (norma de buscadores; V9.1148).
 import { sinTildes } from '../../lib/builder/buscar'
 
-export default function SelectorValores({ mcListFilter, mcOnlyFavs, mcSearch, mcSelected, mcUniverso, setMcListFilter, setMcOnlyFavs, setMcSearch, setMcSelected, watchlist, wlLists, primero = null, sumaLista = null }) {   // primero (§154, solo el plan): símbolos que salen arriba de la lista (los marcados al abrirla)
+export default function SelectorValores({ mcListFilter, mcOnlyFavs, mcSearch, mcSelected, mcUniverso, setMcListFilter, setMcOnlyFavs, setMcSearch, setMcSelected, watchlist, wlLists, primero = null, sumaLista = null, altoMin = 0 }) {   // primero (§154, solo el plan): símbolos que salen arriba de la lista (los marcados al abrirla)
   return (
-    <div style={{display:mcUniverso==='manual'?'flex':'none',flexDirection:'column',flex:1,minHeight:0}}>
+    <div style={{display:mcUniverso==='manual'?'flex':'none',flexDirection:'column',flex:altoMin?`1 0 ${altoMin}px`:1,minHeight:altoMin}}>{/* §495: altoMin, para que las secciones desplegadas de arriba no dejen la lista sin sitio (el panel entero se desplaza) */}
       {/* Filtros */}
       <div style={{padding:'5px 8px',borderBottom:'1px solid var(--border)',flexShrink:0,display:'flex',gap:4,alignItems:'center'}}>
         <ConLimpiar valor={mcSearch||''} onLimpia={()=>setMcSearch('')} bloque estilo={{flex:1,minWidth:0}}><input type="text" placeholder="🔍 Buscar..." value={mcSearch||''} onChange={e=>setMcSearch(e.target.value)}

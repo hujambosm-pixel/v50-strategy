@@ -5625,3 +5625,7 @@ Sergi (31/12): todo es al contado; el único apalancamiento es el que ya lleva d
 ## §494 · Textos del stop que sube «Siempre» y de las estrategias sin condiciones de venta
 
 En la «23.7» (stop que sube al mínimo de cada vela, sin condiciones de venta) la pantalla decía «vende al día siguiente de comprar», «cada vez que siempre se cumple», «las últimas 1 velas», «vendo a la apertura de la vela siguiente» y un ejemplo de otra condición. Ahora la condición de un stop tiene su propia nota (tarjeta 'stop' en fichas.js), su frase y su ejemplo (`ejemploStop`), y lo de vender a la apertura solo sale si algo vende así (`vendePorSenal`: condiciones de venta o «a las N velas»), en la regla, la línea de ejecución y el dibujo. Solo textos: el motor no cambia y ninguna cifra tampoco. Prueba: stop-condicion.js.
+
+## §495 · Backtesting: la lista de valores ya no desaparece al desplegar las secciones de arriba
+
+En «Comparar», con «Condiciones» y «Modo de asignación» desplegados, la lista de valores se quedaba con 0 px de alto (flex sin mínimo) y no había nada que bajar. Ahora tiene 380 px como mínimo (`altoMin` en SelectorValores.js, solo desde PanelValores.js; en los planes, igual que antes) y el panel entero se desplaza hasta ella. Ninguna cifra cambia. Prueba: valores-unico.js.

@@ -21,6 +21,7 @@ let mal = 0; const ok = (b, t) => { if (!b) mal++; console.log((b ? 'OK   ' : 'M
   const elige = async (d, v) => { dom.pulsa(boton(d)); await dom.espera(150); const o = doc.body.busca(n => atr(n, 'data-opcion') === v); if (!o) throw new Error('no está ' + v); dom.pulsa(o); await dom.espera(150) }
   const dice = () => boton('universo').textContent.replace('▾', '')
   ok(dice() === 'Elige…' && !m.raiz.busca(n => n.nodeName === 'SELECT'), 'sin nada: «Elige…», y ya no hay un segundo desplegable de listas')
+  { const sel = m.raiz.busca(n => /^0 seleccionados$/.test(n.textContent || '') && n.nodeName === 'DIV').parentNode.parentNode; ok(sel.style.minHeight === 380 || sel.style.minHeight === '380px', `§495: la lista de valores nunca se queda sin alto (${sel.style.minHeight})`) }
   await elige('universo', 'lista:Grandes'); ok(dice() === 'Grandes' && st.s.join() === 'AAPL,MSFT', 'una lista: marca sus valores')
   pon.setS(['AAPL']); await dom.espera(150); ok(dice() === 'Grandes · 1 de 2', `quitas uno: «${dice()}»`)
   await elige('suma-lista', 'lista:Chips'); ok(dice() === 'A mano' && st.s.join() === 'AAPL,MSFT,NVDA' && st.l === null, '«＋ Lista» suma y pasa a mano')

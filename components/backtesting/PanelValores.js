@@ -68,7 +68,7 @@ export default function PanelValores(p) {
     : manual ? (mcSelected.length ? 'A mano' : 'Elige…') : ops.find(o => o.valor === mcUniverso)?.texto || 'Vista del screener'
   return (<>
     <PanelUniverso {...{ mcUniverso, mcUniversoDatos, setMcUniverso, setMcUniversoDatos, vistas, estado }} valores={{ opciones: ops, elegida, onElige: elige, etiqueta, ayuda: AYUDA }}/>
-    <SelectorValores {...p} primero={mcListFilter ? null : arriba}
+    <SelectorValores {...p} altoMin={380} primero={mcListFilter ? null : arriba}
       sumaLista={<DesplegableBuscador opciones={ops.filter(o => o.grupo === G_LISTAS)} onElige={suma} vacio="＋ Lista" tipo="senal" title="Suma los valores de una lista a los que ya tienes marcados" data="suma-lista" ancho={90}/>}/>
   </>)
 }
